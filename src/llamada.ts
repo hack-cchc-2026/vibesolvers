@@ -11,7 +11,7 @@ export interface Mensaje {
   t: string;
 }
 
-export const CAMPOS_NOTAS = ["cliente", "proyecto", "unidad", "problema", "urgencia", "animo"] as const;
+export const CAMPOS_NOTAS = ["cliente", "proyecto", "unidad", "problema", "revisado", "urgencia", "animo"] as const;
 export type CampoNota = (typeof CAMPOS_NOTAS)[number];
 export type Notas = Partial<Record<CampoNota, string>>;
 

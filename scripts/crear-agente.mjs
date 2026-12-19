@@ -1,13 +1,18 @@
 #!/usr/bin/env node
-// Crea (o actualiza) en ElevenLabs las tres tools y el agente de postventa.
+// Crea o actualiza en ElevenLabs las tools y el agente de postventa.
 //
-//   pnpm run agente              crea las tools y el agente, y guarda los ids en .agente.json
-//   pnpm run agente              (si ya existe .agente.json) actualiza prompt, voz y modelo del agente
-//   pnpm run agente -- --forzar  vuelve a crear todo desde cero (por ejemplo si cambió TOOLS_URL)
+//   pnpm run agente              crea lo que falta y actualiza lo que ya existe (tools por nombre,
+//                                prompt, voz y LLM); guarda los ids en .agente.json
+//   pnpm run agente -- --forzar  crea todo de nuevo, con ids nuevos
 //   pnpm run agente -- --mostrar imprime lo que enviaría, sin llamar a ElevenLabs
+//
+// Con LLM=claude-… y ANTHROPIC_API_KEY, el agente piensa con Claude usando tu key: se guarda
+// como secreto en ElevenLabs y se usa el endpoint de Anthropic compatible con OpenAI. Sin la
+// key, LLM es uno de los modelos que ElevenLabs trae incluidos.
 //
 // Lee la configuración de .env (ver .env.example).
 
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +34,8 @@ const config = {
   inmobiliaria: process.env.NOMBRE_INMOBILIARIA || "Inmobiliaria Altamira",
   nombreAgente: process.env.NOMBRE_AGENTE || "Javi",
   llm: process.env.LLM || "gpt-4.1-mini",
+  anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
+  genero: process.env.GENERO_AGENTE === "masculino" ? "masculino" : "femenino",
   ttsModel: process.env.TTS_MODEL || "eleven_flash_v2_5",
   api: (process.env.ELEVENLABS_API_URL || "https://api.elevenlabs.io").replace(/\/+$/, ""),
 };
@@ -46,11 +53,21 @@ if (faltan.length) {
 
 const prompt = readFileSync(join(raiz, "agent/prompt.md"), "utf8")
   .replaceAll("__INMOBILIARIA__", config.inmobiliaria)
-  .replaceAll("__NOMBRE_AGENTE__", config.nombreAgente);
+  .replaceAll("__NOMBRE_AGENTE__", config.nombreAgente)
+  .replaceAll(
+    "__SOBRE_TI__",
+    config.genero === "femenino"
+      ? "Eres mujer: cuando hablas de ti, usa el femenino («yo estaría igual de enojada», «estoy segura»)."
+      : "Eres hombre: cuando hablas de ti, usa el masculino («yo estaría igual de enojado», «estoy seguro»).",
+  );
+
+// Claude con la key propia: ElevenLabs lo llama como un LLM compatible con OpenAI.
+const claudePropio = config.llm.startsWith("claude") && Boolean(config.anthropicKey);
 
 const primerMensaje = `Hola, buenas, te habla ${config.nombreAgente}, de postventa de ${config.inmobiliaria}. Cuéntame, ¿qué pasó?`;
 
 const texto = (description) => ({ type: "string", description });
+const siNo = (description) => ({ type: "boolean", description });
 
 function webhook(name, description, ruta, properties, required) {
   return {
@@ -72,48 +89,71 @@ function webhook(name, description, ruta, properties, required) {
 const tools = [
   webhook(
     "registrar_reclamo",
-    "Registra el reclamo de postventa del propietario. Úsala cuando ya sabes el nombre, el proyecto, la unidad y el problema. Devuelve el reclamo_id.",
+    "Registra el reclamo de postventa. Úsala solo después de diagnosticar y de leerle a la persona sus datos (nombre, proyecto, unidad dígito por dígito y resumen del problema) y que ella diga que están bien. Devuelve el reclamo_id.",
     "/tools/registrar-reclamo",
     {
-      nombre_cliente: texto("Nombre del propietario que llama"),
+      nombre_cliente: texto("Nombre del propietario que llama, tal como lo confirmó"),
       proyecto: texto("Proyecto inmobiliario: Edificio Mirador Ñuñoa, Condominio Los Robles Chicureo o Edificio Parque Providencia"),
-      unidad: texto("Número de departamento o casa, por ejemplo 'depto 1204' o 'casa 15'"),
+      unidad: texto("Departamento o casa con su número, por ejemplo 'depto 1204' o 'casa 15'"),
       categoria: texto("Una de: humedad, filtracion, electrico, gasfiteria, terminaciones, ventanas_puertas, otro"),
       descripcion: texto("Resumen del problema en una o dos frases, con lo que contó el cliente (desde cuándo, dónde, si empeora)"),
       urgencia: texto("alta (filtración activa, sin luz, gas, riesgo), media (humedad, un enchufe, una puerta) o baja (estético)"),
-      telefono_contacto: texto("Teléfono de contacto si el cliente lo dio; si no, déjalo vacío"),
+      diagnostico: texto("Lo que preguntaste, lo que la persona revisó y lo que probaron en la llamada, para que el técnico llegue sabiendo. Ejemplo: 'Mancha en muro que da al baño, a 1 m del suelo; no está mojada; ventila a diario'"),
+      resuelto_en_llamada: siNo("true si el problema se solucionó durante la llamada con un arreglo simple (p. ej. apretar la llave, subir el automático) y no hace falta visita"),
+      datos_confirmados: siNo("true solo si le leíste los datos a la persona y ella dijo que estaban bien"),
+      telefono_contacto: texto("Teléfono de contacto si el cliente lo dio y lo confirmaste; si no, déjalo vacío"),
     },
-    ["nombre_cliente", "proyecto", "unidad", "categoria", "descripcion", "urgencia"],
+    ["nombre_cliente", "proyecto", "unidad", "categoria", "descripcion", "urgencia", "datos_confirmados"],
   ),
   webhook(
     "buscar_disponibilidad",
-    "Busca horarios libres del equipo de postventa para la visita técnica de un reclamo ya registrado. Devuelve opciones con tecnico_id, inicio y cuando.",
+    "Busca horarios libres del equipo para la visita técnica de un reclamo registrado. Si la persona pidió un día, pásalo en fecha_preferida: devuelve las horas de ese día o, si no hay, el motivo y las más cercanas. Devuelve opciones con tecnico_id, inicio y cuando.",
     "/tools/buscar-disponibilidad",
     {
       reclamo_id: texto("El reclamo_id que devolvió registrar_reclamo, por ejemplo REC-1001"),
-      preferencia_horario: texto("manana, tarde o cualquiera, según lo que prefiera el cliente"),
+      fecha_preferida: texto("El día que pidió la persona, como lo dijo: 'miércoles', 'mañana', 'pasado mañana', '23 de diciembre'. Vacío si no pidió un día"),
+      preferencia_horario: texto("manana, tarde o vacío, según lo que prefiera el cliente"),
     },
     ["reclamo_id"],
   ),
   webhook(
     "agendar_visita",
-    "Agenda la visita técnica en el calendario del equipo para la opción que eligió el cliente.",
+    "Agenda la visita técnica para la opción que eligió el cliente. Antes, repite el día, la hora y quién va, y espera que diga que sí.",
     "/tools/agendar-visita",
     {
       reclamo_id: texto("El reclamo_id del reclamo"),
       tecnico_id: texto("El tecnico_id exacto de la opción elegida en buscar_disponibilidad"),
       inicio: texto("El campo inicio exacto (fecha ISO) de la opción elegida en buscar_disponibilidad"),
+      confirmado_por_cliente: siNo("true solo si repetiste la opción y la persona dijo que sí"),
     },
-    ["reclamo_id", "tecnico_id", "inicio"],
+    ["reclamo_id", "tecnico_id", "inicio", "confirmado_por_cliente"],
+  ),
+  webhook(
+    "solicitar_contacto_tecnico",
+    "Deja pedido que un técnico de la especialidad llame a la persona dentro de 72 horas para coordinar. Úsala cuando ninguna hora le sirve o prefiere que la llamen. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
+    "/tools/solicitar-contacto",
+    {
+      reclamo_id: texto("El reclamo_id del reclamo"),
+      telefono: texto("Teléfono confirmado, por ejemplo '+56 9 8765 4321'"),
+      motivo: texto("Por qué la llaman y qué prefiere, por ejemplo 'ningún horario le sirve; prefiere miércoles en la tarde'"),
+    },
+    ["reclamo_id", "telefono", "motivo"],
   ),
 ];
 
-function conversationConfig(toolIds) {
+function conversationConfig(toolIds, secretId) {
+  const llm = claudePropio
+    ? {
+        llm: "custom-llm",
+        custom_llm: { url: "https://api.anthropic.com/v1", model_id: config.llm, api_key: { secret_id: secretId } },
+      }
+    : { llm: config.llm };
   return {
     agent: {
       first_message: primerMensaje,
       language: "es",
-      prompt: { prompt, llm: config.llm, temperature: 0.7, tool_ids: toolIds },
+      // Los Claude nuevos rechazan `temperature` («deprecated for this model»): con null no se manda.
+      prompt: { prompt, ...llm, temperature: claudePropio ? null : 0.7, tool_ids: toolIds },
     },
     tts: {
       voice_id: config.voiceId,
@@ -141,33 +181,67 @@ async function api(metodo, ruta, body) {
 }
 
 function sinSecreto(valor) {
-  return JSON.parse(JSON.stringify(valor).replaceAll(config.toolsSecret || "\u0000", "***"));
+  let texto = JSON.stringify(valor);
+  for (const secreto of [config.toolsSecret, config.anthropicKey]) if (secreto) texto = texto.replaceAll(secreto, "***");
+  return JSON.parse(texto);
 }
 
+const huella = (valor) => createHash("sha256").update(valor).digest("hex").slice(0, 16);
+
 if (mostrar) {
-  console.log(JSON.stringify(sinSecreto({ tools, agente: { name: `Postventa ${config.inmobiliaria}`, conversation_config: conversationConfig(["<id>", "<id>", "<id>"]) } }), null, 2));
+  console.log(JSON.stringify(sinSecreto({ tools, agente: { name: `Postventa ${config.inmobiliaria}`, conversation_config: conversationConfig(tools.map(() => "<id>"), "<secreto>") } }), null, 2));
   process.exit(0);
 }
 
-const previo = existsSync(archivoAgente) && !forzar ? JSON.parse(readFileSync(archivoAgente, "utf8")) : null;
+const previo = existsSync(archivoAgente) && !forzar ? JSON.parse(readFileSync(archivoAgente, "utf8")) : {};
+// .agente.json viejo: tool_ids en el orden de las tres primeras tools.
+const idsPrevios = previo.tools ?? Object.fromEntries((previo.tool_ids ?? []).map((id, i) => [tools[i]?.tool_config.name, id]));
 
-if (previo) {
-  await api("PATCH", `/v1/convai/agents/${previo.agent_id}`, { conversation_config: conversationConfig(previo.tool_ids) });
-  console.log(`Agente ${previo.agent_id} actualizado (prompt, voz y modelo).`);
-  console.log("Si cambiaste TOOLS_URL o TOOLS_SECRET, corre `pnpm run agente -- --forzar`.");
-} else {
-  const toolIds = [];
-  for (const tool of tools) {
+const idsTools = {};
+for (const tool of tools) {
+  const nombre = tool.tool_config.name;
+  if (idsPrevios[nombre]) {
+    await api("PATCH", `/v1/convai/tools/${idsPrevios[nombre]}`, tool);
+    idsTools[nombre] = idsPrevios[nombre];
+    console.log(`Tool ${nombre}: actualizada (${idsTools[nombre]})`);
+  } else {
     const { id } = await api("POST", "/v1/convai/tools", tool);
-    console.log(`Tool ${tool.tool_config.name}: ${id}`);
-    toolIds.push(id);
+    idsTools[nombre] = id;
+    console.log(`Tool ${nombre}: creada (${id})`);
   }
-  const { agent_id } = await api("POST", "/v1/convai/agents/create", {
+}
+
+// La key de Anthropic va como secreto de ElevenLabs; si cambió, se actualiza.
+let secreto = previo.secreto_anthropic ?? null;
+if (claudePropio) {
+  const nueva = huella(config.anthropicKey);
+  if (!secreto) {
+    const { secret_id } = await api("POST", "/v1/convai/secrets", { type: "new", name: "anthropic-api-key-postventa", value: config.anthropicKey });
+    secreto = { id: secret_id, huella: nueva };
+    console.log("Key de Anthropic guardada como secreto en ElevenLabs.");
+  } else if (secreto.huella !== nueva) {
+    await api("PATCH", `/v1/convai/secrets/${secreto.id}`, { type: "update", name: "anthropic-api-key-postventa", value: config.anthropicKey });
+    secreto = { ...secreto, huella: nueva };
+    console.log("Secreto de Anthropic actualizado en ElevenLabs.");
+  }
+}
+
+const conversation_config = conversationConfig(Object.values(idsTools), secreto?.id);
+let agentId = previo.agent_id;
+if (agentId) {
+  await api("PATCH", `/v1/convai/agents/${agentId}`, { conversation_config });
+  console.log(`Agente ${agentId} actualizado (prompt, voz, LLM y tools).`);
+} else {
+  ({ agent_id: agentId } = await api("POST", "/v1/convai/agents/create", {
     name: `Postventa ${config.inmobiliaria}`,
     tags: ["vibesolvers", "demo"],
-    conversation_config: conversationConfig(toolIds),
-  });
-  writeFileSync(archivoAgente, JSON.stringify({ agent_id, tool_ids: toolIds, creado: new Date().toISOString() }, null, 2) + "\n");
-  console.log(`\nAgente creado: ${agent_id} (guardado en .agente.json)`);
-  console.log(`Pon AGENT_ID = "${agent_id}" en wrangler.jsonc y despliega con \`pnpm run deploy\`.`);
+    conversation_config,
+  }));
+  console.log(`\nAgente creado: ${agentId}`);
+  console.log(`Pon AGENT_ID = "${agentId}" en wrangler.jsonc y despliega con \`pnpm run deploy\`.`);
 }
+console.log(`LLM: ${claudePropio ? `${config.llm} con tu key de Anthropic` : config.llm}. Voz: ${config.voiceId}.`);
+writeFileSync(
+  archivoAgente,
+  JSON.stringify({ agent_id: agentId, tools: idsTools, secreto_anthropic: secreto, actualizado: new Date().toISOString() }, null, 2) + "\n",
+);

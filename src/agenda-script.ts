@@ -51,8 +51,13 @@ function marcar(id, e, nuevos, evento) {
   if (pendientes.has(id)) e.classList.add("pendiente");
 }
 
+function fechaHora(iso) {
+  return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 function pintar(datos) {
   const nuevos = [];
+  const contactos = datos.contactos || [];
   const equipo = Object.fromEntries(datos.equipo.map((t) => [t.id, t]));
   const reclamos = Object.fromEntries(datos.reclamos.map((r) => [r.id, r]));
   const ahora = new Date(datos.ahora).getTime();
@@ -68,8 +73,15 @@ function pintar(datos) {
     const titulo = el("div");
     titulo.append(el("strong", null, r.id + " · " + r.nombre_cliente + " "), el("span", "etiqueta " + r.urgencia, r.urgencia));
     c.append(titulo, el("div", null, r.proyecto + ", " + r.unidad + " · " + r.categoria), el("div", null, r.descripcion));
-    const linea = el("div", "vacio", "Sin visita agendada");
+    if (r.diagnostico) c.append(el("div", "revisado", "Revisado: " + r.diagnostico));
+    const k = contactos.find((x) => x.reclamo_id === r.id);
+    const linea = el("div", "vacio", r.resuelto_en_llamada ? "" : "Sin visita agendada");
+    if (r.resuelto_en_llamada) { linea.className = "resuelto"; linea.textContent = "✓ Resuelto en la llamada, sin visita"; }
     linea.dataset.visitaDe = r.id;
+    if (k && !v) {
+      linea.dataset.final = "Contacto: " + equipo[k.tecnico_id].nombre.split(" ")[0] + " llama antes del " + fechaHora(k.plazo);
+      if (primera || (vistos.has(k.id) && !pendientes.has(k.id))) linea.textContent = linea.dataset.final;
+    }
     if (v) {
       linea.dataset.final = "Visita: " + equipo[v.tecnico_id].nombre + ", " + fechaCorta(v.inicio);
       // Mientras el cursor no agenda la visita, el reclamo sigue «sin visita».
@@ -79,7 +91,9 @@ function pintar(datos) {
     marcar(r.id, c, nuevos, {
       tipo: "reclamo",
       texto: "Registrando el reclamo de " + r.nombre_cliente,
-      campos: [["Cliente", r.nombre_cliente], ["Proyecto", r.proyecto], ["Unidad", r.unidad], ["Problema", r.descripcion], ["Urgencia", r.urgencia]],
+      campos: [["Cliente", r.nombre_cliente], ["Proyecto", r.proyecto], ["Unidad", r.unidad], ["Problema", r.descripcion]]
+        .concat(r.diagnostico ? [["Revisado", r.diagnostico]] : [])
+        .concat([["Urgencia", r.urgencia + (r.resuelto_en_llamada ? " · resuelto en la llamada" : "")]]),
     });
     lista.append(c);
   }
@@ -129,6 +143,36 @@ function pintar(datos) {
     }
     tabla.append(fila);
   }
+  // Contactos: un técnico llama a la persona dentro del plazo.
+  const listaContactos = document.getElementById("contactos");
+  listaContactos.replaceChildren();
+  if (!contactos.length) listaContactos.append(el("p", "vacio", "Nadie espera que lo llamen."));
+  for (const k of [...contactos].reverse()) {
+    const tec = equipo[k.tecnico_id];
+    const r = reclamos[k.reclamo_id];
+    const c = el("div", "contacto");
+    c.dataset.tecnico = tec.id;
+    c.style.setProperty("--color", tec.color);
+    const titulo = el("div");
+    titulo.append(el("strong", null, tec.nombre + " llama a " + (r ? r.nombre_cliente : k.reclamo_id)));
+    const plazo = el("div");
+    plazo.append(el("span", null, "Antes del "), el("span", "plazo", fechaHora(k.plazo)), el("span", null, " · " + k.telefono));
+    c.append(titulo, plazo, el("div", "vacio", (r ? r.id + " · " + r.unidad + " · " : "") + k.motivo));
+    marcar(k.id, c, nuevos, {
+      tipo: "contacto",
+      tecnicoId: tec.id,
+      reclamoId: k.reclamo_id,
+      texto: "Pidiendo a " + tec.nombre.split(" ")[0] + " que llame" + (r ? " a " + r.nombre_cliente : ""),
+      campos: [
+        ["Técnico", tec.nombre + " · " + tec.cargo],
+        ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : k.reclamo_id],
+        ["Teléfono", k.telefono],
+        ["Llamar antes del", fechaHora(k.plazo) + " (72 h)"],
+        ["Motivo", k.motivo],
+      ],
+    });
+    listaContactos.append(c);
+  }
   actualizarCargas(null);
   return nuevos;
 }
@@ -138,7 +182,8 @@ function actualizarCargas(sube) {
   for (const caja of document.querySelectorAll("[data-carga]")) {
     const id = caja.dataset.carga;
     const n = document.querySelectorAll('.visita[data-tecnico="' + id + '"]:not(.pendiente)').length;
-    caja.textContent = n + (n === 1 ? " visita" : " visitas");
+    const m = document.querySelectorAll('.contacto[data-tecnico="' + id + '"]:not(.pendiente)').length;
+    caja.textContent = n + (n === 1 ? " visita" : " visitas") + (m ? " · " + m + " por llamar" : "");
     if (id === sube) {
       caja.classList.remove("sube");
       void caja.offsetWidth;
@@ -277,7 +322,25 @@ function relojLlamada() {
   reloj.textContent = mmss(fin - Date.parse(l.inicio));
 }
 
-function actualizarLlamada(l) {
+// El reclamo que se registró durante esta llamada (ya confirmado por la persona), si lo hay.
+function reclamoDeLaLlamada(l, reclamos) {
+  if (!l) return null;
+  const desde = Date.parse(l.inicio) - 5000;
+  const propios = reclamos.filter((r) => Date.parse(r.creado) >= desde && vistos.has(r.id) && !pendientes.has(r.id));
+  return propios.length ? propios[propios.length - 1] : null;
+}
+
+function estadoFicha(l, confirmado) {
+  const chip = document.getElementById("ficha-estado");
+  const ficha = document.querySelector(".ficha");
+  chip.hidden = !l;
+  ficha.classList.toggle("borrador", !!l && !confirmado);
+  if (!l) return;
+  chip.className = "chip " + (confirmado ? "confirmado" : "borrador");
+  chip.textContent = confirmado ? "Confirmado ✓ · " + confirmado.id : "Borrador · por confirmar";
+}
+
+function actualizarLlamada(l, reclamos) {
   llamadaEnVivo = l;
   const panel = document.getElementById("en-vivo");
   panel.className = "en-vivo" + (l ? " " + l.estado : "");
@@ -287,6 +350,12 @@ function actualizarLlamada(l) {
     : "Llamada terminada";
   document.getElementById("vivo-ayuda").hidden = !!l && l.estado !== "terminada";
   relojLlamada();
+  const agente = document.getElementById("agente");
+  if ((!l || l.estado !== "en_curso") && !pendientes.size && agente.classList.contains("activo") && document.getElementById("estado-agente").textContent === "En llamada…") {
+    estadoAgente(ESPERANDO, false);
+  }
+  const confirmado = reclamoDeLaLlamada(l, reclamos || []);
+  estadoFicha(l, confirmado);
   if (!l) return;
 
   const transcripcion = document.getElementById("transcripcion");
@@ -307,8 +376,16 @@ function actualizarLlamada(l) {
     mensajesMostrados = l.mensajes.length;
     transcripcion.scrollTop = transcripcion.scrollHeight;
   }
-  for (const campo of Object.keys(l.notas || {})) {
-    const valor = l.notas[campo];
+  // Lo que la persona confirmó manda sobre lo que la IA entendió de la transcripción.
+  const notas = Object.assign({}, l.notas);
+  if (confirmado) {
+    notas.cliente = confirmado.nombre_cliente;
+    notas.proyecto = confirmado.proyecto;
+    notas.unidad = confirmado.unidad;
+    notas.urgencia = confirmado.urgencia;
+  }
+  for (const campo of Object.keys(notas)) {
+    const valor = notas[campo];
     if (!valor || notasPedidas[campo] === valor) continue;
     notasPedidas[campo] = valor;
     const evento = { tipo: "nota", campo: campo, valor: valor, llamada: l.id };
@@ -356,6 +433,7 @@ async function animar(evento) {
 
   const anclaDe = () => {
     if (evento.tipo === "reclamo") return document.getElementById("nuevo-reclamo");
+    if (evento.tipo === "contacto") return document.getElementById("nuevo-contacto");
     const d = buscar();
     return d ? d.closest("td") : null;
   };
@@ -367,7 +445,8 @@ async function animar(evento) {
   ancla.classList.add("encima");
   await clic(ancla);
 
-  const f = abrirForm(evento.tipo === "reclamo" ? "Nuevo reclamo" : "Nueva visita técnica", evento.campos, ancla);
+  const titulos = { reclamo: "Nuevo reclamo", visita: "Nueva visita técnica", contacto: "Pedir que un técnico llame" };
+  const f = abrirForm(titulos[evento.tipo], evento.campos, ancla);
   await esperar(200);
   for (let i = 0; i < f.cajas.length; i++) {
     await irA(f.cajas[i], 280);
@@ -385,7 +464,7 @@ async function animar(evento) {
     destino.classList.remove("pendiente");
     destino.classList.add("nueva");
   }
-  if (evento.tipo === "visita") {
+  if (evento.tipo === "visita" || evento.tipo === "contacto") {
     actualizarCargas(evento.tecnicoId);
     setTimeout(() => personaActiva(evento.tecnicoId, false), 1200);
     const linea = document.querySelector('[data-visita-de="' + evento.reclamoId + '"]');
@@ -408,7 +487,7 @@ async function cargar() {
   } catch { return; }
   desfase = Date.now() - Date.parse(datos.ahora);
   const esPrimera = primera;
-  const nueva = JSON.stringify([datos.reclamos, datos.visitas, datos.calendario.map((d) => d.dia)]);
+  const nueva = JSON.stringify([datos.reclamos, datos.visitas, datos.contactos, datos.calendario.map((d) => d.dia)]);
   if (nueva !== firma) {
     firma = nueva;
     const nuevos = pintar(datos);
@@ -424,11 +503,11 @@ async function cargar() {
       if (caja) caja.textContent = notasPedidas[c];
     }
   }
-  actualizarLlamada(datos.llamada);
+  actualizarLlamada(datos.llamada, datos.reclamos);
 }
 
 document.getElementById("reiniciar").addEventListener("click", async () => {
-  if (!confirm("¿Borrar todos los reclamos y visitas del demo?")) return;
+  if (!confirm("¿Borrar todos los reclamos, visitas y contactos del demo?")) return;
   await fetch("/api/reiniciar", { method: "POST" });
   vistos.clear();
   pendientes.clear();

@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { Agenda, type Almacen } from "./agenda.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "./llamada.ts";
 import { ejecutarTool } from "./tools.ts";
+import { partesLocales } from "./tiempo.ts";
 
 // Lo que dice el cliente en /llamada?prueba; con esto se registra el reclamo de prueba.
 const RECLAMO_PRUEBA = {
@@ -11,6 +12,8 @@ const RECLAMO_PRUEBA = {
   categoria: "humedad",
   descripcion: "Mancha de humedad en el dormitorio hace tres semanas, crece y huele a hongo; hay una guagua",
   urgencia: "alta",
+  diagnostico: "Mancha en el muro que da al baño, a 1 metro del suelo; no gotea. Ventila a diario y no se le va. El vecino de al lado tuvo lo mismo.",
+  datos_confirmados: true,
 };
 
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
@@ -51,8 +54,9 @@ export class AgendaDO extends DurableObject<Env> {
         await ejecutarTool("/tools/registrar-reclamo", agenda, RECLAMO_PRUEBA, ahora);
       } else {
         const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
-        const { opciones } = ultimo ? await agenda.disponibilidad(ultimo.id, "", ahora) : { opciones: [] };
-        const opcion = opciones[0];
+        // El cliente del guion pide «el miércoles, ojalá en la mañana» y elige las 11.
+        const { opciones } = ultimo ? await agenda.disponibilidad(ultimo.id, "mañana", ahora, { fecha: "miércoles" }) : { opciones: [] };
+        const opcion = opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
         if (ultimo && opcion) await agenda.agendar(ultimo.id, opcion.tecnico_id, opcion.inicio, ahora);
       }
       return { ok: true, llamada: actual, extraer: false };

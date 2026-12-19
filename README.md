@@ -1,24 +1,28 @@
 # Vibesolvers · agente de voz de postventa inmobiliaria (demo)
 
-Abres el simulador de llamada (`/llamada`) en tu celular, reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. En el PC, la agenda (`/agenda`) muestra la llamada **en vivo**: la conversación transcrita, una ficha que el cursor «Agente IA» va llenando mientras hablas (cliente, proyecto, unidad, problema, urgencia, ánimo) y, al final, el reclamo y la visita que crea haciendo clic y escribiendo como una persona.
+Abres el simulador de llamada (`/llamada`) en tu celular, reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, hace preguntas de diagnóstico (y si se puede, lo arregla contigo en la llamada), confirma tus datos leyéndolos de vuelta, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** el día que pediste, o le pide a un técnico que te llame dentro de 72 horas. En el PC, la agenda (`/agenda`) muestra la llamada **en vivo**: la conversación transcrita, una ficha que el cursor «Agente IA» va llenando mientras hablas (cliente, proyecto, unidad, problema, lo revisado, urgencia, ánimo; «borrador» hasta que confirmas los datos) y, al final, el reclamo y la visita que crea haciendo clic y escribiendo como una persona.
 
 ```
 /llamada (micrófono del navegador) ──▶ ElevenLabs Agents ──webhooks──▶ Cloudflare Worker (este repo)
                                        (voz + oído + LLM)             ├─ /tools/registrar-reclamo
                                                                       ├─ /tools/buscar-disponibilidad
                                                                       ├─ /tools/agendar-visita
+                                                                      ├─ /tools/solicitar-contacto
                                                                       ├─ /agenda  (calendario en vivo)
-                                                                      └─ Durable Object: reclamos y visitas
+                                                                      └─ Durable Object: reclamos, visitas y contactos
 ```
 
 Para la presentación: `/agenda` en el PC (pantalla ancha, ficha y conversación a la derecha) y `/llamada` en el navegador del celular.
 
 **Cómo llega la llamada al PC:** `/llamada` manda cada frase y cada cambio de estado a `POST /api/llamada`. El Worker guarda la llamada en el Durable Object y, en segundo plano, le pide a Workers AI (`@cf/mistralai/mistral-small-3.1-24b-instruct`, `src/notas-ia.ts`) la ficha del reclamo a partir de la transcripción. La agenda consulta cada segundo y el cursor escribe en la ficha lo que cambió. El modelo se eligió comparando varios de Workers AI con una conversación real: fue el más rápido (~1,5 s) sin inventar datos.
 
-- **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz, el LLM que piensa (GPT, Claude o Gemini, a elección) y la voz sintética, en tiempo real.
+- **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz y la voz sintética (Camila, chilena nativa), en tiempo real. **El que piensa es Claude** (Sonnet 5.5) con tu key de Anthropic: ElevenLabs lo llama por el endpoint de Anthropic compatible con OpenAI (`LLM` y `ANTHROPIC_API_KEY` en `.env`). Sin key, `LLM` puede ser uno de los modelos que ElevenLabs trae incluidos.
+- **Lo que evita errores**: el agente lee de vuelta nombre, proyecto y depto (dígito por dígito) antes de registrar, y la hora antes de agendar. El Worker además rechaza un registro sin `datos_confirmados`, una visita sin `confirmado_por_cliente`, un proyecto que no existe (corrige errores de transcripción como «mirado ñuñoa») y una unidad sin número.
+- **Día pedido y contacto**: `buscar_disponibilidad` recibe el día que pide la persona («el miércoles», «23 de diciembre») y busca ese día. Si no hay horas, dice por qué (domingo, todo tomado…) y da las más cercanas, y el agente ofrece además que un técnico llame dentro de 72 horas (`solicitar_contacto_tecnico`, aparece en «Por contactar»).
+- **Diagnóstico**: preguntas por tipo de problema y arreglos simples para probar en la llamada (llave mal cerrada, automático abajo, riel sucio). Lo revisado queda en el reclamo para el técnico; si se arregló, queda «resuelto en la llamada» y sin visita.
 - **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, urgencias y bloqueo de doble reserva.
 - **La llamada** (`/llamada`) se ve como una llamada telefónica: timbre chileno, reloj, barras de voz (verde el agente, blanco tú), subtítulos, silenciar y colgar. Se pone en pantalla completa al llamar (o con el botón ⛶). Con `/llamada?prueba` simula una conversación completa sin agente (y la manda igual al PC, con reclamo y visita), para probar todo sin gastar minutos de ElevenLabs.
-- **La agenda** (`/agenda`) parte vacía. Cada reclamo o visita nueva la crea un cursor «Agente IA»: va a «+ Nuevo reclamo» o a la celda del técnico, hace clic, escribe los datos y aprieta Guardar. La fila de la persona se ilumina y sube su contador de visitas. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
+- **La agenda** (`/agenda`) parte vacía. Cada reclamo, visita o contacto nuevo lo crea un cursor «Agente IA»: va a «+ Nuevo reclamo» o a la celda del técnico, hace clic, escribe los datos y aprieta Guardar. La fila de la persona se ilumina y sube su contador de visitas. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
 - **La personalidad** está en [`agent/prompt.md`](agent/prompt.md): frases cortas, muletillas chilenas, aguanta garabatos sin ofenderse, deja desahogarse y después lleva a lo concreto.
 
 ## 1. Probar en local (sin cuentas)
@@ -58,19 +62,19 @@ pnpm run deploy                           # muestra la URL: https://vibesolvers-
 
 1. Crea una cuenta en ElevenLabs. El plan gratis alcanza para probar, pero tiene pocos minutos de agente.
 2. **API key**: Developers → API Keys, con permiso para Agents.
-3. **Voz**: Voice Library → filtra *Spanish* y acento *Chilean* o *Latin American* → escucha varias → «Add to my voices» → copia el *Voice ID*. Elige una que suene conversacional, no de locutor ni de audiolibro.
+3. **Voz**: Voice Library → filtra *Spanish* y acento *Chilean* → escucha varias → «Add to my voices» → copia el *Voice ID*. Elige una que suene conversacional, no de locutor ni de audiolibro. La del demo es Camila (`oJIuRMopN0sojGjwD6rQ`); si eliges una voz de hombre, pon `GENERO_AGENTE=masculino`.
 4. Configura y crea:
 
    ```bash
    cp .env.example .env      # llena ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, TOOLS_URL y TOOLS_SECRET
    pnpm run agente -- --mostrar   # revisa lo que se va a enviar (opcional)
-   pnpm run agente                # crea las 3 tools y el agente, y guarda los ids en .agente.json
+   pnpm run agente                # crea las tools, el agente y el secreto de Anthropic; guarda los ids en .agente.json
    ```
 
 5. Pon el `agent_id` en `AGENT_ID` de `wrangler.jsonc` y vuelve a desplegar con `pnpm run deploy`.
 6. Abre `/llamada` en la URL del Worker y aprieta Llamar. Si no conecta, en el agente → *Advanced* → desactiva *Authentication* (las conexiones desde el navegador lo exigen) y activa los eventos (para los subtítulos). Si quieres, en *Security* → *Allowlist* agrega el dominio del Worker.
 
-Para cambiar el tono o las reglas, edita `agent/prompt.md` y corre `pnpm run agente` otra vez: actualiza el mismo agente. Si cambias `TOOLS_URL` o `TOOLS_SECRET`, usa `pnpm run agente -- --forzar` para recrear todo.
+Para cambiar el tono o las reglas, edita `agent/prompt.md` y corre `pnpm run agente` otra vez: actualiza el mismo agente y sus tools (por nombre; crea las que falten). Despliega el Worker **antes** si agregaste una tool. `--forzar` crea todo de nuevo con ids nuevos.
 
 ## 4. (Opcional) Número de teléfono real
 
@@ -88,7 +92,7 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 ## Cómo hacer que suene más humano
 
 - **Voz**: prueba varias de la biblioteca, porque la voz pesa más que cualquier otro ajuste. `stability` baja (0.3–0.45) la hace más expresiva; si se pone rara, súbela.
-- **Latencia**: `TTS_MODEL=eleven_flash_v2_5` y un LLM rápido (`gpt-4.1-mini`, `claude-haiku-4-5`, `gemini-2.5-flash`). Un LLM grande suena más inteligente pero tarda más en responder.
+- **Latencia**: `TTS_MODEL=eleven_flash_v2_5`. Con Claude, `claude-sonnet-5-5` y `claude-haiku-5-5` empiezan a responder en menos de un segundo; Sonnet razona mejor la conversación. Los Claude nuevos no aceptan `temperature`, así que el script la deja en null.
 - **Turnos**: en el agente → *Advanced* → *Turn taking*, ajusta qué tan rápido responde cuando te callas. Para gente que reclama largo, conviene que espere un poco más.
 - **Cortar la llamada**: activa la herramienta de sistema *End call* en el agente para que pueda despedirse y colgar solo.
 - **Prompt**: los ejemplos de diálogo al final de `agent/prompt.md` son lo que más mueve el tono. Agrega frases que diría tu equipo real.
@@ -100,14 +104,15 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 | `agent/prompt.md` | Personalidad y reglas del agente |
 | `scripts/crear-agente.mjs` | Crea o actualiza las tools y el agente en ElevenLabs |
 | `src/agenda.ts` | Equipo, bloques, disponibilidad, agendamiento (lógica pura, probada) |
-| `src/tools.ts` | Las 3 tools que llama el agente |
-| `src/agenda-do.ts` | Durable Object donde se guardan reclamos y visitas |
+| `src/tools.ts` | Las 4 tools que llama el agente (con las confirmaciones) |
+| `src/agenda-do.ts` | Durable Object donde se guardan reclamos, visitas, contactos y la llamada |
+| `src/llamada.ts`, `src/notas-ia.ts` | Llamada en vivo y la ficha que saca Workers AI |
 | `src/paginas.ts` | Página de demo con el botón para hablar |
 | `src/pagina-llamada.ts` | Simulador de llamada a pantalla completa (SDK de ElevenLabs) |
 | `src/pagina-agenda.ts` | Agenda en vivo: equipo, calendario y reclamos |
 | `src/agenda-script.ts` | El cursor «Agente IA» que crea los eventos en la agenda |
 | `src/tiempo.ts` | Fechas en hora de Chile, dichas como se hablan |
-| `test/agenda.test.ts` | Pruebas del flujo completo |
+| `test/*.test.ts` | Pruebas: flujo completo, día pedido, contactos, confirmaciones, llamada en vivo |
 
 ## Límites del demo
 

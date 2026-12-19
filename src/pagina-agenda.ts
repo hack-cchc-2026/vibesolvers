@@ -90,6 +90,18 @@ const ESTILOS_AGENDA = `
   .etiqueta { display: inline-block; font-size: 11.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--borde); }
   .alta { border-color: #d33; color: #d33; }
   .vacio { opacity: .6; }
+  h2 small { font-size: 13px; font-weight: 400; }
+  .ficha-cab { display: flex; align-items: center; gap: 8px; }
+  .chip { font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 600; padding: 1px 8px; border-radius: 999px; opacity: 1; }
+  .chip.borrador { background: #f59e0b26; color: #b45309; border: 1px dashed #f59e0b; }
+  .chip.confirmado { background: #16a34a26; color: #15803d; border: 1px solid #16a34a; }
+  @media (prefers-color-scheme: dark) { .chip.borrador { color: #fbbf24; } .chip.confirmado { color: #4ade80; } }
+  .ficha.borrador .valor:not(:empty) { border-style: dashed; }
+  .revisado { margin-top: 4px; font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: var(--suave); }
+  .resuelto { color: #15803d; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .resuelto { color: #4ade80; } }
+  .contacto { border: 1px solid var(--borde); border-left: 4px solid var(--color, #6b7280); border-radius: 8px; padding: 10px; font-size: 13.5px; }
+  .contacto .plazo { font-variant-numeric: tabular-nums; font-weight: 600; }
   #cursor { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; opacity: 0; transition: opacity .3s; will-change: transform; }
   #cursor.visible { opacity: 1; }
   #cursor svg { width: 24px; height: 24px; display: block; filter: drop-shadow(0 2px 3px #0007); transform-origin: 3px 2px; transition: transform .1s; }
@@ -121,6 +133,7 @@ const ETIQUETAS: Record<CampoNota, string> = {
   proyecto: "Proyecto",
   unidad: "Unidad",
   problema: "Problema",
+  revisado: "Revisado",
   urgencia: "Urgencia",
   animo: "Ánimo",
 };
@@ -167,6 +180,11 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
       <div class="equipo">${personas}</div>
       <div class="tabla"><table id="calendario"></table></div>
       <div class="titulo-reclamos">
+        <h2>Por contactar <small class="vacio">· un técnico llama dentro de 72 h</small></h2>
+        <button id="nuevo-contacto" type="button">+ Nuevo contacto</button>
+      </div>
+      <div id="contactos" class="reclamos"></div>
+      <div class="titulo-reclamos">
         <h2>Reclamos</h2>
         <button id="nuevo-reclamo" type="button">+ Nuevo reclamo</button>
       </div>
@@ -175,7 +193,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
     <aside class="en-vivo" id="en-vivo">
       <div class="vivo-cab"><span class="punto"></span><b id="vivo-estado">Sin llamada en curso</b><span id="vivo-reloj"></span></div>
       <p class="vivo-ayuda" id="vivo-ayuda">Llama desde tu celular: abre <b>${escapar(host)}/llamada</b></p>
-      <h3>Ficha del reclamo</h3>
+      <h3 class="ficha-cab">Ficha del reclamo <span id="ficha-estado" class="chip" hidden></span></h3>
       <div class="ficha">${ficha}</div>
       <h3>Conversación</h3>
       <div class="transcripcion" id="transcripcion"><p class="vacio">Aquí aparece lo que se dice en la llamada.</p></div>

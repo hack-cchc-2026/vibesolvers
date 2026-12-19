@@ -1,4 +1,4 @@
-// Saca la ficha del reclamo (cliente, proyecto, unidad, problema, urgencia, ánimo) de la
+// Saca la ficha del reclamo (cliente, proyecto, unidad, problema, revisado, urgencia, ánimo) de la
 // transcripción, con un modelo de Workers AI.
 
 import { limpiarNotas, type Mensaje, type Notas } from "./llamada.ts";
@@ -13,6 +13,7 @@ Lee la conversación y devuelve SOLO un objeto JSON con estos campos (texto en e
 - proyecto: edificio o condominio (por ejemplo "Edificio Mirador Ñuñoa").
 - unidad: departamento o casa (por ejemplo "Depto 1204").
 - problema: resumen del problema en 4 a 10 palabras, con dónde ocurre.
+- revisado: lo que el agente preguntó o le pidió revisar y lo que resultó, en 4 a 14 palabras (por ejemplo "muro que da al baño; no gotea; ventila a diario" o "apretó la llave y dejó de gotear").
 - urgencia: "alta" (agua filtrando, sin luz, gas, riesgo, empeora rápido), "media" (humedad, un enchufe, una puerta) o "baja" (estético).
 - animo: cómo está la persona en 1 a 3 palabras (por ejemplo "muy molesto", "preocupada", "tranquilo").
 Usa "" en todo lo que la persona todavía no haya dicho (si no dijo su nombre, cliente es ""). No inventes datos.`;

@@ -36,6 +36,7 @@ import { aTexto, texto } from "../dominio/texto.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
 import { leerPrecios } from "../dominio/costos.ts";
 import { leerIndicadores } from "../dominio/indicadores.ts";
+import { estadoDeReclamo, registrarFinDeLlamada } from "../dominio/fin-llamada.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
 import { Trazador } from "../dominio/trazador.ts";
@@ -653,12 +654,20 @@ export class AgendaDO extends DurableObject<Env> {
     return this.trazador().vista(reclamoId);
   }
 
-  /** El webhook post-llamada de ElevenLabs (ya verificado): duración, costo y resumen. */
+  /** El webhook post-llamada (ya verificado): costos, motivo de término y lo pendiente. */
   async postLlamada(datos: PostLlamada) {
-    return this.trazador().postLlamada(
+    const ahora = new Date();
+    return registrarFinDeLlamada(
+      this.trazador(),
+      this.coordinador().tareas(),
       datos,
-      async (id) => (await this.consultas().consulta(id, new Date()))?.reclamo_id ?? null,
-      new Date(),
+      {
+        reclamoDeConsulta: async (id) =>
+          (await this.consultas().consulta(id, ahora))?.reclamo_id ?? null,
+        estadoReclamo: (id) =>
+          estadoDeReclamo(this.agenda(), new Derivaciones(this.almacen()), id, ahora),
+      },
+      ahora,
     );
   }
 

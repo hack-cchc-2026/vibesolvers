@@ -72,7 +72,7 @@ export class Trazador {
   }
 
   /** Corre `f` sin dejar que una falla de la traza corte el flujo del reclamo. */
-  private async seguro(f: () => Promise<unknown>, ahora: Date): Promise<void> {
+  async seguro(f: () => Promise<unknown>, ahora: Date): Promise<void> {
     try {
       await f();
     } catch (e) {
@@ -85,6 +85,11 @@ export class Trazador {
         // Sin storage no hay dónde anotar; el reclamo sigue.
       }
     }
+  }
+
+  /** La conversación es del agente que llama al técnico (no de un cliente). */
+  esAgenteTecnico(agenteId: string): boolean {
+    return Boolean(this.agenteTecnico) && agenteId === this.agenteTecnico;
   }
 
   async ultimaFalla(): Promise<{ hora: string; error: string } | null> {
@@ -444,7 +449,7 @@ export class Trazador {
     }
     const reclamo = reclamos[0] ?? null;
     if (reclamo) await this.traza.vincular(conv, reclamo);
-    const esTecnico = Boolean(this.agenteTecnico) && datos.agente_id === this.agenteTecnico;
+    const esTecnico = this.esAgenteTecnico(datos.agente_id);
     const llm = datos.llm ?? estimarTokensLlm(datos.turnos, this.precios.llm_tokens_prompt);
     const minutos = (datos.duracion_s / 60).toFixed(1);
     const eventos: NuevoEvento[] = [

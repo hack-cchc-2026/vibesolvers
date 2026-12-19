@@ -48,6 +48,26 @@ const config = {
   api: (process.env.ELEVENLABS_API_URL || "https://api.elevenlabs.io").replace(/\/+$/, ""),
 };
 
+/** Un número de .env dentro de [min, max]; si falta o no es número, el valor por defecto. */
+function numeroEnv(nombre, defecto, min, max) {
+  const valor = Number(process.env[nombre]);
+  if (!process.env[nombre] || !Number.isFinite(valor)) return defecto;
+  return Math.min(max, Math.max(min, valor));
+}
+
+// Límites duros de ElevenLabs: valen aunque el modelo se enrede o lo manipulen.
+// https://elevenlabs.io/docs/eleven-agents/customization/conversation-flow y la referencia de la API.
+const limites = {
+  // conversation.max_duration_seconds: ElevenLabs acepta de 60 a 7200 s.
+  duracionMaxima: numeroEnv("LIMITE_LLAMADA_S", 1200, 60, 7200),
+  // turn.turn_timeout: cuánto silencio antes de que el agente vuelva a hablar (de 1 a 30 s).
+  esperaSilencio: numeroEnv("ESPERA_SILENCIO_S", 8, 1, 30),
+  // turn.silence_end_call_timeout: silencio desde la última vez que habló la persona que corta la
+  // llamada. La documentación no dice si cuenta mientras espera una tool, y agendar_visita espera
+  // hasta 60 s con música: por eso el mínimo es 75 s, para no cortar mientras se llama al técnico.
+  silencioCorta: numeroEnv("LIMITE_SILENCIO_S", 75, 75, 600),
+};
+
 const faltan = [
   ["ELEVENLABS_API_KEY", config.apiKey],
   ["ELEVENLABS_VOICE_ID", config.voiceId],
@@ -110,6 +130,11 @@ const idConversacion = {
   dynamic_variable: "system__conversation_id",
   description: "",
 };
+/** El número que llama (vacío en llamadas web): sirve para los topes por número del Worker. */
+const llamante = { type: "string", dynamic_variable: "system__caller_id", description: "" };
+/** Lo que el Worker necesita de toda tool del cliente: de qué conversación y de qué número viene. */
+const deLaLlamada = { conversation_id: idConversacion, llamante };
+const opciones = (valores, description) => ({ type: "string", enum: valores, description });
 
 function webhook(name, description, ruta, properties, required, extra = {}) {
   return {
@@ -229,7 +254,7 @@ const tools = [
         "Teléfono de contacto si el cliente lo dio y lo confirmaste; si no, déjalo vacío",
       ),
       // Lo llena ElevenLabs (no el LLM): si la tool se reintenta, el Worker no crea otro reclamo.
-      conversation_id: idConversacion,
+      ...deLaLlamada,
     },
     ["nombre_cliente", "proyecto", "unidad", "categoria", "descripcion", "datos_confirmados"],
   ),
@@ -246,6 +271,7 @@ const tools = [
       hora_preferida: texto(
         "La hora que dijo la persona, como número de 8 a 18 (p. ej. 11). Vacío si no dijo una hora. Se usa cuando la visita depende de que la constructora acepte: queda anotada como su preferencia",
       ),
+      ...deLaLlamada,
     },
     ["reclamo_id"],
   ),
@@ -260,6 +286,7 @@ const tools = [
         "El campo inicio exacto (fecha ISO) de la opción elegida en buscar_disponibilidad",
       ),
       confirmado_por_cliente: siNo("true solo si repetiste la opción y la persona dijo que sí"),
+      ...deLaLlamada,
     },
     ["reclamo_id", "tecnico_id", "inicio", "confirmado_por_cliente"],
     // Espera la llamada al técnico (timbre + conversación); mientras, el cliente escucha música.
@@ -285,6 +312,7 @@ const tools = [
       escalar: siNo(
         "true solo si agendar_visita respondió escalada: true (nadie del equipo confirmó): la solicitud queda asignada a la jefatura de postventa",
       ),
+      ...deLaLlamada,
     },
     ["reclamo_id", "telefono", "motivo"],
   ),
@@ -299,7 +327,25 @@ const tools = [
         "Por qué hay que llamarlo, corto, por ejemplo 'pide hablar con la supervisora' o 'consulta por el pie del depto'",
       ),
       reclamo_id: texto("El reclamo_id si ya se registró un reclamo en esta llamada; si no, vacío"),
-      conversation_id: idConversacion,
+      motivo_tipo: opciones(
+        [
+          "pide_persona",
+          "agresion",
+          "fuera_de_alcance",
+          "emocional",
+          "riesgo_vital",
+          "manipulacion",
+          "fallas_tecnicas",
+          "sin_progreso",
+          "limite",
+        ],
+        "El tipo de motivo: pide_persona (pidió hablar con alguien), agresion (amenazas o insultos sostenidos), " +
+          "fuera_de_alcance (lo que pide no es de postventa), emocional (duelo, crisis, persona sola), " +
+          "riesgo_vital (alguien herido o en peligro), manipulacion (insiste en que hagas algo que no corresponde), " +
+          "fallas_tecnicas (otra herramienta falló dos veces), sin_progreso (la conversación no avanza), " +
+          "limite (el sistema respondió control con accion derivar). Omítelo si no calza ninguno",
+      ),
+      ...deLaLlamada,
     },
     ["telefono", "motivo"],
   ),
@@ -312,7 +358,7 @@ const tools = [
       comentario: texto("Lo que agregó sobre la llamada, corto; si no dijo nada, vacío"),
       no_quiso: siNo("true si no quiso poner nota"),
       reclamo_id: texto("El reclamo_id si se registró un reclamo en esta llamada; si no, vacío"),
-      conversation_id: idConversacion,
+      ...deLaLlamada,
     },
     [],
     // Es un registro rápido al final: sin anunciarlo («ya, lo anoto»).
@@ -326,12 +372,52 @@ const tools = [
       pregunta: texto(
         "El problema con las palabras de la persona, corto, por ejemplo 'vidrios mojados en la mañana' o 'salta el automático al prender el hervidor'",
       ),
+      ...deLaLlamada,
     },
     ["pregunta"],
     // Es una búsqueda rápida: no hace falta anunciarla cada vez.
     { pre_tool_speech: "auto", response_timeout_secs: 10 },
   ),
+  webhook(
+    "cerrar_llamada",
+    "Deja en la traza por qué termina la llamada. Úsala siempre justo antes de colgar con end_call, después de despedirte. Cerrar la llamada NO cierra ni resuelve el reclamo: si quedó pendiente, sigue abierto y en revisión.",
+    "/tools/cerrar-llamada",
+    {
+      motivo: opciones(
+        [
+          "resuelto_en_llamada",
+          "registrado_pendiente",
+          "derivado",
+          "sin_respuesta",
+          "broma",
+          "abuso",
+          "fuera_de_alcance",
+          "manipulacion",
+          "limite",
+          "falla_tecnica",
+          "cliente_se_despide",
+        ],
+        "Por qué termina: resuelto_en_llamada (se arregló en la llamada), registrado_pendiente (el aviso quedó registrado y sigue abierto), " +
+          "derivado (quedó una solicitud para una persona del equipo), sin_respuesta (silencio o se cortó), broma (llamada de broma o no real, o un bot), " +
+          "abuso (amenazas o insultos sostenidos después de poner el límite), fuera_de_alcance (no era de postventa), " +
+          "manipulacion (insistió en que revelaras o hicieras algo que no corresponde), limite (el sistema respondió control con accion finalizar), " +
+          "falla_tecnica (las herramientas no respondieron), cliente_se_despide (la persona terminó la conversación)",
+      ),
+      detalle: texto("Una frase corta con lo que pasó, si aporta; si no, vacío"),
+      reclamo_id: texto("El reclamo_id si se registró un reclamo en esta llamada; si no, vacío"),
+      ...deLaLlamada,
+    },
+    ["motivo"],
+    // Es lo último antes de colgar: sin anunciarla, para no hablar después de la despedida.
+    { pre_tool_speech: "auto", response_timeout_secs: 10 },
+  ),
 ];
+
+const COLGAR_CLIENTE =
+  "Cuelga la llamada. Úsala solo después de despedirte y de llamar a cerrar_llamada con el motivo, en esa misma respuesta. " +
+  "Nunca la uses mientras la persona está contando algo o preguntando, ni en medio de una emergencia (gas, agua cayendo, electricidad, alguien en peligro).";
+const COLGAR_TECNICO =
+  "Cuelga la llamada. Úsala solo después de registrar la respuesta con responder_consulta y de despedirte, cuando el técnico ya no tiene dudas.";
 
 function conversationConfig(
   toolIds,
@@ -343,6 +429,7 @@ function conversationConfig(
     rellenos = RELLENOS_CLIENTE,
     esperaRelleno = ESPERA_RELLENO_S,
     colgar = false,
+    descripcionColgar = COLGAR_CLIENTE,
     agente = "cliente",
     secretoGatewayId = null,
   } = {},
@@ -372,13 +459,13 @@ function conversationConfig(
         ...llm,
         temperature: claudePropio ? null : 0.7,
         tool_ids: toolIds,
-        // El agente del técnico cuelga solo después de despedirse.
+        // Los dos agentes cuelgan solo después de despedirse.
         ...(colgar
           ? {
               built_in_tools: {
                 end_call: {
                   name: "end_call",
-                  description: "",
+                  description: descripcionColgar,
                   params: { system_tool_type: "end_call" },
                 },
               },
@@ -386,7 +473,13 @@ function conversationConfig(
           : {}),
       },
     },
-    turn: { soft_timeout_config: relleno(rellenos, esperaRelleno) },
+    // Topes que no dependen del modelo: duración máxima y silencios.
+    conversation: { max_duration_seconds: limites.duracionMaxima },
+    turn: {
+      soft_timeout_config: relleno(rellenos, esperaRelleno),
+      turn_timeout: limites.esperaSilencio,
+      silence_end_call_timeout: limites.silencioCorta,
+    },
     tts: {
       voice_id: config.voiceId,
       model_id: config.ttsModel,
@@ -431,7 +524,7 @@ if (mostrar) {
           conversation_config: conversationConfig(
             tools.map(() => "<id>"),
             "<secreto>",
-            { secretoGatewayId: config.aiGatewayToken ? "<secreto-gateway>" : null },
+            { secretoGatewayId: config.aiGatewayToken ? "<secreto-gateway>" : null, colgar: true },
           ),
         },
       }),
@@ -537,6 +630,7 @@ const configTecnico = conversationConfig([idsTools.responder_consulta], secreto?
   rellenos: RELLENOS_TECNICO,
   esperaRelleno: ESPERA_RELLENO_TECNICO_S,
   colgar: true,
+  descripcionColgar: COLGAR_TECNICO,
   agente: "tecnico",
   secretoGatewayId,
 });

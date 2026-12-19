@@ -22,6 +22,7 @@ import { descarga, html, json, leerObjeto, mismoSecreto } from "./transporte/htt
 import { rutasOperacion } from "./transporte/operacion-rutas.ts";
 import { rutasTraza } from "./transporte/traza-rutas.ts";
 import { rutasChat } from "./transporte/chat-rutas.ts";
+import { rutasMensajeria } from "./transporte/mensajeria-rutas.ts";
 
 export { AgendaDO } from "./transporte/agenda-do.ts";
 
@@ -106,6 +107,11 @@ export default {
       console.error("chat", e);
     });
     if (chat) return chat;
+    // SMS y WhatsApp entrantes de Twilio, con la firma X-Twilio-Signature verificada.
+    const entrante = await rutasMensajeria(request, url, env, agenda, (r) => {
+      console.log(JSON.stringify({ evento: "mensaje_entrante", ...r }));
+    });
+    if (entrante) return entrante;
 
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));

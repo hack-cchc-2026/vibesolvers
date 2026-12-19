@@ -82,6 +82,7 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
   const tareas = d.tareas.filter(
     (t) =>
       (t.tipo === "modo_degradado" ||
+        t.tipo === "mensaje_entrante" ||
         t.clave.startsWith("fallas:") ||
         t.clave.startsWith("fin_llamada:")) &&
       t.estado === "pendiente",

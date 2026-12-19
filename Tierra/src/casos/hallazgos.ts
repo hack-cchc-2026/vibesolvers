@@ -14,7 +14,7 @@ import type {
   PuntoPlan,
   Severidad,
 } from '../dominio/tipos.ts';
-import { resolverCampo, resolverPendientes } from './desenlaces.ts';
+import { descartarPropuesta, resolverCampo } from './desenlaces.ts';
 import { Rechazo } from './errores.ts';
 import { proyectoDe, type SoloDatos } from './datos.ts';
 
@@ -252,7 +252,7 @@ export function responderHallazgo(
       motivoDescarte: acepta ? null : (de.motivo ?? 'El inspector dijo que no'),
     });
     if (acepta) resolverCampo(p, { hallazgo: id }, 'hallazgo', 'sí', de.quien);
-    else resolverPendientes(p, { hallazgo: id }, 'descartado', de.quien, de.motivo);
+    else descartarPropuesta(p, { hallazgo: id }, de.quien, de.motivo);
 
     const punto = hallazgo.puntoPlan ? p.almacen.leer('plan', hallazgo.puntoPlan) : null;
     if (!acepta) {

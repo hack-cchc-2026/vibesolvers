@@ -7,7 +7,7 @@ const hora = (instante: Date) => {
   return `${dosCifras(hora)}:${dosCifras(minuto)}`;
 };
 
-/** «hace 4 min», «hoy 09:12», «ayer 18:30» o «lunes 21 de dic, 18:30». */
+/** «hace 4 min», «hoy 09:12», «ayer 18:30» o «lunes 21 de diciembre, 18:30». */
 export function haceCuanto(iso: string, ahora = new Date()): string {
   const cuando = new Date(iso);
   const minutos = Math.floor((ahora.getTime() - cuando.getTime()) / 60_000);

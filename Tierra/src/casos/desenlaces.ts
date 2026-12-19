@@ -83,6 +83,20 @@ export function resolverCampo(
   cerrar(p, ultimo, final === ultimo.propuesto ? 'confirmado' : 'corregido', final, quien, motivo);
 }
 
+/**
+ * No había nada que reparar: lo que propuso el agente no servía, aunque antes alguien lo hubiera
+ * confirmado.
+ */
+export function descartarPropuesta(p: P, sobre: Sobre, quien: string, motivo: string | null): void {
+  resolverPendientes(p, sobre, 'descartado', quien, motivo);
+  const ultimo = p.almacen.uno(
+    'desenlaces',
+    { ...filtro(sobre), campo: 'hallazgo' },
+    { orden: 'id', descendente: true },
+  );
+  if (ultimo && ultimo.resultado !== 'descartado') cerrar(p, ultimo, 'descartado', null, quien, motivo);
+}
+
 /** Alguien se arrepintió de descartarlo: lo que había propuesto el agente vuelve a esperar respuesta. */
 export function reabrirCampos(p: P, sobre: Sobre, quien: string): void {
   for (const fila of p.almacen.buscar('desenlaces', { ...filtro(sobre), resultado: 'descartado' })) {

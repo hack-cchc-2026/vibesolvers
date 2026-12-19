@@ -22,7 +22,8 @@ const CAMBIOS: Record<EstadoHallazgo, Partial<Record<AccionHallazgo, EstadoHalla
   // Si la visita termina sin que el inspector responda, decide el responsable.
   propuesto: { confirmar: 'confirmado', descartar: 'descartado', dejar_pendiente: 'por_confirmar' },
   por_confirmar: { confirmar: 'confirmado', descartar: 'descartado' },
-  confirmado: { enviar: 'enviado', descartar: 'descartado' },
+  // Si el mensaje no pudo salir, se le puede pasar a otra contraparte antes de que lo reciba nadie.
+  confirmado: { enviar: 'enviado', reasignar: 'confirmado', descartar: 'descartado' },
   descartado: { recuperar: 'confirmado' },
   enviado: {
     comprometer: 'comprometido',

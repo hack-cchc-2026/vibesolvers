@@ -39,6 +39,8 @@ export interface CasoEnvio {
 export function lugarEn(planta: Planta, h: Pick<Hallazgo, 'recinto' | 'elemento'>): string {
   const recinto = planta.recintos.find((r) => r.id === h.recinto)?.nombre;
   const elemento = planta.elementos.find((e) => e.id === h.elemento)?.nombre;
+  // «Puerta del baño» ya dice dónde está.
+  if (recinto && elemento?.toLowerCase().includes(recinto.toLowerCase())) return elemento;
   return [recinto, elemento?.toLowerCase()].filter(Boolean).join(', ');
 }
 

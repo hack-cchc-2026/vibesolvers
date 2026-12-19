@@ -1,10 +1,11 @@
 import { programar } from '../../almacen/tareas.ts';
 import type { Compromiso, Envio, Hallazgo, Mensaje } from '../../dominio/tipos.ts';
 import { resolverAvisosDe } from '../avisos.ts';
-import { resolverCampo, resolverPendientes } from '../desenlaces.ts';
+import { descartarPropuesta, resolverCampo } from '../desenlaces.ts';
 import { Rechazo } from '../errores.ts';
 import { moverHallazgo } from '../hallazgos.ts';
 import type { Puertos } from '../puertos.ts';
+import { decidirHallazgo, type DecisionHallazgo } from '../revision.ts';
 import { cuandoVa, nombrarPuntos } from './cartas.ts';
 import { casoDe, espera, type PuntoDeCaso } from './caso.ts';
 import { comprometer, informarReparacion, ponerAlDia, rechazar, soltar } from './respuestas.ts';
@@ -39,7 +40,16 @@ function avisarRetiro({ almacen }: P, envio: Envio, hallazgo: string): void {
   });
 }
 
-export function decidirEnviado(p: P, id: string, d: DecisionEnviado, quien: string): Hallazgo {
+/** Antes de aprobar se revisa el hallazgo; después, lo que se hace con él lo sabe también quien repara. */
+export function decidir(p: P, id: string, d: DecisionHallazgo | DecisionEnviado, quien: string): Hallazgo {
+  const { inspeccion } = p.almacen.exigir('hallazgos', id);
+  const aprobado = p.almacen.uno('expedientes', { inspeccion })?.estado === 'aprobado';
+  if (d.accion === 'insistir' || d.accion === 'reasignar') return decidirEnviado(p, id, d, quien);
+  if (d.accion === 'descartar' && aprobado) return decidirEnviado(p, id, d, quien);
+  return decidirHallazgo(p, id, d, quien);
+}
+
+function decidirEnviado(p: P, id: string, d: DecisionEnviado, quien: string): Hallazgo {
   const { almacen } = p;
   const h = almacen.exigir('hallazgos', id);
   const envio = envioDe(p, h);
@@ -63,9 +73,7 @@ export function decidirEnviado(p: P, id: string, d: DecisionEnviado, quien: stri
     if (d.accion === 'descartar') {
       const { motivo } = d;
       moverHallazgo(p, id, 'descartar', quien, { motivoDescarte: motivo });
-      // El responsable lo había aprobado: si ahora lo descarta, la propuesta del agente no era buena.
-      resolverPendientes(p, { hallazgo: id }, 'descartado', quien, motivo);
-      resolverCampo(p, { hallazgo: id }, 'hallazgo', 'no', quien, motivo);
+      descartarPropuesta(p, { hallazgo: id }, quien, motivo);
       cerrarAviso('Lo descartó');
     } else {
       const nueva = almacen.exigir('contrapartes', d.contraparte);

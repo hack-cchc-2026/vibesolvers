@@ -159,7 +159,8 @@ export async function despachar(
       const quien = conPermiso.find((q) => !inspeccion || alcanza(q, inspeccion));
       if (!quien) return fallo(403, 'No tienes permiso para esto');
       const entrada = r.entrada ? await leerJson(peticion, r.entrada) : undefined;
-      if (r.constancia) dejarConstancia(p, quien, camino);
+      // Una contraparte llega siempre a «/caso»: cuál es lo dice su enlace.
+      if (r.constancia) dejarConstancia(p, quien, quien.envio ? `/envios/${quien.envio}` : camino);
       const respuesta = await r.manejar({
         p,
         quien,

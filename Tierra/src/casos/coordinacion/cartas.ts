@@ -102,8 +102,10 @@ export function armarCarta(p: P, caso: CasoEnvio, c: Contenido, url: string, can
   const firma = `Caso ${envio.codigo}. Mensaje del asistente de ${proyecto.organizacion}.`;
   // El mismo asunto siempre: así el correo lo deja todo en una sola conversación.
   const asunto = `${unidad.nombre}, ${proyecto.nombre}: reparaciones [${envio.codigo}]`;
-  // En un chat, contestar no es mandar otra carta: el enlace y la firma ya los tiene más arriba.
+  // En un chat, contestar no es mandar otra carta: la firma ya la tiene más arriba, y el enlace
+  // también, salvo que haya pedido ver el problema.
   const charla = canal === 'whatsapp' && ['responder', 'aclarar'].includes(c.motivo);
+  const conEnlace = !charla || (c.fotosDe ?? []).length > 0;
   return {
     asunto: c.motivo === 'primero' ? asunto : `Re: ${asunto}`,
     texto: [
@@ -111,7 +113,7 @@ export function armarCarta(p: P, caso: CasoEnvio, c: Contenido, url: string, can
       lista.map(({ x, detalle }) => `${x.numero}. ${x.hallazgo.titulo}\n${detalle}`).join('\n\n'),
       respaldo.join('\n'),
       pide,
-      (!charla || respaldo.length > 0) && `Fotos, video y mediciones: ${url}`,
+      conEnlace && `Fotos, video y mediciones: ${url}`,
       !charla && firma,
     ]
       .filter(Boolean)

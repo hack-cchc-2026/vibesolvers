@@ -145,7 +145,7 @@ describe('tiempo en Chile', () => {
   });
 
   test('se lee como habla la gente', () => {
-    expect(diaEnPalabras('2026-12-21')).toBe('lunes 21 de dic');
+    expect(diaEnPalabras('2026-12-21')).toBe('lunes 21 de diciembre');
     expect(minutoSegundo(125_400)).toBe('2:05');
     expect(minutoSegundo(-3)).toBe('0:00');
   });

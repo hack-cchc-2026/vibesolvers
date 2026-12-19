@@ -11,13 +11,16 @@ export const SEGUNDO = 1000;
 export const MINUTO = 60 * SEGUNDO;
 export const HORA = 60 * MINUTO;
 
+/** El último mensaje que llegó: cuál es se sabe recién cuando el agente lo lee. */
+const EL_MENSAJE = 'EL-MENSAJE';
+
 /** Una herramienta que usa el Coordinador, con lo que el arnés exige al decidir. */
 export const anota = (
   nombre: 'registrar_respuesta' | 'revisar_evidencia',
   entrada: Record<string, unknown>,
 ): NonNullable<Paso['usar']>[number] => ({
   nombre,
-  entrada: { fundamento: 'Lo dice el mensaje.', citas: ['MEN-0003'], confianza: 'alta', ...entrada },
+  entrada: { fundamento: 'Lo dice el mensaje.', citas: [EL_MENSAJE], confianza: 'alta', ...entrada },
 });
 
 interface Opciones {
@@ -35,7 +38,15 @@ interface Opciones {
  * Terminaciones (correo) tiene HAL-0001. Los últimos dos son del baño.
  */
 export async function aprobado({ lee, escribe, contactos, incluirCostos = false, sinAgente }: Opciones = {}) {
-  const { modelo, hechos } = agentes({ revisor: (tramo) => (tramo === 1 ? [{}] : []), lee, escribe });
+  const citando = (paso: Paso): Paso => {
+    const ultimo = v.almacen.buscar('mensajes', { direccion: 'entrante' }, { orden: 'id' }).at(-1)?.id ?? '';
+    return JSON.parse(JSON.stringify(paso).replaceAll(EL_MENSAJE, ultimo));
+  };
+  const { modelo, hechos } = agentes({
+    revisor: (tramo) => (tramo === 1 ? [{}] : []),
+    lee: lee && ((pedido, paso) => citando(lee(pedido, paso))),
+    escribe,
+  });
   const v = await cerrada(modelo);
   const suyos = { 'CON-01': GASFITERIA, 'CON-02': TERMINACIONES, 'CON-03': CARPINTERIA, ...contactos };
   for (const [id, { correo, whatsapp }] of Object.entries(suyos)) {
@@ -55,7 +66,11 @@ export async function aprobado({ lee, escribe, contactos, incluirCostos = false,
   const avisos = () => v.almacen.buscar('avisos', { resuelto: null });
   const compromiso = (id: string) => v.almacen.uno('compromisos', { hallazgo: id }, { orden: 'id', descendente: true });
   const tarea = (id: string) => v.almacen.leer('tareas', id);
-  return { ...v, hechos, pedir, hallazgo, envioA, mensajes, avisos, compromiso, tarea };
+  /** Deja pasar los tres reintentos de una tarea que falla. */
+  const agotarIntentos = async () => {
+    for (const espera of [10, 40, 160]) await v.esperar(espera * SEGUNDO);
+  };
+  return { ...v, hechos, pedir, hallazgo, envioA, mensajes, avisos, compromiso, tarea, agotarIntentos };
 }
 
 /** Lo mismo, con los dos primeros mensajes ya enviados. `v.enviados` parte vacío. */

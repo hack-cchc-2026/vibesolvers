@@ -1,5 +1,6 @@
 import type { Ruta } from './ruta.ts';
 import { rutasConfiguracion } from './rutas-configuracion.ts';
+import { rutasCoordinacion } from './rutas-coordinacion.ts';
 import { rutasInspecciones } from './rutas-inspecciones.ts';
 import { rutasPanel } from './rutas-panel.ts';
 import { rutasTraza } from './rutas-traza.ts';
@@ -11,5 +12,6 @@ export const RUTAS: readonly Ruta[] = [
   ...rutasInspecciones,
   ...rutasVisita,
   ...rutasPanel,
+  ...rutasCoordinacion,
   ...rutasTraza,
 ];

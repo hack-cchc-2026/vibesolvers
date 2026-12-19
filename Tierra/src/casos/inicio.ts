@@ -3,6 +3,7 @@ import { bloqueos } from '../dominio/cierre.ts';
 import { estaAbierto, faltaParaAprobar } from '../dominio/hallazgos.ts';
 import { cobertura, type Cobertura } from '../dominio/plan.ts';
 import type { Aviso, Caso, Expediente, Inspeccion, Persona, Proyecto, Unidad } from '../dominio/tipos.ts';
+import { type PorAbrir, viviendasPorAbrir } from './coordinacion/vista.ts';
 import { proyectoDe } from './datos.ts';
 import type { Puertos } from './puertos.ts';
 import { situacionDe } from './unidades.ts';
@@ -39,6 +40,8 @@ export interface Inicio {
   bandeja: Pendiente[];
   /** Programadas, en curso, o cerradas mientras se arma su expediente. */
   visitas: VisitaEnMarcha[];
+  /** Quiénes van a reparar hoy o el próximo día hábil. */
+  porAbrir: PorAbrir[];
   unidades: FilaUnidad[];
   /** A quién se le puede asignar una inspección. */
   inspectores: Pick<Persona, 'id' | 'nombre'>[];
@@ -121,6 +124,7 @@ export function verInicio(p: P): Inicio {
     proyecto: proyectoDe(p),
     bandeja: bandeja.sort((a, b) => a.desde.localeCompare(b.desde)),
     visitas,
+    porAbrir: viviendasPorAbrir(p),
     unidades: unidades.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true })),
     inspectores: almacen
       .buscar('personas')

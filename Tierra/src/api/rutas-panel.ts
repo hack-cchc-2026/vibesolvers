@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { resolverAviso } from '../casos/avisos.ts';
+import { decidir } from '../casos/coordinacion/decisiones.ts';
 import { proyectoDe } from '../casos/datos.ts';
 import { Rechazo } from '../casos/errores.ts';
 import { disponible } from '../casos/estado-visita.ts';
@@ -13,7 +14,6 @@ import {
   aprobarExpediente,
   corregirExpediente,
   corregirHallazgo,
-  decidirHallazgo,
 } from '../casos/revision.ts';
 import { darPorApta, fijarEntrega, quitarApta, verUnidad } from '../casos/unidades.ts';
 import { dia, partida, punto2D, severidad, texto } from './formas.ts';
@@ -31,6 +31,9 @@ const decision = z.discriminatedUnion('accion', [
   z.object({ accion: z.literal('confirmar') }),
   z.object({ accion: z.literal('descartar'), motivo: texto(300) }),
   z.object({ accion: z.literal('recuperar') }),
+  // Estas dos, y descartar, también sirven con lo que ya se envió.
+  z.object({ accion: z.literal('insistir'), nota: texto(500).nullable().default(null) }),
+  z.object({ accion: z.literal('reasignar'), contraparte: texto(20), motivo: texto(300) }),
 ]);
 
 /** Lo que muestran y permiten el panel de trabajo y el visor del expediente. */
@@ -132,6 +135,6 @@ export const rutasPanel = [
     'POST',
     '/hallazgos/:id/decision',
     { permiso: 'gestionar', entrada: decision },
-    ({ p, de, entrada, quien }) => decidirHallazgo(p, de('id'), entrada, quien.id),
+    ({ p, de, entrada, quien }) => decidir(p, de('id'), entrada, quien.id),
   ),
 ];

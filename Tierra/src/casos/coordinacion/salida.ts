@@ -155,7 +155,7 @@ export async function mandar(p: Puertos, id: string): Promise<void> {
     return noSePudoMandar(p, id, error, sinContacto ? 'D2' : null);
   }
   const { codigo } = await enlaceDe(p, envio.id);
-  const anteriores = almacen.buscar('mensajes', { envio: envio.id });
+  const anteriores = almacen.buscar('mensajes', { envio: envio.id }, { orden: 'id' });
   const errores: unknown[] = [];
   for (const nombre of canales) {
     const para = direccionDe(contraparte, nombre)!;

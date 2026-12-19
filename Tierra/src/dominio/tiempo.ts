@@ -123,10 +123,23 @@ export function sumarHorasHabiles(desde: Date, horas: number): Date {
   return new Date(t);
 }
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-/** «lunes 21 de dic» */
+/** «lunes 21 de diciembre» */
 export function diaEnPalabras(dia: string): string {
   const [, mes, d] = dia.split('-');
   return `${DIAS[diaSemana(dia)]} ${Number(d)} de ${MESES[Number(mes) - 1]}`;

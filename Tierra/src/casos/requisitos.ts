@@ -38,6 +38,20 @@ export function verRequisitos(p: Puertos, origen: string): Requisito[] {
       'El celular conversa con el servicio de voz',
       'El celular usa la voz de su navegador, o el texto',
     ),
+    servicio(
+      'Correo',
+      p.canales.correo.falta,
+      'A3',
+      'Los correos salen y las respuestas vuelven a su caso',
+      'A las contrapartes se les escribe solo por WhatsApp',
+    ),
+    servicio(
+      'WhatsApp',
+      p.canales.whatsapp.falta,
+      'A7',
+      'Los mensajes salen y las respuestas vuelven a su caso',
+      'A las contrapartes se les escribe solo por correo',
+    ),
     {
       falta: 'A3',
       nombre: 'Dirección pública',

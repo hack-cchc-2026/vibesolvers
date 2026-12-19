@@ -146,7 +146,10 @@ export function ponerAlDia(p: P, envio: string, quien: string, respondio = true)
       const estado = falta ? 'respondido' : 'completo';
       almacen.guardar('envios', { ...caso.envio, estado, insistencias: 0 }, quien, 'poner al día');
       const como = respondio ? 'Respondió' : 'Ya no queda nada por responder';
-      resolverAvisosDe(p, { unidad: caso.unidad.id, envio }, ['sin_respuesta', 'atraso'], quien, como);
+      const avisado = { unidad: caso.unidad.id, envio };
+      resolverAvisosDe(p, avisado, ['sin_respuesta', 'atraso'], quien, como);
+      // Ya no le queda ningún punto: da lo mismo si el mensaje no pudo salir.
+      if (caso.puntos.length === 0) resolverAvisosDe(p, avisado, ['envio_fallido'], quien, como);
       esperarRespuesta(p, envio);
     }
     revisarAgenda(p, caso.unidad.id);

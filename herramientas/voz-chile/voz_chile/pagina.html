@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Voz Chile</title>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 38rem; margin: 3rem auto; padding: 0 1rem }
+  label { display: block; margin-top: 1rem; font-weight: 600 }
+  select, textarea, input { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; margin-top: .25rem }
+  button { font: inherit; margin: 1rem 0; padding: .5rem 1.25rem }
+  audio { width: 100% }
+</style>
+<h1>Voz Chile</h1>
+<form id="f">
+  <label>Voz <select id="voz" required></select></label>
+  <label>Texto <textarea id="texto" rows="4" required maxlength="5000">Hola, ¿cómo estás? Ya po, lo revisamos altiro y te aviso.</textarea></label>
+  <label>Estilo (opcional) <input id="estilo" placeholder="tono alegre, un poco más rápido"></label>
+  <button>Escuchar</button>
+</form>
+<p id="estado" role="status"></p>
+<audio id="audio" controls hidden></audio>
+<script>
+const $ = id => document.getElementById(id)
+fetch('/voces').then(r => r.json()).then(voces => {
+  for (const v of voces) $('voz').add(new Option(v.nombre, v.id))
+  if (!voces.length) $('estado').textContent = 'No hay voces instaladas.'
+})
+$('f').onsubmit = async e => {
+  e.preventDefault()
+  $('estado').textContent = 'Generando…'
+  const inicio = performance.now()
+  try {
+    const r = await fetch('/v1/audio/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: $('texto').value, voice: $('voz').value, estilo: $('estilo').value || null }),
+    })
+    if (!r.ok) throw new Error((await r.json()).detail)
+    const lector = r.body.getReader(), partes = []
+    let primero
+    for (let t; !(t = await lector.read()).done;) {
+      primero ??= performance.now() - inicio
+      partes.push(t.value)
+    }
+    const blob = new Blob(partes)
+    const datos = await blob.arrayBuffer(), vista = new DataView(datos)
+    vista.setUint32(4, datos.byteLength - 8, true)   // ya se conoce el largo real
+    vista.setUint32(40, datos.byteLength - 44, true)
+    $('audio').src = URL.createObjectURL(new Blob([datos], { type: 'audio/wav' }))
+    $('audio').hidden = false
+    $('audio').play()
+    $('estado').textContent = `Primer audio: ${primero.toFixed(0)} ms`
+  } catch (err) { $('estado').textContent = 'Error: ' + err.message }
+}
+</script>
+</html>

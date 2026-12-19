@@ -59,18 +59,28 @@ function texto(e) {
   return d.innerHTML;
 }
 
-const TITULOS = { inicio: "¿Qué pasó en tu departamento?", llamando: "Conectando con postventa", terminada: "La llamada terminó" };
+const TITULOS = {};
 const TITULO_MODO = { speaking: "Habla Javi, el asistente", listening: "Te escucha", coordinando: "Coordinando la visita" };
 
 function vista(nombre) {
   document.body.className = nombre;
-  if (TITULOS[nombre]) $("titulo").textContent = TITULOS[nombre];
+  $("titulo").textContent = TITULOS[nombre] || "";
   $("ctrl-llamar").hidden = nombre !== "inicio" && nombre !== "terminada";
   $("ctrl-mic").hidden = $("ctrl-cc").hidden = $("ctrl-colgar").hidden = !(nombre === "llamando" || nombre === "en-llamada");
 }
 
+// Cada frase queda también en el hilo, como en una app de mensajería.
+function enHilo(clase, contenido) {
+  const b = document.createElement(clase === "sistema" ? "p" : "div");
+  b.className = clase;
+  b.textContent = contenido;
+  $("hilo").insertBefore(b, document.querySelector(".despues"));
+  $("hilo").scrollTop = $("hilo").scrollHeight;
+}
+
 function frase(fuente, texto) {
   subtitulo(fuente, texto);
+  if (texto) enHilo(fuente === "ai" ? "burbuja otra" : "burbuja mia", texto);
   if (texto) enviar({ tipo: "mensaje", fuente: fuente, texto: texto });
 }
 
@@ -131,12 +141,10 @@ async function terminar(motivo) {
   enviar({ tipo: "fin" });
   vista("terminada");
   estado(duracion ? "Duró " + duracion : "Postventa");
-  if (motivo) {
-    $("titulo").textContent = duracion ? "Se cortó la llamada" : "No se pudo hacer la llamada";
-    aviso(motivo);
-  }
+  enHilo("sistema", duracion ? "Llamada de voz · " + duracion : "Llamada sin conectar");
+  if (motivo) aviso(motivo);
   $("siguiente").hidden = !duracion;
-  $("llamar-texto").textContent = motivo ? "Volver a intentar" : "Volver a llamar";
+  $("llamar-texto").textContent = motivo ? "Reintentar" : "Llamar";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (duracion) ofrecerEncuesta(llamadaActual);
 }
@@ -186,7 +194,7 @@ async function llamar() {
   aviso("");
   subtitulo("ai", "");
   vista("llamando");
-  estado(PRUEBA ? "Prueba con guion" : "Llamando…");
+  estado("Llamando…");
   sonarTimbre();
 
   if (PRUEBA) return simular();
@@ -296,15 +304,10 @@ $("cc").addEventListener("click", () => {
   $("cc").setAttribute("aria-pressed", String(conSubtitulos));
   $("subtitulos").classList.toggle("oculto", !conSubtitulos);
 });
-$("completa").addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-});
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && conversacion) terminar(); });
 
 if (PRUEBA) {
-  $("ficticio").textContent = "Es una prueba con guion: la conversación está escrita, no usa el micrófono ni la voz de ElevenLabs. El reclamo y la visita sí pasan por la agenda del demo. Las personas y los proyectos son inventados.";
-  $("llamar-texto").textContent = "Empezar la prueba";
+  $("llamar-texto").textContent = "Probar";
 }
 vista("inicio");
 animarAudio();

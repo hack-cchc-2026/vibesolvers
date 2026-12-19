@@ -1,13 +1,14 @@
-// /llamada: simulador de llamada a pantalla completa. Conecta el micrófono del navegador
-// con el agente de ElevenLabs (SDK @elevenlabs/client). Con ?prueba simula la conversación
-// para ver la interfaz sin agente. La onda es la de la pieza de voz de identidad/: en Sol
+// /llamada: el teléfono del propietario. Conecta el micrófono del navegador con el agente de
+// ElevenLabs (SDK @elevenlabs/client). Con ?prueba simula la conversación sin micrófono ni
+// ElevenLabs, para probar en local. La onda es la de la pieza de voz de identidad/: en Sol
 // cuando habla el asistente, en blanco cuando te escucha.
 
-import { ESTILOS, escapar } from "./comun.ts";
+import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
+import { ESTILOS_CELULAR, ESTILOS_CHAT, ICONOS_CHAT } from "./chat-estilos.ts";
 import { SCRIPT_CONEXION } from "./conexion-script.ts";
 import { scriptLlamada } from "./llamada-script.ts";
 import { cabezaHtml } from "./marco.ts";
-import { firma } from "./marca.ts";
+import { torre } from "./marca.ts";
 import { scriptParticulas } from "./particulas-script.ts";
 
 /** Lo común de los dos teléfonos (/llamada y /tecnico): pantalla sobre Noche, onda y botones. */
@@ -38,67 +39,66 @@ export const ESTILOS_TELEFONO = `
   .control.colgar button svg, .control .girado { transform: rotate(135deg); }
 `;
 
+// /llamada como el teléfono del propietario: la conversación con postventa al estilo de una app de
+// mensajería, con el botón de llamar arriba. Al llamar se abre la pantalla de llamada (la esfera
+// de puntos sigue la voz) y cada frase queda en el hilo como burbuja.
 const ESTILOS_LLAMADA = `
-  .pantalla { max-width: 76rem; }
-  .arriba > span { display: flex; align-items: center; gap: .75rem; }
-  .completa { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid #ffffff3d; border-radius: var(--radio-chico); background: none; color: #fff; cursor: pointer; }
-  .completa:hover { background: #ffffff1a; }
-  .completa svg { width: 1.1rem; height: 1.1rem; }
-  .centro { display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 2fr); gap: clamp(1rem, 3.5vh, 2.25rem); min-height: 0; padding: 1rem 0; }
-  .titular { align-self: end; }
-  .estado { margin-bottom: .375rem; }
-  h1 { font-size: clamp(2rem, 4.4vw, 3.75rem); line-height: 1.06; max-width: 18ch; }
-  .en-llamada h1, .llamando h1 { font-size: clamp(1.375rem, 2.4vw, 2rem); max-width: none; }
-  .voz-puntos { position: relative; display: flex; align-items: center; height: clamp(100px, 22vh, 230px); }
-  .voz-puntos canvas { position: absolute; left: 0; top: 0; height: 100%; width: min(100%, calc(clamp(100px, 22vh, 230px) * 1.4)); }
-  .voz-puntos canvas.listo + .barras { visibility: hidden; }
-  .barras { gap: clamp(4px, 1.5vw, 24px); height: clamp(72px, 20vh, 200px); }
-  .barras i { width: clamp(5px, 1.1vw, 18px); }
-  .llamando .barras i { animation: marcar 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms); }
-  .terminada .barras i { height: 7%; background: #ffffff5c; }
-  .detalle { min-height: 0; overflow-y: auto; }
-  .inicio .subtitulos, .terminada .subtitulos, body:not(.inicio) .ayuda, body:not(.terminada) .despues { display: none; }
-  .ayuda { max-width: 46ch; font-size: 1.125rem; line-height: 1.5; color: var(--claro); }
-  .ayuda p { margin: 0 0 .75rem; }
-  .ayuda .ficticio { font-size: .9375rem; color: var(--tenue); }
-  .subtitulos { max-width: 40ch; font-family: var(--display); font-size: clamp(1.375rem, 2.6vw, 2.5rem); font-weight: 400; line-height: 1.22; letter-spacing: -.01em; text-wrap: pretty; }
-  .subtitulos.largo { font-size: clamp(1.1875rem, 2vw, 2rem); max-width: 50ch; }
-  .subtitulos small { display: block; font: 400 .75rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: .03em; color: var(--sol); margin-bottom: .375rem; }
-  .subtitulos.de-ti small { color: var(--tenue); }
-  .subtitulos.oculto { visibility: hidden; }
-  .aviso { max-width: 52ch; font-size: 1.125rem; line-height: 1.5; }
+  html, body { height: 100%; }
+  body { overflow: hidden; background: var(--tablero); }
+  .celular .cab-chat .llamar { width: auto; padding: 0 1rem 0 .875rem; gap: .5rem; border-radius: 0; display: inline-flex; font: 600 .9375rem/1 var(--texto); }
+  .celular .cab-chat .llamar svg { width: 1.25rem; height: 1.25rem; }
+  .celular { grid-template-rows: auto minmax(0, 1fr); }
+  .hilo .sistema:first-child { margin-top: auto; }
+  .despues { display: grid; gap: .75rem; justify-items: center; margin-top: .5rem; }
+  body:not(.terminada) .despues { display: none; }
+  .aviso { max-width: 86%; text-align: center; font-size: .875rem; color: var(--error); }
   .aviso:empty { display: none; }
-  .aviso a, .despues a { color: var(--sol); }
-  .despues { display: grid; gap: 1.25rem; font-size: 1.0625rem; color: var(--claro); }
-  .encuesta { display: grid; gap: .625rem; justify-items: start; }
-  .encuesta > div:first-child { font: 500 1.25rem/1.3 var(--display); color: #fff; }
-  .encuesta .notas { display: flex; gap: .5rem; flex-wrap: wrap; }
-  .encuesta button { font: 600 1.0625rem/1 var(--texto); width: 2.75rem; height: 2.75rem; border-radius: var(--radio-chico); border: 1px solid #ffffff52; background: none; color: #fff; cursor: pointer; }
-  .encuesta button:hover { background: #ffffff1f; }
-  .encuesta button.elegida { background: var(--sol); border-color: var(--sol); color: var(--noche); }
-  .encuesta small { color: var(--tenue); }
-  .abajo { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-  .control button.encendido { background: #ffffff24; border-color: #ffffff70; }
-  .control.sol button { padding: 0 1.75rem; }
-  .control.colgar { order: 1; }
-  #ctrl-mic { order: 2; }
-  #ctrl-cc { order: 3; }
-  .incrustada .completa { display: none; }
-  @media (max-width: 560px) {
-    .abajo { gap: .5rem; }
-    .control button { padding: 0 .9375rem; gap: .4375rem; font-size: .9375rem; }
-    .control.sol, .control.sol button { width: 100%; }
-    .ayuda { font-size: 1.0625rem; }
-  }
-  @media (max-width: 400px) { .control:not(.sol) button { padding: 0 .75rem; gap: .375rem; font-size: .875rem; } .control:not(.sol) svg { width: 1.2rem; height: 1.2rem; } }
-  @media (max-height: 560px) { .barras, .voz-puntos { height: 48px; } .centro { gap: .75rem; padding: .5rem 0; } h1 { font-size: 1.75rem; } }
+  .encuesta { display: grid; gap: .5rem; justify-items: center; background: var(--superficie); border: 1px solid var(--linea); padding: .875rem 1rem; }
+  .encuesta > div:first-child { font-weight: 600; }
+  .encuesta .notas { display: flex; gap: .375rem; flex-wrap: wrap; justify-content: center; }
+  .encuesta button { width: 2.5rem; height: 2.5rem; padding: 0; font: 600 1rem/1 var(--texto); }
+  .encuesta button.elegida { background: var(--accion); border-color: var(--accion); color: var(--accion-tinta); }
+  .encuesta small { color: var(--tinta-2); font-size: .8125rem; }
+  #siguiente { font-size: .875rem; color: var(--tinta-2); }
+
+  .en-curso { position: fixed; inset: 0; z-index: 20; display: none; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: 1rem;
+    padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem max(2rem, env(safe-area-inset-bottom)); background: var(--noche); color: #fff; text-align: center; }
+  .llamando .en-curso, .en-llamada .en-curso { display: grid; }
+  .en-curso .quien-llama { display: grid; justify-items: center; gap: .375rem; }
+  .avatar-grande { width: 5.5rem; height: 5.5rem; border-radius: 50%; display: grid; place-items: center; background: #5b49e4; --marca-torre: #fff; margin-bottom: .5rem; }
+  .en-curso b { font: 500 1.5rem/1.2 var(--display); }
+  .en-curso .estado { color: #bdb4d2; font-size: 1rem; font-variant-numeric: tabular-nums; min-height: 1.5rem; }
+  .en-curso .modo-voz { font: 500 .75rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: #ffc399; min-height: 1rem; }
+  .voz-puntos { position: relative; width: min(100%, 26rem); display: grid; place-items: center; min-height: 0; }
+  .voz-puntos canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .voz-puntos canvas.listo + .barras { visibility: hidden; }
+  .barras { display: flex; align-items: center; gap: 6px; height: 40%; }
+  .barras i { flex: none; width: 6px; min-height: 5px; height: calc(var(--p) * 1%); background: var(--sol); transition: background-color .25s; }
+  @keyframes marcar { 0%, 100% { height: 8%; opacity: .55; } 40% { height: 46%; opacity: 1; } }
+  .llamando .barras i { animation: marcar 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms); }
+  .subtitulos { max-width: 34ch; min-height: 4.5rem; font: 400 clamp(1.125rem, 2.4vw, 1.375rem)/1.3 var(--display); text-wrap: pretty; }
+  .subtitulos small { display: block; font: 400 .6875rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: #ffc399; margin-bottom: .25rem; }
+  .subtitulos.de-ti small { color: #bdb4d2; }
+  .subtitulos.largo { font-size: 1.0625rem; }
+  .subtitulos.oculto { visibility: hidden; }
+  .botonera { display: flex; gap: 2rem; justify-content: center; }
+  .botonera .control { display: grid; justify-items: center; gap: .5rem; font-size: .8125rem; color: #bdb4d2; }
+  .botonera button { width: 3.75rem; height: 3.75rem; border-radius: 50%; padding: 0; display: grid; place-items: center; border: 0; background: #ffffff1f; color: #fff; cursor: pointer; }
+  .botonera button:hover { background: #ffffff33; }
+  .botonera button.encendido { background: #fff; color: var(--noche); }
+  .botonera button svg { width: 1.5rem; height: 1.5rem; }
+  .botonera .colgar button { background: #d64539; }
+  .botonera .colgar button:hover { background: #e4564a; }
+  .botonera .colgar svg { transform: rotate(135deg); }
+  .botonera .control span { pointer-events: none; }
+  #conexion { bottom: auto !important; top: calc(.75rem + env(safe-area-inset-top, 0px)); }
+  .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 `;
 
 const ICONOS = {
   telefono: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>`,
   mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path class="tachado" d="M3 3l18 18" opacity="0"/></svg>`,
   cc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6" stroke-linecap="round"/></svg>`,
-  completa: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`,
 };
 
 /** El perfil de la onda de identidad/index.html: el alto de cada barra, en porcentaje. */
@@ -121,48 +121,47 @@ export function paginaLlamada(inmobiliaria: string, agentId: string): string {
         `<button type="button" data-nota="${String(n)}" aria-label="Nota ${String(n)} de 7">${String(n)}</button>`,
     )
     .join("");
+  const nombre = `Postventa · ${escapar(inmobiliaria)}`;
   return `<!doctype html>
 <html lang="es">
 <head>
-${cabezaHtml(`Llamada a postventa · ${inmobiliaria}`, `${ESTILOS}${ESTILOS_TELEFONO}${ESTILOS_LLAMADA}`, '<meta name="theme-color" content="#211939">')}
+${cabezaHtml(`Llamada a postventa · ${inmobiliaria}`, `${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_CHAT}${ESTILOS_CELULAR}${ESTILOS_LLAMADA}`, '<meta name="theme-color" content="#211939">')}
 </head>
 <body class="inicio">
-  <div class="pantalla">
-    <div class="arriba">
-      ${firma(148)}
-      <span><a href="/agenda" target="_blank" rel="noopener">Ver la agenda</a>
-      <button id="completa" class="completa" type="button" aria-label="Pantalla completa" title="Pantalla completa">${ICONOS.completa}</button></span>
-    </div>
-    <main class="centro">
-      <div class="titular">
-        <div class="estado" id="estado">Postventa ${escapar(inmobiliaria)}</div>
-        <h1 id="titulo">¿Qué pasó en tu departamento?</h1>
+<main class="celular">
+  <header class="cab-chat">
+    <span class="avatar-chat marca" aria-hidden="true">${torre(26)}</span>
+    <div class="quien"><b>${nombre}</b><small>en línea</small></div>
+    <div class="control" id="ctrl-llamar"><button id="llamar" class="icono llamar" type="button">${ICONOS_CHAT.telefono}<span id="llamar-texto">Llamar</span></button></div>
+  </header>
+  <div id="hilo" class="hilo" role="log" aria-label="Conversación con postventa">
+    <p class="sistema">Llama y cuenta qué pasó en tu departamento.</p>
+    <div class="despues">
+      <div class="aviso" id="aviso" role="status"></div>
+      <div class="encuesta" id="encuesta" hidden>
+        <div id="encuesta-pregunta">¿Qué tan útil fue la llamada?</div>
+        <div class="notas">${notas}</div>
+        <small>1 = nada útil, 7 = muy útil</small>
       </div>
-      <div class="voz-puntos"><canvas data-puntos="voz" aria-hidden="true"></canvas>${onda()}</div>
-      <div class="detalle">
-        <div class="ayuda">
-          <p>Llama y cuéntalo con tus palabras. Por ejemplo: «Tengo una mancha de humedad en el dormitorio y está creciendo».</p>
-          <p class="ficticio" id="ficticio">Es una demostración: usa un nombre, un departamento y un teléfono inventados. Contesta Javi, un asistente de inteligencia artificial, y el navegador te pedirá el micrófono.</p>
-        </div>
-        <div class="subtitulos" id="subtitulos" aria-live="polite"><small id="sub-quien"></small><span id="sub-texto"></span></div>
-        <div class="despues">
-          <div class="aviso" id="aviso" role="status"></div>
-          <div class="encuesta" id="encuesta" hidden>
-            <div id="encuesta-pregunta">¿Qué tan útil fue la llamada?</div>
-            <div class="notas">${notas}</div>
-            <small>1 = nada útil, 7 = muy útil</small>
-          </div>
-          <div id="siguiente">Mira cómo quedó el reclamo en <a href="/agenda" target="_blank" rel="noopener">la agenda</a>.</div>
-        </div>
-      </div>
-    </main>
-    <div class="abajo">
-      <div class="control sol" id="ctrl-llamar"><button id="llamar" type="button">${ICONOS.telefono}<span id="llamar-texto">Llamar a postventa</span></button></div>
-      <div class="control" id="ctrl-mic" hidden><button id="mic" type="button" aria-pressed="false">${ICONOS.mic}<span id="mic-texto">Silenciar</span></button></div>
-      <div class="control colgar" id="ctrl-colgar" hidden><button id="colgar" type="button">${ICONOS.telefono}<span>Colgar</span></button></div>
-      <div class="control" id="ctrl-cc" hidden><button id="cc" class="encendido" type="button" aria-pressed="true">${ICONOS.cc}<span>Subtítulos</span></button></div>
+      <div id="siguiente"></div>
     </div>
   </div>
+</main>
+<section class="en-curso" aria-label="Llamada en curso">
+  <div class="quien-llama">
+    <span class="avatar-grande" aria-hidden="true">${torre(40)}</span>
+    <b>${nombre}</b>
+    <div class="estado" id="estado">Llamando…</div>
+    <div class="modo-voz" id="titulo"></div>
+  </div>
+  <div class="voz-puntos"><canvas data-puntos="voz" aria-hidden="true"></canvas>${onda()}</div>
+  <div class="subtitulos" id="subtitulos" aria-live="polite"><small id="sub-quien"></small><span id="sub-texto"></span></div>
+  <div class="botonera">
+    <div class="control" id="ctrl-mic" hidden><button id="mic" type="button" aria-pressed="false" aria-label="Silenciar">${ICONOS.mic}</button><span id="mic-texto">Silenciar</span></div>
+    <div class="control" id="ctrl-cc" hidden><button id="cc" class="encendido" type="button" aria-pressed="true" aria-label="Subtítulos">${ICONOS.cc}</button><span>Subtítulos</span></div>
+    <div class="control colgar" id="ctrl-colgar" hidden><button id="colgar" type="button" aria-label="Colgar">${ICONOS.telefono}</button><span>Colgar</span></div>
+  </div>
+</section>
 <script>${SCRIPT_CONEXION}</script>
 <script type="module">${scriptLlamada(agentId)}</script>
 <script type="module">${scriptParticulas()}</script>

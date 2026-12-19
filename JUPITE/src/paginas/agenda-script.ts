@@ -90,6 +90,11 @@ function pintar(datos) {
     const c = el("div", "reclamo");
     const titulo = el("div");
     titulo.append(el("strong", null, r.id + " · " + r.nombre_cliente + " "), el("span", "etiqueta " + r.urgencia, r.urgencia));
+    // Quién decidió cada paso de este reclamo, con sus reglas y costos.
+    const traza = el("a", "traza", "traza");
+    traza.href = "/traza?reclamo=" + encodeURIComponent(r.id);
+    traza.target = "_blank";
+    titulo.append(" ", traza);
     c.append(titulo, el("div", null, r.proyecto + ", " + r.unidad + " · " + r.categoria), el("div", null, r.descripcion));
     if (r.diagnostico) c.append(el("div", "revisado", "Revisado: " + r.diagnostico));
     const k = contactos.find((x) => x.reclamo_id === r.id);

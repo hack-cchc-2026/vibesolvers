@@ -1,0 +1,352 @@
+// El Durable Object deja la traza por aquí, con una llamada chica en cada punto de acción.
+// Agrega lo que el evento no sabe solo: la conversación en curso, la causa (qué evento lo
+// disparó) y los costos. Si anotar falla, el reclamo sigue igual: la falla queda guardada y
+// /traza la muestra, pero nunca corta la conversación con el cliente.
+
+import { type Consulta } from "./consultas.ts";
+import {
+  costoLlm,
+  costoVoz,
+  costoWorkersAi,
+  estimarTokensLlm,
+  type Precios,
+  type ResumenCostos,
+  resumirCostos,
+  tokensDe,
+} from "./costos.ts";
+import { LlamadaEnVivo, type Notas } from "./llamada.ts";
+import { promptNotas } from "./notas-ia.ts";
+import type { PostLlamada } from "./postllamada.ts";
+import { texto } from "./texto.ts";
+import { type Evento, type NuevoEvento, Traza } from "./traza.ts";
+import {
+  eventoRespuestaTecnico,
+  eventosDeConsulta,
+  eventosDeRespuesta,
+  eventosDeTool,
+} from "./trazar.ts";
+import type { Almacen, RespuestaTool } from "./tipos.ts";
+
+const CLAVE_USO_IA = "traza_uso_ia";
+const CLAVE_FALLA = "traza_falla";
+
+export interface VistaTraza {
+  reclamo_id: string | null;
+  reclamos: string[];
+  eventos: Evento[];
+  costos_reclamo: ResumenCostos;
+  costos_total: ResumenCostos;
+  precios: Precios;
+  falla: { hora: string; error: string } | null;
+}
+
+type Uso = Record<string, { llamadas: number; entrada: number; salida: number }>;
+
+export class Trazador {
+  private readonly almacen: Almacen;
+  private readonly precios: Precios;
+  private readonly agenteTecnico: string;
+  readonly traza: Traza;
+
+  constructor(almacen: Almacen, precios: Precios, opciones: { agenteTecnico?: string } = {}) {
+    this.almacen = almacen;
+    this.precios = precios;
+    this.agenteTecnico = opciones.agenteTecnico ?? "";
+    this.traza = new Traza(almacen);
+  }
+
+  /** Corre `f` sin dejar que una falla de la traza corte el flujo del reclamo. */
+  private async seguro(f: () => Promise<unknown>, ahora: Date): Promise<void> {
+    try {
+      await f();
+    } catch (e) {
+      try {
+        await this.almacen.put(CLAVE_FALLA, {
+          hora: ahora.toISOString(),
+          error: texto(e instanceof Error ? e.message : String(e), 300),
+        });
+      } catch {
+        // Sin storage no hay dónde anotar; el reclamo sigue.
+      }
+    }
+  }
+
+  async ultimaFalla(): Promise<{ hora: string; error: string } | null> {
+    return (await this.almacen.get<{ hora: string; error: string }>(CLAVE_FALLA)) ?? null;
+  }
+
+  /** La conversación del cliente: la que trae la tool (si ElevenLabs la manda) o la que está en curso. */
+  private async conversacion(body: Record<string, unknown>): Promise<string | null> {
+    const propia = texto(body.conversacion_id, 80);
+    if (propia) return propia;
+    const llamada = await new LlamadaEnVivo(this.almacen).actual();
+    return llamada && llamada.estado !== "terminada" ? llamada.id : null;
+  }
+
+  /** Guarda la cadena con la conversación y deja vinculado el reclamo a esa conversación. */
+  private async anotar(
+    nuevos: NuevoEvento[],
+    ahora: Date,
+    opciones: { conversacion?: string | null; causa?: string | null } = {},
+  ): Promise<Evento[]> {
+    const conversacion = opciones.conversacion ?? null;
+    let causa = opciones.causa ?? null;
+    if (!causa && conversacion) {
+      // Sin otra causa conocida, lo que pasa en una llamada lo disparó esa llamada.
+      causa =
+        (
+          await this.traza.ultimo(
+            (e) => e.conversacion_id === conversacion && e.tipo === "llamada_iniciada",
+          )
+        )?.id ?? null;
+    }
+    const guardados = await this.traza.cadena(
+      nuevos.map((n) => ({ conversacion_id: conversacion, ...n })),
+      ahora,
+      causa,
+    );
+    const reclamo = guardados.find((e) => e.reclamo_id)?.reclamo_id;
+    if (conversacion && reclamo) await this.traza.vincular(conversacion, reclamo);
+    return guardados;
+  }
+
+  private async llamadaAlTecnico(consultaId: string): Promise<string | null> {
+    return (
+      (
+        await this.traza.ultimo(
+          (e) => e.tipo === "llamada_tecnico" && e.datos.consulta_id === consultaId,
+        )
+      )?.id ?? null
+    );
+  }
+
+  /** Una tool del agente del cliente (registrar, buscar horas, pedir contacto…). */
+  async tool(ruta: string, body: Record<string, unknown>, r: RespuestaTool, ahora: Date) {
+    await this.seguro(async () => {
+      await this.anotar(eventosDeTool(ruta, body, r), ahora, {
+        conversacion: await this.conversacion(body),
+      });
+    }, ahora);
+  }
+
+  /** agendar_visita, primer paso: el cliente aceptó una hora y se llama al técnico. */
+  async consulta(
+    body: Record<string, unknown>,
+    r: { ok: true; consulta: Consulta } | { ok: false; error: string },
+    ahora: Date,
+  ) {
+    await this.seguro(async () => {
+      await this.anotar(eventosDeConsulta(body, r), ahora, {
+        conversacion: await this.conversacion(body),
+      });
+    }, ahora);
+  }
+
+  /** agendar_visita, segundo paso: lo que respondió el técnico (o el plazo vencido). */
+  async respuesta(c: Consulta, body: Record<string, unknown>, r: RespuestaTool, ahora: Date) {
+    await this.seguro(async () => {
+      await this.anotar(eventosDeRespuesta(c, r), ahora, {
+        conversacion: await this.conversacion(body),
+        causa: await this.llamadaAlTecnico(c.id),
+      });
+    }, ahora);
+  }
+
+  /** /tools/responder-consulta: el agente del técnico registra lo que él dijo. */
+  async respuestaTecnico(c: Consulta | null, body: Record<string, unknown>, ahora: Date) {
+    await this.seguro(async () => {
+      await this.anotar([eventoRespuestaTecnico(c, body)], ahora, {
+        conversacion: texto(body.conversacion_id, 80) || null,
+        causa: c ? await this.llamadaAlTecnico(c.id) : null,
+      });
+    }, ahora);
+  }
+
+  /** Eventos de /llamada: empezó, ElevenLabs le dio su id, terminó. */
+  async llamada(body: Record<string, unknown>, ahora: Date) {
+    await this.seguro(async () => {
+      const id = texto(body.llamada_id, 64);
+      if (!id) return;
+      if (body.tipo === "inicio") {
+        await this.traza.registrar(
+          {
+            conversacion_id: id,
+            actor: "cliente",
+            tipo: "llamada_iniciada",
+            resumen:
+              body.prueba === true
+                ? "Llamada de prueba (guion, sin ElevenLabs)"
+                : "El cliente llamó a postventa",
+            datos: { prueba: body.prueba === true },
+          },
+          ahora,
+        );
+      } else if (body.tipo === "conversacion") {
+        await this.traza.alias(texto(body.conversacion_id, 80), id);
+      } else if (body.tipo === "fin") {
+        await this.fin(id, ahora);
+      }
+    }, ahora);
+  }
+
+  private async fin(id: string, ahora: Date) {
+    const inicio = await this.traza.ultimo(
+      (e) => e.conversacion_id === id && e.tipo === "llamada_iniciada",
+    );
+    const usos = (await this.almacen.get<Uso>(CLAVE_USO_IA)) ?? {};
+    const uso = usos[id];
+    const eventos: NuevoEvento[] = [];
+    if (uso) {
+      eventos.push({
+        actor: "sistema",
+        tipo: "costo",
+        resumen: "Ficha en vivo con Workers AI durante la llamada",
+        costo: costoWorkersAi(uso, this.precios),
+        datos: { extracciones: uso.llamadas },
+      });
+      const { [id]: _usado, ...resto } = usos;
+      await this.almacen.put(CLAVE_USO_IA, resto);
+    }
+    eventos.push({
+      actor: "cliente",
+      tipo: "llamada_terminada",
+      resumen: "Terminó la llamada",
+      datos: {
+        duracion_s: inicio ? Math.round((ahora.getTime() - Date.parse(inicio.hora)) / 1000) : null,
+      },
+    });
+    await this.traza.cadena(
+      eventos.map((e) => ({ ...e, conversacion_id: id })),
+      ahora,
+      inicio?.id ?? null,
+    );
+  }
+
+  /**
+   * La ficha en vivo (Workers AI) leyó la conversación. Suma su costo y, si llenó campos nuevos,
+   * deja un «dato extraído» (solo qué campos, no los valores personales).
+   */
+  async notas(id: string, basadoEn: number, antes: Notas, despues: Notas, ahora: Date) {
+    await this.seguro(async () => {
+      const llamada = await new LlamadaEnVivo(this.almacen).actual();
+      const mensajes = llamada?.id === id ? llamada.mensajes.slice(0, basadoEn) : [];
+      const entrada = tokensDe(
+        promptNotas(mensajes)
+          .map((m) => m.content)
+          .join("\n"),
+      );
+      const usos = (await this.almacen.get<Uso>(CLAVE_USO_IA)) ?? {};
+      const previo = usos[id] ?? { llamadas: 0, entrada: 0, salida: 0 };
+      usos[id] = {
+        llamadas: previo.llamadas + 1,
+        entrada: previo.entrada + entrada,
+        salida: previo.salida + tokensDe(JSON.stringify(despues)),
+      };
+      await this.almacen.put(CLAVE_USO_IA, usos);
+      const nuevos = (Object.keys(despues) as (keyof Notas)[]).filter(
+        (k) => despues[k] && !antes[k],
+      );
+      if (!nuevos.length) return;
+      await this.anotar(
+        [
+          {
+            actor: "agente_ia",
+            tipo: "dato_extraido",
+            resumen: `La ficha en vivo (Workers AI) anotó: ${nuevos.join(", ")}`,
+            datos: {
+              campos: nuevos.join(","),
+              urgencia_sugerida: nuevos.includes("urgencia") ? (despues.urgencia ?? null) : null,
+            },
+          },
+        ],
+        ahora,
+        { conversacion: id },
+      );
+    }, ahora);
+  }
+
+  /**
+   * El webhook post-llamada de ElevenLabs: duración y costo de la voz, tokens del LLM (medidos
+   * si ElevenLabs los informa; si no, estimados) y un resumen corto. Idempotente: si ElevenLabs
+   * reintenta el mismo webhook, no se cobra dos veces.
+   */
+  async postLlamada(
+    datos: PostLlamada,
+    reclamoDeConsulta: (id: string) => Promise<string | null>,
+    ahora: Date,
+  ): Promise<{ ok: boolean; repetido?: boolean; eventos?: number }> {
+    const conv = datos.conversacion_id;
+    const repetido = await this.traza.ultimo(
+      (e) => e.conversacion_id === conv && e.datos.fuente === "elevenlabs_post_llamada",
+    );
+    if (repetido) return { ok: true, repetido: true };
+    const reclamos = [...datos.reclamos];
+    for (const c of datos.consultas) {
+      const r = await reclamoDeConsulta(c);
+      if (r) reclamos.push(r);
+    }
+    const reclamo = reclamos[0] ?? null;
+    if (reclamo) await this.traza.vincular(conv, reclamo);
+    const esTecnico = Boolean(this.agenteTecnico) && datos.agente_id === this.agenteTecnico;
+    const llm = datos.llm ?? estimarTokensLlm(datos.turnos, this.precios.llm_tokens_prompt);
+    const minutos = (datos.duracion_s / 60).toFixed(1);
+    const eventos: NuevoEvento[] = [
+      {
+        actor: "sistema",
+        tipo: esTecnico ? "llamada_tecnico" : "llamada_terminada",
+        resumen: `${esTecnico ? "Llamada del agente al técnico" : "Llamada con el cliente"}: ${minutos} min según ElevenLabs`,
+        costo: costoVoz(datos.duracion_s, this.precios),
+        datos: {
+          fuente: "elevenlabs_post_llamada",
+          duracion_s: datos.duracion_s,
+          costo_creditos: datos.costo_creditos,
+          exito: datos.exito,
+          turnos: datos.turnos.length,
+          resumen: datos.resumen || null,
+        },
+      },
+      {
+        actor: "sistema",
+        tipo: "costo",
+        resumen: `LLM (Claude) de la conversación${datos.llm ? "" : ", estimado por la transcripción"}`,
+        costo: costoLlm(
+          llm.entrada,
+          llm.salida,
+          this.precios,
+          datos.llm ? "medido por ElevenLabs" : "estimado",
+        ),
+        datos: { fuente: "elevenlabs_post_llamada" },
+      },
+    ];
+    // La causa: la llamada de /llamada que atendió ElevenLabs (la página avisa su id).
+    const propia = await this.traza.propia(conv);
+    const inicio = await this.traza.ultimo(
+      (e) =>
+        e.tipo === "llamada_iniciada" &&
+        (e.conversacion_id === conv || e.conversacion_id === propia),
+    );
+    const guardados = await this.traza.cadena(
+      eventos.map((e) => ({ ...e, conversacion_id: conv, reclamo_id: reclamo })),
+      ahora,
+      inicio?.id ?? null,
+    );
+    return { ok: true, eventos: guardados.length };
+  }
+
+  /** Lo que muestra /traza y exporta /api/traza: los eventos y el resumen de costos. */
+  async vista(reclamoId: string | null): Promise<VistaTraza> {
+    const todos = await this.traza.todos();
+    const reclamos = [...new Set(todos.map((e) => e.reclamo_id).filter((r) => r !== null))];
+    const elegido = reclamoId ?? reclamos.at(-1) ?? null;
+    const eventos = elegido ? todos.filter((e) => e.reclamo_id === elegido) : todos;
+    return {
+      reclamo_id: elegido,
+      reclamos,
+      eventos,
+      costos_reclamo: resumirCostos(eventos),
+      costos_total: resumirCostos(todos),
+      precios: this.precios,
+      falla: await this.ultimaFalla(),
+    };
+  }
+}

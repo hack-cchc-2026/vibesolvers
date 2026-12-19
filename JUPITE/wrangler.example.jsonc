@@ -21,7 +21,10 @@
     "OCUPADOS_DE_ANTES": "false",
     // Se llena después de correr `pnpm run agente` (queda en .agente.json).
     "AGENT_ID": "",
+    // Precios para la traza de costos (/traza), en JSON; vacío = los de src/dominio/costos.ts.
+    // Ejemplo: {"voz_usd_por_minuto":0.08,"llm_usd_por_millon_entrada":2}
+    "PRECIOS": "",
   },
   // Secretos (`pnpm exec wrangler secret put …` y, en local, .dev.vars):
-  // TOOLS_SECRET.
+  // TOOLS_SECRET y ELEVENLABS_WEBHOOK_SECRET (firma del webhook post-llamada; docs/trazabilidad.md).
 }

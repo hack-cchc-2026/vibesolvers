@@ -160,6 +160,8 @@ async function llamar() {
       onModeChange: (m) => { modo = m.mode; },
       onMessage: (m) => frase(m.source, m.message),
     });
+    // Para la traza: el id de ElevenLabs une esta llamada con su webhook post-llamada (costo, duración).
+    try { enviar({ tipo: "conversacion", conversacion_id: conversacion.getId() }); } catch {}
     if (colgada) { const c = conversacion; conversacion = null; c.endSession(); }
   } catch (e) {
     terminar("No se pudo conectar con el agente: " + (e && e.message ? e.message : e));

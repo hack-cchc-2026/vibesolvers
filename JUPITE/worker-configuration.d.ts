@@ -8,7 +8,9 @@ interface __BaseEnv_Env {
 	TECNICO_AGENT_ID: string;
 	OCUPADOS_DE_ANTES: string;
 	AGENT_ID: string;
+	PRECIOS: string;
 	TOOLS_SECRET: string;
+	ELEVENLABS_WEBHOOK_SECRET: string;
 	AGENDA: DurableObjectNamespace<import("./src/index").AgendaDO>;
 }
 declare namespace Cloudflare {
@@ -23,7 +25,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "NOMBRE_INMOBILIARIA" | "NOMBRE_AGENTE" | "TECNICO_AGENT_ID" | "OCUPADOS_DE_ANTES" | "AGENT_ID" | "TOOLS_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "NOMBRE_INMOBILIARIA" | "NOMBRE_AGENTE" | "TECNICO_AGENT_ID" | "OCUPADOS_DE_ANTES" | "AGENT_ID" | "PRECIOS" | "TOOLS_SECRET" | "ELEVENLABS_WEBHOOK_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;

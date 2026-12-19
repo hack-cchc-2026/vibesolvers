@@ -16,6 +16,7 @@ import type { AgendaDO } from "./transporte/agenda-do.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
 import { stubConReintentos } from "./transporte/reintentos.ts";
 import { html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
+import { rutasTraza } from "./transporte/traza-rutas.ts";
 
 export { AgendaDO } from "./transporte/agenda-do.ts";
 
@@ -55,6 +56,10 @@ export default {
         );
       },
     });
+
+    // /traza, /api/traza y el webhook post-llamada de ElevenLabs.
+    const traza = await rutasTraza(request, url, env, agenda);
+    if (traza) return traza;
 
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
@@ -183,7 +188,17 @@ export default {
           console.error(JSON.stringify({ tool: ruta, falla: String(e) }));
         },
       );
-      console.log(JSON.stringify({ tool: url.pathname, body, respuesta }));
+      // Log estructurado (Workers Observability), sin datos personales: el detalle está en /traza.
+      console.log(
+        JSON.stringify({
+          evento: "tool",
+          tool: ruta,
+          ok: respuesta.ok === true,
+          reclamo_id: respuesta.reclamo_id ?? body.reclamo_id ?? null,
+          conversacion_id: body.conversacion_id ?? null,
+          error: respuesta.ok === true ? null : (respuesta.error ?? null),
+        }),
+      );
       return json(respuesta);
     }
 

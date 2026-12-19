@@ -65,6 +65,7 @@ const ESTILOS_AGENDA = `
   .carga.sube { animation: sube .6s ease-out; }
   @keyframes sube { 40% { transform: scale(1.25); background: #16a34a; color: #fff; } }
   .boton-sutil { font-size: 13px; padding: 5px 10px; opacity: .8; }
+  .reclamo a.traza { font-size: 12px; opacity: .7; }
   button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--borde); background: var(--suave); cursor: pointer; }
   .tabla { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; min-width: 760px; table-layout: fixed; }
@@ -200,7 +201,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
         <span id="estado-agente">Esperando llamadas…</span>
       </div>
     </div>
-    <div><a class="boton-sutil" href="/cierre">Cierre de visitas</a> <a class="boton-sutil" href="/panel">Panel de la constructora</a> <button id="reiniciar" class="boton-sutil" type="button">↺ Reiniciar demo</button></div>
+    <div><a class="boton-sutil" href="/cierre">Cierre de visitas</a> <a class="boton-sutil" href="/panel">Panel de la constructora</a> <a class="boton-sutil" href="/traza" target="_blank">Traza y costos</a> <button id="reiniciar" class="boton-sutil" type="button">↺ Reiniciar demo</button></div>
   </div>
   <div class="principal">
     <div>

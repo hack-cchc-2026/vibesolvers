@@ -1,0 +1,252 @@
+// La traza: un registro de eventos que solo crece (append-only). Cada evento dice quién actuó
+// (persona, IA o regla), qué pasó, qué regla se aplicó, qué evento lo provocó (`disparado_por`,
+// para reconstruir la cadena) y cuánto costó. Es la fuente de verdad del «por qué» de cada
+// reclamo: la ve la constructora en /traza y se exporta en JSON.
+//
+// Datos mínimos: los eventos no guardan nombres, teléfonos ni direcciones del cliente
+// (Ley 19.628); para eso está el reclamo, que se puede corregir o borrar aparte.
+
+import { texto } from "./texto.ts";
+import type { Almacen } from "./tipos.ts";
+
+const ACTORES = [
+  "cliente",
+  "agente_ia",
+  "regla",
+  "tecnico",
+  "subcontratista",
+  "supervisor",
+  "sistema",
+] as const;
+export type Actor = (typeof ACTORES)[number];
+
+const TIPOS_EVENTO = [
+  "llamada_iniciada",
+  "llamada_terminada",
+  "dato_extraido",
+  "tool_llamada",
+  "reclamo_registrado",
+  "regla_aplicada",
+  "decision_garantia",
+  "disponibilidad_consultada",
+  "visita_propuesta",
+  "llamada_tecnico",
+  "visita_confirmada",
+  "visita_rechazada",
+  "visita_agendada",
+  "contacto_solicitado",
+  "llamada_subcontratista",
+  "cierre",
+  "correccion",
+  "costo",
+  "error",
+  "reintento",
+] as const;
+export type TipoEvento = (typeof TIPOS_EVENTO)[number];
+
+type ConceptoCosto = "voz" | "llm" | "workers_ai";
+
+export interface Costo {
+  concepto: ConceptoCosto;
+  usd: number;
+  /** De dónde sale el número: «medido por ElevenLabs», «estimado: 1.200 tokens»… */
+  detalle: string;
+}
+
+export interface Regla {
+  id: string;
+  texto: string;
+}
+
+/** Un valor simple: los eventos no guardan objetos anidados (se leen en una tabla). */
+type Simple = string | number | boolean | null;
+
+export interface Evento {
+  id: string;
+  hora: string;
+  reclamo_id: string | null;
+  conversacion_id: string | null;
+  actor: Actor;
+  tipo: TipoEvento;
+  /** Lo que pasó, en una frase legible en el proyector. */
+  resumen: string;
+  regla: Regla | null;
+  /** El id del evento que lo provocó (null: lo inició alguien de afuera). */
+  disparado_por: string | null;
+  datos: Record<string, Simple>;
+  costo: Costo | null;
+}
+
+export interface NuevoEvento {
+  actor: Actor;
+  tipo: TipoEvento;
+  resumen: string;
+  reclamo_id?: string | null;
+  conversacion_id?: string | null;
+  regla?: Regla | null;
+  disparado_por?: string | null;
+  datos?: Record<string, unknown>;
+  costo?: Costo | null;
+}
+
+/** Campos que nunca entran a la traza aunque vengan en los datos. */
+const PERSONALES = new Set([
+  "nombre",
+  "nombre_cliente",
+  "telefono",
+  "telefono_contacto",
+  "email",
+  "correo",
+  "rut",
+  "direccion",
+  "unidad",
+]);
+const MAX_TEXTO = 240;
+const MAX_CAMPOS = 16;
+
+/** Deja solo valores simples y cortos, sin datos personales. */
+export function datosMinimos(datos: Record<string, unknown> = {}): Record<string, Simple> {
+  const limpio: Record<string, Simple> = {};
+  for (const [clave, valor] of Object.entries(datos).slice(0, MAX_CAMPOS * 2)) {
+    if (Object.keys(limpio).length >= MAX_CAMPOS) break;
+    if (PERSONALES.has(clave.toLowerCase())) continue;
+    if (typeof valor === "string") limpio[clave] = texto(valor, MAX_TEXTO);
+    else if (typeof valor === "number") {
+      if (Number.isFinite(valor)) limpio[clave] = valor;
+    } else if (typeof valor === "boolean" || valor === null) limpio[clave] = valor;
+  }
+  return limpio;
+}
+
+/** Un costo válido (número finito, no negativo) con 6 decimales; si no, null. */
+function costoValido(costo: Costo | null | undefined): Costo | null {
+  if (!costo || !Number.isFinite(costo.usd) || costo.usd < 0) return null;
+  return {
+    concepto: costo.concepto,
+    usd: Math.round(costo.usd * 1e6) / 1e6,
+    detalle: texto(costo.detalle, MAX_TEXTO),
+  };
+}
+
+/** Un evento por bloque de almacenamiento: así ningún valor crece sin límite. */
+const POR_BLOQUE = 100;
+const CLAVE_SEQ = "traza_seq";
+const CLAVE_VINCULOS = "traza_vinculos";
+
+/** Conversación → reclamo, y alias (el id de ElevenLabs de una llamada que ya tenía otro id). */
+interface Vinculos {
+  reclamo: Record<string, string>;
+  alias: Record<string, string>;
+}
+
+export class Traza {
+  private readonly almacen: Almacen;
+
+  constructor(almacen: Almacen) {
+    this.almacen = almacen;
+  }
+
+  private async vinculos(): Promise<Vinculos> {
+    return (await this.almacen.get<Vinculos>(CLAVE_VINCULOS)) ?? { reclamo: {}, alias: {} };
+  }
+
+  /** Desde ahora (y hacia atrás) los eventos de esa conversación son del reclamo. */
+  async vincular(conversacionId: string, reclamoId: string): Promise<void> {
+    if (!conversacionId || !reclamoId) return;
+    const v = await this.vinculos();
+    if (v.reclamo[conversacionId] === reclamoId) return;
+    v.reclamo[conversacionId] = reclamoId;
+    await this.almacen.put(CLAVE_VINCULOS, v);
+  }
+
+  /** Otro nombre para la misma conversación (p. ej. el id que le da ElevenLabs). */
+  async alias(otroId: string, conversacionId: string): Promise<void> {
+    if (!otroId || !conversacionId || otroId === conversacionId) return;
+    const v = await this.vinculos();
+    v.alias[otroId] = conversacionId;
+    await this.almacen.put(CLAVE_VINCULOS, v);
+  }
+
+  /** El id con que se conoce la conversación aquí (sigue el alias si lo hay). */
+  async propia(conversacionId: string): Promise<string> {
+    return (await this.vinculos()).alias[conversacionId] ?? conversacionId;
+  }
+
+  private reclamoDe(v: Vinculos, conversacionId: string | null): string | null {
+    if (!conversacionId) return null;
+    const propia = v.alias[conversacionId] ?? conversacionId;
+    return v.reclamo[conversacionId] ?? v.reclamo[propia] ?? null;
+  }
+
+  /** Agrega un evento al final. Nunca modifica ni borra los anteriores. */
+  async registrar(nuevo: NuevoEvento, ahora: Date): Promise<Evento> {
+    const n = ((await this.almacen.get<number>(CLAVE_SEQ)) ?? 0) + 1;
+    await this.almacen.put(CLAVE_SEQ, n);
+    const evento: Evento = {
+      id: `EVT-${n}`,
+      hora: ahora.toISOString(),
+      reclamo_id: nuevo.reclamo_id ?? null,
+      conversacion_id: nuevo.conversacion_id ?? null,
+      actor: ACTORES.includes(nuevo.actor) ? nuevo.actor : "sistema",
+      tipo: TIPOS_EVENTO.includes(nuevo.tipo) ? nuevo.tipo : "error",
+      resumen: texto(nuevo.resumen, 400),
+      regla: nuevo.regla
+        ? { id: texto(nuevo.regla.id, 60), texto: texto(nuevo.regla.texto, 400) }
+        : null,
+      disparado_por: nuevo.disparado_por ?? null,
+      datos: datosMinimos(nuevo.datos),
+      costo: costoValido(nuevo.costo),
+    };
+    const clave = `traza_${Math.floor((n - 1) / POR_BLOQUE)}`;
+    const bloque = (await this.almacen.get<Evento[]>(clave)) ?? [];
+    await this.almacen.put(clave, [...bloque, evento]);
+    return evento;
+  }
+
+  /**
+   * Registra una cadena: cada evento lo dispara el anterior (el primero, `disparadoPor`),
+   * salvo que traiga su propio `disparado_por`. Devuelve los eventos guardados.
+   */
+  async cadena(nuevos: NuevoEvento[], ahora: Date, disparadoPor?: string | null) {
+    const guardados: Evento[] = [];
+    let anterior = disparadoPor ?? null;
+    for (const nuevo of nuevos) {
+      const e = await this.registrar(
+        { ...nuevo, disparado_por: nuevo.disparado_por ?? anterior },
+        ahora,
+      );
+      guardados.push(e);
+      anterior = e.id;
+    }
+    return guardados;
+  }
+
+  /** Todos los eventos en orden, con el reclamo resuelto por la conversación cuando faltaba. */
+  async todos(): Promise<Evento[]> {
+    const n = (await this.almacen.get<number>(CLAVE_SEQ)) ?? 0;
+    const v = await this.vinculos();
+    const eventos: Evento[] = [];
+    for (let b = 0; b * POR_BLOQUE < n; b++) {
+      eventos.push(...((await this.almacen.get<Evento[]>(`traza_${b}`)) ?? []));
+    }
+    return eventos.map((e) =>
+      e.reclamo_id ? e : { ...e, reclamo_id: this.reclamoDe(v, e.conversacion_id) },
+    );
+  }
+
+  async deReclamo(reclamoId: string): Promise<Evento[]> {
+    return (await this.todos()).filter((e) => e.reclamo_id === reclamoId);
+  }
+
+  /** El último evento que cumple la condición (para enganchar la causa). */
+  async ultimo(cumple: (e: Evento) => boolean): Promise<Evento | null> {
+    return (await this.todos()).findLast(cumple) ?? null;
+  }
+
+  async reiniciar(): Promise<void> {
+    const n = (await this.almacen.get<number>(CLAVE_SEQ)) ?? 0;
+    for (let b = 0; b * POR_BLOQUE < n; b++) await this.almacen.put(`traza_${b}`, []);
+    await this.almacen.put(CLAVE_SEQ, 0);
+    await this.almacen.put(CLAVE_VINCULOS, { reclamo: {}, alias: {} });
+  }
+}

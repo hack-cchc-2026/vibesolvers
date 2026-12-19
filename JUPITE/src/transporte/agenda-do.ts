@@ -19,8 +19,12 @@ import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
+import { aTexto } from "../dominio/texto.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
+import { leerPrecios } from "../dominio/costos.ts";
+import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
+import { Trazador } from "../dominio/trazador.ts";
 import {
   ejecutarTool,
   errorParaAgente,
@@ -101,15 +105,24 @@ export class AgendaDO extends DurableObject<Env> {
     return new Consultas(this.almacen(), CATALOGO);
   }
 
+  /** La traza (src/dominio/traza.ts): quién decidió qué, qué regla, qué lo disparó y cuánto costó. */
+  private trazador(): Trazador {
+    return new Trazador(this.almacen(), leerPrecios(this.env.PRECIOS), {
+      agenteTecnico: this.env.TECNICO_AGENT_ID,
+    });
+  }
+
   /** agendar_visita, primer paso: valida y llama al técnico. */
   async iniciarConfirmacion(body: Record<string, unknown>) {
-    return iniciarConfirmacion(
+    const r = await iniciarConfirmacion(
       this.agenda(),
       this.consultas(),
       body,
       new Date(),
       nombreAgente(this.env),
     );
+    await this.trazador().consulta(body, r, new Date());
+    return r;
   }
 
   async consulta(id: string) {
@@ -121,7 +134,9 @@ export class AgendaDO extends DurableObject<Env> {
     const consulta = await this.consultas().consulta(id, new Date());
     if (!consulta)
       return errorParaAgente("No existe esa llamada al técnico. Busca disponibilidad de nuevo.");
-    return terminarConfirmacion(this.agenda(), consulta, body, new Date());
+    const r = await terminarConfirmacion(this.agenda(), consulta, body, new Date());
+    await this.trazador().respuesta(consulta, body, r, new Date());
+    return r;
   }
 
   /** Lo que ve /tecnico: la última llamada para ese técnico (o para cualquiera, con «todos»). */
@@ -160,7 +175,10 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** /tools/responder-consulta: el agente del técnico registra lo que él respondió. */
   async registrarRespuestaTecnico(body: Record<string, unknown>) {
-    return registrarRespuestaTecnico(this.consultas(), body, new Date());
+    const r = await registrarRespuestaTecnico(this.consultas(), body, new Date());
+    const consulta = await this.consultas().consulta(aTexto(body.consulta_id), new Date());
+    await this.trazador().respuestaTecnico(consulta, body, new Date());
+    return r;
   }
 
   async mensajeConsulta(id: string, fuente: unknown, texto: unknown) {
@@ -197,7 +215,23 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
-    return ejecutarTool(ruta, this.agenda(), body, new Date());
+    const r = await ejecutarTool(ruta, this.agenda(), body, new Date());
+    await this.trazador().tool(ruta, body, r, new Date());
+    return r;
+  }
+
+  /** /traza y /api/traza: la línea de tiempo de un reclamo (o del último) y sus costos. */
+  async traza(reclamoId: string | null) {
+    return this.trazador().vista(reclamoId);
+  }
+
+  /** El webhook post-llamada de ElevenLabs (ya verificado): duración, costo y resumen. */
+  async postLlamada(datos: PostLlamada) {
+    return this.trazador().postLlamada(
+      datos,
+      async (id) => (await this.consultas().consulta(id, new Date()))?.reclamo_id ?? null,
+      new Date(),
+    );
   }
 
   async estado() {
@@ -222,14 +256,27 @@ export class AgendaDO extends DurableObject<Env> {
       const actual = await this.llamada().actual();
       if (!actual?.prueba || actual.id !== body.llamada_id)
         return { ok: false, error: "Solo en llamadas de prueba" };
-      await ejecutarTool("/tools/registrar-reclamo", this.agenda(), RECLAMO_PRUEBA, ahora);
+      await this.tool("/tools/registrar-reclamo", RECLAMO_PRUEBA);
       return { ok: true, llamada: actual, extraer: false };
     }
-    return this.llamada().evento(body, ahora);
+    // /llamada avisa el id que ElevenLabs le dio a la conversación (para el webhook post-llamada).
+    if (body.tipo === "conversacion") {
+      const actual = await this.llamada().actual();
+      if (!actual || actual.id !== body.llamada_id)
+        return { ok: false, error: "No es la llamada en curso" };
+      await this.trazador().llamada(body, ahora);
+      return { ok: true, llamada: actual, extraer: false };
+    }
+    const r = await this.llamada().evento(body, ahora);
+    if (r.ok) await this.trazador().llamada(body, ahora);
+    return r;
   }
 
   async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {
-    return this.llamada().guardarNotas(id, basadoEn, notas);
+    const antes = (await this.llamada().actual())?.notas ?? {};
+    const guardadas = await this.llamada().guardarNotas(id, basadoEn, notas);
+    await this.trazador().notas(id, basadoEn, antes, guardadas ? notas : {}, new Date());
+    return guardadas;
   }
 
   async notasFallaron(id: string): Promise<void> {
@@ -241,5 +288,6 @@ export class AgendaDO extends DurableObject<Env> {
     await this.llamada().reiniciar();
     await this.consultas().reiniciar();
     await this.cierres().reiniciar();
+    await this.trazador().traza.reiniciar();
   }
 }

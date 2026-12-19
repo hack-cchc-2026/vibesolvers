@@ -1,0 +1,135 @@
+// El webhook post-llamada de ElevenLabs (post_call_transcription): cuando termina una
+// conversación, ElevenLabs manda la transcripción, la duración y el costo. Aquí se verifica la
+// firma y se saca lo mínimo para la traza: duración, costo, uso del LLM y un resumen corto.
+// No se guarda la transcripción completa (datos personales): queda en ElevenLabs, con su
+// propia retención, y se consulta allá por el id de conversación.
+
+import { texto } from "./texto.ts";
+
+/** ElevenLabs firma «timestamp.cuerpo»; se rechaza lo firmado hace más de esto (reenvíos). */
+const TOLERANCIA_S = 30 * 60;
+
+async function hmacHex(secreto: string, mensaje: string): Promise<string> {
+  const datos = new TextEncoder();
+  const clave = await crypto.subtle.importKey(
+    "raw",
+    datos.encode(secreto),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const firma = await crypto.subtle.sign("HMAC", clave, datos.encode(mensaje));
+  return [...new Uint8Array(firma)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function iguales(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * Verifica la cabecera `ElevenLabs-Signature: t=<unix>,v0=<hex>`: v0 es el HMAC-SHA256 de
+ * `${t}.${cuerpo}` con el secreto del webhook. Devuelve el motivo si no vale.
+ */
+export async function verificarFirma(
+  cabecera: string | null,
+  cuerpo: string,
+  secreto: string,
+  ahora: Date,
+): Promise<{ ok: true } | { ok: false; motivo: string }> {
+  if (!secreto) return { ok: false, motivo: "Falta ELEVENLABS_WEBHOOK_SECRET" };
+  if (!cabecera) return { ok: false, motivo: "Falta la firma" };
+  const partes = new Map(
+    cabecera.split(",").map((p) => {
+      const i = p.indexOf("=");
+      return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
+    }),
+  );
+  const t = partes.get("t") ?? "";
+  const v0 = partes.get("v0") ?? "";
+  if (!/^\d+$/.test(t) || !v0) return { ok: false, motivo: "Firma mal formada" };
+  if (Math.abs(ahora.getTime() / 1000 - Number(t)) > TOLERANCIA_S)
+    return { ok: false, motivo: "Firma vencida" };
+  const esperada = await hmacHex(secreto, `${t}.${cuerpo}`);
+  return iguales(esperada, v0) ? { ok: true } : { ok: false, motivo: "Firma inválida" };
+}
+
+export interface PostLlamada {
+  conversacion_id: string;
+  agente_id: string;
+  duracion_s: number;
+  /** Lo que ElevenLabs dice que costó, en créditos (si lo informa). */
+  costo_creditos: number | null;
+  /** Tokens del LLM si ElevenLabs los informa; si no, null y se estiman. */
+  llm: { entrada: number; salida: number } | null;
+  resumen: string;
+  exito: string | null;
+  turnos: { rol: "agente" | "cliente"; texto: string }[];
+  /** Ids de reclamo y de llamada al técnico que aparecen en las tools de la conversación. */
+  reclamos: string[];
+  consultas: string[];
+}
+
+const objeto = (v: unknown): Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const numero = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+/**
+ * Suma los tokens de `llm_usage.model_usage` ({modelo: {input: {tokens}, output_total:
+ * {tokens}}}), donde sea que ElevenLabs lo ponga en la metadata. null si no viene.
+ */
+function usoLlm(metadata: Record<string, unknown>): { entrada: number; salida: number } | null {
+  const candidatos = [metadata.llm_usage, objeto(metadata.charging).llm_usage];
+  for (const c of candidatos) {
+    const modelos = objeto(objeto(c).model_usage);
+    let entrada = 0;
+    let salida = 0;
+    for (const uso of Object.values(modelos)) {
+      const u = objeto(uso);
+      entrada +=
+        (numero(objeto(u.input).tokens) ?? 0) + (numero(objeto(u.input_cache_read).tokens) ?? 0);
+      salida += numero(objeto(u.output_total).tokens) ?? 0;
+    }
+    if (entrada || salida) return { entrada, salida };
+  }
+  return null;
+}
+
+/** Lo que importa del payload; null si no es un post_call_transcription. */
+export function leerPostLlamada(payload: unknown): PostLlamada | null {
+  const raiz = objeto(payload);
+  if (raiz.type !== "post_call_transcription") return null;
+  const data = objeto(raiz.data);
+  const conversacion_id = texto(data.conversation_id, 80);
+  if (!conversacion_id) return null;
+  const metadata = objeto(data.metadata);
+  const analysis = objeto(data.analysis);
+  const transcript = Array.isArray(data.transcript) ? data.transcript : [];
+  const turnos = transcript
+    .map((t) => objeto(t))
+    .filter((t) => typeof t.message === "string" && t.message)
+    .map((t) => ({
+      rol: t.role === "agent" ? ("agente" as const) : ("cliente" as const),
+      texto: texto(t.message, 2000),
+    }));
+  // Las tools llevan reclamo_id / consulta_id en sus parámetros o respuestas.
+  const herramientas = JSON.stringify(
+    transcript.map((t) => [objeto(t).tool_calls, objeto(t).tool_results]),
+  );
+  const unicos = (re: RegExp) => [...new Set(herramientas.match(re) ?? [])];
+  return {
+    conversacion_id,
+    agente_id: texto(data.agent_id, 80),
+    duracion_s: numero(metadata.call_duration_secs) ?? 0,
+    costo_creditos: numero(metadata.cost),
+    llm: usoLlm(metadata),
+    resumen: texto(analysis.transcript_summary, 600),
+    exito: typeof analysis.call_successful === "string" ? analysis.call_successful : null,
+    turnos,
+    reclamos: unicos(/REC-\d+/g),
+    consultas: unicos(/TEL-\d+/g),
+  };
+}

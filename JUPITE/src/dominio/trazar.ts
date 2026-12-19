@@ -1,0 +1,301 @@
+// Qué eventos deja en la traza cada acción: las tools del agente, la llamada al técnico y su
+// respuesta. Funciones puras: reciben lo que entró y lo que salió y devuelven la cadena de
+// eventos (el Durable Object la guarda con Traza.cadena). Así se ve quién decidió cada cosa:
+// la IA (clasificó, propuso), una regla (en código, con su texto) o una persona.
+
+import { HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import { type Consulta, primerNombre } from "./consultas.ts";
+import { aTexto, esVerdadero } from "./texto.ts";
+import type { NuevoEvento, Regla } from "./traza.ts";
+import type { RespuestaTool } from "./tipos.ts";
+
+/** Las reglas de negocio que hoy viven en el código, con el texto que ve la constructora. */
+export const REGLAS = {
+  confirmarDatos: {
+    id: "R-CONFIRMAR-DATOS",
+    texto:
+      "No se registra un reclamo hasta que el agente lea los datos en voz alta y el cliente diga que están bien (datos_confirmados).",
+  },
+  urgenciaPorDefecto: {
+    id: "R-URGENCIA-DEFECTO",
+    texto: "Si la urgencia no es alta, media o baja, queda «media».",
+  },
+  categoriaPorDefecto: {
+    id: "R-CATEGORIA-DEFECTO",
+    texto: "Si la categoría no es una de las conocidas, queda «otro».",
+  },
+  ventanaYEspecialidad: {
+    id: "R-AGENDA",
+    texto:
+      "Urgencia alta: horas desde hoy; media y baja: desde mañana, hasta 14 días. Solo técnicos con la especialidad de la categoría (si nadie la tiene, todo el equipo). Bloques de 2 horas; sábado solo en la mañana.",
+  },
+  confirmarHora: {
+    id: "R-CONFIRMAR-HORA",
+    texto:
+      "No se agenda hasta que el cliente acepte el día, la hora y quién va (confirmado_por_cliente), y el técnico confirme por teléfono.",
+  },
+  horaBloqueada: {
+    id: "R-HORA-BLOQUEADA",
+    texto: "Si el técnico dice que no puede, esa hora no se vuelve a ofrecer.",
+  },
+  contacto: {
+    id: "R-CONTACTO-72H",
+    texto: `Si ninguna hora sirve, un técnico de la especialidad llama al cliente dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+  },
+} satisfies Record<string, Regla>;
+
+const NOMBRES_TOOL: Record<string, string> = {
+  "/tools/registrar-reclamo": "registrar_reclamo",
+  "/tools/buscar-disponibilidad": "buscar_disponibilidad",
+  "/tools/agendar-visita": "agendar_visita",
+  "/tools/solicitar-contacto": "solicitar_contacto_tecnico",
+  "/tools/responder-consulta": "responder_consulta",
+};
+
+function nombreTool(ruta: string): string {
+  return NOMBRES_TOOL[ruta] ?? ruta.replace("/tools/", "");
+}
+
+function llamadaTool(ruta: string, r: RespuestaTool, datos: Record<string, unknown> = {}) {
+  return {
+    actor: "agente_ia",
+    tipo: "tool_llamada",
+    resumen: `El agente llamó a ${nombreTool(ruta)}${r.ok ? "" : " (no resultó)"}`,
+    datos: { tool: nombreTool(ruta), ok: r.ok === true, ...datos },
+  } satisfies NuevoEvento;
+}
+
+/** Un error devuelto al agente: si es una regla conocida, la nombra. */
+function rechazo(r: RespuestaTool): NuevoEvento {
+  const error = aTexto(r.error);
+  if (error.startsWith("Todavía no registres"))
+    return {
+      actor: "regla",
+      tipo: "regla_aplicada",
+      regla: REGLAS.confirmarDatos,
+      resumen: "Se pidió confirmar los datos con el cliente antes de registrar",
+    };
+  if (error.startsWith("Todavía no agendes"))
+    return {
+      actor: "regla",
+      tipo: "regla_aplicada",
+      regla: REGLAS.confirmarHora,
+      resumen: "Se pidió que el cliente confirme la hora antes de agendar",
+    };
+  return { actor: "sistema", tipo: "error", resumen: error || "La tool no resultó" };
+}
+
+/**
+ * Los eventos de una tool del agente del cliente (menos agendar_visita, que pasa por la
+ * llamada al técnico: ver eventosDeConsulta y eventosDeRespuesta).
+ */
+export function eventosDeTool(
+  ruta: string,
+  body: Record<string, unknown>,
+  r: RespuestaTool,
+): NuevoEvento[] {
+  const reclamo_id = typeof r.reclamo_id === "string" ? r.reclamo_id : null;
+  const conReclamo = (e: NuevoEvento): NuevoEvento => ({ reclamo_id, ...e });
+  if (!r.ok) return [llamadaTool(ruta, r), rechazo(r)].map(conReclamo);
+
+  if (ruta === "/tools/registrar-reclamo") {
+    const pedidaUrgencia = aTexto(body.urgencia).toLowerCase();
+    const pedidaCategoria = aTexto(body.categoria).toLowerCase();
+    const eventos: NuevoEvento[] = [
+      llamadaTool(ruta, r),
+      {
+        actor: "agente_ia",
+        tipo: "dato_extraido",
+        resumen: `La IA clasificó el problema: ${aTexto(r.categoria)}, urgencia ${aTexto(r.urgencia)}`,
+        datos: {
+          categoria: r.categoria,
+          urgencia: r.urgencia,
+          con_diagnostico: Boolean(aTexto(body.diagnostico)),
+        },
+      },
+    ];
+    if (pedidaCategoria !== r.categoria)
+      eventos.push({
+        actor: "regla",
+        tipo: "regla_aplicada",
+        regla: REGLAS.categoriaPorDefecto,
+        resumen: `Categoría «${pedidaCategoria || "vacía"}» no reconocida: queda «${aTexto(r.categoria)}»`,
+      });
+    if (pedidaUrgencia !== r.urgencia)
+      eventos.push({
+        actor: "regla",
+        tipo: "regla_aplicada",
+        regla: REGLAS.urgenciaPorDefecto,
+        resumen: `Urgencia «${pedidaUrgencia || "vacía"}» no reconocida: queda «${aTexto(r.urgencia)}»`,
+      });
+    eventos.push({
+      actor: "sistema",
+      tipo: "reclamo_registrado",
+      resumen: `Reclamo ${reclamo_id ?? ""} registrado con los datos que confirmó el cliente`,
+      datos: {
+        proyecto: r.proyecto,
+        categoria: r.categoria,
+        urgencia: r.urgencia,
+        resuelto_en_llamada: r.resuelto_en_llamada,
+      },
+    });
+    if (r.resuelto_en_llamada === true)
+      eventos.push({
+        actor: "agente_ia",
+        tipo: "cierre",
+        resumen: "Resuelto en la llamada con la guía del agente: no necesita visita",
+      });
+    return eventos.map(conReclamo);
+  }
+
+  if (ruta === "/tools/buscar-disponibilidad") {
+    const opciones = Array.isArray(r.opciones) ? r.opciones.length : 0;
+    const pedido = r.dia_pedido as { cuando?: string; motivo?: string } | null;
+    const eventos: NuevoEvento[] = [
+      llamadaTool(ruta, r, { preferencia: aTexto(body.preferencia_horario) || null }),
+      {
+        actor: "regla",
+        tipo: "regla_aplicada",
+        regla: REGLAS.ventanaYEspecialidad,
+        resumen: pedido?.motivo
+          ? `${pedido.cuando ?? "El día pedido"}: ${pedido.motivo}`
+          : "Horas filtradas por urgencia y especialidad",
+      },
+      {
+        actor: "sistema",
+        tipo: "disponibilidad_consultada",
+        resumen: opciones
+          ? `${opciones} horas posibles para ofrecer`
+          : "Sin horas libres en las próximas dos semanas",
+        datos: { opciones, dia_pedido: pedido?.cuando ?? null },
+      },
+    ];
+    return eventos.map(conReclamo);
+  }
+
+  if (ruta === "/tools/solicitar-contacto") {
+    const eventos: NuevoEvento[] = [
+      llamadaTool(ruta, r),
+      {
+        actor: "regla",
+        tipo: "regla_aplicada",
+        regla: REGLAS.contacto,
+        resumen: `Se asignó a ${primerNombre(aTexto(r.tecnico))} por especialidad`,
+      },
+      {
+        actor: "cliente",
+        tipo: "contacto_solicitado",
+        resumen: `El cliente prefirió que lo llamen; plazo: ${aTexto(r.plazo)}`,
+        datos: { plazo: r.plazo },
+      },
+    ];
+    return eventos.map(conReclamo);
+  }
+
+  return [llamadaTool(ruta, r)].map(conReclamo);
+}
+
+/** agendar_visita, primer paso: el cliente aceptó una hora y el agente llama al técnico. */
+export function eventosDeConsulta(
+  body: Record<string, unknown>,
+  r: { ok: true; consulta: Consulta } | { ok: false; error: string },
+): NuevoEvento[] {
+  const ruta = "/tools/agendar-visita";
+  const reclamo_id = r.ok ? r.consulta.reclamo_id : null;
+  if (!r.ok) {
+    const respuesta = { ok: false, error: r.error };
+    return [llamadaTool(ruta, respuesta), rechazo(respuesta)];
+  }
+  const c = r.consulta;
+  return [
+    { ...llamadaTool(ruta, { ok: true }), reclamo_id },
+    {
+      reclamo_id,
+      actor: "cliente",
+      tipo: "visita_propuesta",
+      resumen: `El cliente aceptó la hora propuesta con ${primerNombre(c.tecnico)}`,
+      regla: esVerdadero(body.confirmado_por_cliente) ? REGLAS.confirmarHora : null,
+      datos: { inicio: c.inicio, tecnico_id: c.tecnico_id },
+    },
+    {
+      reclamo_id,
+      actor: "agente_ia",
+      tipo: "llamada_tecnico",
+      resumen: `El agente llama a ${primerNombre(c.tecnico)} para confirmar la hora${c.simulada ? " (contesta simulado: nadie tenía /tecnico abierto)" : ""}`,
+      datos: { consulta_id: c.id, tecnico_id: c.tecnico_id, simulada: c.simulada },
+    },
+  ];
+}
+
+/** agendar_visita, segundo paso: qué respondió el técnico y qué se hizo con eso. */
+export function eventosDeRespuesta(c: Consulta, r: RespuestaTool): NuevoEvento[] {
+  const reclamo_id = c.reclamo_id;
+  const nombre = primerNombre(c.tecnico);
+  const actor = c.simulada ? "sistema" : "tecnico";
+  const datos = { consulta_id: c.id, estado: c.estado, respuesta: c.respuesta };
+  if (c.estado === "aceptada") {
+    const eventos: NuevoEvento[] = [
+      {
+        reclamo_id,
+        actor,
+        tipo: "visita_confirmada",
+        resumen: `${nombre} confirmó que puede${c.simulada ? " (simulado)" : ""}`,
+        datos,
+      },
+    ];
+    if (r.ok)
+      eventos.push({
+        reclamo_id,
+        actor: "sistema",
+        tipo: "visita_agendada",
+        resumen: `Visita agendada: ${aTexto(r.cuando)}`,
+        datos: { visita_id: r.visita_id, inicio: r.inicio, reagendada: r.reagendada },
+      });
+    else eventos.push({ reclamo_id, ...rechazo(r) });
+    return eventos;
+  }
+  const motivo =
+    c.estado === "no_puede"
+      ? "contestó que no puede"
+      : c.estado === "rechazada"
+        ? "cortó la llamada"
+        : "no contestó";
+  const eventos: NuevoEvento[] = [
+    {
+      reclamo_id,
+      actor: c.estado === "sin_respuesta" ? "sistema" : actor,
+      tipo: "visita_rechazada",
+      resumen: `${nombre} ${motivo}: no se agendó y el agente ofrece otra hora`,
+      datos,
+    },
+  ];
+  if (c.estado === "no_puede")
+    eventos.push({
+      reclamo_id,
+      actor: "regla",
+      tipo: "regla_aplicada",
+      regla: REGLAS.horaBloqueada,
+      resumen: "Esa hora queda bloqueada para este técnico",
+    });
+  return eventos;
+}
+
+/** /tools/responder-consulta: el agente del técnico registra lo que entendió de su respuesta. */
+export function eventoRespuestaTecnico(
+  c: Consulta | null,
+  body: Record<string, unknown>,
+): NuevoEvento {
+  const puede = esVerdadero(body.puede);
+  return {
+    reclamo_id: c?.reclamo_id ?? null,
+    actor: "agente_ia",
+    tipo: "dato_extraido",
+    resumen: `El agente del técnico registró: ${puede ? "puede" : "no puede"}`,
+    datos: {
+      tool: "responder_consulta",
+      consulta_id: aTexto(body.consulta_id),
+      puede,
+      comentario: aTexto(body.comentario).slice(0, 200) || null,
+    },
+  };
+}

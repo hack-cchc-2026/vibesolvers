@@ -341,8 +341,8 @@ test("responder_consulta registra lo que dijo el técnico y le dice al agente qu
     "No, a esa hora no puedo.",
   );
 
-  assert.deepEqual(await registrarRespuestaTecnico(consultas, { consulta_id: "TEL-99" }, mas(14)), {
-    ok: false,
-    error: "No existe esa llamada.",
-  });
+  const sin = await registrarRespuestaTecnico(consultas, { consulta_id: "TEL-99" }, mas(14));
+  assert.equal(sin.ok, false);
+  assert.match(aTexto(sin.error), /^No existe esa llamada\./);
+  assert.match(aTexto(sin.para_decir), /Despídete/);
 });

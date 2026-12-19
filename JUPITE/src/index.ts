@@ -5,7 +5,7 @@ import { EQUIPO } from "./datos/demo.ts";
 import { FINALES, TODOS } from "./dominio/consultas.ts";
 import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
-import { TOOLS } from "./dominio/tools.ts";
+import { errorParaAgente, sinExcepciones, TOOLS } from "./dominio/tools.ts";
 import { paginaAgenda } from "./paginas/agenda.ts";
 import { paginaDemo } from "./paginas/inicio.ts";
 import { paginaLlamada } from "./paginas/llamada.ts";
@@ -135,19 +135,22 @@ export default {
       }
       const body = await leerObjeto(request);
       if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
-      let respuesta: RespuestaTool;
-      if (url.pathname === "/tools/responder-consulta") {
-        // El agente que habla con el técnico registra lo que él respondió.
-        respuesta = await agenda.registrarRespuestaTecnico(body);
-      } else if (url.pathname === "/tools/agendar-visita") {
-        // Antes de agendar, el agente llama al técnico para confirmar la hora.
-        const inicio = await agenda.iniciarConfirmacion(body);
-        respuesta = inicio.ok
-          ? await esperarTecnico(agenda, inicio.consulta.id, body)
-          : { ok: false, error: inicio.error };
-      } else {
-        respuesta = await agenda.tool(url.pathname, body);
-      }
+      const ruta = url.pathname;
+      const respuesta = await sinExcepciones(
+        async (): Promise<RespuestaTool> => {
+          // El agente que habla con el técnico registra lo que él respondió.
+          if (ruta === "/tools/responder-consulta") return agenda.registrarRespuestaTecnico(body);
+          if (ruta !== "/tools/agendar-visita") return agenda.tool(ruta, body);
+          // Antes de agendar, el agente llama al técnico para confirmar la hora.
+          const inicio = await agenda.iniciarConfirmacion(body);
+          return inicio.ok
+            ? esperarTecnico(agenda, inicio.consulta.id, body)
+            : errorParaAgente(inicio.error);
+        },
+        (e) => {
+          console.error(JSON.stringify({ tool: ruta, falla: String(e) }));
+        },
+      );
       console.log(JSON.stringify({ tool: url.pathname, body, respuesta }));
       return json(respuesta);
     }

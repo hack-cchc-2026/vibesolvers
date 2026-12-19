@@ -18,6 +18,7 @@ import { partesLocales } from "../dominio/tiempo.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
 import {
   ejecutarTool,
+  errorParaAgente,
   iniciarConfirmacion,
   registrarRespuestaTecnico,
   terminarConfirmacion,
@@ -66,7 +67,8 @@ export class AgendaDO extends DurableObject<Env> {
   /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
   async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<RespuestaTool> {
     const consulta = await this.consultas().consulta(id, new Date());
-    if (!consulta) return { ok: false, error: "No existe esa llamada al técnico." };
+    if (!consulta)
+      return errorParaAgente("No existe esa llamada al técnico. Busca disponibilidad de nuevo.");
     return terminarConfirmacion(this.agenda(), consulta, body, new Date());
   }
 

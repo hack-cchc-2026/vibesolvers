@@ -161,6 +161,37 @@ export async function iniciarConfirmacion(
   }
 }
 
+/**
+ * Lo que recibe el agente si el Worker falla por algo que no es un dato mal dado (el storage,
+ * un reinicio, un bug): nunca un 500 en HTML, sino qué decir sin inventar nada.
+ */
+export const FALLA_TECNICA: RespuestaTool = {
+  ok: false,
+  error: "Falla técnica del sistema de postventa.",
+  para_decir:
+    "Hubo un problema técnico en el sistema. No inventes números de reclamo, horarios ni nombres. " +
+    "Discúlpate con naturalidad, intenta una vez más y, si vuelve a fallar, usa derivar_a_persona para que una persona de postventa " +
+    `lo llame dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+};
+
+/** Corre una tool y, si lanza cualquier error, responde FALLA_TECNICA (y avisa para el log). */
+export async function sinExcepciones(
+  tool: () => Promise<RespuestaTool>,
+  alFallar: (e: unknown) => void,
+): Promise<RespuestaTool> {
+  try {
+    return await tool();
+  } catch (e) {
+    alFallar(e);
+    return FALLA_TECNICA;
+  }
+}
+
+/** Un error para el agente: el `error` y el mismo texto como `para_decir` (dice qué preguntar u ofrecer). */
+export function errorParaAgente(error: string): RespuestaTool {
+  return { ok: false, error, para_decir: error };
+}
+
 /** Segundo paso: según lo que respondió el técnico, agenda o explica qué ofrecer. */
 export async function terminarConfirmacion(
   agenda: Agenda,
@@ -224,7 +255,7 @@ export async function registrarRespuestaTecnico(
   const accion = esVerdadero(body.puede) ? "puedo" : "no_puedo";
   const comentario = aTexto(body.comentario).slice(0, 200);
   const c = await consultas.responder(aTexto(body.consulta_id), accion, ahora, comentario);
-  if (!c) return { ok: false, error: "No existe esa llamada." };
+  if (!c) return errorParaAgente("No existe esa llamada. Despídete del técnico con amabilidad.");
   return {
     ok: true,
     estado: c.estado,
@@ -250,11 +281,11 @@ export async function ejecutarTool(
   ahora: Date,
 ): Promise<RespuestaTool> {
   const tool = TOOLS[ruta];
-  if (!tool) return { ok: false, error: `No existe la tool ${ruta}` };
+  if (!tool) return errorParaAgente(`No existe la tool ${ruta}.`);
   try {
     return await tool(agenda, body, ahora);
   } catch (e) {
-    if (e instanceof ErrorDeDatos) return { ok: false, error: e.message };
+    if (e instanceof ErrorDeDatos) return errorParaAgente(e.message);
     throw e;
   }
 }

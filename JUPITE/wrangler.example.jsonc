@@ -24,8 +24,20 @@
     // Precios para la traza de costos (/traza), en JSON; vacío = los de src/dominio/costos.ts.
     // Ejemplo: {"voz_usd_por_minuto":0.08,"llm_usd_por_millon_entrada":2}
     "PRECIOS": "",
+    // Acceso por rol con Cloudflare Access (docs/acceso.md). Vacíos = demo: todo público y el actor
+    // se elige en la página. Con los dos, cada pedido exige el JWT de Access (salvo /tools/*, el
+    // webhook y los enlaces firmados). ACCESO_EQUIPO: el equipo de Zero Trust, p. ej.
+    // "miempresa.cloudflareaccess.com"; ACCESO_AUD: el AUD de la aplicación de Access.
+    "ACCESO_EQUIPO": "",
+    "ACCESO_AUD": "",
+    // Rol de cada correo en JSON: correo exacto o "@dominio" → actor (agente, ejecutivo, jefatura,
+    // administracion, constructora, tecnico); el correo exacto gana al dominio. Ejemplo:
+    // {"jefa@altamira.cl":"jefatura","@altamira.cl":"ejecutivo","@constructora-x.cl":"constructora"}
+    "ACCESO_ROLES": "",
   },
   // Secretos (`pnpm exec wrangler secret put …` y, en local, .dev.vars):
   // TOOLS_SECRET y ELEVENLABS_WEBHOOK_SECRET (firma del webhook post-llamada; docs/trazabilidad.md).
+  // ENLACES_SECRET firma los enlaces para quien no tiene cuenta (orden del subcontratista, chat del
+  // técnico externo y del cliente); sin él salen sin firma y, con Access, esas personas no entran.
   // Opcional: ANTHROPIC_API_KEY para que Claude revise las fotos del chat; sin ella quedan «sin validar».
 }

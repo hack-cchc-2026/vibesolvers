@@ -5,7 +5,7 @@ Qué existía antes del Hack CChC 2026 y qué construyó el equipo durante el ev
 ## Fechas que enmarcan el trabajo
 
 - **Inicio del evento:** viernes 18 de diciembre de 2026, 16:00.
-- **Primer commit del equipo:** 18/12, 21:22, en un repositorio privado del equipo.
+- **Primer commit del equipo:** 18/12, 21:22, en un repositorio privado del equipo (su historia está en la rama `historia-repo-privado`, ver abajo).
 - **Publicación en el repositorio del concurso:** 19/12, 00:46, de una sola vez. Por eso los cinco primeros commits del equipo en este repositorio (`7259904` a `472be4b`) tienen exactamente la misma hora: son el contenido del repositorio privado, ordenado por tema, no trabajo hecho en un minuto.
 - **Desde entonces** se trabaja directo en el repositorio público, con commits chicos y frecuentes. Todo el proyecto vive en la carpeta `JUPITE/`.
 
@@ -13,22 +13,14 @@ El único commit anterior al evento en este repositorio (`25a946c`, 17/12 19:28)
 
 ## Historia del repositorio privado (18 y 19 de diciembre)
 
-Se transcribe para transparencia, con la hora y el mensaje de cada commit:
+La historia completa del repositorio privado está publicada en este mismo repositorio, en la rama [`historia-repo-privado`](../../../../commits/historia-repo-privado): 11 commits, del 18/12 21:22 al 19/12 00:33, con sus horas originales en git. Así cualquiera puede comprobar las horas:
 
-| Fecha y hora | Qué se hizo |
-| --- | --- |
-| 18/12 21:22 | Demo de agente de voz de postventa |
-| 18/12 22:15 | Despliegue en Cloudflare |
-| 18/12 22:21 | Agenda en vivo |
-| 18/12 22:30 | Cursor del agente en la agenda y simulador de llamada |
-| 18/12 22:42 | Llamada en vivo celular → PC con transcripción y ficha por IA |
-| 18/12 23:08 | Día pedido por el cliente, contacto de técnico en 72 h, diagnóstico, confirmación de datos, voz chilena y Claude como LLM |
-| 18/12 23:32 | El agente llama al técnico (página `/tecnico`) |
-| 19/12 00:00 | El técnico conversa por voz, ficha de visita, llamada de prueba |
-| 19/12 00:17 | Correcciones de la llamada al técnico |
-| 19/12 00:33 | Correcciones de la llamada al técnico |
+```bash
+git fetch origin historia-repo-privado
+git log --format='%ad %s' --date=format:'%d/%m %H:%M' origin/historia-repo-privado
+```
 
-El repositorio privado no es público; si el jurado lo pide, el equipo puede mostrarlo. *A confirmar por el equipo: cómo se mostraría (captura del historial, acceso temporal).*
+Para publicarla solo se sacó `wrangler.jsonc` (traía el id de la cuenta de Cloudflare) y se reemplazaron por marcadores los ids de los agentes de ElevenLabs y un correo; el resto quedó igual. Desde el 19/12 00:46 se trabaja directo en `main`.
 
 ## Historia en el repositorio del concurso
 

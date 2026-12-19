@@ -161,7 +161,7 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 
 ## Documentos
 
-- [Declaración de estado inicial](docs/declaracion-estado-inicial.md): qué existía antes del evento y qué se construyó durante.
+- [Declaración de estado inicial](docs/declaracion-estado-inicial.md): qué existía antes del evento y qué se construyó durante. La historia del repositorio privado del 18/12, con sus horas originales, está en la rama [`historia-repo-privado`](../../../commits/historia-repo-privado).
 - [Lámina de valor de uso](docs/lamina-valor.md) ([versión para proyectar](docs/lamina-valor.html)).
 - [Guion de la demo](docs/guion-demo.md).
 - [Robustez](docs/robustez.md): qué pasa cuando falla cada pieza.

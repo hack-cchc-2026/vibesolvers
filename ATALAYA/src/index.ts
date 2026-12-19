@@ -187,6 +187,9 @@ async function atender(
     if (url.pathname === "/api/reporte.csv")
       return descarga(await agenda.reporte(), "text/csv; charset=utf-8", "reclamos-postventa.csv");
     if (url.pathname === "/api/bandeja") return json(await agenda.bandejaSalida());
+    // Las conversaciones vivas y guardadas en D1; con ?id=…, una con su transcripción.
+    if (url.pathname === "/api/historial")
+      return json(await agenda.historialLlamadas(url.searchParams.get("id")));
     if (url.pathname === "/api/tecnico") {
       const quien = url.searchParams.get("id") ?? TODOS;
       if (!(await agenda.tecnicoConocido(quien)))

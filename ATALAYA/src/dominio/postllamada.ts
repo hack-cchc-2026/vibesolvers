@@ -1,8 +1,10 @@
 // El webhook post-llamada de ElevenLabs (post_call_transcription): cuando termina una
 // conversación, ElevenLabs manda la transcripción, la duración y el costo. Aquí se verifica la
-// firma y se saca lo mínimo para la traza: duración, costo, uso del LLM y un resumen corto.
-// No se guarda la transcripción completa (datos personales): queda en ElevenLabs, con su
-// propia retención, y se consulta allá por el id de conversación. También se lee cómo terminó
+// firma y se saca lo que va a la traza: duración, costo, uso del LLM y un resumen corto.
+// La transcripción completa no entra a la traza (datos personales). Va al historial de llamadas
+// en D1 (src/dominio/historial-llamadas.ts), que leen solo las rutas de operación.
+// Motivo: una llamada por el widget o el teléfono no pasa por /llamada. Sin este guardado, esa
+// llamada no deja transcripción en ATALAYA. También se lee cómo terminó
 // (motivo, estado, error) para decidir qué queda pendiente (src/dominio/fin-llamada.ts).
 
 import { texto } from "./texto.ts";
@@ -68,7 +70,10 @@ export interface PostLlamada {
   llm: { entrada: number; salida: number } | null;
   resumen: string;
   exito: string | null;
-  turnos: { rol: "agente" | "cliente"; texto: string }[];
+  /** Cada frase; `segundo` es el momento en la llamada (time_in_call_secs), si viene. */
+  turnos: { rol: "agente" | "cliente"; texto: string; segundo?: number }[];
+  /** Cuándo empezó (metadata.start_time_unix_secs), si viene. */
+  inicio?: string | null;
   /** Ids de reclamo y de llamada al técnico que aparecen en las tools de la conversación. */
   reclamos: string[];
   consultas: string[];
@@ -176,10 +181,15 @@ export function leerPostLlamada(payload: unknown): PostLlamada | null {
   const turnos = transcript
     .map((t) => objeto(t))
     .filter((t) => typeof t.message === "string" && t.message)
-    .map((t) => ({
-      rol: t.role === "agent" ? ("agente" as const) : ("cliente" as const),
-      texto: texto(t.message, 2000),
-    }));
+    .map((t) => {
+      const segundo = numero(t.time_in_call_secs);
+      return {
+        rol: t.role === "agent" ? ("agente" as const) : ("cliente" as const),
+        texto: texto(t.message, 2000),
+        ...(segundo === null ? {} : { segundo }),
+      };
+    });
+  const inicioUnix = numero(metadata.start_time_unix_secs);
   // Las tools llevan reclamo_id / consulta_id en sus parámetros o respuestas.
   const herramientas = JSON.stringify(
     transcript.map((t) => [objeto(t).tool_calls, objeto(t).tool_results]),
@@ -189,6 +199,7 @@ export function leerPostLlamada(payload: unknown): PostLlamada | null {
     conversacion_id,
     agente_id: texto(data.agent_id, 80),
     duracion_s: numero(metadata.call_duration_secs) ?? 0,
+    inicio: inicioUnix === null ? null : new Date(inicioUnix * 1000).toISOString(),
     costo_creditos: numero(metadata.cost),
     llm: usoLlm(metadata),
     resumen: texto(analysis.transcript_summary, 600),

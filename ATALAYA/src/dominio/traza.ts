@@ -278,6 +278,12 @@ export class Traza {
     return (await this.vinculos()).alias[conversacionId] ?? conversacionId;
   }
 
+  /** El id de ElevenLabs que quedó como alias de una conversación propia, si lo hay. */
+  async aliasDe(propia: string): Promise<string | null> {
+    const par = Object.entries((await this.vinculos()).alias).find(([, v]) => v === propia);
+    return par?.[0] ?? null;
+  }
+
   /** El reclamo de una conversación (o de su alias), si quedó vinculado. */
   async reclamoDeConversacion(conversacionId: string): Promise<string | null> {
     return this.reclamoDe(await this.vinculos(), conversacionId);

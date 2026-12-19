@@ -6,7 +6,8 @@ import { ID_PRUEBA, CONSULTA_PRUEBA, RECLAMO_PRUEBA, reclamoDePrueba } from "../
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
-import { Encuestas, eventoEncuesta, registrarEncuesta } from "../dominio/encuesta.ts";
+import { Encuestas } from "../dominio/encuesta.ts";
+import { EncuestasLlamada } from "./encuestas-llamada.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { CONFIG_PATRONES } from "../datos/patrones.ts";
@@ -65,6 +66,8 @@ import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
 import { firmarAvisos, resumenAcceso } from "./acceso.ts";
 import { accionProactivo, vistaProactivo } from "./proactivo.ts";
+import { Conversaciones, HistorialLlamadas } from "../dominio/historial-llamadas.ts";
+import { HistorialD1 } from "./historial-d1.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
   accionGobernanza,
@@ -238,6 +241,22 @@ export class AgendaDO extends DurableObject<Env> {
     return new LlamadaEnVivo(this.almacen());
   }
 
+  /** Las conversaciones vivas (DO) y guardadas (D1, src/dominio/historial-llamadas.ts). */
+  private conversaciones(): Conversaciones {
+    const traza = this.trazador();
+    return new Conversaciones({
+      historial: new HistorialLlamadas(new HistorialD1(this.env.DB), traza.traza),
+      vivo: this.llamada(),
+      reclamoDe: async (id) => (await this.conversacionYReclamo(id)).reclamo,
+      trazador: traza,
+    });
+  }
+
+  /** GET /api/historial: todas las conversaciones, o una con su transcripción. */
+  async historialLlamadas(id: string | null) {
+    return this.conversaciones().ver(id, new Date());
+  }
+
   private cierres(): Cierres {
     return new Cierres(this.almacen());
   }
@@ -266,46 +285,22 @@ export class AgendaDO extends DurableObject<Env> {
     };
   }
 
-  /** /tools/registrar-encuesta: el agente registra la nota del 1 al 7 que dio el cliente. */
+  /** La encuesta de cada llamada (src/transporte/encuestas-llamada.ts). */
+  private encuestasLlamada() {
+    const donde = (id: string) => this.conversacionYReclamo(id);
+    return new EncuestasLlamada(this.encuestas(), this.trazador().traza, this.llamada(), donde);
+  }
+
   async registrarEncuesta(body: Record<string, unknown>): Promise<RespuestaTool> {
-    const ahora = new Date();
-    // Sin conversation_id, la llamada se adivina solo si hay una en curso. Con varias, la nota
-    // queda sin llamada antes que en la llamada de otra persona.
-    const enCurso = (await this.llamada().todas()).filter((l) => l.estado !== "terminada");
-    const unica = enCurso.length === 1 ? enCurso[0] : undefined;
-    const id = texto(body.conversation_id, 100) || (unica?.id ?? "");
-    const donde = await this.conversacionYReclamo(id);
-    const r = await registrarEncuesta(this.encuestas(), body, ahora, donde);
-    const guardada = donde.conversacion ? await this.encuestas().de(donde.conversacion) : null;
-    if (r.registrada === true && guardada)
-      await this.trazador().traza.registrar(eventoEncuesta(guardada), ahora);
-    return r;
+    return this.encuestasLlamada().registrar(body);
   }
 
-  /** /llamada al colgar: si la nota no quedó por voz, la persona la marca con los botones 1–7. */
   async encuestaPagina(body: Record<string, unknown>) {
-    const ahora = new Date();
-    const donde = await this.conversacionYReclamo(texto(body.llamada_id, 100));
-    if (!donde.conversacion) return { ok: false as const, error: "Falta llamada_id" };
-    const r = await this.encuestas().guardar(
-      {
-        conversacion_id: donde.conversacion,
-        reclamo_id: donde.reclamo,
-        nota: body.nota,
-        comentario: body.comentario,
-        canal: "pagina",
-      },
-      ahora,
-    );
-    if (!r) return { ok: false as const, error: "La nota debe ser un entero del 1 al 7" };
-    await this.trazador().traza.registrar(eventoEncuesta(r.encuesta), ahora);
-    return { ok: true as const, encuesta: r.encuesta };
+    return this.encuestasLlamada().pagina(body);
   }
 
-  /** La encuesta de una llamada de /llamada, si ya la tiene (por voz o por la página). */
   async encuestaDe(llamadaId: string) {
-    const { conversacion } = await this.conversacionYReclamo(llamadaId);
-    return { encuesta: conversacion ? await this.encuestas().de(conversacion) : null };
+    return this.encuestasLlamada().de(llamadaId);
   }
 
   /** Los reclamos en vivo como casos del panel (con lo corregido en su cierre y su unidad). */
@@ -769,6 +764,9 @@ export class AgendaDO extends DurableObject<Env> {
   /** El webhook post-llamada (ya verificado): costos, motivo de término y lo pendiente. */
   async postLlamada(datos: PostLlamada) {
     const ahora = new Date();
+    // La llamada del cliente queda en el historial; la del agente que llama al técnico, no.
+    if (datos.agente_id !== this.env.TECNICO_AGENT_ID)
+      await this.conversaciones().postLlamada(datos, ahora);
     return registrarFinDeLlamada(
       this.trazador(),
       this.coordinador().tareas(),
@@ -834,6 +832,8 @@ export class AgendaDO extends DurableObject<Env> {
     }
     const r = await this.llamada().evento(body, ahora);
     if (r.ok) await this.trazador().llamada(body, ahora);
+    if (r.ok && (body.tipo === "mensaje" || body.tipo === "fin"))
+      await this.conversaciones().guardar(r.llamada, ahora);
     return r;
   }
 

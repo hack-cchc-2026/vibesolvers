@@ -5,6 +5,11 @@ import { EQUIPO } from "../datos/demo.ts";
 import { CAMPOS_NOTAS, type CampoNota } from "../dominio/llamada.ts";
 import type { Tecnico } from "../dominio/tipos.ts";
 import { SCRIPT_AGENDA } from "./agenda-script.ts";
+import {
+  CAJON_CONVERSACION,
+  ESTILOS_CAJON_CONVERSACION,
+  scriptCajonConversacion,
+} from "./cajon-conversacion.ts";
 import { escapar } from "./comun.ts";
 import { SCRIPT_CONEXION } from "./conexion-script.ts";
 import { encabezado, paginaConMarco } from "./marco.ts";
@@ -39,6 +44,10 @@ const ESTILOS_AGENDA = `
   .vivo-cab h2 { margin: 0; font-size: 1.25rem; }
   .vivo-cab .boton { padding: .4375rem .875rem; font-size: .875rem; }
   #sin-llamadas { margin: 0; font-size: .875rem; }
+  .anteriores { border-top: 1px solid var(--linea); padding-top: .75rem; }
+  .anteriores h3 { margin: 0 0 .5rem; font: 600 .75rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+  .anteriores .lista-llamadas button { grid-template-columns: auto minmax(0, 1fr); font-size: .875rem; }
+  .anteriores .lista-llamadas .cuantas { grid-column: 2; }
   .llamadas { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; }
   .llamadas:empty { display: none; }
   .llamada-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .625rem; padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--linea); font-size: .9375rem; }
@@ -309,6 +318,7 @@ export function paginaAgenda(
         <div class="tel-estado" id="tel-estado"></div>
         <div class="tel-dialogo" id="tel-dialogo"></div>
       </div>
+      <div class="anteriores"><h3>Anteriores</h3><ul class="lista-llamadas" id="anteriores"><li class="vacio">Cargando…</li></ul></div>
     </aside>
   </div></div>
   <div class="ventanas" id="ventanas"></div>
@@ -323,12 +333,14 @@ export function paginaAgenda(
   </section></template>
   <div id="form" role="dialog" aria-label="Formulario que llena el asistente"></div>
   <div id="cursor" aria-hidden="true">${CURSOR}</div>
-<script>${SCRIPT_CONEXION}</script>`;
+  ${CAJON_CONVERSACION}
+<script>${SCRIPT_CONEXION}</script>
+<script>${scriptCajonConversacion({ lista: "anteriores", cuantas: 10, soloTerminadas: true, vacio: "Sin llamadas anteriores." })}</script>`;
   return paginaConMarco({
     titulo: "Agenda de postventa",
     inmobiliaria,
     ruta: "/agenda",
-    estilos: ESTILOS_AGENDA,
+    estilos: `${ESTILOS_AGENDA}${ESTILOS_CAJON_CONVERSACION}`,
     cuerpo,
     script: SCRIPT_AGENDA,
     ancho: true,

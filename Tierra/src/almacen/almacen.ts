@@ -89,7 +89,7 @@ const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
   decisiones: ['agente'],
   desenlaces: ['hallazgo', 'decision'],
   enlaces: [],
-  accesos: [],
+  accesos: ['recurso'],
   avisos: [],
   tareas: ['estado'],
 };
@@ -323,6 +323,16 @@ export class Almacen {
       prefijo,
     );
     return `${prefijo}-${String(fila!.n).padStart(ancho, '0')}`;
+  }
+
+  /** Deja el contador después de los identificadores que ya venían en los datos cargados. */
+  contarDesde(prefijo: string, n: number): void {
+    this.#sql.todo(
+      `INSERT INTO contadores (prefijo, n) VALUES (?, ?)
+       ON CONFLICT (prefijo) DO UPDATE SET n = MAX(n, excluded.n)`,
+      prefijo,
+      n,
+    );
   }
 
   /**

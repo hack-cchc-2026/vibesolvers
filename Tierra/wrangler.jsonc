@@ -11,7 +11,7 @@
     "directory": "./dist/web",
     "binding": "WEB",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/voz/*", "/webhooks/*", "/entrar", "/i/*", "/c/*"],
+    "run_worker_first": ["/api/*", "/voz/*", "/webhooks/*"],
   },
 
   // Un objeto por proyecto con todo su estado, y uno solo como índice entre proyectos.
@@ -25,6 +25,10 @@
 
   // Video, cuadros, capturas, adjuntos y documentos. Nunca es público.
   "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "tierra-archivos" }],
+
+  // Envío de correo y navegador para los PDF. Necesitan el plan de pago (FALTA.md, A2).
+  "send_email": [{ "name": "EMAIL" }],
+  "browser": { "binding": "NAVEGADOR" },
 
   // Valores que no son secretos. Los secretos van con `wrangler secret put` (ver .dev.vars.example).
   "vars": {

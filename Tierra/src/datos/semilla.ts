@@ -20,6 +20,10 @@ export function sembrar(almacen: Almacen): boolean {
     poner('puntos', BASE_CONOCIMIENTO);
     poner('costos', COSTOS_DEMO);
     poner('contrapartes', CONTRAPARTES_DEMO);
+    // Lo que se agregue después sigue la numeración de lo que ya venía.
+    almacen.contarDesde('PR', BASE_CONOCIMIENTO.length);
+    almacen.contarDesde('REP', COSTOS_DEMO.length);
+    almacen.contarDesde('CON', CONTRAPARTES_DEMO.length);
   });
   return true;
 }

@@ -211,7 +211,8 @@ export interface Inspeccion {
   tipo: 'inicial' | 'reinspeccion';
   /** Cómo se hizo: conversando con el agente, en lista, o repitiendo una grabación. */
   modo: 'guiada' | 'lista' | 'repeticion';
-  inspector: string;
+  /** Quien la hace. Alguien externo entra con un enlace y no tiene ficha de persona. */
+  inspector: { persona: string | null; nombre: string };
   estado: EstadoInspeccion;
   programadaPara: string | null;
   inicio: string | null;

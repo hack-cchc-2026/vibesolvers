@@ -104,14 +104,14 @@ Tierra se mira desde cinco lugares. Ninguno es una página suelta: todos son cli
 - **Una sola API.** Cada visor pide sus datos a `/api/...`. El servidor revisa en cada petición quién es la persona, qué rol tiene en ese proyecto y si puede ver ese recurso.
 - **Datos en vivo.** El panel y el visor del expediente abren un WebSocket con el Durable Object del proyecto. Cuando el inspector confirma un hallazgo, el pin aparece en el panel en ese momento. Lo mismo con una respuesta de una contraparte o un plazo vencido.
 - **Archivos privados.** El video, las capturas y los adjuntos están en un depósito privado. Los entrega el Worker, petición por petición, después de revisar el permiso. El video se sirve por rangos, de modo que el visor salta directo al segundo que cita un hallazgo sin descargar la sesión completa.
-- **Registro de acceso.** Cada vez que alguien abre un expediente, una evidencia o una traza queda una fila: quién, qué, cuándo y desde qué enlace.
+- **Registro de acceso.** Cada vez que alguien abre un expediente, una evidencia o una traza queda una fila: quién, qué, cuándo y desde qué enlace. Reabrir lo mismo dentro de diez minutos cuenta como la misma visita.
 - **Una organización no ve a otra.** Cada proyecto vive en su propio Durable Object y toda ruta lleva el proyecto; la pertenencia se valida contra la identidad, no contra lo que diga la dirección.
 
 Roles:
 
 | Rol | Puede |
 |---|---|
-| Administrador | Configurar el proyecto: plantas, base de conocimiento, base de costos, contrapartes, personas y roles |
+| Administrador | Configurar el proyecto: plantas, base de conocimiento, base de costos, contrapartes, personas y roles. Puede además todo lo del responsable: en un equipo chico es la misma persona |
 | Responsable | Todo sobre los casos: editar, aprobar el envío, resolver rechazos, dar la unidad por apta |
 | Inspector | Hacer las inspecciones que tiene asignadas y ver su propio historial |
 | Auditor | Leer expedientes y trazas; no cambia nada |

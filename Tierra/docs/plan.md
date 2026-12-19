@@ -72,4 +72,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 | M0 Esqueleto | Listo |
 | M1 Dominio y datos | Listo |
 | M2 Almacén | Listo |
-| M3 a M11 | Por hacer |
+| M3 Acceso y API | Listo. Falta probar el envío del enlace con un correo real (A3 o A6) |
+| M4 a M11 | Por hacer |

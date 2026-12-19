@@ -6,7 +6,8 @@ Equipo **VibeSolvers** · Hack CChC 2026.
 
 ## Estado
 
-Proceso definido; todavía no hay arquitectura ni código.
+Proceso definido; todavía no hay arquitectura. El único código es el scraper de costos.
 
 - [Flujo del proceso](docs/flujo-proceso.md): vista general, cinco diagramas de detalle, decisiones tomadas, quién decide cada cosa y trazabilidad.
 - [Visor interactivo](visor/index.html): página que lee ese mismo documento y permite recorrer el flujo paso a paso. Para verla en local, sirve la carpeta `Tierra/` y abre `/visor/`.
+- [Scraper de costos](scraper/README.md): precios de reparación del MINVU y montos de juicios publicados, depurados y con una web local para consultarlos.

@@ -15,14 +15,14 @@ Para la **jefatura de postventa de una inmobiliaria**: el área que recibe los r
 | Muchos reclamos son de uso o mantención (condensación, una llave mal cerrada, un automático abajo). | Explica lo básico con fichas del manual de uso de la vivienda y lo registra como resuelto en la llamada. |
 | Alguien revisa a mano si la garantía está vigente y qué subcontratista responde. | Reglas escritas aplican los plazos del art. 18 de la LGUC por partida y dicen quién responde. |
 | Coordinar la visita toma varios llamados entre cliente, postventa y subcontratista. | Ofrece horas reales, llama a quien va, y el cliente cuelga con la visita confirmada. |
-| La constructora se entera tarde de qué partidas fallan. | Un panel muestra fallas repetidas por partida y subcontratista, y garantía vs. mal uso. |
+| La constructora se entera tarde de qué partidas fallan. | Un panel muestra fallas repetidas por partida y subcontratista, garantía vs. mal uso, y cuánto retener o cobrar a cada subcontrato. |
 
 Lo que motivó el foco está en la [lámina de valor](docs/lamina-valor.md): según un mentor sectorial de la CChC, la postventa es la etapa peor evaluada de la compra, responder al tiro baja el problema a la mitad y cerca de la mitad de los primeros reclamos se resuelven explicando lo básico (testimonio experto, no un estudio).
 
 ## Las 5 preguntas
 
 **¿Quién es su dueño?**
-La jefatura de postventa de la inmobiliaria: define los proyectos, el equipo técnico, los subcontratistas por partida, los horarios y las reglas; responde por lo que el agente dice y recibe los casos escalados. La constructora es la otra receptora: en `/panel` ve fallas repetidas por partida y subcontratista, cuánto cubre la garantía y cuánto es mal uso, con decisiones sugeridas (revisar antes de liquidar una retención, pedir revisión de una partida, reforzar el manual).
+La jefatura de postventa de la inmobiliaria: define los proyectos, el equipo técnico, los subcontratistas por partida, los horarios y las reglas; responde por lo que el agente dice y recibe los casos escalados. La constructora es la otra receptora: en `/panel` ve fallas repetidas por partida y subcontratista, cuánto cubre la garantía y cuánto es mal uso, con decisiones sugeridas (retener, cobrar o liberar la retención de cada subcontrato con su monto, pedir revisión de una partida, reforzar el manual).
 
 **¿Cuándo actúa?**
 - En **cada llamada entrante** de un propietario, a cualquier hora.
@@ -86,6 +86,7 @@ Qué decide cada parte:
 | Si la visita se confirma | Quien va, por teléfono | `src/dominio/consultas.ts`, `/tecnico` |
 | Categoría, partida y causa reales, y si quedó resuelto | Quien fue a la visita; manda sobre lo que dijo el agente | `src/dominio/cierre.ts`, `/cierre` |
 | Decisiones sugeridas a la constructora | Reglas fijas sobre los cierres | `src/dominio/panel.ts` |
+| Cuánto retener, cobrar o liberar por subcontrato | Reglas; solo cuenta lo que el técnico confirmó como falla en `/cierre` | `src/dominio/retenciones.ts`, contratos y costos ficticios en `src/datos/retenciones.ts` |
 | Focos (casos parecidos en pisos vecinos) y concentraciones por proyecto | Reglas con umbrales como datos, sobre el historial y los cierres | `src/dominio/patrones.ts`, `src/datos/patrones.ts` |
 | Ficha en vivo para la jefatura | Workers AI, a partir de la transcripción | `src/dominio/notas-ia.ts` |
 
@@ -111,7 +112,7 @@ Qué decide cada parte:
 | `/agenda` | La jefatura de postventa (en el PC) | Llamada en vivo con transcripción y ficha, reclamos con su decisión de garantía, contactos pendientes y escalados, y la semana de cada técnico. |
 | `/tecnico` | El técnico o el subcontratista (en el celular) | Su teléfono: recibe la llamada del agente y responde por voz o con «Sí, puedo» / «No puedo». |
 | `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, cierra o reabre el reclamo, y muestra la auditoría de cada cierre. «Usar ejemplo» llena un caso ficticio. |
-| `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente; decisiones sugeridas por reglas; patrones por proyecto (focos en pisos vecinos, concentraciones y dotación por especialidad). Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
+| `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente; retenciones y decisiones por subcontrato (retener, cobrar o liberar, con el monto y el porqué); patrones por proyecto (focos en pisos vecinos, concentraciones y dotación por especialidad). Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
 | `/traza` | La jefatura, auditoría | Línea de tiempo de cada reclamo: quién decidió qué, con qué regla, qué lo disparó y cuánto costó. `/api/traza?descargar=1` la exporta. |
 | `/api/reporte.csv` | La constructora | Reclamos por partida y responsable, listo para Excel. |
 | `/orden/VIS-…` | El subcontratista o técnico | Orden de trabajo imprimible con la ficha, la dirección, la garantía y el contacto; `/api/orden/VIS-….ics` la entrega como invitación de calendario. |
@@ -140,7 +141,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 pnpm run test     # solo las pruebas
 ```
 
-Hoy son 201 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), patrones por proyecto, retenciones, búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
+Hoy son 204 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), patrones por proyecto, retenciones, búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
 
 Recorrido de la demo, sin voz: abre `/agenda` en el PC y `/tecnico` en otra pestaña o en el celular (toca «Activar teléfono»), y luego `/llamada?prueba`. La conversación aparece en la agenda, se registra el reclamo, las reglas deciden que la mancha de humedad es de la red de agua y desagües (5 años, vigente) y que responde el subcontratista de gasfitería, suena el teléfono y, al tocar «Contestar» y «Sí, puedo», la visita queda agendada. Después, `/traza?reclamo=REC-1001` muestra cada paso y `/cierre` permite corregirlo. El guion de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
 
@@ -171,7 +172,7 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 
 ## Límites conocidos
 
-- Los datos (inmobiliaria, proyectos, equipo, subcontratistas, fechas de recepción y el historial del panel) son inventados.
+- Los datos (inmobiliaria, proyectos, equipo, subcontratistas, fechas de recepción, contratos, costos y el historial del panel) son inventados.
 - El demo tiene una sola agenda compartida y sin autenticación en las páginas: cualquiera con el enlace puede verla o reiniciarla. Las tools sí exigen un secreto.
 - No hay telefonía real: el propietario, el técnico y el subcontratista «llaman» desde el navegador.
 - En `/llamada?prueba` los costos de la traza quedan en cero, porque no hay minutos de voz ni tokens reales.

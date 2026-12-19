@@ -15,7 +15,8 @@
     "tipos": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
     "test": "vitest run",
     "test:ver": "vitest",
-    "check": "npm run tipos && npm run test && npm run build"
+    "check": "npm run tipos && npm run test && npm run build",
+    "costos": "node scripts/generar-costos.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

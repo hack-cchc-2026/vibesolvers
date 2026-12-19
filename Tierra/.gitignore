@@ -6,3 +6,6 @@ dist/
 *.local
 grabaciones/
 test-resultados/
+
+# Datos del equipo para la demo: correos y teléfonos. El repositorio es público.
+*.local.json

@@ -70,5 +70,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 | Módulo | Estado |
 |---|---|
 | M0 Esqueleto | Listo |
-| M1 Dominio y datos | En curso |
+| M1 Dominio y datos | Listo |
 | M2 a M11 | Por hacer |

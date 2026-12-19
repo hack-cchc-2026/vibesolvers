@@ -1,0 +1,533 @@
+[
+  {
+    "id": "REP-01",
+    "reparacion": "Empastar y pintar muro o cielo",
+    "partida": "pintura",
+    "unidad": "m2",
+    "cantidadTipica": 6,
+    "nota": "Se trabaja el paño completo para que no se note el cambio de tono.",
+    "unitario": 6998,
+    "minimo": 6117,
+    "maximo": 11273,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 17 80 00-90004",
+        "D 17 07 00-90001"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-02",
+    "reparacion": "Repintar muro o cielo sin empastar",
+    "partida": "pintura",
+    "unidad": "m2",
+    "cantidadTipica": 6,
+    "nota": null,
+    "unitario": 4562,
+    "minimo": 4046,
+    "maximo": 6882,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 17 07 00-90001"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-03",
+    "reparacion": "Cambiar plancha de yeso cartón dañada por agua y pintar",
+    "partida": "yeso",
+    "unidad": "m2",
+    "cantidadTipica": 3,
+    "nota": "No incluye reparar el origen de la filtración.",
+    "unitario": 36975,
+    "minimo": 26974,
+    "maximo": 52156,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "A 03 80 00-90004",
+        "D 04 06 12-90020",
+        "D 17 80 00-90004",
+        "D 17 07 00-90001"
+      ],
+      "region": "mediana nacional y Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-04",
+    "reparacion": "Repintar puerta o marco con esmalte",
+    "partida": "pintura",
+    "unidad": "m2",
+    "cantidadTipica": 3,
+    "nota": null,
+    "unitario": 6038,
+    "minimo": 4977,
+    "maximo": 8092,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 17 07 00-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-05",
+    "reparacion": "Retirar, ajustar y reinstalar puerta",
+    "partida": "puertas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 3609,
+    "minimo": 3239,
+    "maximo": 6716,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "A 03 80 00-90013"
+      ],
+      "region": "mediana nacional",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-06",
+    "reparacion": "Desmontar marco y puerta, reinstalar a plomo y pintar",
+    "partida": "puertas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": "Considera un marco nuevo; la puerta se reutiliza.",
+    "unitario": 41948,
+    "minimo": 32900,
+    "maximo": 57666,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "A 03 80 00-90002",
+        "D 07 03 03-90001",
+        "D 17 07 00-90000"
+      ],
+      "region": "mediana nacional y Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-07",
+    "reparacion": "Cambiar puerta interior y pintarla",
+    "partida": "puertas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 77788,
+    "minimo": 69001,
+    "maximo": 104209,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 07 17 02-90003",
+        "D 17 07 00-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-08",
+    "reparacion": "Cambiar cerradura interior",
+    "partida": "puertas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 53682,
+    "minimo": 44381,
+    "maximo": 80066,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 07 17 01-90016"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-09",
+    "reparacion": "Cambiar cerradura de acceso",
+    "partida": "puertas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 60057,
+    "minimo": 50198,
+    "maximo": 82141,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 07 03 01-90007"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-10",
+    "reparacion": "Cambiar cerámica de piso",
+    "partida": "ceramica",
+    "unidad": "m2",
+    "cantidadTipica": 2,
+    "nota": "Si no queda material del mismo lote, se cambia una superficie mayor.",
+    "unitario": 15335,
+    "minimo": 15335,
+    "maximo": 47374,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 05 05 01-90006"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-11",
+    "reparacion": "Cambiar cerámica de muro",
+    "partida": "ceramica",
+    "unidad": "m2",
+    "cantidadTipica": 2,
+    "nota": null,
+    "unitario": 16853,
+    "minimo": 13710,
+    "maximo": 32359,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 04 01 01-90005"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-12",
+    "reparacion": "Cambiar piso flotante con su guardapolvo",
+    "partida": "pisos",
+    "unidad": "m2",
+    "cantidadTipica": 10,
+    "nota": null,
+    "unitario": 23374,
+    "minimo": 22123,
+    "maximo": 43793,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 05 09 00-90001",
+        "D 12 03 80-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-13",
+    "reparacion": "Cambiar guardapolvo",
+    "partida": "pisos",
+    "unidad": "m",
+    "cantidadTipica": 3,
+    "nota": null,
+    "unitario": 3198,
+    "minimo": 3056,
+    "maximo": 4520,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 12 03 01-90006"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-14",
+    "reparacion": "Rehacer sello perimetral de ventana",
+    "partida": "ventanas",
+    "unidad": "m",
+    "cantidadTipica": 6,
+    "nota": "No incluye andamio.",
+    "unitario": 2320,
+    "minimo": 2237,
+    "maximo": 2919,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 06 80 00-90005"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-15",
+    "reparacion": "Retirar ventana y reinstalarla con remate de vano",
+    "partida": "ventanas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 11314,
+    "minimo": 7555,
+    "maximo": 11473,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "A 03 80 00-90014"
+      ],
+      "region": "mediana nacional",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-16",
+    "reparacion": "Cambiar ventana termopanel",
+    "partida": "ventanas",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": "Precio de una ventana de 140 × 120 cm.",
+    "unitario": 217778,
+    "minimo": 129815,
+    "maximo": 372983,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 09 02 00-90039"
+      ],
+      "region": "mediana nacional",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-17",
+    "reparacion": "Impermeabilizar ducha y reponer cerámica de piso",
+    "partida": "impermeabilizacion",
+    "unidad": "m2",
+    "cantidadTipica": 4,
+    "nota": null,
+    "unitario": 21157,
+    "minimo": 19539,
+    "maximo": 58689,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 17 80 00-90003",
+        "D 05 05 01-90006"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-18",
+    "reparacion": "Cambiar receptáculo de ducha",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 117973,
+    "minimo": 98891,
+    "maximo": 144028,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 07 04 01-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-19",
+    "reparacion": "Cambiar grifería de lavamanos",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 41125,
+    "minimo": 37865,
+    "maximo": 62743,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 07 01 03-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-20",
+    "reparacion": "Cambiar grifería y sellos del lavaplatos",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 54115,
+    "minimo": 45965,
+    "maximo": 83285,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 07 05 02-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-21",
+    "reparacion": "Cambiar WC",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": "Considera el artefacto completo.",
+    "unitario": 137287,
+    "minimo": 106047,
+    "maximo": 166890,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 07 02 01-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-22",
+    "reparacion": "Reparar filtración en cañería de agua y reponer cerámica",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": "Considera 3 m de cañería y reponer 2 m² de cerámica donde se abre el muro.",
+    "unitario": 116118,
+    "minimo": 87035,
+    "maximo": 169497,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 01 01 01-90000",
+        "E 01 03 14-90000",
+        "D 04 01 01-90005"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-23",
+    "reparacion": "Cambiar llave de paso",
+    "partida": "gasfiteria",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 21248,
+    "minimo": 17178,
+    "maximo": 31315,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 01 03 14-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-24",
+    "reparacion": "Rehacer sello sanitario de artefacto",
+    "partida": "gasfiteria",
+    "unidad": "m",
+    "cantidadTipica": 2,
+    "nota": null,
+    "unitario": 1954,
+    "minimo": 1468,
+    "maximo": 2254,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "D 06 80 00-90006"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-25",
+    "reparacion": "Cambiar enchufe",
+    "partida": "electricidad",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 47362,
+    "minimo": 43428,
+    "maximo": 118800,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 16 04 01-90000"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  },
+  {
+    "id": "REP-26",
+    "reparacion": "Cambiar extractor de aire",
+    "partida": "electricidad",
+    "unidad": "u",
+    "cantidadTipica": 1,
+    "nota": null,
+    "unitario": 89489,
+    "minimo": 60082,
+    "maximo": 132169,
+    "fuente": {
+      "nombre": "Tabla de costos unitarios DS 27, MINVU",
+      "codigos": [
+        "E 10 01 02-90001"
+      ],
+      "region": "Región Metropolitana",
+      "ufValor": 41582.1,
+      "ufFecha": "2026-12-19"
+    }
+  }
+]

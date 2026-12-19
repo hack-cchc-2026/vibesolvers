@@ -74,10 +74,13 @@ const leerPrompt = (archivo) =>
 const prompt = leerPrompt("agent/prompt.md");
 const promptTecnico = leerPrompt("agent/prompt-tecnico.md");
 
-// Claude con la key propia: ElevenLabs lo llama como un LLM compatible con OpenAI.
-const claudePropio = config.llm.startsWith("claude") && Boolean(config.anthropicKey);
-// El endpoint compatible de AI Gateway (/compat) pide el proveedor en el modelo: anthropic/claude-….
+// El endpoint compatible de AI Gateway (/compat) pide el proveedor en el modelo: anthropic/claude-…,
+// o una ruta dinámica del gateway (dynamic/<ruta>, p. ej. con respaldo a otro modelo).
 const conGateway = config.llmUrl.includes("gateway.ai.cloudflare.com");
+// Claude con la key propia: ElevenLabs lo llama como un LLM compatible con OpenAI.
+const claudePropio =
+  Boolean(config.anthropicKey) &&
+  (config.llm.startsWith("claude") || (conGateway && /^(anthropic|dynamic)\//.test(config.llm)));
 const modeloLlm =
   conGateway && config.llmUrl.endsWith("/compat") && !config.llm.includes("/")
     ? `anthropic/${config.llm}`

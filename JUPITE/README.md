@@ -158,6 +158,7 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 - [Lámina de valor de uso](docs/lamina-valor.md) ([versión para proyectar](docs/lamina-valor.html)).
 - [Guion de la demo](docs/guion-demo.md).
 - [Robustez](docs/robustez.md): qué pasa cuando falla cada pieza.
+- [Trazabilidad y costos](docs/trazabilidad.md): quién decidió qué en cada reclamo, con qué regla y cuánto costó (`/traza`), y cómo activar AI Gateway y el webhook post-llamada.
 - [`CLAUDE.md`](CLAUDE.md): estructura del código y convenciones.
 
 ## Límites conocidos

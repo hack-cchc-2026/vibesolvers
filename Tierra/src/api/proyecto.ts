@@ -1,13 +1,13 @@
 import { alAzar, type Firmado } from '../acceso/firmas.ts';
 import type { Credencial, Identidad } from '../acceso/permisos.ts';
-import { identidades } from '../acceso/permisos.ts';
+import { identidades, sigueDentro } from '../acceso/permisos.ts';
 import { fundar } from '../casos/configuracion.ts';
 import { Rechazo } from '../casos/errores.ts';
 import { abrirEnlaceInspector } from '../casos/inspecciones.ts';
 import { proyectoDe, type Puertos } from '../casos/puertos.ts';
 import { contestar, type Dicho } from '../casos/turno.ts';
 import type { Persona, Rol } from '../dominio/tipos.ts';
-import { despachar } from './ruta.ts';
+import { despachar, fallo } from './ruta.ts';
 import { RUTAS } from './rutas.ts';
 import { formatoVoz, transmitir } from './transmitir.ts';
 
@@ -65,14 +65,16 @@ export function servirProyecto(p: Puertos): ProyectoRemoto {
       resultado(() => abrirEnlaceInspector(p, contenido, dispositivo)),
     atender: (peticion, camino, credencial) =>
       despachar(RUTAS, p, peticion, camino, credencial),
-    conversar: async ({ inspeccion, quien }, dicho) =>
-      transmitir(
+    async conversar({ inspeccion, quien }, dicho) {
+      if (!sigueDentro(p.almacen, quien)) return fallo(403, 'Ya no tienes acceso a esta visita');
+      return transmitir(
         formatoVoz(`tierra-${alAzar()}`, p.almacen.ahora()),
         (decir) => contestar(p, inspeccion, dicho, quien, decir),
         p.enFondo,
         // Aquí no hay pantalla donde mostrar el error: se dice.
         (e) => (e instanceof Rechazo ? `${e.message}.` : 'Se me cortó, repite por favor.'),
-      ),
+      );
+    },
   };
 }
 

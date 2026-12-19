@@ -17,9 +17,11 @@ const limpiar = (texto: string) =>
 export function filtroDeHabla(alDecir: (trozo: string) => void) {
   let resto = '';
   let dicho = '';
-  const soltar = (texto: string) => {
-    let limpio = limpiar(texto);
-    if (dicho === '' || /\s$/.test(dicho)) limpio = limpio.trimStart();
+  /** Dice el principio de lo que queda. Los espacios esperan a la palabra que sigue. */
+  const soltar = (hasta: number) => {
+    let limpio = limpiar(resto.slice(0, hasta)).trimEnd();
+    resto = resto.slice(hasta);
+    if (dicho === '') limpio = limpio.trimStart();
     if (!limpio) return;
     dicho += limpio;
     alDecir(limpio);
@@ -30,15 +32,11 @@ export function filtroDeHabla(alDecir: (trozo: string) => void) {
       const abierta = resto.lastIndexOf('[');
       // Una referencia puede llegar partida en dos. Si no se cierra pronto, era otra cosa.
       const incompleta = abierta > resto.lastIndexOf(']') && resto.length - abierta < 60;
-      const corte = incompleta ? abierta : resto.search(/\S*$/);
-      if (corte <= 0) return;
-      soltar(resto.slice(0, corte));
-      resto = resto.slice(corte);
+      soltar(resto.slice(0, incompleta ? abierta : undefined).search(incompleta ? /\s*$/ : /\s*\S*$/));
     },
     terminar(): string {
-      soltar(resto);
-      resto = '';
-      return dicho.trim();
+      soltar(resto.length);
+      return dicho;
     },
   };
 }

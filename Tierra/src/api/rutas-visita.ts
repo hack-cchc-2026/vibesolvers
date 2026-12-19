@@ -103,7 +103,12 @@ export const rutasVisita = [
     '/inspecciones/:id/turno',
     {
       ...DE_INSPECCION,
-      entrada: z.object({ texto: texto(2000), clave, conversacion: texto(64).nullable().default(null) }),
+      entrada: z.object({
+        texto: texto(2000),
+        clave,
+        ms: ms.optional(),
+        conversacion: texto(64).nullable().default(null),
+      }),
     },
     ({ p, de, quien, entrada }) => {
       enCurso(p, de('id'));
@@ -211,6 +216,18 @@ export const rutasVisita = [
       return captura;
     });
   }),
+
+  ruta(
+    'GET',
+    '/inspecciones/:id/archivos/*archivo',
+    { permiso: ['leer', 'inspeccionar'], inspeccion: 'id', constancia: true },
+    async ({ p, de, peticion }) => {
+      const donde = `${carpeta(p, de('id'))}/${de('archivo')}`;
+      const archivo = await p.archivos.servir(donde, peticion.headers.get('range'));
+      if (!archivo) throw new Rechazo('Ese archivo no existe', 404);
+      return archivo;
+    },
+  ),
 
   /** Para repetir la visita (`npm run repetir`). */
   ruta('GET', '/inspecciones/:id/sesion', { permiso: 'leer', inspeccion: 'id' }, ({ p, de }) =>

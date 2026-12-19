@@ -78,34 +78,59 @@ export function verVisita(p: Puertos, id: string): EstadoVisita {
   };
 }
 
-/** Una visita tal como ocurrió, para volver a correrla por el mismo camino. */
+/**
+ * Una visita tal como ocurrió, para volver a correrla por el mismo camino (`npm run repetir`).
+ * Los puntos se nombran por su lugar, «PR-01@puerta-bano», porque los números cambian de una
+ * inspección a otra.
+ */
 export interface Sesion {
   version: 1;
-  unidad: string;
-  duracionMs: number;
   turnos: { ms: number; texto: string }[];
-  acciones: { ms: number; clave: string; tipo: string; datos: unknown; creado: string | null }[];
-  cuadros: { ms: number; clave: string; cambio: number }[];
-  capturas: Pick<Captura, 'id' | 'clave' | 'ancho' | 'alto' | 'ms'>[];
+  operaciones: { ms: number; operacion: { tipo: string } & Record<string, unknown> }[];
+  cuadros: { ms: number; archivo: string; cambio: number }[];
+  capturas: { ms: number; archivo: string; ancho: number; alto: number; punto: string | null }[];
 }
 
 export function exportarSesion(p: Puertos, id: string): Sesion {
-  const i = p.almacen.exigir('inspecciones', id);
+  const { almacen } = p;
   const propias = { inspeccion: id };
+  const nombres = new Map(
+    almacen.buscar('plan', propias).map((x) => [x.id, `${x.punto}@${x.elemento}`] as const),
+  );
+  for (const h of almacen.buscar('hallazgos', propias)) {
+    nombres.set(h.id, (h.puntoPlan && nombres.get(h.puntoPlan)) || `@${h.elemento}`);
+  }
+  // Lo creado sin señal se conoce por la clave que le puso el celular.
+  const acciones = almacen.buscar('acciones', propias);
+  for (const a of acciones) {
+    const nombre = a.creado && nombres.get(a.creado);
+    if (nombre) nombres.set(a.id, nombre);
+  }
+  const porNombre = (datos: object) =>
+    Object.fromEntries(
+      Object.entries(datos).map(([k, v]) => [k, (typeof v === 'string' && nombres.get(v)) || v]),
+    );
+  const archivo = (clave: string) => clave.split('/').slice(2).join('/');
+  // Cumplir una orden de medir o de sacar una foto depende de lo que el agente pida esta vez.
+  const sinRepetir = ['captura', 'marca', 'cancelar_orden'];
   return {
     version: 1,
-    unidad: i.unidad,
-    duracionMs: i.inicio && i.fin ? new Date(i.fin).getTime() - new Date(i.inicio).getTime() : 0,
-    turnos: p.almacen
+    turnos: almacen
       .buscar('turnos', propias)
       .filter((t) => t.quien !== 'agente')
       .map(({ ms, texto }) => ({ ms, texto })),
-    acciones: p.almacen
-      .buscar('acciones', propias)
-      .map(({ ms, id: clave, tipo, datos, creado }) => ({ ms, clave, tipo, datos, creado })),
-    cuadros: p.almacen.buscar('cuadros', propias).map(({ ms, clave, cambio }) => ({ ms, clave, cambio })),
-    capturas: p.almacen
-      .buscar('capturas', propias)
-      .map(({ id: captura, clave, ancho, alto, ms }) => ({ id: captura, clave, ancho, alto, ms })),
+    operaciones: acciones
+      .filter((a) => !sinRepetir.includes(a.tipo))
+      .map(({ ms, tipo, datos }) => ({ ms, operacion: { tipo, ...porNombre(datos as object) } })),
+    cuadros: almacen
+      .buscar('cuadros', propias)
+      .map(({ ms, clave, cambio }) => ({ ms, archivo: archivo(clave), cambio })),
+    capturas: almacen.buscar('capturas', propias).map((c) => ({
+      ms: c.ms,
+      archivo: archivo(c.clave),
+      ancho: c.ancho,
+      alto: c.alto,
+      punto: c.puntoPlan && (nombres.get(c.puntoPlan) ?? null),
+    })),
   };
 }

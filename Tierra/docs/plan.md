@@ -74,4 +74,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 | M2 Almacén | Listo |
 | M3 Acceso y API | Listo. Falta probar el envío del enlace con un correo real (A3 o A6) |
 | M4 Arnés | Listo. Falta una llamada real (A4) |
-| M5 a M11 | Por hacer |
+| M5 Guía y voz | Listo. Una visita escrita corre completa por la puerta del servicio de voz, en pruebas y en el Worker local. Falta oírla: medir la espera (A4) y crear el agente de voz (A5) |
+| M6 a M11 | Por hacer |

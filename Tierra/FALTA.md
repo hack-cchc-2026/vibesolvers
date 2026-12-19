@@ -2,7 +2,7 @@
 
 Lista de accesos y datos que el desarrollo no puede resolver solo, y de las decisiones ya tomadas. Cada punto dice para qué sirve y qué pasa mientras no esté. El desarrollo sigue con lo demás y esta lista se actualiza a medida que aparecen topes.
 
-**Las claves nunca van en el chat ni en el repositorio**, que es público. Cada una se guarda como secreto del Worker con `wrangler secret put NOMBRE`, y la escribe quien la tiene.
+**Las claves nunca van en el chat ni en el repositorio**, que es público. Cada una la escribe quien la tiene, en su archivo `Tierra/.dev.vars`, que Git ignora (la plantilla es `.dev.vars.example`). `npm run claves` las sube todas como secretos del Worker, y muestra los nombres, no los valores.
 
 ## Accesos
 
@@ -11,8 +11,8 @@ Lista de accesos y datos que el desarrollo no puede resolver solo, y de las deci
 | A1 | Cuenta de Cloudflare con sesión iniciada en esta máquina (`wrangler login`) | Publicar el Worker, el Durable Object y R2 | Solo se puede probar en local, sin celular |
 | A2 | Confirmar si la cuenta tiene el plan de pago de Workers | Enviar correo a cualquier destinatario y generar el PDF con el servicio de navegador | Correo por el adaptador de respaldo (A6) y PDF con `pdf-lib` |
 | A3 | Un dominio con sus DNS en Cloudflare | Recibir las respuestas por correo y enviar con dirección propia | No hay correo entrante real |
-| A4 | Clave de la API de Anthropic, guardada como `ANTHROPIC_API_KEY` | Todos los agentes | Ningún agente corre; solo reglas y pantallas |
-| A5 | Cuenta de ElevenLabs con créditos: clave como `ELEVENLABS_API_KEY` y el identificador de la voz a usar | La voz de la inspección | La aplicación funciona en modo de lista, sin voz |
+| A4 | Clave de la API de Anthropic, guardada como `ANTHROPIC_API_KEY`. Los planes Max, Ultra y Team de claude.ai traen créditos de API al mes, que se reclaman en claude.ai; si no, la compra mínima es de US$ 5 | Todos los agentes. Lo primero que hay que correr con ella es `npm run medir:guia` | Ningún agente corre; solo reglas y pantallas |
+| A5 | Cuenta de ElevenLabs con créditos: clave como `ELEVENLABS_API_KEY` y el identificador de la voz a usar | La voz de la inspección. Con la clave, `npm run voz:crear -- --voces` muestra las voces y `npm run voz:crear -- --url … --voz …` deja creado el agente | Conversa con la voz del propio navegador, que suena peor y no existe en todos los celulares. Sin ella, modo de lista |
 | A6 | Clave de un proveedor de correo por API, como respaldo | Enviar correo si A2 o A3 no están | Sin correo saliente |
 | A7 | Cuenta de Twilio con el entorno de prueba de WhatsApp: `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN` | Enviar y recibir WhatsApp | Solo correo |
 | A8 | Los celulares que harán de subcontratistas, unidos al entorno de prueba de WhatsApp | Que las contrapartes de la demo reciban y respondan | Los mensajes de WhatsApp no llegan |

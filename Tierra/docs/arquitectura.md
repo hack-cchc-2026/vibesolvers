@@ -77,15 +77,15 @@ Corre en el navegador del celular. Lo que hace cada parte:
 
 | Parte | Cómo |
 |---|---|
-| Video | `getUserMedia` con la cámara trasera. Un `MediaRecorder` graba la sesión **sin audio**, a baja resolución, en trozos que se suben a R2 con prioridad baja. El audio y la transcripción con sus tiempos salen del servicio de voz: así el micrófono tiene un solo dueño y la voz del agente no se graba encima. Un bloqueo de pantalla activo evita que el celular se duerma y corte la cámara. |
+| Video | `getUserMedia` con la cámara trasera. Un `MediaRecorder` graba la sesión **sin audio**, a baja resolución, en tramos independientes de unos 20 segundos que se suben a R2 con prioridad baja. Cada tramo se reproduce solo: el visor abre el que contiene el segundo citado. El audio y la transcripción con sus tiempos salen del servicio de voz: así el micrófono tiene un solo dueño y la voz del agente no se graba encima. Un bloqueo de pantalla activo evita que el celular se duerma y corte la cámara. |
 | Cuadros | Cada segundo se toma un cuadro del video, se reduce y se guarda con su marca de tiempo. El más reciente viaja al servidor; todos quedan para la segunda pasada. Así el servidor nunca tiene que decodificar video. |
 | Capturas | Cuando hay un problema, se guarda un cuadro a resolución completa. Lo pide el agente o lo toca el inspector. |
 | Voz | El SDK del servicio de voz maneja micrófono y parlante. |
-| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular 180° sobre el mismo canto, otra lectura, y se promedian. Así se cancela el error propio del sensor. Cada medición guarda las dos lecturas y su dispersión. En iOS hay que pedir permiso con un toque. |
+| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular media vuelta sobre su eje vertical, de modo que la pantalla mire al otro lado, otra lectura, y se combinan. En nivel se apoya el mismo canto; en plomo, el opuesto. Así se cancelan el error del sensor y el de alineación (decisión I8 del [plan](plan.md)). Cada medición guarda las dos lecturas y su dispersión. En iOS hay que pedir permiso con un toque. |
 | Planta | SVG de la tipología con recintos y elementos identificados. Los puntos del plan ya traen la posición de su elemento, así que el pin se pone solo; el inspector lo mueve tocando la planta. |
 | Marcas | El inspector dibuja sobre la captura el contorno del daño. El área en píxeles se convierte a superficie real si en la foto hay una tarjeta de tamaño conocido. |
 | Sin conexión | El plan se descarga al abrir. Capturas, mediciones y resultados van a una cola en IndexedDB que se vacía al volver la señal. Sin señal no hay voz: la aplicación muestra el plan como lista y sigue grabando. |
-| Conexión en vivo | Un WebSocket con el Durable Object. Por ahí el servidor ordena acciones al celular (medir, capturar, mostrar un punto) y el celular informa resultados. |
+| Conexión en vivo | Un WebSocket con el Durable Object, por donde el servidor avisa que algo cambió. Las órdenes al celular (medir, capturar) quedan guardadas en la inspección hasta que se cumplen: si se corta la señal, siguen ahí al volver. Lo que hace el celular viaja siempre por HTTP, desde su cola. |
 
 ## 4. Visores
 
@@ -124,6 +124,8 @@ Cómo se entra:
 | Personas de la organización | Inicio de sesión por enlace al correo: la persona escribe su correo, recibe un enlace de un solo uso y queda con una sesión en una cookie firmada. El rol sale de la tabla de personas del proyecto. | Es identidad real sin guardar contraseñas, no depende de configurar nada fuera del proyecto y reutiliza el mismo código de enlaces firmados. |
 | Inspector externo | Enlace de un solo uso para una inspección, firmado y con vencimiento; al abrirlo queda atado a ese celular. | Un inspector contratado por un día no necesita una cuenta. |
 | Contraparte | Enlace firmado a su parte del expediente, solo lectura, con vencimiento y registro de cada apertura. | Es opcional: su parte ya le llega completa por correo o WhatsApp (D5). El enlace sirve para lo que un PDF no puede llevar, como el tramo de video. |
+
+Ningún enlace se gasta al abrir la página: el código viaja en la parte de la dirección que no llega al servidor, y se usa cuando la persona toca un botón. Los revisores automáticos de correo abren los enlaces por su cuenta y, si bastara con eso, los dejarían usados.
 
 Todo enlace firmado tiene vencimiento, un alcance (una inspección o la parte de una contraparte) y un identificador guardado en el servidor, de modo que se puede revocar. Las rutas se separan por quién entra: el panel y su API exigen sesión; los webhooks de los canales y del servicio de voz validan su propia firma; los enlaces del inspector y de la contraparte validan su código.
 
@@ -230,9 +232,11 @@ Reglas del turno:
 - **El historial es el nuestro.** De lo que manda el servicio de voz se usa solo lo último que dijo el inspector. El resto del contexto sale del Durable Object.
 - **Si nuestro servidor falla, responde nuestro servidor.** El modelo de respaldo del servicio de voz se desactiva. Ante un error, el Worker contesta «se me cortó, repite por favor» y lo deja registrado. Así ningún turno ocurre fuera del arnés.
 - **Mantener para hablar.** El micrófono está cerrado y se abre mientras el inspector toca un botón. En una obra o una sala con ruido evita turnos falsos y que el agente se interrumpa con su propio eco. Con audífono se puede pasar a manos libres.
+- **El estado lo manda el servidor en cada turno**, como último mensaje y fuera de la conversación: punto actual, lo que sigue, lo que está pendiente. Si contradice algo dicho antes, vale el estado.
+- **Lo que se hace en la pantalla también se le cuenta al agente.** Marcar un punto, escribir una nota o corregir un hallazgo a mano queda guardado como una acción, y el turno siguiente la lleva como una fuente más, que el agente puede citar.
 - **Cada turno se guarda** con el texto transcrito, el identificador de la conversación y su segundo dentro de la sesión. La transcripción es la entrada de las decisiones del agente y también puede estar equivocada, así que tiene que poder citarse.
 
-La inspección se identifica en cada turno con un código que la aplicación entrega al abrir la conversación. El Worker comprueba además un secreto compartido con el servicio de voz.
+La inspección se identifica en cada turno con un código firmado que la aplicación entrega al abrir la conversación, y que vence a las tres horas. El Worker comprueba además un secreto compartido con el servicio de voz, y que la persona siga teniendo acceso: revocar su enlace corta también la voz.
 
 Herramientas del agente guía. Todas validan en el servidor y devuelven el estado actualizado:
 
@@ -250,7 +254,7 @@ Herramientas del agente guía. Todas validan en el servidor y devuelven el estad
 
 **Resultado de una medición.** La regla compara la medición con la tolerancia tomando en cuenta la dispersión entre las dos lecturas. Hay tres resultados: dentro, fuera, o no concluyente. Si es no concluyente, el agente pide repetir o usar un nivel, y el punto queda pendiente con ese motivo. Un celular no reemplaza a un instrumento calibrado y el sistema no lo pretende.
 
-**Modo de repetición.** El servidor puede recibir los turnos de una sesión grabada (texto, cuadros y mediciones con sus tiempos) por el mismo camino que una sesión en vivo. Sirve para las pruebas, para procesar el recorrido precargado con el sistema real y como respaldo de la demo si falla la red.
+**Modo de repetición.** El servidor puede recibir los turnos de una sesión grabada (texto, cuadros y mediciones con sus tiempos) por el mismo camino que una sesión en vivo: `npm run repetir`. La sesión nombra cada punto por su lugar en la casa, no por su número, para poder correrla en otra inspección. Sirve para las pruebas, para procesar el recorrido precargado con el sistema real y como respaldo de la demo si falla la red.
 
 **Visión que nadie pidió.** Que el agente avise de algo mientras el inspector camina queda fuera de la primera versión. Lo que nadie mostró lo recoge la segunda pasada sobre la grabación.
 
@@ -348,7 +352,7 @@ Cada encargo a un agente (un turno de la inspección, un lote de cuadros, un men
 | `citas` | Cuáles de las entradas dice haber usado; el arnés rechaza una cita que no esté entre las entradas y deja constancia de ella | Modelo, validado por el arnés |
 | `herramientas` | Lista de llamadas con sus argumentos, su resultado y lo que tardó cada una | Arnés |
 | `duracion_ms` | Tiempo total | Arnés |
-| `tokens`, `costo_modelo` | Tokens de entrada, salida y caché, y el costo según la tabla de precios | Arnés |
+| `tokens`, `costo_modelo` | Tokens de entrada, salida y caché, y el costo en dólares según la tabla de precios | Arnés |
 | `costo_servicios` | Lo que costaron los servicios usados en esa decisión: minutos de voz, mensaje de WhatsApp, correo | Arnés |
 | `modelo`, `version_instrucciones`, `version_base` | Con qué se decidió | Arnés |
 

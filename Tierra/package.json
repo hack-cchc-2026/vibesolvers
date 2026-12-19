@@ -17,7 +17,11 @@
     "test:ver": "vitest",
     "check": "npm run tipos && npm run test && npm run build",
     "costos": "node scripts/generar-costos.mjs",
-    "enlace": "node scripts/enlace.mjs"
+    "enlace": "node scripts/enlace.mjs",
+    "claves": "node scripts/claves.mjs",
+    "voz:crear": "node scripts/voz-crear.mjs",
+    "medir:guia": "node scripts/medir-guia.ts",
+    "repetir": "node scripts/repetir.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

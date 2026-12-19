@@ -18,6 +18,8 @@ import { enCurso, msDeSesion, type Visita, visitaDe } from './visita.ts';
 
 export interface Dicho {
   texto: string;
+  /** Segundo de la sesión en que lo dijo, si quien manda el turno lo sabe. */
+  ms?: number;
   conversacion: string | null;
   /** Si llega dos veces, la segunda repite la misma respuesta en vez de hacer todo de nuevo. */
   clave: string;
@@ -193,7 +195,7 @@ export function contestar(
     const texto = dicho.texto.trim();
     // La aplicación avisa lo suyo entre paréntesis; una transcripción de voz nunca viene así.
     const esAviso = /^\([^()]*\)$/.test(texto);
-    const ms = msDeSesion(p, i);
+    const ms = Math.min(dicho.ms ?? Number.POSITIVE_INFINITY, msDeSesion(p, i));
     const { conversacion, clave } = dicho;
     const previos = previosDe(p, inspeccion);
     const acciones = accionesNuevas(p, inspeccion);
@@ -204,6 +206,7 @@ export function contestar(
     const turno = anotarTurno(p, i, {
       quien: esAviso ? 'sistema' : 'inspector',
       texto,
+      ms,
       conversacion,
       clave,
       acciones: acciones.map((a) => a.id),

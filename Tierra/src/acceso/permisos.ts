@@ -107,6 +107,13 @@ export function identidades(almacen: Almacen, credencial: Credencial): Identidad
   return quienes;
 }
 
+/** Si alguien que abrió la voz sigue teniendo acceso: su código dura horas, y lo pueden haber sacado. */
+export function sigueDentro(almacen: Almacen, id: string): boolean {
+  const enlace = almacen.leer('enlaces', id);
+  if (enlace) return !enlace.revocado && new Date(enlace.vence) > almacen.ahora();
+  return almacen.leer('personas', id) !== null;
+}
+
 /** Un inspector llega solo a las inspecciones que tiene asignadas. Los demás roles, a todas. */
 export function alcanza(quien: Identidad, inspeccion: Inspeccion): boolean {
   if (quien.rol !== 'inspector') return true;

@@ -252,37 +252,39 @@ function EnTerreno({ visita: v }: { visita: VisitaEnMarcha }) {
           {v.programadaPara && !vivo && `, ${diaEnPalabras(v.programadaPara)}`}
         </small>
       </p>
-      {vivo && <Avance cobertura={v.cobertura} tipo={v.tipo} />}
-      <footer>
-        {vivo ? (
-          <button type="button" className="boton chico" onClick={() => ir(`/vivo/${v.id}`)}>
-            {v.estado === 'en_curso' ? 'Seguir en vivo' : 'Ver el avance'}
-          </button>
-        ) : (
-          <small>
-            {v.tipo === 'reinspeccion'
-              ? cuantas(v.cobertura.total, 'reparación por comprobar', 'reparaciones por comprobar')
-              : cuantas(v.cobertura.total, 'punto por revisar', 'puntos por revisar')}
-          </small>
-        )}
-        {v.estado !== 'cerrada' && puede('gestionar') && (
-          <span className="acciones">
-            {!vivo && (
-              <button
-                type="button"
-                className="boton plano chico"
-                disabled={ocupado}
-                onClick={() => hacer('DELETE', `/inspecciones/${v.id}`, undefined, 'Visita cancelada')}
-              >
-                Cancelar
-              </button>
-            )}
+      {vivo ? (
+        <Avance cobertura={v.cobertura} tipo={v.tipo} />
+      ) : (
+        <small>
+          {v.tipo === 'reinspeccion'
+            ? cuantas(v.cobertura.total, 'reparación por comprobar', 'reparaciones por comprobar')
+            : cuantas(v.cobertura.total, 'punto por revisar', 'puntos por revisar')}
+        </small>
+      )}
+      {(vivo || puede('gestionar')) && (
+        <footer>
+          {vivo && (
+            <button type="button" className="boton chico" onClick={() => ir(`/vivo/${v.id}`)}>
+              {v.estado === 'en_curso' ? 'Seguir en vivo' : 'Ver el avance'}
+            </button>
+          )}
+          {!vivo && (
+            <button
+              type="button"
+              className="boton plano chico"
+              disabled={ocupado}
+              onClick={() => hacer('DELETE', `/inspecciones/${v.id}`, undefined, 'Visita cancelada')}
+            >
+              Cancelar
+            </button>
+          )}
+          {v.estado !== 'cerrada' && puede('gestionar') && (
             <button type="button" className="boton plano chico" onClick={() => ponerEnlace(true)}>
               <Smartphone size={16} aria-hidden /> Abrir en el celular
             </button>
-          </span>
-        )}
-      </footer>
+          )}
+        </footer>
+      )}
       {enlace && <EnlaceCelular inspeccion={v.id} alCerrar={() => ponerEnlace(false)} />}
     </article>
   );

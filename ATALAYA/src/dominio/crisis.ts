@@ -29,7 +29,7 @@ export function normalizar(texto: string): string {
  * transcripción de voz («me v-voy», «s-- me voy») y con la puntuación como espacios.
  * Motivo: la voz llega entrecortada justo cuando la persona está mal.
  */
-function paraCrisis(texto: string): string {
+export function paraCrisis(texto: string): string {
   return normalizar(texto)
     .replace(/\b[a-z]{1,3}-+\s*/g, "")
     .replace(/[^a-z0-9ñ]+/g, " ")
@@ -120,20 +120,29 @@ export function detectarCrisis(
   const frase = texto.trim().slice(0, 200);
   for (const [tipo, patron] of PATRONES) if (patron.test(limpio)) return { tipo, frase };
   // Una frase propia de la jefatura se trata como autolesión: da la línea de prevención.
-  if (frases.some((f) => paraCrisis(f) && limpio.includes(paraCrisis(f))))
+  // Atención: la frase propia calza con palabras completas. «arma» no calza con «alarma».
+  const conBordes = ` ${limpio} `;
+  if (frases.some((f) => paraCrisis(f) && conBordes.includes(` ${paraCrisis(f)} `)))
     return { tipo: "autolesion", frase };
   return null;
 }
 
-/** Lo que el agente dice antes de cortar: los números de emergencia y que llama una persona. */
-export function despedidaDeCrisis(tipo: TipoCrisis): string {
+/**
+ * Lo que el agente dice antes de cortar: los números de emergencia y quién va a llamar.
+ * Peligro: «te van a llamar de inmediato» solo si la alerta salió (`avisada`). Si no salió,
+ * el agente no promete una llamada que puede no llegar.
+ */
+export function despedidaDeCrisis(tipo: TipoCrisis, avisada = true): string {
   const numeros =
     tipo === "autolesion"
       ? "Llama ahora al asterisco cuatro uno cuatro uno, la línea de prevención del suicidio, o al ciento treinta y uno del SAMU."
       : "Si hay alguien herido, llama ahora al ciento treinta y uno del SAMU, y al ciento treinta y tres de Carabineros.";
   return (
     "Lo que me cuentas es muy importante y quiero que te ayude una persona ahora mismo. " +
-    `${numeros} Ya avisé a ${protocolosVigentes().responsable.toLowerCase()} y te van a llamar de inmediato.` +
+    `${numeros} ` +
+    (avisada
+      ? `Ya avisé a ${protocolosVigentes().responsable.toLowerCase()} y te van a llamar de inmediato.`
+      : `Dejé un aviso urgente para ${protocolosVigentes().responsable.toLowerCase()}, pero no te puedo asegurar cuándo te llaman: por favor llama a esos números ahora.`) +
     (protocolosVigentes().cortar ? " Voy a cortar para que te puedan llamar." : "")
   );
 }

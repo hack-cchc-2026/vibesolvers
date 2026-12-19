@@ -4,13 +4,14 @@
 // Peligro: ninguno de los dos se puede apagar. La jefatura ajusta, no desactiva.
 
 import { ErrorDeDatos } from "./agenda.ts";
+import { paraCrisis } from "./crisis.ts";
 import { exigirPermiso, type Gobernanza } from "./gobernanza.ts";
 import { aTexto } from "./texto.ts";
 
 export interface Protocolos {
   /** Crisis: quién recibe la alerta, como «Director de postventa». */
   responsable: string;
-  /** Crisis: su teléfono (+56…) o su correo. Vacío: la alerta queda en la bandeja y en Operación. */
+  /** Crisis: su teléfono (+56…). Vacío: la alerta queda en la bandeja y en Operación. */
   destino: string;
   /** Crisis: si el agente corta la llamada después de dar los números de emergencia. */
   cortar: boolean;
@@ -53,7 +54,6 @@ export async function cargarProtocolos(repo: RepositorioProtocolos): Promise<voi
 }
 
 const TELEFONO = /^\+?\d[\d ]{7,15}$/;
-const CORREO = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
 
 /**
  * Guarda los protocolos que manda /gobernanza. Exige editar_protocolos con motivo.
@@ -71,14 +71,20 @@ export async function editarProtocolos(
   if (!responsable)
     throw new ErrorDeDatos("Falta a quién se avisa (por ejemplo, Director de postventa).");
   const destino = aTexto(body.destino).trim().slice(0, 120);
-  if (destino && !TELEFONO.test(destino) && !CORREO.test(destino))
-    throw new ErrorDeDatos("El destino debe ser un teléfono como +56 9 1234 5678 o un correo.");
+  // Motivo: todavía no hay proveedor de correo. Un correo dejaría la alerta en la cola manual.
+  if (destino && !TELEFONO.test(destino))
+    throw new ErrorDeDatos("El destino debe ser un teléfono como +56 9 1234 5678.");
   const frases = aTexto(body.frases)
     .split(/[\n,;]/)
     .map((f) => f.trim().toLowerCase())
     .filter(Boolean);
-  const corta = frases.find((f) => f.length < 4);
-  if (corta) throw new ErrorDeDatos(`«${corta}» es muy corta: activaría el protocolo por error.`);
+  // Atención: el largo se mide como lo compara el detector (sin signos ni tildes).
+  // Motivo: «¡no!» queda en «no» y activaría el protocolo en casi cualquier llamada.
+  const corta = frases.find((f) => paraCrisis(f).length < 8 || !paraCrisis(f).includes(" "));
+  if (corta)
+    throw new ErrorDeDatos(
+      `«${corta}» es muy corta: usa al menos dos palabras, para que no active el protocolo por error.`,
+    );
   if (frases.length > 30) throw new ErrorDeDatos("Son 30 frases como máximo.");
   const avisos = Number(aTexto(body.avisos_max));
   if (!Number.isInteger(avisos) || avisos < 1 || avisos > 5)

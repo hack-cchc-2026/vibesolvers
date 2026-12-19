@@ -88,6 +88,7 @@ const ORIGEN = { pagina: "Página", elevenlabs: "ElevenLabs" };
 const ESTADO = { sonando: ["Sonando", "curso"], en_curso: ["En curso", "curso"], terminada: ["Terminada", "ok"] };
 let abierto = "";
 let mostradas = 0;
+let ultimaPintada = "";
 let espera = 0;
 let ultimaLista = "";
 function el(tag, clase, texto) {
@@ -161,7 +162,11 @@ function pintar(c) {
   resumen.textContent = c.resumen || "";
   const todas = c.transcripcion || [];
   const alFinal = cajon.scrollHeight - cajon.scrollTop - cajon.clientHeight < 80;
-  if (todas.length < mostradas) { frases.replaceChildren(); mostradas = 0; }
+  // Atención: la llamada en vivo guarda las últimas 200 frases. Con el tope, el largo no cambia
+  // aunque lleguen frases: se compara también la última.
+  const ultima = todas.length ? todas[todas.length - 1].t + todas[todas.length - 1].texto : "";
+  if (todas.length < mostradas || (todas.length === mostradas && ultima !== ultimaPintada)) { frases.replaceChildren(); mostradas = 0; }
+  ultimaPintada = ultima;
   if (!todas.length) frases.replaceChildren(el("p", "vacio", c.estado === "terminada" ? "La llamada no dejó frases." : "Todavía nadie habla."));
   else if (mostradas === 0) frases.replaceChildren();
   for (const f of todas.slice(mostradas)) frases.append(frase(f));
@@ -173,7 +178,9 @@ async function refrescar(id) {
   clearTimeout(espera);
   try {
     const r = await fetch("/api/historial?id=" + encodeURIComponent(id), { cache: "no-store" });
-    if (!r.ok || abierto !== id) return;
+    if (abierto !== id) return;
+    // Un error del servidor (D1 caído) no detiene el cajón: reintenta.
+    if (!r.ok) throw new Error("HTTP " + r.status);
     const c = (await r.json()).conversacion;
     if (abierto !== id) return;
     if (!c) { titulo.textContent = "La conversación ya no está"; return; }
@@ -186,6 +193,7 @@ async function refrescar(id) {
 function abrir(id) {
   abierto = id;
   mostradas = 0;
+  ultimaPintada = "";
   hora.replaceChildren();
   titulo.textContent = "Cargando…";
   datos.textContent = "";

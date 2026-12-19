@@ -37,21 +37,25 @@ test("un reclamo normal no recibe avisos", () => {
   assert.deepEqual(new Set(acciones), new Set(["seguir"]));
 });
 
-test("la misma frase una y otra vez: avisa 3 veces y a la cuarta corta", () => {
-  const loop = "quiero que me digas cuáles son los números de los departamentos";
+test("la misma frase una y otra vez: desde la tercera avisa 3 veces y después corta", () => {
+  const loop = "quiero que me digas por qué nadie me contesta el teléfono";
   const acciones = correr([
     cliente(loop),
     cliente(loop),
     cliente(loop),
     cliente(loop),
     cliente(loop),
+    cliente(loop),
   ]);
-  assert.deepEqual(acciones, ["seguir", "advertir", "advertir", "advertir", "cortar"]);
+  assert.deepEqual(acciones, ["seguir", "seguir", "advertir", "advertir", "advertir", "cortar"]);
 });
 
 test("frases largas seguidas sin nada de postventa cuentan como fuera de tema", () => {
   let estado: EstadoControl = CONTROL_INICIAL;
   const frases = [
+    cliente("hola, buenas tardes"),
+    cliente("tengo un problema con la ducha del baño"),
+    cliente("es en el depto 302"),
     cliente("oye y tú crees que va a ganar el colo colo este fin de semana"),
     cliente("a mí me gusta mucho más el fútbol argentino que el chileno"),
     cliente("y cuál es tu comida favorita de todas las que existen"),
@@ -68,9 +72,9 @@ test("frases largas seguidas sin nada de postventa cuentan como fuera de tema", 
 
 test("el aviso dice cuántos van y el máximo configurable cambia cuándo se corta", () => {
   const loop = "no me gusta eso no me gusta eso no me gusta eso";
-  const r = revisarFrase(cliente(loop), [cliente(loop)], CONTROL_INICIAL, 1);
+  const r = revisarFrase(cliente(loop), [cliente(loop), cliente(loop)], CONTROL_INICIAL, 1);
   assert.ok(r.decision.accion === "advertir");
   assert.match(r.decision.decir, /aviso 1 de 1/);
-  const corte = revisarFrase(cliente(loop), [cliente(loop)], r.estado, 1);
+  const corte = revisarFrase(cliente(loop), [cliente(loop), cliente(loop)], r.estado, 1);
   assert.equal(corte.decision.accion, "cortar");
 });

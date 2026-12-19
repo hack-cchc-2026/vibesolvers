@@ -771,7 +771,7 @@ export class AgendaDO extends DurableObject<Env> {
     const ahora = new Date();
     // La llamada del cliente queda en el historial; la del agente que llama al técnico, no.
     if (datos.agente_id !== this.env.TECNICO_AGENT_ID)
-      await this.conversaciones().postLlamada(datos, ahora);
+      await this.conversaciones().postLlamada(datos, ahora, this.protocolo());
     return registrarFinDeLlamada(
       this.trazador(),
       this.coordinador().tareas(),
@@ -832,16 +832,16 @@ export class AgendaDO extends DurableObject<Env> {
     }
     const r = await this.llamada().evento(body, ahora);
     if (!r.ok) return r;
+    // Un reintento de la misma frase recibe lo último que decidió el servidor, sin contarla otra vez.
+    if (r.repetido) return { ...r, control: r.llamada.ultimoControl ?? null };
     await this.trazador().llamada(body, ahora);
     // Cada frase pasa por los protocolos de /gobernanza: crisis y defensa contra loops.
     const control =
       body.tipo === "mensaje" ? await this.protocolo().revisar(r.llamada, ahora) : null;
     // Motivo: la llamada queda en D1 en cada frase. Si se cierra la pestaña, no se pierde.
     // Atención: se guarda después de revisar, para que D1 tenga la crisis y el corte.
-    if (body.tipo === "mensaje" || body.tipo === "fin") {
-      const guardada = (await this.llamada().deId(r.llamada.id)) ?? r.llamada;
-      await this.conversaciones().guardar(guardada, ahora);
-    }
+    if (body.tipo === "mensaje" || body.tipo === "fin")
+      await this.conversaciones().guardar(r.llamada, ahora);
     return control ? { ...r, control } : r;
   }
 

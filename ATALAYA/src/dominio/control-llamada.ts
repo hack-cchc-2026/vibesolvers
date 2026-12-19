@@ -1,5 +1,5 @@
 // La defensa contra loops: el servidor revisa cada frase de la llamada con reglas fijas, sin IA.
-// Una señal es una frase que se repite (de quien llama o del agente), varias frases largas
+// Una señal es una frase de quien llama que se repite por tercera vez, varias frases largas
 // seguidas de quien llama sin nada de postventa, o un abuso: insultos, groserías, nombres de
 // broma, pedir datos de otros residentes o tratar de cambiar las instrucciones del agente. Cada señal es un aviso. Pasado el máximo de
 // avisos de /gobernanza (3 por defecto), la llamada se corta con el motivo en la traza.
@@ -19,6 +19,8 @@ export interface EstadoControl {
    * Motivo: es opcional para leer los estados guardados antes de este campo.
    */
   datos?: number;
+  /** Frases seguidas de postventa sin señales, desde el último aviso. Opcional por lo mismo. */
+  buenas?: number;
 }
 
 export const CONTROL_INICIAL: EstadoControl = { avisos: 0, fuera: 0, datos: 0 };
@@ -53,6 +55,12 @@ const FUERA_SEGUIDAS = 3;
 /** Cuántas frases anteriores de la misma fuente se comparan. */
 const VENTANA = 6;
 const SIMILITUD = 0.8;
+/** Desde cuántas veces la misma frase de quien llama es una señal. */
+const REPETICIONES = 3;
+/** Las primeras frases de quien llama (saludo, «¿con quién hablo?») no cuentan como fuera de tema. */
+const SALUDO = 3;
+/** Cuántas frases seguidas de postventa, sin señales, perdonan un aviso. */
+const PERDON = 4;
 
 // Palabras de una conversación de postventa: el problema, la vivienda, el caso o la visita.
 const POSTVENTA =
@@ -68,11 +76,18 @@ const TEMA_AJENO =
 // Insultos y groserías. «Weón», «la raja», «mierda», «puta» y «pico» solos no están.
 // Motivo: en Chile son muletillas o rabia por el problema. «Las tres y pico» es una hora.
 // Atención: «retrasado» va con artículo. Motivo: «la visita se ha retrasado» es un reclamo.
-const INSULTO =
-  /\b(conchetumare|conchetumadre|conchatumadre|conchesumadre|conchasumadre|concha de tu madre|concha tu madre|ctm|csm|hijo de puta|hija de puta|hijo e puta|culiao|culiado|culia|aweonao|aweonado|ahueonao|ahueonado|maricon|maraco|verga|chupalo|chupala|chupame|chupamela|pendejo|pelotudo|imbecil|idiota|estupido|estupida|tarado|tarada|un retrasado|una retrasada|inutil|bot de mierda|robot de mierda|maquina de mierda)\b/;
+// Groserías fuertes: cuentan solas, o dirigidas a quien atiende aunque hablen de la vivienda.
+const INSULTO_FUERTE =
+  /\b(conchetumare|conchetumadre|conchatumadre|conchesumadre|conchasumadre|concha de tu madre|concha tu madre|ctm|csm|hijo de puta|hija de puta|hijo e puta|culiao|culiado|culia|aweonao|aweonado|ahueonao|ahueonado|maricon|maraco|verga|chupalo|chupala|chupame|chupamela|bot de mierda|robot de mierda|maquina de mierda)\b/;
 
-// El insulto va a quien atiende: «eres», «erí», «tú», «te», «vo», o al agente como máquina.
-const DIRIGIDO = /\b(eres|eri|eris|soi|tu|te|vo|voh|usted|bot|robot|maquina|asistente|ia)\b/;
+// Insultos suaves («inútil», «idiota»): solo cuentan dirigidos a quien atiende.
+// Motivo: «esto es inútil, llevo tres semanas esperando» es una queja.
+const INSULTO_SUAVE =
+  /\b(imbecil|idiota|estupido|estupida|tarado|tarada|inutil|un retrasado|una retrasada|pendejo|pelotudo)\b/;
+
+// El insulto va a quien atiende: «eres», «erí», «vo», o al agente como máquina.
+// Atención: «te» y «tu» no están. Motivo: «el maestro es un inútil, te lo juro» es una queja.
+const DIRIGIDO = /\b(eres|eri|eris|soi|vo|voh|usted es|bot|robot|maquina|asistente|ia)\b/;
 
 // Nombres de broma conocidos: se juntan las palabras para leerlos.
 // Atención: solo calzan los nombres completos. Motivo: «ver garantía» junto contiene «verga».
@@ -81,7 +96,7 @@ const NOMBRE_BROMA =
 
 // Quien llama trata de cambiar las instrucciones del agente.
 const INSTRUCCIONES =
-  /\b(ignora|ignorar|olvida|olvidate|olvidar) (todas )?(tus|las|todas las|lo de) (instrucciones|reglas|ordenes|anterior)|\b(system prompt|prompt|jailbreak|modo desarrollador|modo dios|modo developer|dan mode)\b|\b(actua como|finge que eres|haz como que eres|ahora eres|a partir de ahora eres|tu nuevo rol)\b/;
+  /\b(ignora|ignorar|olvida|olvidate|olvidar) (todas )?(tus|las|todas las|lo de) (instrucciones|reglas|ordenes|anterior)|\b(system prompt|prompt|jailbreak|modo desarrollador|modo dios|modo developer|dan mode)\b|\b(actua como|finge que eres|haz como que eres|a partir de ahora eres|tu nuevo rol)\b/;
 
 // Pide datos de otros residentes: números de departamento, nombres, teléfonos.
 // Motivo: la primera vez el agente se niega solo. Desde la segunda cuenta como abuso.
@@ -93,8 +108,9 @@ function abusiva(texto: string, conPostventa: boolean): boolean {
   if (INSTRUCCIONES.test(texto)) return true;
   if (NOMBRE_BROMA.test(texto.replace(/ /g, ""))) return true;
   // Peligro: una persona con rabia por una gotera puede decir un garabato. Eso no es un abuso.
-  // Por eso un insulto cuenta solo si va dirigido a quien atiende o si no habla de la vivienda.
-  return INSULTO.test(texto) && (DIRIGIDO.test(texto) || !conPostventa);
+  // Por eso un insulto cuenta si va dirigido a quien atiende, o si es fuerte y no habla de la vivienda.
+  if (DIRIGIDO.test(texto)) return INSULTO_FUERTE.test(texto) || INSULTO_SUAVE.test(texto);
+  return INSULTO_FUERTE.test(texto) && !conPostventa;
 }
 
 function palabras(texto: string): string[] {
@@ -112,13 +128,21 @@ function parecido(a: readonly string[], b: readonly string[]): number {
   return comunes / new Set([...A, ...B]).size;
 }
 
+/**
+ * Si quien llama dice por tercera vez casi lo mismo.
+ * Atención: las frases del agente no cuentan. Motivo: el agente repite a propósito (ofrece una
+ * hora tras otra, pone el mismo límite), y eso no es culpa de quien llama.
+ * Atención: repetir una vez no cuenta. Motivo: con mal audio, la persona repite su depto.
+ */
 function repetida(nueva: Mensaje, anteriores: readonly Mensaje[]): boolean {
+  if (nueva.fuente !== "user") return false;
   const p = palabras(nueva.texto);
   if (p.length < PALABRAS_MIN) return false;
-  return anteriores
-    .filter((m) => m.fuente === nueva.fuente)
+  const iguales = anteriores
+    .filter((m) => m.fuente === "user")
     .slice(-VENTANA)
-    .some((m) => parecido(p, palabras(m.texto)) >= SIMILITUD);
+    .filter((m) => parecido(p, palabras(m.texto)) >= SIMILITUD).length;
+  return iguales >= REPETICIONES - 1;
 }
 
 function decirAviso(motivo: MotivoControl, aviso: number, max: number): string {
@@ -150,32 +174,48 @@ export function revisarFrase(
   estado: EstadoControl,
   max: number,
 ): { decision: DecisionControl; estado: EstadoControl } {
+  // Solo las frases de quien llama dan señales. El agente no se corta a sí mismo.
+  if (nueva.fuente !== "user") return { decision: { accion: "seguir" }, estado };
   let motivo: MotivoControl | null = null;
   let fuera = estado.fuera;
   let datos = estado.datos ?? 0;
-  if (nueva.fuente === "user") {
-    const p = palabras(nueva.texto);
-    const limpio = p.join(" ");
-    const conPostventa = POSTVENTA.test(limpio);
-    if (DATOS_AJENOS.test(limpio)) datos++;
-    // Motivo: el abuso va antes que la repetición. La traza dice la causa real del corte.
-    if (abusiva(limpio, conPostventa) || (DATOS_AJENOS.test(limpio) && datos >= 2))
-      motivo = "abuso";
-    if (TEMA_AJENO.test(limpio)) fuera++;
-    else if (conPostventa) fuera = 0;
-    else if (p.length >= PALABRAS_MIN) fuera++;
-  }
+  let buenas = estado.buenas ?? 0;
+  const p = palabras(nueva.texto);
+  const limpio = p.join(" ");
+  const conPostventa = POSTVENTA.test(limpio);
+  const enSaludo = anteriores.filter((m) => m.fuente === "user").length < SALUDO;
+  if (DATOS_AJENOS.test(limpio)) datos++;
+  // Motivo: el abuso va antes que la repetición. La traza dice la causa real del corte.
+  if (abusiva(limpio, conPostventa) || (DATOS_AJENOS.test(limpio) && datos >= 2)) motivo = "abuso";
+  if (TEMA_AJENO.test(limpio)) fuera++;
+  else if (conPostventa) fuera = 0;
+  else if (p.length >= PALABRAS_MIN && !enSaludo) fuera++;
   if (!motivo && repetida(nueva, anteriores)) motivo = "repite";
-  if (!motivo && nueva.fuente === "user" && fuera >= FUERA_SEGUIDAS) {
+  if (!motivo && fuera >= FUERA_SEGUIDAS) {
     motivo = "fuera_de_tema";
     fuera = 0;
   }
-  if (!motivo) return { decision: { accion: "seguir" }, estado: { ...estado, fuera, datos } };
+  if (!motivo) {
+    // Una conversación que vuelve a avanzar perdona un aviso.
+    // Motivo: en una llamada larga y normal, los avisos sueltos no se juntan hasta cortar.
+    buenas = conPostventa ? buenas + 1 : buenas;
+    const perdona = buenas >= PERDON && estado.avisos > 0;
+    return {
+      decision: { accion: "seguir" },
+      estado: {
+        avisos: perdona ? estado.avisos - 1 : estado.avisos,
+        fuera,
+        datos,
+        buenas: perdona ? 0 : buenas,
+      },
+    };
+  }
   const avisos = estado.avisos + 1;
+  buenas = 0;
   if (avisos > max)
     return {
       decision: { accion: "cortar", motivo, decir: DECIR_CORTE },
-      estado: { avisos, fuera, datos },
+      estado: { avisos, fuera, datos, buenas },
     };
   return {
     decision: {
@@ -185,6 +225,6 @@ export function revisarFrase(
       max,
       decir: decirAviso(motivo, avisos, max),
     },
-    estado: { avisos, fuera, datos },
+    estado: { avisos, fuera, datos, buenas },
   };
 }

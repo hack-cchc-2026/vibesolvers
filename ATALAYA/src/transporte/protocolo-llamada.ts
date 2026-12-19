@@ -7,13 +7,15 @@ import { CONTROL_INICIAL, revisarFrase, type AccionLlamada } from "../dominio/co
 import {
   despedidaDeCrisis,
   detectarCrisis,
+  normalizar,
   pantallaDeCrisis,
   type Crisis,
   type TipoCrisis,
 } from "../dominio/crisis.ts";
 import type { Llamada, LlamadaEnVivo } from "../dominio/llamada.ts";
+import type { PostLlamada } from "../dominio/postllamada.ts";
 import { protocolosVigentes } from "../dominio/protocolos.ts";
-import type { SalidaControlada } from "../dominio/salida.ts";
+import type { EstadoSalida, SalidaControlada } from "../dominio/salida.ts";
 import { Tareas } from "../dominio/tareas.ts";
 import { texto } from "../dominio/texto.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
@@ -24,6 +26,21 @@ export interface DepsProtocolo {
   trazador: () => Trazador;
   salida: () => SalidaControlada;
   llamada: () => LlamadaEnVivo;
+}
+
+/** Las crisis ya activadas: clave → estado de su alerta. */
+const ALERTAS = "crisis_alertas";
+const VENTANA_SIN_ID_MS = 10 * 60_000;
+
+const QUIEN = {
+  servidor: "El servidor detectó",
+  agente: "El agente detectó",
+  transcripcion: "La transcripción de la llamada muestra",
+} as const;
+
+/** La alerta salió, o quedó en la bandeja del demo: el agente puede decir que avisó. */
+function avisada(estado: EstadoSalida | "error"): boolean {
+  return estado === "enviado" || estado === "enviado_demo" || estado === "pendiente";
 }
 
 const NOMBRE: Readonly<Record<TipoCrisis, string>> = {
@@ -48,45 +65,63 @@ export class ProtocoloLlamada {
    * Revisa la última frase de una llamada de /llamada. Devuelve lo que /llamada tiene que hacer,
    * o null para seguir.
    * Motivo: la crisis va primero. Una frase de crisis nunca cuenta como loop.
+   * Peligro: la crisis se revisa también después de un corte. El navegador pudo no aplicarlo.
    */
   async revisar(llamada: Llamada, ahora: Date): Promise<AccionLlamada | null> {
     const nueva = llamada.mensajes.at(-1);
-    if (!nueva || llamada.crisis || llamada.corte) return null;
+    if (!nueva) return null;
+    // Con la crisis activada, cada frase recibe otra vez la orden de crisis, sin otra alerta.
+    if (llamada.crisis) return llamada.ultimoControl ?? null;
     const crisis = nueva.fuente === "user" ? detectarCrisis(nueva.texto) : null;
     if (crisis) {
-      await this.d.llamada().marcar(llamada.id, { crisis }, ahora);
-      return this.activar(crisis, llamada.id, "servidor", ahora);
+      const accion = await this.activar(crisis, llamada.id, "servidor", ahora);
+      await this.d.llamada().marcar(llamada.id, { crisis, ultimoControl: accion }, ahora);
+      return accion;
     }
+    if (llamada.corte) return llamada.ultimoControl ?? null;
     const p = protocolosVigentes();
     const anteriores = llamada.mensajes.slice(0, -1);
     const r = revisarFrase(nueva, anteriores, llamada.control ?? CONTROL_INICIAL, p.avisos_max);
     const corte = r.decision.accion === "cortar" ? r.decision.motivo : null;
-    await this.d.llamada().marcar(llamada.id, { control: r.estado, corte }, ahora);
-    if (r.decision.accion === "seguir") return null;
-    const d = r.decision;
+    const control = r.decision.accion === "seguir" ? null : r.decision;
+    await this.d
+      .llamada()
+      .marcar(llamada.id, { control: r.estado, corte, ultimoControl: control }, ahora);
+    if (!control) return null;
     await this.d.trazador().evento(
       {
         actor: "sistema",
         tipo: "control_conversacion",
         conversacion_id: llamada.id,
         resumen:
-          d.accion === "cortar"
-            ? `Defensa contra loops: la llamada se cortó después de ${String(p.avisos_max)} avisos (${MOTIVO[d.motivo]})`
-            : `Defensa contra loops: aviso ${String(d.aviso)} de ${String(d.max)} (${MOTIVO[d.motivo]})`,
-        datos: { accion: d.accion, motivo: d.motivo },
+          control.accion === "cortar"
+            ? `Defensa contra loops: la llamada se cortó después de ${String(p.avisos_max)} avisos (${MOTIVO[control.motivo]})`
+            : `Defensa contra loops: aviso ${String(control.aviso)} de ${String(control.max)} (${MOTIVO[control.motivo]})`,
+        datos: { accion: control.accion, motivo: control.motivo },
       },
       ahora,
     );
-    return d;
+    return control;
   }
 
-  /** /tools/alerta-crisis: el agente detectó la crisis (también por el widget o el teléfono). */
+  /**
+   * /tools/alerta-crisis: el agente detectó la crisis (también por el widget o el teléfono).
+   * Atención: el id de ElevenLabs se traduce al id propio de la llamada. Si no, el servidor y el
+   * agente activan el protocolo dos veces en la misma llamada.
+   */
   async alertaDelAgente(body: Record<string, unknown>, ahora: Date): Promise<RespuestaTool> {
     const tipo: TipoCrisis = body.tipo === "violencia" ? "violencia" : "autolesion";
     const frase =
       texto(body.frase, 200) || texto(body.motivo, 200) || "(el agente no citó la frase)";
-    const conversacion = texto(body.conversation_id, 80) || null;
+    const id = texto(body.conversation_id, 80);
+    const conversacion = id ? await this.d.trazador().traza.propia(id) : null;
     const a = await this.activar({ tipo, frase }, conversacion, "agente", ahora);
+    // La llamada de /llamada queda marcada: la defensa contra loops ya no la corta.
+    const enVivo = conversacion ? await this.d.llamada().deId(conversacion) : null;
+    if (enVivo && !enVivo.crisis)
+      await this.d
+        .llamada()
+        .marcar(enVivo.id, { crisis: { tipo, frase }, ultimoControl: a }, ahora);
     const cortar = a.accion === "crisis" && a.cortar;
     return {
       ok: true,
@@ -97,46 +132,82 @@ export class ProtocoloLlamada {
   }
 
   /**
+   * El webhook post-llamada (widget o teléfono): revisa lo que dijo quien llamó.
+   * Si hay una crisis que la llamada no activó, deja la alerta y la tarea ahora.
+   * Devuelve la crisis en texto para el historial, o null.
+   * Motivo: fuera de /llamada, el servidor no ve las frases mientras ocurren. Si el agente no
+   * usó alerta_crisis, la transcripción es la última oportunidad.
+   */
+  async revisarTranscripcion(d: PostLlamada, ahora: Date): Promise<string | null> {
+    const crisis =
+      d.turnos
+        .filter((t) => t.rol === "cliente")
+        .map((t) => detectarCrisis(t.texto))
+        .find((c) => c !== null) ?? null;
+    const ya = await this.activada(d.conversacion_id);
+    if (crisis && !ya)
+      await this.activar(
+        crisis,
+        await this.d.trazador().traza.propia(d.conversacion_id),
+        "transcripcion",
+        ahora,
+      );
+    if (crisis) return `${crisis.tipo}: ${crisis.frase}`;
+    return ya ? "detectada por el agente" : null;
+  }
+
+  /** Si esta conversación ya activó el protocolo de crisis. */
+  async activada(conversacion: string): Promise<boolean> {
+    const propia = await this.d.trazador().traza.propia(conversacion);
+    const ya = (await this.d.almacen.get<Record<string, unknown>>(ALERTAS)) ?? {};
+    return `crisis:${propia}` in ya;
+  }
+
+  /**
    * El protocolo de crisis: alerta urgente a quien configuró la jefatura, tarea para llamar ahora
    * y evento en la traza. Una sola vez por conversación.
-   * Peligro: la alerta es interna. Sale también fuera del piloto y sin edificio.
+   * Peligro: la alerta es interna. Sale también fuera del piloto, sin edificio, con pausa y en modo
+   * observación.
+   * Atención: la marca de «ya activado» se guarda al final. Si algo falla antes, el reintento
+   * vuelve a intentar la alerta. Si falla la salida, la tarea queda igual.
    */
   private async activar(
     crisis: Crisis,
     conversacion: string | null,
-    origen: "servidor" | "agente",
+    origen: "servidor" | "agente" | "transcripcion",
     ahora: Date,
   ): Promise<AccionLlamada> {
     const p = protocolosVigentes();
-    const pantalla = pantallaDeCrisis(crisis.tipo);
-    const accion: AccionLlamada = {
-      accion: "crisis",
-      tipo: crisis.tipo,
-      decir: despedidaDeCrisis(crisis.tipo),
-      cortar: p.cortar,
-      ...pantalla,
-    };
-    const clave = `crisis:${conversacion ?? ahora.toISOString()}`;
-    const ya = (await this.d.almacen.get<string[]>("crisis_activadas")) ?? [];
-    if (ya.includes(clave)) return accion;
-    await this.d.almacen.put("crisis_activadas", [...ya, clave].slice(-200));
-    const quien = origen === "servidor" ? "El servidor detectó" : "El agente detectó";
-    const salida = await this.d.salida().enviarCon(
-      {
-        para: "jefatura",
-        canal: p.destino.includes("@") ? "correo" : "sms",
-        destino: p.destino,
-        asunto: `URGENTE: ${NOMBRE[crisis.tipo]} en una llamada a postventa`,
-        texto:
-          `${quien} ${NOMBRE[crisis.tipo]}. La persona dijo: «${crisis.frase}». ` +
-          `Llamar ahora. ${p.cortar ? "El agente dio los números de emergencia y cortó." : "El agente dio los números de emergencia y sigue en línea."}`,
-        adjuntos: [],
-        reclamo_id: "",
-        aviso: "alerta_crisis",
-      },
-      { caso: conversacion, urgente: true, interno: true },
-      ahora,
-    );
+    // Sin id de conversación, la misma frase dentro de 10 minutos es la misma crisis.
+    const clave = conversacion
+      ? `crisis:${conversacion}`
+      : `crisis:${crisis.tipo}:${normalizar(crisis.frase).slice(0, 80)}:${String(Math.floor(ahora.getTime() / VENTANA_SIN_ID_MS))}`;
+    const ya = (await this.d.almacen.get<Record<string, EstadoSalida | "error">>(ALERTAS)) ?? {};
+    const previa = ya[clave];
+    if (previa) return this.accion(crisis, previa);
+    let estado: EstadoSalida | "error" = "error";
+    let error: string | null = null;
+    try {
+      const salida = await this.d.salida().enviarCon(
+        {
+          para: "jefatura",
+          canal: "sms",
+          destino: p.destino,
+          asunto: `URGENTE: ${NOMBRE[crisis.tipo]} en una llamada a postventa`,
+          texto:
+            `${QUIEN[origen]} ${NOMBRE[crisis.tipo]}. La persona dijo: «${crisis.frase}». ` +
+            `Llamar ahora. ${origen === "transcripcion" ? "Se supo al revisar la llamada, después de terminada." : p.cortar ? "El agente dio los números de emergencia y cortó." : "El agente dio los números de emergencia y sigue en línea."}`,
+          adjuntos: [],
+          reclamo_id: "",
+          aviso: "alerta_crisis",
+        },
+        { caso: conversacion, urgente: true, interno: true },
+        ahora,
+      );
+      estado = salida.estado;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
     await new Tareas(this.d.almacen).programar(
       {
         clave,
@@ -150,14 +221,28 @@ export class ProtocoloLlamada {
     );
     await this.d.trazador().evento(
       {
-        actor: origen === "servidor" ? "sistema" : "agente_ia",
+        actor: origen === "agente" ? "agente_ia" : "sistema",
         tipo: "crisis",
         conversacion_id: conversacion,
-        resumen: `Protocolo de crisis (${NOMBRE[crisis.tipo]}): alerta urgente a ${p.responsable}${p.cortar ? ", la llamada se corta" : ""}`,
-        datos: { tipo: crisis.tipo, origen, alerta: salida.estado, cortar: p.cortar },
+        resumen: `Protocolo de crisis (${NOMBRE[crisis.tipo]}): ${avisada(estado) ? "alerta urgente" : `la alerta NO salió (${estado}), queda la tarea`} a ${p.responsable}${p.cortar && origen !== "transcripcion" ? ", la llamada se corta" : ""}`,
+        datos: { tipo: crisis.tipo, origen, alerta: estado, error, cortar: p.cortar },
       },
       ahora,
     );
-    return accion;
+    const actuales =
+      (await this.d.almacen.get<Record<string, EstadoSalida | "error">>(ALERTAS)) ?? {};
+    const claves = Object.entries({ ...actuales, [clave]: estado }).slice(-200);
+    await this.d.almacen.put(ALERTAS, Object.fromEntries(claves));
+    return this.accion(crisis, estado);
+  }
+
+  private accion(crisis: Crisis, estado: EstadoSalida | "error"): AccionLlamada {
+    return {
+      accion: "crisis",
+      tipo: crisis.tipo,
+      decir: despedidaDeCrisis(crisis.tipo, avisada(estado)),
+      cortar: protocolosVigentes().cortar,
+      ...pantallaDeCrisis(crisis.tipo),
+    };
   }
 }

@@ -12,7 +12,7 @@
 //   técnico), buscar horas en bucle, pedir contactos, consultar el manual sin fin.
 // - Cerrar la llamada no resuelve el reclamo: el cierre guarda el motivo y lo pendiente.
 
-import { detectarCrisis } from "./crisis.ts";
+import { detectarCrisis, type Crisis } from "./crisis.ts";
 import { aTexto, texto } from "./texto.ts";
 import { guardarJuntas, type Almacen, type RespuestaTool } from "./tipos.ts";
 
@@ -181,6 +181,17 @@ export function esEmergencia(ruta: string, body: Record<string, unknown>): boole
   const riesgos = Array.isArray(body.riesgos) ? body.riesgos.map(aTexto).join(" ") : "";
   const todo = `${riesgos} ${aTexto(body.descripcion)} ${aTexto(body.diagnostico)}`;
   return SENALES_EMERGENCIA.test(todo) || detectarCrisis(todo, []) !== null;
+}
+
+/**
+ * La crisis escrita en un reclamo o una derivación, o null.
+ * Peligro: activa el protocolo aunque el agente no llame a alerta_crisis.
+ */
+export function crisisEnTool(ruta: string, body: Record<string, unknown>): Crisis | null {
+  if (ruta === RUTAS.derivar) return detectarCrisis(aTexto(body.motivo));
+  if (ruta !== RUTAS.registrar) return null;
+  const riesgos = Array.isArray(body.riesgos) ? body.riesgos.map(aTexto).join(" ") : "";
+  return detectarCrisis(`${riesgos} ${aTexto(body.descripcion)} ${aTexto(body.diagnostico)}`);
 }
 
 /** Reemplaza en los textos del cuerpo las frases que parecen órdenes al sistema. */

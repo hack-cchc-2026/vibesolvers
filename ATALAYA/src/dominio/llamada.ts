@@ -47,6 +47,11 @@ export interface Llamada {
   control?: EstadoControl;
   /** Por qué el servidor cortó la llamada, si la cortó. */
   corte?: string | null;
+  /**
+   * Lo último que el servidor le pidió a /llamada. Un reintento de la misma frase recibe esto.
+   * Motivo: la frase repetida no vuelve a pasar por los protocolos.
+   */
+  ultimoControl?: AccionLlamada | null;
 }
 
 const MAX_MENSAJES = 200;
@@ -86,7 +91,14 @@ export function limpiarNotas(crudo: unknown): Notas {
 }
 
 export type Resultado =
-  | { ok: true; llamada: Llamada; extraer: boolean; control?: AccionLlamada | null }
+  | {
+      ok: true;
+      llamada: Llamada;
+      extraer: boolean;
+      control?: AccionLlamada | null;
+      /** La frase ya había llegado: es un reintento del navegador. */
+      repetido?: boolean;
+    }
   | { ok: false; error: string };
 
 /** Cuánto sigue a la vista una llamada terminada, y cuántas se guardan como máximo. */
@@ -197,7 +209,8 @@ export class LlamadaEnVivo {
       const t = texto(body.texto, MAX_TEXTO);
       if (!t) return { ok: false, error: "Mensaje vacío" };
       const n = typeof body.n === "number" ? body.n : null;
-      if (n !== null && n <= (llamada.ultimoN ?? 0)) return { ok: true, llamada, extraer: false };
+      if (n !== null && n <= (llamada.ultimoN ?? 0))
+        return { ok: true, llamada, extraer: false, repetido: true };
       if (n !== null) llamada.ultimoN = n;
       if (llamada.estado === "sonando") {
         llamada.estado = "en_curso";
@@ -252,7 +265,7 @@ export class LlamadaEnVivo {
   /** Anota en la llamada la crisis, el conteo de la defensa contra loops o el corte. */
   async marcar(
     id: string,
-    cambios: Pick<Llamada, "crisis" | "control" | "corte">,
+    cambios: Partial<Pick<Llamada, "crisis" | "control" | "corte" | "ultimoControl">>,
     ahora: Date,
   ): Promise<void> {
     const llamada = await this.deId(id);

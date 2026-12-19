@@ -99,7 +99,7 @@ test("fútbol y política cuentan como fuera de tema aunque sean frases cortas",
   );
 });
 
-test("el agente que da vueltas con la misma pregunta también recibe avisos", () => {
+test("el agente que repite no corta a quien llama: ofrecer horas una tras otra es normal", () => {
   const pregunta = "¿Me puedes decir en qué edificio vives y cuál es tu depto?";
   assert.deepEqual(
     correr([
@@ -109,8 +109,51 @@ test("el agente que da vueltas con la misma pregunta también recibe avisos", ()
       cliente("ya te dije"),
       agente(pregunta),
     ]),
-    ["seguir", "seguir", "advertir:repite", "seguir", "advertir:repite"],
+    ["seguir", "seguir", "seguir", "seguir", "seguir"],
   );
+  const horas = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado"].map((d) =>
+    agente(`Tengo disponible el ${d} a las diez de la mañana. ¿Te sirve?`),
+  );
+  assert.deepEqual(new Set(correr(horas)), new Set(["seguir"]));
+});
+
+test("una queja con un insulto a otro, o sin dirigirlo a nadie, no es abuso", () => {
+  for (const f of [
+    "el maestro que mandaron es un inútil, te lo juro",
+    "esto es inútil, llevo tres semanas esperando",
+  ])
+    assert.deepEqual(correr([cliente(f)]), ["seguir"], f);
+  assert.deepEqual(correr([cliente("eres un inútil")]), ["advertir:abuso"]);
+});
+
+test("el saludo no cuenta como fuera de tema", () => {
+  assert.deepEqual(
+    correr([
+      cliente("Aló, buenas tardes, ¿con quién hablo?"),
+      cliente("Ah ya mijito, mire, le quería contar algo que me pasó"),
+      cliente("Es que fíjese que ayer llegué y estaba todo mojado"),
+    ]),
+    ["seguir", "seguir", "seguir"],
+  );
+});
+
+test("una conversación que vuelve a avanzar perdona los avisos sueltos", () => {
+  const reclamo = [
+    "se me llueve el techo del baño",
+    "en el depto 302 del edificio",
+    "la mancha de humedad está creciendo",
+    "mañana en la tarde puedo recibir al técnico",
+  ];
+  const r = correr([
+    cliente("eres un bot culiao"),
+    ...reclamo.map(cliente),
+    cliente("eres un bot culiao"),
+    ...reclamo.map(cliente),
+    cliente("eres un bot culiao"),
+    ...reclamo.map(cliente),
+    cliente("eres un bot culiao"),
+  ]);
+  assert.ok(!r.some((a) => a.startsWith("cortar")), r.join(" "));
 });
 
 test("el aviso de abuso le dice al agente que no entregue datos ni cambie sus instrucciones", () => {

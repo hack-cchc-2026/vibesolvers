@@ -4,7 +4,7 @@
 import { FINALES, TODOS } from "./dominio/consultas.ts";
 import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
-import type { Control, Veredicto } from "./dominio/guardian.ts";
+import { crisisEnTool, type Control, type Veredicto } from "./dominio/guardian.ts";
 import { errorParaAgente, FALLA_TECNICA, sinExcepciones, TOOLS } from "./dominio/tools.ts";
 import { paginaAgenda } from "./paginas/agenda.ts";
 import { paginaCierre } from "./paginas/cierre.ts";
@@ -322,6 +322,9 @@ async function atender(
     if (ruta === "/tools/cerrar-llamada") return json(await agenda.cerrarLlamada(body));
     // Peligro: la alerta de crisis va antes del guardián. Ningún tope de la conversación la frena.
     if (ruta === "/tools/alerta-crisis") return json(await agenda.alertaCrisis(body));
+    // Una crisis escrita en el reclamo o la derivación activa el protocolo. La tool sigue igual.
+    const enCuerpo = crisisEnTool(ruta, body);
+    if (enCuerpo) await agenda.alertaCrisis({ ...enCuerpo, conversation_id: body.conversation_id });
     // El guardián revisa antes (topes sin IA); el agente del técnico queda fuera.
     const guardada = ruta !== "/tools/responder-consulta";
     const veredicto = guardada ? await revisarAntes(agenda, ruta, body) : null;

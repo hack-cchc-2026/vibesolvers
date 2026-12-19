@@ -140,7 +140,12 @@ function frase(fuente, texto) {
   const id = llamadaActual;
   enviar({ tipo: "mensaje", fuente: fuente, texto: texto })
     .then((r) => (r && r.ok ? r.json() : null))
-    .then((d) => { if (d && d.control && id === llamadaActual && !colgada) aplicarControl(d.control); })
+    .then((d) => {
+      if (!d || !d.control || id !== llamadaActual) return;
+      // Peligro: si la persona ya colgó, igual ve los números de emergencia de una crisis.
+      if (!colgada) aplicarControl(d.control);
+      else if (d.control.accion === "crisis") mostrarCrisis(d.control);
+    })
     .catch(() => {});
 }
 

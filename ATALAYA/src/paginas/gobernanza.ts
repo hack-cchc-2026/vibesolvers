@@ -314,7 +314,7 @@ function formularioProtocolos(p: Protocolos): string {
       <legend>Crisis <span class="chip mal">siempre activo</span></legend>
       <p>Si quien llama habla de quitarse la vida, de un arma o de una persona herida, el agente da los números de emergencia y avisa de inmediato a esta persona.</p>
       <label class="campo">A quién se avisa<input name="responsable" value="${escapar(p.responsable)}" placeholder="Director de postventa" maxlength="80" required></label>
-      <label class="campo">Teléfono o correo<input name="destino" value="${escapar(p.destino)}" placeholder="+56 9 1234 5678" maxlength="120"><small>Sin destino, la alerta queda en la bandeja y en Operación.</small></label>
+      <label class="campo">Teléfono<input name="destino" value="${escapar(p.destino)}" placeholder="+56 9 1234 5678" maxlength="120"><small>Por SMS. Sin teléfono, la alerta queda solo en la bandeja y en Operación, y el agente no promete que llamen de inmediato.</small></label>
       <label class="casilla"><input type="checkbox" name="cortar" value="si" aria-label="Cortar la llamada después de dar los números de emergencia"${p.cortar ? " checked" : ""}><span>Cortar la llamada después de dar los números de emergencia</span></label>
       <label class="campo">Frases propias que también lo activan<textarea name="frases" rows="4" placeholder="Una por línea">${escapar(p.frases.join("\n"))}</textarea><small>Se suman a las reglas fijas (suicidio, armas, heridos), que no se pueden quitar.</small></label>
     </fieldset>`;

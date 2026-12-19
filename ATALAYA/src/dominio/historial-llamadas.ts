@@ -94,7 +94,7 @@ function desdeLlamadaEnVivo(
 }
 
 /** Lo que trae el webhook post-llamada de ElevenLabs. */
-function desdePostLlamada(d: PostLlamada, ahora: Date): LlamadaGuardada {
+function desdePostLlamada(d: PostLlamada, crisis: string | null, ahora: Date): LlamadaGuardada {
   const inicio = d.inicio ?? new Date(ahora.getTime() - d.duracion_s * 1000).toISOString();
   return {
     id: d.conversacion_id,
@@ -110,7 +110,7 @@ function desdePostLlamada(d: PostLlamada, ahora: Date): LlamadaGuardada {
       t: t.segundo === undefined ? "" : `${String(t.segundo)} s`,
     })),
     resumen: d.resumen,
-    crisis: null,
+    crisis,
     motivo_corte: null,
     actualizado: ahora.toISOString(),
   };
@@ -157,8 +157,13 @@ export class HistorialLlamadas {
   /**
    * El webhook post-llamada. Si la llamada pasó por /llamada, completa esa fila con el id de
    * ElevenLabs y el resumen. Si no (widget o teléfono), guarda la transcripción de ElevenLabs.
+   * `crisis` es la crisis de esa conversación, si el protocolo se activó.
    */
-  async alRecibirPostLlamada(d: PostLlamada, ahora: Date): Promise<string | null> {
+  async alRecibirPostLlamada(
+    d: PostLlamada,
+    ahora: Date,
+    crisis: string | null = null,
+  ): Promise<string | null> {
     return this.sinRomper(async () => {
       const propia = await this.vinculos.propia(d.conversacion_id);
       const previa =
@@ -170,11 +175,12 @@ export class HistorialLlamadas {
           conversacion_id: d.conversacion_id,
           resumen: d.resumen || previa.resumen,
           reclamo_id: previa.reclamo_id ?? d.reclamos.at(-1) ?? null,
+          crisis: previa.crisis ?? crisis,
           actualizado: ahora.toISOString(),
         });
         return;
       }
-      const nueva = desdePostLlamada(d, ahora);
+      const nueva = desdePostLlamada(d, crisis, ahora);
       const reclamo =
         nueva.reclamo_id ?? (await this.vinculos.reclamoDeConversacion(d.conversacion_id));
       await this.repo.guardar({ ...nueva, reclamo_id: reclamo });
@@ -232,15 +238,25 @@ export class Conversaciones {
     this.d = d;
   }
 
-  /** Llega un evento de /llamada (mensaje o fin): guarda la llamada en D1. */
+  /**
+   * Llega un evento de /llamada (mensaje o fin): guarda la llamada en D1.
+   * Atención: relee la llamada en vivo, que pudo cambiar después del evento (crisis, corte).
+   */
   async guardar(l: Llamada, ahora: Date): Promise<void> {
-    const error = await this.d.historial.guardarEnVivo(l, ahora);
+    const actual = (await this.d.vivo.deId(l.id)) ?? l;
+    const error = await this.d.historial.guardarEnVivo(actual, ahora);
     if (error) await this.anotarError(error);
   }
 
   /** El webhook post-llamada de ElevenLabs. */
-  async postLlamada(datos: PostLlamada, ahora: Date): Promise<void> {
-    const error = await this.d.historial.alRecibirPostLlamada(datos, ahora);
+  async postLlamada(
+    datos: PostLlamada,
+    ahora: Date,
+    protocolo?: { revisarTranscripcion(d: PostLlamada, ahora: Date): Promise<string | null> },
+  ): Promise<void> {
+    // La crisis de la transcripción va primero: su alerta no espera a D1.
+    const crisis = protocolo ? await protocolo.revisarTranscripcion(datos, ahora) : null;
+    const error = await this.d.historial.alRecibirPostLlamada(datos, ahora, crisis);
     if (error) await this.anotarError(error);
   }
 

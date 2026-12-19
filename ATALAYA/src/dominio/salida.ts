@@ -65,6 +65,7 @@ export interface ContextoSalida {
   aprobacion?: string | null;
   /**
    * Alerta al propio equipo (protocolo de crisis): no pasa por el filtro de edificios del piloto.
+   * Con `urgente`, sale también con pausa y en modo observación.
    * Motivo: una crisis no tiene edificio y la alerta no sale a residentes.
    */
   interno?: boolean;
@@ -114,7 +115,10 @@ export function decidirSalida(
   ctx: ContextoSalida,
   ruta?: RutaProveedor,
 ): { estado: EstadoSalida; motivo: string } | SalePorProveedor {
-  const pausa = pausaQueAplica(g.pausas, ctx);
+  // Peligro: una alerta interna y urgente (el protocolo de crisis) sale también con pausa y en
+  // modo observación. Motivo: una persona puede estar en riesgo, y la alerta va al propio equipo.
+  const critica = Boolean(ctx.interno && ctx.urgente);
+  const pausa = critica ? null : pausaQueAplica(g.pausas, ctx);
   if (pausa)
     return {
       estado: "detenido_pausa",
@@ -122,7 +126,7 @@ export function decidirSalida(
     };
   if (g.modo === "demo")
     return { estado: "enviado_demo", motivo: "Modo demo: destinatarios ficticios, nada sale" };
-  if (g.modo === "observacion")
+  if (g.modo === "observacion" && !critica)
     return {
       estado: "bloqueado_observacion",
       motivo: "Modo observación: las salidas están bloqueadas",

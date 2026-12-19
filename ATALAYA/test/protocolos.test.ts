@@ -70,6 +70,12 @@ test("rechaza un destino inválido, una frase muy corta y avisos fuera de rango"
   await assert.rejects(intentar({ destino: "llamar a Juan" }), ErrorDeDatos);
   await assert.rejects(intentar({ responsable: "  " }), /a quién se avisa/);
   await assert.rejects(intentar({ frases: "no\nme quiero ir" }), /muy corta/);
+  // El largo se mide sin signos: «¡no!» queda en «no». Una sola palabra tampoco basta.
+  await assert.rejects(intentar({ frases: "¡no!" }), /muy corta/);
+  await assert.rejects(intentar({ frases: "a-b-c-d" }), /muy corta/);
+  await assert.rejects(intentar({ frases: "arma" }), /muy corta/);
+  // Todavía no hay proveedor de correo: un correo dejaría la alerta en la cola manual.
+  await assert.rejects(intentar({ destino: "jefe@inmo.cl" }), /teléfono/);
   await assert.rejects(intentar({ avisos_max: "0" }), /de 1 a 5/);
   await assert.rejects(intentar({ avisos_max: "6" }), /de 1 a 5/);
   assert.equal(repo.fila, null);
@@ -91,6 +97,10 @@ test("guarda en D1, deja vigentes los protocolos y lo anota en el registro", asy
   assert.deepEqual(protocolosVigentes(), protocolos);
   // La frase propia activa el protocolo y la despedida nombra a quien se avisa.
   assert.equal(detectarCrisis("Ya no aguanto más, de verdad")?.tipo, "autolesion");
+  // Calza con palabras completas, no con pedazos de otra palabra.
+  assert.equal(detectarCrisis("la alarma del edificio no para", ["tiene arma"]), null);
+  assert.equal(detectarCrisis("quiero irme lejos de todo", ["lejos de todo"])?.tipo, "autolesion");
+  assert.equal(detectarCrisis("está a lejos de todolandia", ["lejos de todo"]), null);
   assert.match(despedidaDeCrisis("autolesion"), /director de postventa/);
   const cambio = (await g.estado()).cambios.at(-1);
   assert.equal(cambio?.accion, "editar_protocolos");

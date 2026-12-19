@@ -1,0 +1,38 @@
+{
+  "name": "atalaya",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ATALAYA: la postventa inmobiliaria que se anticipa. Agentes de voz y chat (ElevenLabs + Claude) con reglas, gobernanza y traza en un Cloudflare Worker",
+  "engines": {
+    "npm": "no se usa npm: este repo se instala con pnpm (pnpm install)"
+  },
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "tsc && tsc -p test/tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "knip": "knip",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm run knip && pnpm run test",
+    "agente": "node scripts/crear-agente.mjs",
+    "alta": "node scripts/alta-cliente.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "knip": "^6.56.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "wrangler": "^4.110.0"
+  },
+  "packageManager": "pnpm@11.17.0"
+}

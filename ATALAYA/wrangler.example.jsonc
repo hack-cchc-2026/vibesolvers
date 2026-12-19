@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // El Worker conserva su nombre histórico: su URL está en las tools de los agentes de ElevenLabs.
+  "name": "vibesolvers-postventa",
+  // Copia este archivo a wrangler.jsonc y, si tienes varias cuentas de Cloudflare, agrega "account_id".
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  // Un solo Durable Object guarda los reclamos y las visitas del demo.
+  "durable_objects": {
+    "bindings": [{ "name": "AGENDA", "class_name": "AgendaDO" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AgendaDO"] }],
+  // Workers AI saca la ficha del reclamo de la transcripción en vivo (src/dominio/notas-ia.ts).
+  "ai": { "binding": "AI", "remote": true },
+  "vars": {
+    "NOMBRE_INMOBILIARIA": "Inmobiliaria Altamira",
+    "NOMBRE_AGENTE": "Javi",
+    // Agente que llama al técnico en /tecnico (lo crea `pnpm run agente`).
+    "TECNICO_AGENT_ID": "",
+    // "true" para que el equipo tenga horas ya tomadas; por defecto la agenda parte vacía.
+    "OCUPADOS_DE_ANTES": "false",
+    // Se llena después de correr `pnpm run agente` (queda en .agente.json).
+    "AGENT_ID": "",
+    // Precios para la traza de costos (/traza), en JSON; vacío = los de src/dominio/costos.ts.
+    // Ejemplo: {"voz_usd_por_minuto":0.08,"llm_usd_por_millon_entrada":2}
+    "PRECIOS": "",
+    // Acceso por rol con Cloudflare Access (docs/acceso.md). Vacíos = demo: todo público y el actor
+    // se elige en la página. Con los dos, cada pedido exige el JWT de Access (salvo /tools/*, el
+    // webhook y los enlaces firmados). ACCESO_EQUIPO: el equipo de Zero Trust, p. ej.
+    // "miempresa.cloudflareaccess.com"; ACCESO_AUD: el AUD de la aplicación de Access.
+    "ACCESO_EQUIPO": "",
+    "ACCESO_AUD": "",
+    // Rol de cada correo en JSON: correo exacto o "@dominio" → actor (agente, ejecutivo, jefatura,
+    // administracion, constructora, tecnico); el correo exacto gana al dominio. Ejemplo:
+    // {"jefa@altamira.cl":"jefatura","@altamira.cl":"ejecutivo","@constructora-x.cl":"constructora"}
+    "ACCESO_ROLES": "",
+    // SMS y WhatsApp por Twilio (docs/mensajeria.md). Vacíos = sin proveedor: lo autorizado en
+    // piloto queda en la cola de gestión manual, como siempre. El token va como secreto (abajo).
+    // Cuenta de Twilio (AC…).
+    "TWILIO_ACCOUNT_SID": "",
+    // Remitente de SMS: un número de Twilio en E.164 (+56…) o, en su lugar, un Messaging Service (MG…).
+    "TWILIO_SMS_FROM": "",
+    "TWILIO_MESSAGING_SERVICE_SID": "",
+    // Remitente de WhatsApp aprobado por Meta (WhatsApp Business), en E.164; vacío = sin WhatsApp.
+    "TWILIO_WHATSAPP_FROM": "",
+    // Plantillas aprobadas de WhatsApp por tipo de aviso → ContentSid (HX…), en JSON. Ejemplo:
+    // {"visita_confirmada":"HX…","alerta_gas":"HX…","contacto_preventivo":"HX…","prueba_interna":"HX…"}
+    "TWILIO_WHATSAPP_PLANTILLAS": "",
+  },
+  // Secretos (`pnpm exec wrangler secret put …` y, en local, .dev.vars):
+  // TOOLS_SECRET y ELEVENLABS_WEBHOOK_SECRET (firma del webhook post-llamada; docs/trazabilidad.md).
+  // ENLACES_SECRET firma los enlaces para quien no tiene cuenta (orden del subcontratista, chat del
+  // técnico externo y del cliente); sin él salen sin firma y, con Access, esas personas no entran.
+  // Opcional: ANTHROPIC_API_KEY para que Claude revise las fotos del chat; sin ella quedan «sin validar».
+  // Opcional: TWILIO_AUTH_TOKEN (Twilio: envía SMS/WhatsApp y firma el webhook /webhooks/twilio).
+}

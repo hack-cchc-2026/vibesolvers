@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ATALAYA · Postventa que contesta al tiro</title>
+    <style>
+      :root {
+        --fondo: #0f172a;
+        --lamina: #ffffff;
+        --texto: #0f172a;
+        --suave: #475569;
+        --linea: #e2e8f0;
+        --acento: #c2410c;
+        --acento-claro: #fff7ed;
+        --agente: #1d4ed8;
+        --agente-claro: #eff6ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--fondo);
+      }
+      body {
+        display: grid;
+        place-items: center;
+        font-family:
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        color: var(--texto);
+      }
+      /* La lámina siempre es 16:9 y todo se mide en relación a su ancho (--u = 1 % del ancho). */
+      .lamina {
+        --ancho: min(100vw, 177.78vh);
+        --u: calc(var(--ancho) / 100);
+        width: var(--ancho);
+        aspect-ratio: 16 / 9;
+        background: var(--lamina);
+        padding: calc(var(--u) * 3.2) calc(var(--u) * 4);
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: calc(var(--u) * 1.8);
+        overflow: hidden;
+      }
+      header p {
+        margin: 0;
+        font-size: calc(var(--u) * 1.35);
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--acento);
+      }
+      h1 {
+        margin: calc(var(--u) * 0.4) 0 0;
+        font-size: calc(var(--u) * 3.6);
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+      }
+      .para-quien {
+        margin: calc(var(--u) * 0.6) 0 0;
+        font-size: calc(var(--u) * 1.5);
+        color: var(--suave);
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 400;
+      }
+      .filas {
+        display: grid;
+        grid-template-columns: 1fr calc(var(--u) * 3) 1fr;
+        grid-template-rows: auto repeat(4, 1fr);
+        row-gap: calc(var(--u) * 1.2);
+        align-items: stretch;
+      }
+      .titulo-col {
+        font-size: calc(var(--u) * 1.2);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        align-self: end;
+      }
+      .titulo-col.mentor {
+        color: var(--acento);
+      }
+      .titulo-col.agente {
+        color: var(--agente);
+        grid-column: 3;
+      }
+      .celda {
+        border-radius: calc(var(--u) * 0.8);
+        padding: calc(var(--u) * 1) calc(var(--u) * 1.4);
+        font-size: calc(var(--u) * 1.55);
+        line-height: 1.3;
+        display: flex;
+        align-items: center;
+      }
+      .celda.mentor {
+        background: var(--acento-claro);
+        border-left: calc(var(--u) * 0.4) solid var(--acento);
+      }
+      .celda.agente {
+        background: var(--agente-claro);
+        border-left: calc(var(--u) * 0.4) solid var(--agente);
+      }
+      .flecha {
+        display: grid;
+        place-items: center;
+        font-size: calc(var(--u) * 2.2);
+        color: var(--suave);
+      }
+      strong {
+        font-weight: 700;
+      }
+      footer {
+        border-top: 1px solid var(--linea);
+        padding-top: calc(var(--u) * 1);
+        font-size: calc(var(--u) * 1.25);
+        color: var(--suave);
+        display: flex;
+        justify-content: space-between;
+        gap: calc(var(--u) * 2);
+      }
+      footer p {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="lamina">
+      <header>
+        <p>Agente de voz de postventa inmobiliaria</p>
+        <h1>Postventa que contesta al tiro</h1>
+        <p class="para-quien">
+          Para la jefatura de postventa: conecta al propietario, la inmobiliaria, la constructora y
+          sus subcontratistas.
+        </p>
+      </header>
+
+      <section class="filas" aria-label="Lo que vio el mentor y lo que hace el agente">
+        <div class="titulo-col mentor">Lo que vio un mentor sectorial de la CChC</div>
+        <div class="titulo-col agente">Lo que hace el agente</div>
+
+        <div class="celda mentor">
+          <span>La postventa es la etapa <strong>peor evaluada</strong> de la compra.</span>
+        </div>
+        <div class="flecha" aria-hidden="true">→</div>
+        <div class="celda agente">
+          <span
+            >Cada llamada termina con el reclamo <strong>registrado y la visita agendada</strong>,
+            confirmada con el técnico.</span
+          >
+        </div>
+
+        <div class="celda mentor">
+          <span><strong>Responder al tiro</strong> baja el problema a la mitad.</span>
+        </div>
+        <div class="flecha" aria-hidden="true">→</div>
+        <div class="celda agente">
+          <span><strong>Contesta 24/7 al primer tono</strong>, por teléfono, sin fila.</span>
+        </div>
+
+        <div class="celda mentor">
+          <span
+            >Cerca del <strong>50 % de los primeros reclamos</strong> se resuelve explicando lo
+            básico: ventilar, apretar una llave.</span
+          >
+        </div>
+        <div class="flecha" aria-hidden="true">→</div>
+        <div class="celda agente">
+          <span
+            ><strong>Resuelve lo básico en la llamada</strong> con el manual del propietario.</span
+          >
+        </div>
+
+        <div class="celda mentor">
+          <span>Lo demás hay que derivarlo al <strong>responsable correcto</strong>.</span>
+        </div>
+        <div class="flecha" aria-hidden="true">→</div>
+        <div class="celda agente">
+          <span
+            ><strong>Deriva al subcontratista responsable</strong> según la garantía legal de 3, 5 o
+            10 años, con reglas revisables.</span
+          >
+        </div>
+      </section>
+
+      <footer>
+        <p>
+          Cifras: testimonio experto de un mentor sectorial de la CChC durante el evento, no un
+          estudio. Un piloto las mediría.
+        </p>
+        <p>ATALAYA · LGUC art. 18 · Hack CChC 2026 · VibeSolvers</p>
+      </footer>
+    </main>
+  </body>
+</html>

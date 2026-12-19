@@ -180,6 +180,9 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 | Lluvia pronosticada | Crea una sola tarea preventiva para administración (fachadas y cubiertas con antecedentes), sin llamadas masivas. Con datos vencidos se suspende | `/proactivo` |
 | Mudanza confirmada | Programa un contacto 48 horas después, en el horario autorizado. Lo omite o lo reprograma con motivo si hay un caso en curso o un incidente crítico | `/proactivo` |
 | Subcontratista con fallas repetidas | Sugiere retener, cobrar o liberar la retención de su subcontrato, con el monto y la regla. Solo cuentan las fallas que el técnico confirmó | `/panel` |
+| Garantía por vencer o mantención del mes | Propone avisar al propietario 60 días antes de que venza el plazo legal de una parte de su vivienda, con las mantenciones que le tocan. Sale como campaña que aprueba la jefatura; omite a quien no autorizó contacto o tiene un caso en curso | `/proactivo` |
+| Cierre de una visita | Arma el expediente de recupero: quién responde, cuánto cuesta, cuánto se descuenta de la retención del subcontrato y la evidencia de la traza. Si la causa no es una falla de construcción o la garantía venció, dice que no se cobra | `/expediente/REC-…` |
+| Reclamo parecido a uno ya cerrado | Compara la partida que dijo el agente con lo que confirmaron los cierres parecidos. Si el técnico la corrigió antes, la ficha lo advierte. La garantía la siguen decidiendo las reglas | `/cierre`, ficha del técnico |
 
 ### Diferenciadores
 
@@ -354,7 +357,7 @@ Los dos agentes de voz, sus 10 tools, los flujos de incidentes y gas, y las deci
 | **Pausas** | Global, por caso y por campaña, siempre con motivo |
 | **Permisos revisados en el servidor** | 26 acciones por actor, editables en `/gobernanza` y guardadas en D1 |
 | **Protocolos de la llamada** | Crisis: números de emergencia, corte y alerta a la jefatura. Troleo, loops y silencio: dos avisos y corte a la tercera. Se ajustan con motivo; no se apagan |
-| **10 reglas versionadas** | Visibles en `/gobernanza`, con autor y restauración |
+| **11 reglas versionadas** | Visibles en `/gobernanza`, con autor y restauración |
 | **16 requisitos de activación** | Con su evidencia en `/activacion` |
 
 ### Trazabilidad
@@ -375,7 +378,7 @@ Ver [robustez](ATALAYA/docs/robustez.md).
 
 ### Calidad
 
-La lógica de negocio vive en 59 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **449 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
+La lógica de negocio vive en 62 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **469 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
 
 ---
 
@@ -385,7 +388,7 @@ Esta es una versión de hackathon con **datos ficticios**.
 
 | Estado | Qué |
 | --- | --- |
-| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos revisadas por Claude</li><li>Cierre con auditoría; panel y retenciones</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código</li></ul> |
+| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos revisadas por Claude</li><li>Cierre con auditoría; panel y retenciones</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código</li></ul> |
 | **Simulado** | <ul><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial del panel (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
 | **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real y llamada saliente al técnico</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
 | **Futuro** | No construido todavía: <ul><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |

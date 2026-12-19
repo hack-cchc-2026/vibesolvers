@@ -40,19 +40,29 @@ El repositorio privado no es público; si el jurado lo pide, el equipo puede mos
 | 19/12 00:57 | `4795786` | La demo pasa a la carpeta `JUPITE/` (el repositorio lo comparten varias demos del equipo) |
 | 19/12 00:58 | `870df69` … `b639026` | ESLint, Prettier, knip y `pnpm run check`; separación en capas (dominio, transporte, páginas, datos); pruebas de 30 a 49; `CLAUDE.md` |
 | 19/12 00:59 | `5d0b757` | Los checks pasan sin la cuenta de despliegue |
-| 19/12 en adelante | | Reglas de garantía legal, panel de la constructora, manual del propietario, documentación (ver `git log`) |
+| 19/12 01:05 – 01:36 | | Documentación para el jurado (este archivo, README, lámina de valor, guion de la demo) |
+| 19/12 01:07 – 01:21 | | Cierre del ciclo: `/cierre`, quien fue a la visita confirma o corrige lo que dijo el agente, con auditoría |
+| 19/12 01:10 – 01:30 | | Garantía legal por reglas (art. 18 LGUC): la IA extrae partida y señales, las reglas deciden plazo, vigencia, responsable y urgencia; el agente llama al subcontratista de la partida |
+| 19/12 01:10 – 01:28 | | Robustez: validación de teléfono y unidad, tools idempotentes, escrituras atómicas, reintentos, técnico sin respuesta y escalamiento, derivación a una persona, `docs/robustez.md` |
+| 19/12 01:17 – 01:20 | | Panel de la constructora (`/panel`) con historial ficticio y decisiones sugeridas por reglas |
+| 19/12 01:18 – 01:23 | | Manual del propietario: 58 fichas con fuente, búsqueda BM25, tool `consultar_manual` y página `/manual` |
+| 19/12 01:21 – 01:30 | | Traza de decisiones con actor, regla, disparador y costo (`/traza`) |
+| 19/12 01:32 – 01:34 | | Encuesta del 1 al 7 al final de la llamada; orden de trabajo, invitación `.ics`, reporte CSV y bandeja de avisos |
+
+Las horas son las del autor de cada commit; como se trabajó en paralelo y cada parte se integró con `git pull --rebase`, el orden de `git log` no siempre coincide con la hora. `git log` sigue siendo la fuente de verdad para lo que se agregue después.
 
 ## Lo que ya existía y se reutilizó (no es obra del equipo)
 
 - **ElevenLabs Conversational AI:** voz, reconocimiento de voz y orquestación de la conversación telefónica. El equipo escribió los prompts (`agent/`), las tools y el script que crea los agentes (`scripts/crear-agente.mjs`).
 - **Claude (Anthropic):** el modelo de lenguaje con que conversan los agentes de ElevenLabs.
 - **Cloudflare Workers, Durable Objects y Workers AI:** donde corre el backend, el estado de la agenda y el modelo que toma notas de la llamada (`@cf/mistralai/mistral-small-3.1-24b-instruct`).
+- **Claude Code (Anthropic):** asistente de programación con que el equipo escribió buena parte del código y la documentación durante el evento; los commits lo indican con la línea `Co-Authored-By`.
 - **Librerías open source** del `package.json` (TypeScript, Wrangler, ESLint, Prettier, knip) y el SDK de ElevenLabs para el navegador, que las páginas cargan desde un CDN.
 - **Fuentes públicas:** Ley General de Urbanismo y Construcciones (art. 18, plazos de responsabilidad) y manuales de uso de la vivienda, usados como base de conocimiento.
 
 ## Lo que construyó el equipo durante el evento
 
-Todo el código de `JUPITE/`: el Worker y sus rutas, el Durable Object con la agenda, los reclamos y las llamadas al técnico, la lógica de disponibilidad y de confirmación, las páginas `/llamada`, `/agenda` y `/tecnico` (y las que se agregaron después, ver `git log`), los prompts de los dos agentes de voz, las tools que llaman, el modo de prueba que simula la llamada sin ElevenLabs y las pruebas automáticas.
+Todo el código de `JUPITE/`: el Worker y sus rutas, el Durable Object con la agenda, los reclamos y las llamadas al técnico y al subcontratista, la lógica de disponibilidad y de confirmación, las reglas de garantía, las fichas del manual y su búsqueda, el cierre con auditoría, el panel, la traza, las páginas (`/llamada`, `/agenda`, `/tecnico`, `/cierre`, `/panel`, `/traza`, `/manual`), los prompts de los dos agentes de voz, las tools que llaman, el modo de prueba que simula la llamada sin ElevenLabs y las pruebas automáticas. Los datos (inmobiliaria, proyectos, equipo, subcontratistas, fechas y el historial del panel) son inventados para la demo.
 
 ## A confirmar por el equipo
 

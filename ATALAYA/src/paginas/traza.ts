@@ -103,7 +103,14 @@ const ESTILOS_TRAZA = `
   .actor { display: inline-block; background: var(--f); color: var(--ft); border: 1px solid var(--fb, var(--f)); border-radius: 0; padding: .1875rem .625rem; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
 
   .linea { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--linea); }
-  .ev { display: grid; grid-template-columns: 5rem 8.5rem minmax(0, 1fr) 11.5rem; gap: .25rem 1.125rem; align-items: start; padding: 1rem .5rem; border-bottom: 1px solid var(--linea); scroll-margin-top: 5rem; }
+  .ev { position: relative; display: grid; grid-template-columns: 5rem 8.5rem minmax(0, 1fr) 11.5rem; gap: .25rem 1.125rem; align-items: start; padding: .875rem .5rem; border-bottom: 1px solid var(--linea); scroll-margin-top: 5rem; cursor: pointer; }
+  .ev:hover { background: var(--tablero); }
+  .ev.elegido { background: var(--acento-suave); box-shadow: inset 2px 0 0 var(--acento); }
+  .abrir { all: unset; cursor: pointer; display: block; }
+  .abrir::after { content: ""; position: absolute; inset: 0; }
+  .abrir:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .ev .que { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ev .costo a, .ev .paso a { position: relative; z-index: 1; }
   .ev:target { background: var(--acento-suave); }
   .ev.reciente { animation: llega 4s ease-out; }
   @keyframes llega { 0%, 40% { background: var(--acento-suave); } }
@@ -118,9 +125,23 @@ const ESTILOS_TRAZA = `
   .herramienta b { color: var(--tinta); font-variant-numeric: tabular-nums; }
   .herramienta .ok { color: var(--ok); font-weight: 600; }
   .herramienta .falla { color: var(--error); font-weight: 600; }
-  .ev details { margin-top: .5rem; font-size: .875rem; }
-  .ev summary { font-weight: 500; color: var(--tinta-2); width: fit-content; }
-  .ev dl.campos { margin: .25rem 0 .5rem; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); overflow-wrap: anywhere; }
+  .ev .paso code { font-size: .8125rem; }
+  dialog.cajon { margin: 0 0 0 auto; padding: 0; width: min(34rem, 100vw); height: 100dvh; max-height: none; max-width: none; border: 0; border-left: 1px solid var(--linea-fuerte); background: var(--superficie); color: var(--tinta); box-shadow: -24px 0 48px -24px rgb(14 12 30 / .25); transition: translate .22s ease, opacity .22s ease, overlay .22s allow-discrete, display .22s allow-discrete; }
+  dialog.cajon[open] { translate: 0 0; opacity: 1; }
+  @starting-style { dialog.cajon[open] { translate: 2rem 0; opacity: 0; } }
+  dialog.cajon:not([open]) { translate: 2rem 0; opacity: 0; }
+  dialog.cajon::backdrop { background: rgb(14 12 30 / .18); }
+  .cajon-barra { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.25rem; border-bottom: 1px solid var(--linea); background: var(--superficie); }
+  .cajon-barra span { font: 600 .75rem/1 var(--mono); letter-spacing: .06em; color: var(--tinta-2); }
+  .cajon-barra button { all: unset; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: .25rem .5rem; color: var(--tinta-2); }
+  .cajon-barra button:hover { color: var(--tinta); }
+  .cajon-cuerpo { padding: 1.25rem; }
+  .cajon-cuerpo .cajon-hora { margin: 0 0 .75rem; color: var(--tinta-2); font-size: .875rem; display: flex; gap: .5rem; align-items: center; font-variant-numeric: tabular-nums; }
+  .cajon-titulo { font: 600 1.25rem/1.35 var(--display); margin: 0 0 .25rem; letter-spacing: -.01em; }
+  .cajon-cuerpo .paso { color: var(--tinta-2); font-size: .9rem; margin: 0 0 1rem; }
+  .cajon-cuerpo .fundamento { margin: 0 0 1rem; }
+  .cajon-cuerpo h3 { font: 600 .75rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); margin: 1.5rem 0 .5rem; }
+  .cajon-cuerpo dl.campos { margin: 0; grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); font-size: .875rem; overflow-wrap: anywhere; }
   .costo { text-align: right; font-size: .9375rem; }
   .costo b { display: block; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
   .costo small { display: block; font-size: .8125rem; line-height: 1.4; }
@@ -133,7 +154,6 @@ const ESTILOS_TRAZA = `
     .ev time { order: 1; text-align: right; }
     .ev > :nth-child(3), .costo { order: 2; grid-column: 1 / -1; }
     .ev .que { font-size: 1.0625rem; }
-    .ev dl.campos { grid-template-columns: 7rem minmax(0, 1fr); }
   }
 `;
 
@@ -226,17 +246,25 @@ function filaEvento(e: Evento, porId: Map<string, Evento>): string {
     .map(([k, v]) => campo(escapar(k.replaceAll("_", " ")), escapar(String(v))))
     .join("");
   const costoIntento = e.intento ? campo("Costo", escapar(e.intento.costo.detalle)) : "";
+  const pasoTexto = tipo.charAt(0).toUpperCase() + tipo.slice(1);
+  const reglaCorta = e.regla ? ` · Regla <code>${escapar(e.regla.id)}</code>` : "";
   return `<li class="ev" id="${escapar(e.id)}">
     <time datetime="${escapar(e.hora)}">${hora(e.hora)}</time>
     <div>${actor(e.actor)}</div>
     <div>
-      <p class="que">${escapar(e.resumen)}</p>
-      <p class="paso">${escapar(tipo.charAt(0).toUpperCase() + tipo.slice(1))}${disparo}</p>
-      ${e.regla ? bloqueRegla(e.regla) : ""}
-      ${e.intento ? lineaHerramienta(e.intento) : ""}
-      <details data-clave="${escapar(e.id)}"><summary>Detalles técnicos</summary><dl class="campos">${campo("Evento", `<code>${escapar(e.id)}</code>`)}${e.intento ? camposIntento(e.intento) : ""}${costoIntento}${datos}</dl></details>
+      <button type="button" class="abrir" data-ev="${escapar(e.id)}"><span class="que">${escapar(e.resumen)}</span></button>
+      <p class="paso">${escapar(pasoTexto)}${reglaCorta}</p>
     </div>
     <div class="costo">${columnaCosto(e)}</div>
+    <div class="detalle" hidden>
+      <p class="cajon-hora">${hora(e.hora)} · ${actor(e.actor)}</p>
+      <h2 class="cajon-titulo">${escapar(e.resumen)}</h2>
+      <p class="paso">${escapar(pasoTexto)}${disparo}</p>
+      ${e.regla ? bloqueRegla(e.regla) : ""}
+      ${e.intento ? lineaHerramienta(e.intento) : ""}
+      <h3>Detalles técnicos</h3>
+      <dl class="campos">${campo("Evento", `<code>${escapar(e.id)}</code>`)}${e.intento ? camposIntento(e.intento) : ""}${costoIntento}${datos}</dl>
+    </div>
   </li>`;
 }
 
@@ -250,29 +278,60 @@ function leyenda(eventos: Evento[]): string {
   return `<ul class="leyenda" aria-label="Pasos por quién actuó">${filas.join("")}</ul>`;
 }
 
-// En vivo: vuelve a pedir la página y cambia el contenido solo si es distinto. Conserva los
-// detalles abiertos y el foco, marca los pasos nuevos y sigue el final si ya estabas ahí.
+// El cajón: un clic en un paso lo abre a la derecha con su regla, su causa y lo técnico.
+// En vivo: vuelve a pedir la página y cambia el contenido solo si es distinto; marca los pasos
+// nuevos, refresca el cajón abierto y sigue el final si ya estabas ahí.
 const SCRIPT_TRAZA = `
 const viva = document.getElementById("traza-viva");
+const cajon = document.getElementById("cajon");
+const cuerpo = cajon.querySelector(".cajon-cuerpo");
+let abierto = "";
 let ultima = viva.innerHTML;
-const ids = (raiz, filtro) => new Set([...raiz.querySelectorAll(filtro)].map((e) => e.id || e.dataset.clave));
+function marcar() {
+  for (const e of viva.querySelectorAll(".ev")) e.classList.toggle("elegido", cajon.open && e.id === abierto);
+}
+function abrir(id) {
+  const ev = document.getElementById(id);
+  const detalle = ev && ev.querySelector(".detalle");
+  if (!detalle) return;
+  abierto = id;
+  cuerpo.innerHTML = detalle.innerHTML;
+  cuerpo.scrollTop = 0;
+  if (!cajon.open) cajon.showModal();
+  history.replaceState(null, "", "#" + id);
+  marcar();
+}
+cajon.addEventListener("close", () => { abierto = ""; history.replaceState(null, "", location.pathname + location.search); marcar(); });
+cajon.addEventListener("click", (ev) => {
+  if (ev.target === cajon || ev.target.closest("[data-cerrar]")) { cajon.close(); return; }
+  const enlace = ev.target.closest("a[href^='#']");
+  if (enlace) { ev.preventDefault(); abrir(enlace.getAttribute("href").slice(1)); }
+});
+viva.addEventListener("click", (ev) => {
+  if (ev.target.closest("a")) {
+    const enlace = ev.target.closest("a[href^='#']");
+    if (enlace) { ev.preventDefault(); abrir(enlace.getAttribute("href").slice(1)); }
+    return;
+  }
+  const fila = ev.target.closest(".ev");
+  if (fila) abrir(fila.id);
+});
+if (location.hash.length > 1) abrir(decodeURIComponent(location.hash.slice(1)));
 setInterval(async () => {
   if (document.hidden) return;
   try {
-    const r = await fetch(location.href, { cache: "no-store" });
+    const r = await fetch(location.pathname + location.search, { cache: "no-store" });
     if (!r.ok) return;
     const nueva = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("traza-viva");
     if (!nueva || nueva.innerHTML === ultima) return;
     ultima = nueva.innerHTML;
-    const abiertos = ids(viva, "details[open]");
-    const antes = ids(viva, ".ev");
-    const foco = document.activeElement && document.activeElement.closest("#traza-viva details");
-    for (const d of nueva.querySelectorAll("details")) d.open = abiertos.has(d.dataset.clave);
+    const antes = new Set([...viva.querySelectorAll(".ev")].map((e) => e.id));
     if (antes.size) for (const e of nueva.querySelectorAll(".ev")) e.classList.toggle("reciente", !antes.has(e.id));
     const alFinal = scrollY > 0 && innerHeight + scrollY > document.documentElement.scrollHeight - 160;
     viva.replaceChildren(...nueva.childNodes);
-    if (foco) { const s = viva.querySelector('[data-clave="' + foco.dataset.clave + '"] summary'); if (s) s.focus({ preventScroll: true }); }
-    if (alFinal) scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+    if (abierto) { const d = document.getElementById(abierto); const det = d && d.querySelector(".detalle"); if (det) cuerpo.innerHTML = det.innerHTML; }
+    marcar();
+    if (alFinal && !cajon.open) scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
   } catch {}
 }, 3000);
 `;
@@ -328,7 +387,8 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
           `<a class="boton primario" href="/llamada?prueba" target="_blank" rel="noopener">Hacer la llamada de prueba</a>`,
         )
   }
-</div>`;
+</div>
+<dialog class="cajon" id="cajon" aria-label="Detalle del paso"><div class="cajon-barra"><span>:: DETALLE DEL PASO</span><button type="button" data-cerrar aria-label="Cerrar">×</button></div><div class="cajon-cuerpo"></div></dialog>`;
   return paginaConMarco({
     titulo,
     inmobiliaria,

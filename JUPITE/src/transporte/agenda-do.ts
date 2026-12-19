@@ -58,8 +58,10 @@ import {
   recibirFoto,
 } from "../dominio/chat-flujo.ts";
 import type { ValidacionFoto } from "../dominio/vision.ts";
+import { recibirEntrante, type Entrante } from "../dominio/mensajeria-entrante.ts";
 import { contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
 import { nombreAgente } from "./entorno.ts";
+import { configTwilio, proveedorTwilio } from "./twilio.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
 import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
@@ -127,6 +129,7 @@ export class AgendaDO extends DurableObject<Env> {
       registrar: (body) => this.tool("/tools/registrar-reclamo", body),
       buscar: (body) => this.tool("/tools/buscar-disponibilidad", body),
       empresa: this.env.NOMBRE_INMOBILIARIA,
+      proveedor: this.proveedor(),
     });
   }
 
@@ -149,7 +152,12 @@ export class AgendaDO extends DurableObject<Env> {
     const importado = Object.fromEntries(
       Object.entries(importaciones.vigentes).map(([t, v]) => [t, v.version]),
     );
-    return { gobernanza, importaciones, requisitos: evaluarRequisitos({ gobernanza, importado }) };
+    const mensajeria = this.proveedor();
+    return {
+      gobernanza,
+      importaciones,
+      requisitos: evaluarRequisitos({ gobernanza, importado, mensajeria }),
+    };
   }
 
   /** /proactivo: clima y mudanza a la hora del reloj de prueba. */
@@ -178,6 +186,7 @@ export class AgendaDO extends DurableObject<Env> {
     const fechas = [
       await this.coordinador().tareas().proxima(TAREAS_AUTOMATICAS),
       await this.coordinador().tareas().proxima(TAREAS_INCIDENTES),
+      await this.bandeja().proximaPendiente(new Date()),
     ].filter((f): f is Date => f !== null);
     return fechas.length ? new Date(Math.min(...fechas.map((f) => f.getTime()))) : null;
   }
@@ -451,14 +460,20 @@ export class AgendaDO extends DurableObject<Env> {
     return avisados ? fin.respuesta : { ...fin.respuesta, avisos_pendientes: true };
   }
 
+  /** Twilio si está configurado (TWILIO_*); null si no: lo del piloto va a la cola manual. */
+  private proveedor() {
+    const config = configTwilio(this.env);
+    return config ? proveedorTwilio(config) : null;
+  }
+
   /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
   private bandeja() {
-    return salidaDe(this.almacen());
+    return salidaDe(this.almacen(), this.proveedor());
   }
 
   /** /gobernanza: modo, pausas, reglas versionadas, permisos y la bandeja con el estado de cada salida. */
   async vistaGobernanza() {
-    return vistaGobernanza(this.almacen(), new Date());
+    return vistaGobernanza(this.almacen(), new Date(), this.proveedor());
   }
 
   /** POST /api/<área>: cada acción revisa el permiso del actor en el servidor. */
@@ -469,7 +484,11 @@ export class AgendaDO extends DurableObject<Env> {
     dominio = "postventa.example",
   ): Promise<ResultadoAccion> {
     const ahora = new Date();
-    if (area === "gobernanza") return accionGobernanza(this.almacen(), actor, body, ahora);
+    if (area === "gobernanza") {
+      const r = await accionGobernanza(this.almacen(), actor, body, ahora, this.proveedor());
+      await this.programarAlarma(await this.proximaTarea());
+      return r;
+    }
     if (area === "constructora") {
       const c = this.coordinador();
       const r = await conPermisos(() => c.accion(actor, body, dominio, ahora));
@@ -524,12 +543,14 @@ export class AgendaDO extends DurableObject<Env> {
       destino: (tecnicoId: string) => CORREOS_DEMO[tecnicoId] ?? "",
     };
     // Cada aviso se revalida (modo, pausa, piloto) justo antes de salir; en el demo queda en la bandeja.
-    // En producción, el adaptador real (SMS/WhatsApp, correo) va detrás de SalidaControlada.
+    // Con Twilio configurado y todo autorizado, el SMS o WhatsApp sale de verdad (docs/mensajeria.md).
     const salida = this.bandeja();
     for (const m of avisosDeRespuesta(respuesta, estado, CATALOGO, opciones, ahora)) {
       const proyecto = estado.reclamos.find((r) => r.id === m.reclamo_id)?.proyecto ?? null;
       await salida.enviarCon(m, { caso: m.reclamo_id, proyecto }, ahora);
     }
+    // Un reintento del proveedor queda pendiente: la alarma lo revalida a su hora.
+    await this.programarAlarma(await this.proximaTarea());
   }
 
   /** La orden de trabajo y la invitación .ics de una visita; null si no existe. */
@@ -801,6 +822,13 @@ export class AgendaDO extends DurableObject<Env> {
 
   async chatMensaje(body: Record<string, unknown>) {
     return escribirMensaje(this.chat(), body, new Date());
+  }
+
+  /** Un SMS o WhatsApp entrante (firma ya verificada): al chat del reclamo o tarea del ejecutivo. */
+  async mensajeEntrante(m: Entrante) {
+    const almacen = this.almacen();
+    const reclamos = async () => (await this.agenda().estado(new Date())).reclamos;
+    return recibirEntrante({ almacen, chat: this.chat(), reclamos }, m, new Date());
   }
 
   /** `proveedor`: el de visión si hay uno (reserva cupo del tope diario); null si no. */

@@ -5,7 +5,7 @@
 import { PROYECTOS } from "../datos/demo.ts";
 import { ACTORES, MODOS, NOMBRE_ACTOR, type EstadoGobernanza } from "../dominio/gobernanza.ts";
 import { citaRegla, type VersionRegla } from "../dominio/reglas.ts";
-import { NOMBRE_ESTADO_SALIDA, type Enviado } from "../dominio/salida.ts";
+import { cuentaComoEnviado, NOMBRE_ESTADO_SALIDA, type Enviado } from "../dominio/salida.ts";
 import { escapar } from "./comun.ts";
 import { cabecera, documento, fechaCorta, formulario } from "./operacion.ts";
 
@@ -14,10 +14,48 @@ export interface DatosGobernanza {
   reglas: { vigente: VersionRegla; versiones: VersionRegla[] }[];
   bandeja: Enviado[];
   permisos: Readonly<Record<string, { actores: readonly string[]; motivo: boolean }>>;
+  /** El proveedor de SMS/WhatsApp configurado (Twilio), o null si no hay. */
+  proveedor?: { nombre: string; canales: readonly string[] } | null;
 }
 
 const API = "/api/gobernanza";
 const MOTIVO = `<input name="motivo" placeholder="Motivo (obligatorio)" size="26">`;
+
+/** El proveedor de mensajería: la prueba con un destinatario interno y la telefonía verificada. */
+function tarjetaMensajeria(g: EstadoGobernanza, p: DatosGobernanza["proveedor"]): string {
+  const estado = p
+    ? `<span class="chip ok">${escapar(p.nombre)}</span> configurado para ${escapar(p.canales.join(" y "))}`
+    : `<span class="chip mal">sin proveedor</span> <span class="gris">(faltan las variables TWILIO_*: lo del piloto queda en la cola manual)</span>`;
+  const canales = (p?.canales ?? [])
+    .map((c) => `<option value="${escapar(c)}">${escapar(c)}</option>`)
+    .join("");
+  const probar = p
+    ? formulario(
+        API,
+        "probar_proveedor",
+        `<select name="canal">${canales}</select><input name="destino" placeholder="Teléfono interno (9 dígitos)" size="20">${MOTIVO}<button type="submit">Enviar prueba</button>`,
+      )
+    : "";
+  const verificar = formulario(
+    API,
+    "verificar_telefonia",
+    `<select name="verificada"><option value="true"${g.telefonia_verificada ? "" : " selected"}>Marcar verificada</option><option value="false"${g.telefonia_verificada ? " selected" : ""}>Quitar la verificación</option></select>${MOTIVO}<button type="submit" class="primario">Guardar</button>`,
+  );
+  return `<div class="tarjeta"><h2>Mensajería (SMS y WhatsApp)</h2>
+    <p>Proveedor: ${estado}. Correo: <span class="chip mal">sin proveedor</span> <span class="gris">(va a gestión manual)</span>.</p>
+    ${probar ? `<p class="gris">1. Prueba con un destinatario interno (no corre en modo demo; queda en la bandeja y en el registro).</p>${probar}` : ""}
+    <p class="gris">${probar ? "2. " : ""}Con la prueba recibida en el teléfono, la jefatura marca la telefonía verificada. Solo entonces, en piloto, los avisos salen de verdad.</p>
+    ${verificar}</div>`;
+}
+
+/** El estado de una salida en la bandeja: verde lo que salió (o quedó en el demo), ámbar lo programado. */
+function chipSalida(m: Enviado): string {
+  const clase = cuentaComoEnviado(m.estado) ? "ok" : m.estado === "pendiente" ? "alerta" : "mal";
+  const id = m.id_proveedor ? `<br><code>${escapar(m.id_proveedor)}</code>` : "";
+  const canal =
+    m.canal_usado && m.canal_usado !== m.canal ? ` · salió por ${escapar(m.canal_usado)}` : "";
+  return `<span class="chip ${clase}">${escapar(m.estado)}</span>${canal}<br><span class="gris">${escapar(m.motivo || NOMBRE_ESTADO_SALIDA[m.estado])}</span>${id}`;
+}
 
 function tarjetaModo(g: EstadoGobernanza): string {
   const modos = MODOS.map(
@@ -102,12 +140,12 @@ function tarjetaBandeja(bandeja: readonly Enviado[]): string {
         .map(
           (m) =>
             `<tr><td>${escapar(m.id)}</td><td>${fechaCorta(m.creado)}</td><td>${escapar(m.para)} · ${escapar(m.canal)}${m.urgente ? ' <span class="chip mal">urgente</span>' : ""}</td><td>${escapar(m.caso ?? "—")}</td><td>${escapar(m.asunto)}</td>
-            <td><span class="chip ${m.estado === "enviado_demo" ? "ok" : m.estado === "pendiente" ? "alerta" : "mal"}">${escapar(m.estado)}</span><br><span class="gris">${escapar(m.motivo || NOMBRE_ESTADO_SALIDA[m.estado])}</span></td></tr>`,
+            <td>${chipSalida(m)}</td></tr>`,
         )
         .join("")
     : `<tr><td colspan="6" class="gris">Todavía no sale nada.</td></tr>`;
   return `<div class="tarjeta"><h2>Bandeja de salida</h2>
-    <p class="gris">Cada salida se revalida justo antes de enviarse (modo, pausa, edificio del piloto). Nada sale a proveedores en este demo.</p>
+    <p class="gris">Cada salida se revalida justo antes de enviarse (modo, pausa, edificio del piloto, telefonía). Solo «enviado» salió a un proveedor; «enviado_demo» quedó en la bandeja del demo y el resto no salió.</p>
     <table><tr><th>Id</th><th>Cuándo</th><th>Para</th><th>Caso</th><th>Asunto</th><th>Estado</th></tr>${filas}</table></div>`;
 }
 
@@ -126,6 +164,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     "",
     `${cabecera("Gobernanza y activación", inmobiliaria, d.estado, "gobernanza", "jefatura")}
     <div class="grilla">${tarjetaModo(d.estado)}${tarjetaPausas(d.estado)}</div>
+    ${tarjetaMensajeria(d.estado, d.proveedor ?? null)}
     <h2>Reglas versionadas</h2>
     <p class="gris">Solo la jefatura publica; cada versión guarda autor, vigencia y motivo, y la anterior se puede restaurar. Las correcciones del equipo alimentan una revisión, nunca un cambio automático.</p>
     ${d.reglas.map(tarjetaRegla).join("")}

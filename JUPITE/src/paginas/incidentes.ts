@@ -6,7 +6,12 @@
 import type { Solicitud } from "../dominio/constructora.ts";
 import type { EstadoGobernanza } from "../dominio/gobernanza.ts";
 import type { AlertaEmergencia, ContactoPreventivo, Incidente } from "../dominio/incidentes.ts";
-import { NOMBRE_ESTADO_SALIDA, type EstadoSalida, type Enviado } from "../dominio/salida.ts";
+import {
+  cuentaComoEnviado,
+  NOMBRE_ESTADO_SALIDA,
+  type EstadoSalida,
+  type Enviado,
+} from "../dominio/salida.ts";
 import type { Tarea } from "../dominio/tareas.ts";
 import { escapar } from "./comun.ts";
 import { cabecera, documento, fechaCorta, formulario } from "./operacion.ts";
@@ -32,8 +37,9 @@ const CLASE_CONTACTO: Readonly<Record<ContactoPreventivo["estado"], string>> = {
 
 function salida(estado: string | null): string {
   if (!estado) return `<span class="chip">sin enviar</span>`;
-  const ok = estado === "enviado_demo";
-  return `<span class="chip ${ok ? "ok" : "mal"}" title="${escapar(NOMBRE_ESTADO_SALIDA[estado as EstadoSalida])}">${ok ? "en la bandeja del demo" : escapar(estado.replaceAll("_", " "))}</span>`;
+  const ok = cuentaComoEnviado(estado);
+  const texto = estado === "enviado_demo" ? "en la bandeja del demo" : estado.replaceAll("_", " ");
+  return `<span class="chip ${ok ? "ok" : "mal"}" title="${escapar(NOMBRE_ESTADO_SALIDA[estado as EstadoSalida])}">${escapar(texto)}</span>`;
 }
 
 function filaContacto(c: ContactoPreventivo): string {

@@ -198,6 +198,8 @@ export interface MensajeSaliente {
   texto: string;
   adjuntos: { nombre: string; tipo: string; contenido: string }[];
   reclamo_id: string;
+  /** El tipo de aviso (elige la plantilla de WhatsApp); sin él, «aviso_<para>». */
+  aviso?: string;
 }
 
 /** Al agendar: SMS al cliente con su número y la hora, y correo al técnico con la orden y el .ics. */
@@ -223,6 +225,7 @@ function mensajesDeVisita(
         `Para cambiarla llama a postventa con el número ${numero}.`,
       adjuntos: [],
       reclamo_id: reclamo.id,
+      aviso: "visita_confirmada",
     });
   }
   mensajes.push({

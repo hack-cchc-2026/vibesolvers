@@ -13,6 +13,7 @@
 
 import { ErrorDeDatos } from "./agenda.ts";
 import { exigirPermiso, type ActorGobernanza } from "./gobernanza.ts";
+import { cuentaComoEnviado } from "./salida.ts";
 import { aTexto, texto } from "./texto.ts";
 import { guardarJuntas, type Almacen } from "./tipos.ts";
 
@@ -87,7 +88,7 @@ export interface AlertaEmergencia {
   rol: "guardia" | "administracion" | "respaldo" | "escalamiento";
   nombre: string;
   destino: string;
-  /** El estado de la salida (revalidada): solo «enviado_demo» cuenta como enviada en el demo. */
+  /** El estado de la salida (revalidada): cuenta como enviada «enviado» o, en el demo, «enviado_demo». */
   salida: string | null;
   acuse: { por: ActorGobernanza; hora: string } | null;
 }
@@ -397,7 +398,7 @@ export class Incidentes {
   /** Lo que pasó con el envío (revalidado en SalidaControlada). */
   async marcarEnviado(id: string, salida: string, ahora: Date): Promise<ContactoPreventivo> {
     const { lista, incidente, contacto } = await this.buscarContacto(id);
-    const enviado = salida === "enviado_demo";
+    const enviado = cuentaComoEnviado(salida);
     const c: ContactoPreventivo = {
       ...contacto,
       estado: enviado ? "enviado" : contacto.estado,

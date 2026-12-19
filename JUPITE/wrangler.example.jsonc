@@ -24,8 +24,21 @@
     // Precios para la traza de costos (/traza), en JSON; vacío = los de src/dominio/costos.ts.
     // Ejemplo: {"voz_usd_por_minuto":0.08,"llm_usd_por_millon_entrada":2}
     "PRECIOS": "",
+    // SMS y WhatsApp por Twilio (docs/mensajeria.md). Vacíos = sin proveedor: lo autorizado en
+    // piloto queda en la cola de gestión manual, como siempre. El token va como secreto (abajo).
+    // Cuenta de Twilio (AC…).
+    "TWILIO_ACCOUNT_SID": "",
+    // Remitente de SMS: un número de Twilio en E.164 (+56…) o, en su lugar, un Messaging Service (MG…).
+    "TWILIO_SMS_FROM": "",
+    "TWILIO_MESSAGING_SERVICE_SID": "",
+    // Remitente de WhatsApp aprobado por Meta (WhatsApp Business), en E.164; vacío = sin WhatsApp.
+    "TWILIO_WHATSAPP_FROM": "",
+    // Plantillas aprobadas de WhatsApp por tipo de aviso → ContentSid (HX…), en JSON. Ejemplo:
+    // {"visita_confirmada":"HX…","alerta_gas":"HX…","contacto_preventivo":"HX…","prueba_interna":"HX…"}
+    "TWILIO_WHATSAPP_PLANTILLAS": "",
   },
   // Secretos (`pnpm exec wrangler secret put …` y, en local, .dev.vars):
   // TOOLS_SECRET y ELEVENLABS_WEBHOOK_SECRET (firma del webhook post-llamada; docs/trazabilidad.md).
   // Opcional: ANTHROPIC_API_KEY para que Claude revise las fotos del chat; sin ella quedan «sin validar».
+  // Opcional: TWILIO_AUTH_TOKEN (Twilio: envía SMS/WhatsApp y firma el webhook /webhooks/twilio).
 }

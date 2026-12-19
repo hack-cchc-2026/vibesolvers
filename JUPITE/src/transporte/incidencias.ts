@@ -16,6 +16,8 @@ import {
   type Incidente,
 } from "../dominio/incidentes.ts";
 import { Importaciones } from "../dominio/importacion.ts";
+import type { ProveedorSalida } from "../dominio/mensajeria.ts";
+import { cuentaComoEnviado } from "../dominio/salida.ts";
 import { Tareas, type Tarea } from "../dominio/tareas.ts";
 import { aTexto } from "../dominio/texto.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
@@ -35,6 +37,8 @@ export interface DepsIncidencias {
   buscar?: (body: Record<string, unknown>) => Promise<RespuestaTool>;
   /** El nombre de la empresa con que se presenta el asistente. */
   empresa: string;
+  /** El proveedor de SMS/WhatsApp si está configurado (src/transporte/twilio.ts). */
+  proveedor?: ProveedorSalida | null;
 }
 
 /** Las tareas de incidentes que corre la alarma. */
@@ -286,7 +290,7 @@ export class Incidencias {
     let enviadas = 0;
     const inc = await this.incidentes();
     for (const a of alertas) {
-      const salida = await salidaDe(this.d.almacen).enviarCon(
+      const salida = await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
         {
           para: PARA_ALERTA[a.rol],
           canal: a.destino.includes("@") ? "correo" : "sms",
@@ -298,12 +302,13 @@ export class Incidencias {
               : `Posible fuga de gas declarada en la unidad ${i.unidades.join(", ")} (${i.id}). Activar el protocolo del edificio. Acusar recibo en /incidentes.`,
           adjuntos: [],
           reclamo_id: reclamoId,
+          aviso: "alerta_gas",
         },
         { caso: i.id, proyecto: i.proyecto, urgente: true },
         ahora,
       );
       await inc.marcarAlerta(i.id, a.id, salida.estado, ahora);
-      if (salida.estado === "enviado_demo") enviadas++;
+      if (cuentaComoEnviado(salida.estado)) enviadas++;
     }
     return enviadas;
   }
@@ -379,7 +384,7 @@ export class Incidencias {
   private async pedirMapa(i: Incidente, reclamoId: string, ahora: Date): Promise<void> {
     const admin = (await this.incidentes()).matriz(i.proyecto)?.administracion ?? null;
     if (admin)
-      await salidaDe(this.d.almacen).enviarCon(
+      await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
         {
           para: "administracion",
           canal: "correo",
@@ -468,7 +473,7 @@ export class Incidencias {
     const c = i.contactos.find((x) => x.id === contactoId);
     if (!c?.aprobacion || c.aprobacion.version !== c.version || c.aprobacion.destino !== c.destino)
       throw new ErrorDeDatos("La aprobación no corresponde a la versión vigente del mensaje.");
-    const salida = await salidaDe(this.d.almacen).enviarCon(
+    const salida = await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
       {
         para: "vecino",
         canal: c.canal,
@@ -477,6 +482,7 @@ export class Incidencias {
         texto: c.mensaje,
         adjuntos: [],
         reclamo_id: i.reclamos[0] ?? "",
+        aviso: "contacto_preventivo",
       },
       {
         caso: i.id,

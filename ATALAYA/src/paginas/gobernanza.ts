@@ -299,7 +299,8 @@ function tablaPermisos(permisos: DatosGobernanza["permisos"]): string {
 }
 
 /**
- * Los protocolos de la llamada: crisis y defensa contra loops, en un solo formulario con motivo.
+ * Los protocolos de la llamada: crisis y defensa contra troleo, loops y silencio, en un solo
+ * formulario con motivo.
  * Motivo: los dos cortan la llamada, así que se guardan juntos y quedan juntos en el registro.
  */
 function formularioProtocolos(p: Protocolos): string {
@@ -310,19 +311,21 @@ function formularioProtocolos(p: Protocolos): string {
     )
     .join("");
   const veces = p.avisos_max === 1 ? "1 vez" : `${String(p.avisos_max)} veces`;
+  const ordinal =
+    ["", "segunda", "tercera", "cuarta", "quinta", "sexta"][p.avisos_max] ?? "siguiente";
   const crisis = `<fieldset class="protocolo">
       <legend>Crisis <span class="chip mal">siempre activo</span></legend>
-      <p>Si quien llama habla de quitarse la vida, de un arma o de una persona herida, el agente da los números de emergencia y avisa de inmediato a esta persona.</p>
-      <label class="campo">A quién se avisa<input name="responsable" value="${escapar(p.responsable)}" placeholder="Director de postventa" maxlength="80" required></label>
+      <p>Si quien llama habla de quitarse la vida, de un arma o de una persona herida, el agente le dice dónde llamar, corta y avisa de inmediato a esta persona.</p>
+      <label class="campo">A quién se avisa<input name="responsable" value="${escapar(p.responsable)}" placeholder="Gerente de postventa" maxlength="80" required></label>
       <label class="campo">Teléfono<input name="destino" value="${escapar(p.destino)}" placeholder="+56 9 1234 5678" maxlength="120"><small>Por SMS. Sin teléfono, la alerta queda solo en la bandeja y en Operación, y el agente no promete que llamen de inmediato.</small></label>
       <label class="casilla"><input type="checkbox" name="cortar" value="si" aria-label="Cortar la llamada después de dar los números de emergencia"${p.cortar ? " checked" : ""}><span>Cortar la llamada después de dar los números de emergencia</span></label>
       <label class="campo">Frases propias que también lo activan<textarea name="frases" rows="4" placeholder="Una por línea">${escapar(p.frases.join("\n"))}</textarea><small>Se suman a las reglas fijas (suicidio, armas, heridos), que no se pueden quitar.</small></label>
     </fieldset>`;
   const loops = `<fieldset class="protocolo">
-      <legend>Defensa contra loops <span class="chip">siempre activo</span></legend>
-      <p>El servidor cuenta las frases que se repiten y las frases seguidas que se salen del tema de postventa. Cada vez, el agente recibe un aviso para volver al reclamo.</p>
+      <legend>Troleo, loops y silencio <span class="chip">siempre activo</span></legend>
+      <p>El servidor cuenta los insultos dirigidos al agente, las bromas, los intentos de cambiarle las instrucciones, las frases que se repiten, las que se salen de postventa y los silencios de 25 s. Cada vez, el agente recibe un aviso.</p>
       <label class="campo">Avisos antes de cortar<select name="avisos_max">${avisos}</select></label>
-      <p class="resumen">Avisa hasta ${veces} y a la siguiente corta la llamada, con el motivo en la traza.</p>
+      <p class="resumen">Avisa ${veces} y a la ${ordinal} corta la llamada, con el motivo en la traza. Los silencios llevan su propia cuenta.</p>
     </fieldset>`;
   return formulario(
     API_PROTOCOLOS,

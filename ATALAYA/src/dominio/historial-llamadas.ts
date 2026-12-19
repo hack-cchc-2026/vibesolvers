@@ -267,7 +267,7 @@ export class Conversaciones {
 
   async lista(ahora: Date, cuantas = 30): Promise<FilaConversacion[]> {
     const vivas = await Promise.all(
-      (await this.d.vivo.todas()).map(async (l) => this.deVivo(l, ahora)),
+      (await this.d.vivo.todas(ahora)).map(async (l) => this.deVivo(l, ahora)),
     );
     const ids = new Set(vivas.map((v) => v.id));
     let guardadas: ResumenLlamada[] = [];
@@ -287,7 +287,7 @@ export class Conversaciones {
 
   /** Una conversación: del DO si sigue viva; si no, de D1. */
   async una(id: string, ahora: Date): Promise<Conversacion | null> {
-    const viva = await this.d.vivo.deId(id);
+    const viva = (await this.d.vivo.todas(ahora)).find((l) => l.id === id) ?? null;
     if (viva && viva.estado !== "terminada") return this.deVivo(viva, ahora);
     const guardada = await this.d.historial.deId(id);
     if (guardada) return { ...guardada, estado: "terminada" };

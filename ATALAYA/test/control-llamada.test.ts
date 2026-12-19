@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   CONTROL_INICIAL,
   revisarFrase,
+  revisarSilencio,
   type EstadoControl,
 } from "../src/dominio/control-llamada.ts";
 import type { Mensaje } from "../src/dominio/llamada.ts";
@@ -77,4 +78,22 @@ test("el aviso dice cuántos van y el máximo configurable cambia cuándo se cor
   assert.match(r.decision.decir, /aviso 1 de 1/);
   const corte = revisarFrase(cliente(loop), [cliente(loop), cliente(loop)], r.estado, 1);
   assert.equal(corte.decision.accion, "cortar");
+});
+
+test("silencio: avisa dos veces y al tercero corta; si la persona habla, vuelve a cero", () => {
+  let estado: EstadoControl = CONTROL_INICIAL;
+  const acciones: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const r = revisarSilencio(estado, 2);
+    estado = r.estado;
+    acciones.push(r.decision.accion);
+  }
+  assert.deepEqual(acciones, ["advertir", "advertir", "cortar"]);
+  // Dos silencios, la persona habla, y otros dos silencios: no corta.
+  estado = CONTROL_INICIAL;
+  estado = revisarSilencio(revisarSilencio(estado, 2).estado, 2).estado;
+  estado = revisarFrase(cliente("sí, aquí estoy, se me llueve el baño"), [], estado, 2).estado;
+  const otra = revisarSilencio(revisarSilencio(estado, 2).estado, 2);
+  assert.equal(otra.decision.accion, "advertir");
+  assert.equal(otra.decision.motivo, "silencio");
 });

@@ -3,7 +3,14 @@
 // la jefatura, una tarea y el evento en la traza. La defensa contra loops avisa al agente y, pasado
 // el máximo, corta. AgendaDO solo llama a este módulo.
 
-import { CONTROL_INICIAL, revisarFrase, type AccionLlamada } from "../dominio/control-llamada.ts";
+import {
+  CONTROL_INICIAL,
+  revisarFrase,
+  revisarSilencio,
+  type AccionLlamada,
+  type DecisionControl,
+  type EstadoControl,
+} from "../dominio/control-llamada.ts";
 import {
   despedidaDeCrisis,
   detectarCrisis,
@@ -48,10 +55,11 @@ const NOMBRE: Readonly<Record<TipoCrisis, string>> = {
   violencia: "arma o persona herida",
 };
 
-const MOTIVO: Readonly<Record<"repite" | "fuera_de_tema" | "abuso", string>> = {
+const MOTIVO: Readonly<Record<"repite" | "fuera_de_tema" | "abuso" | "silencio", string>> = {
   repite: "se repite",
   fuera_de_tema: "fuera del tema de postventa",
   abuso: "abuso o troleo",
+  silencio: "nadie habla",
 };
 
 export class ProtocoloLlamada {
@@ -59,6 +67,21 @@ export class ProtocoloLlamada {
 
   constructor(d: DepsProtocolo) {
     this.d = d;
+  }
+
+  /** Lo que llega de /llamada: una frase o un silencio de 25 s. Otro evento no se revisa. */
+  async alEvento(tipo: unknown, llamada: Llamada, ahora: Date): Promise<AccionLlamada | null> {
+    if (tipo === "mensaje") return this.revisar(llamada, ahora);
+    if (tipo === "silencio") return this.silencio(llamada, ahora);
+    return null;
+  }
+
+  /** 25 s sin que nadie hable: aviso, y pasado el máximo, corte. */
+  async silencio(llamada: Llamada, ahora: Date): Promise<AccionLlamada | null> {
+    if (llamada.crisis || llamada.corte) return llamada.ultimoControl ?? null;
+    const p = protocolosVigentes();
+    const r = revisarSilencio(llamada.control ?? CONTROL_INICIAL, p.avisos_max);
+    return this.aplicar(llamada, r, p.avisos_max, ahora);
   }
 
   /**
@@ -82,6 +105,16 @@ export class ProtocoloLlamada {
     const p = protocolosVigentes();
     const anteriores = llamada.mensajes.slice(0, -1);
     const r = revisarFrase(nueva, anteriores, llamada.control ?? CONTROL_INICIAL, p.avisos_max);
+    return this.aplicar(llamada, r, p.avisos_max, ahora);
+  }
+
+  /** Guarda la decisión de la defensa en la llamada y deja el aviso o el corte en la traza. */
+  private async aplicar(
+    llamada: Llamada,
+    r: { decision: DecisionControl; estado: EstadoControl },
+    max: number,
+    ahora: Date,
+  ): Promise<AccionLlamada | null> {
     const corte = r.decision.accion === "cortar" ? r.decision.motivo : null;
     const control = r.decision.accion === "seguir" ? null : r.decision;
     await this.d
@@ -95,8 +128,8 @@ export class ProtocoloLlamada {
         conversacion_id: llamada.id,
         resumen:
           control.accion === "cortar"
-            ? `Defensa contra loops: la llamada se cortó después de ${String(p.avisos_max)} avisos (${MOTIVO[control.motivo]})`
-            : `Defensa contra loops: aviso ${String(control.aviso)} de ${String(control.max)} (${MOTIVO[control.motivo]})`,
+            ? `Defensa de la llamada: se cortó después de ${String(max)} avisos (${MOTIVO[control.motivo]})`
+            : `Defensa de la llamada: aviso ${String(control.aviso)} de ${String(control.max)} (${MOTIVO[control.motivo]})`,
         datos: { accion: control.accion, motivo: control.motivo },
       },
       ahora,

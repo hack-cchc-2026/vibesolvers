@@ -52,6 +52,8 @@ export interface Llamada {
    * Motivo: la frase repetida no vuelve a pasar por los protocolos.
    */
   ultimoControl?: AccionLlamada | null;
+  /** El último evento que llegó del navegador (frase, silencio, conexión). */
+  ultimaActividad?: string;
 }
 
 const MAX_MENSAJES = 200;
@@ -103,8 +105,21 @@ export type Resultado =
 
 /** Cuánto sigue a la vista una llamada terminada, y cuántas se guardan como máximo. */
 const VIGENCIA_TERMINADA_MS = 10 * 60_000;
-/** Una llamada que nunca avisó su fin (se cerró el navegador) deja de estar viva a las 2 horas. */
-const VIGENCIA_VIVA_MS = 2 * 60 * 60_000;
+/**
+ * Una llamada sin eventos del navegador en 3 minutos se da por terminada (se cerró la pestaña
+ * sin colgar).
+ * Motivo: con la página abierta, el navegador avisa cada 25 s de silencio. ElevenLabs corta a
+ * los 75 s sin que la persona hable. Así ninguna llamada queda «en curso» por horas.
+ */
+const SIN_SENAL_MS = 3 * 60_000;
+
+/** La llamada como se ve a esta hora: sin señal hace rato, queda terminada. */
+function vista(l: Llamada, t: number): Llamada {
+  if (l.estado === "terminada") return l;
+  const ultima = l.ultimaActividad ?? l.mensajes.at(-1)?.t ?? l.inicio;
+  if (t - Date.parse(ultima) < SIN_SENAL_MS) return l;
+  return { ...l, estado: "terminada", fin: ultima, corte: l.corte ?? "sin señal del navegador" };
+}
 const MAX_LLAMADAS = 12;
 
 type Mapa = Record<string, Llamada>;
@@ -135,11 +150,14 @@ export class LlamadaEnVivo {
   private async guardar(llamada: Llamada, ahora: Date): Promise<void> {
     const mapa = { ...(await this.mapa()), [llamada.id]: llamada };
     const t = ahora.getTime();
-    const vigentes = Object.values(mapa).filter((l) =>
-      l.estado === "terminada"
-        ? t - Date.parse(l.fin ?? l.inicio) < VIGENCIA_TERMINADA_MS || l.id === llamada.id
-        : t - Date.parse(l.inicio) < VIGENCIA_VIVA_MS || l.id === llamada.id,
-    );
+    const vigentes = Object.values(mapa)
+      .map((l) => (l.id === llamada.id ? l : vista(l, t)))
+      .filter(
+        (l) =>
+          l.estado !== "terminada" ||
+          t - Date.parse(l.fin ?? l.inicio) < VIGENCIA_TERMINADA_MS ||
+          l.id === llamada.id,
+      );
     // Si son demasiadas, se van primero las terminadas más antiguas.
     const orden = vigentes.sort(
       (a, b) =>
@@ -150,9 +168,13 @@ export class LlamadaEnVivo {
     await this.almacen.put("llamada", null);
   }
 
-  /** Todas las llamadas a la vista: las vivas y las terminadas recientes, por hora de inicio. */
-  async todas(): Promise<Llamada[]> {
-    return Object.values(await this.mapa()).sort(porInicio);
+  /**
+   * Todas las llamadas a la vista: las vivas y las terminadas recientes, por hora de inicio.
+   * Con `ahora`, una llamada sin señal hace 3 minutos se ve terminada.
+   */
+  async todas(ahora?: Date): Promise<Llamada[]> {
+    const todas = Object.values(await this.mapa()).sort(porInicio);
+    return ahora ? todas.map((l) => vista(l, ahora.getTime())) : todas;
   }
 
   async deId(id: string): Promise<Llamada | null> {
@@ -193,6 +215,14 @@ export class LlamadaEnVivo {
 
     const llamada = await this.deId(id);
     if (!llamada) return { ok: false, error: "No es una llamada en curso" };
+    llamada.ultimaActividad = ahora.toISOString();
+
+    // El navegador avisa que nadie habla hace 25 s: AgendaDO lo pasa por la defensa de silencio.
+    if (tipo === "silencio") {
+      if (llamada.estado === "terminada") return { ok: false, error: "La llamada ya terminó" };
+      await this.guardar(llamada, ahora);
+      return { ok: true, llamada, extraer: false };
+    }
 
     if (tipo === "conectada") {
       if (llamada.estado === "sonando") {

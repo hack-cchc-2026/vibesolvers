@@ -804,7 +804,7 @@ export class AgendaDO extends DurableObject<Env> {
       // Cada llamada lleva su reclamo, sacado de la traza por su id.
       // Motivo: varias llamadas a la vez no se mezclan.
       llamadas: await Promise.all(
-        (await this.llamada().todas()).map(async (l) => ({
+        (await this.llamada().todas(ahora)).map(async (l) => ({
           ...l,
           reclamo_id: (await this.conversacionYReclamo(l.id)).reclamo,
         })),
@@ -835,9 +835,8 @@ export class AgendaDO extends DurableObject<Env> {
     // Un reintento de la misma frase recibe lo último que decidió el servidor, sin contarla otra vez.
     if (r.repetido) return { ...r, control: r.llamada.ultimoControl ?? null };
     await this.trazador().llamada(body, ahora);
-    // Cada frase pasa por los protocolos de /gobernanza: crisis y defensa contra loops.
-    const control =
-      body.tipo === "mensaje" ? await this.protocolo().revisar(r.llamada, ahora) : null;
+    // Cada frase y cada silencio pasan por los protocolos de /gobernanza.
+    const control = await this.protocolo().alEvento(body.tipo, r.llamada, ahora);
     // Motivo: la llamada queda en D1 en cada frase. Si se cierra la pestaña, no se pierde.
     // Atención: se guarda después de revisar, para que D1 tenga la crisis y el corte.
     if (body.tipo === "mensaje" || body.tipo === "fin")

@@ -130,7 +130,7 @@ test("/gobernanza muestra los protocolos vigentes, con JS válido", async () => 
   assert.ok(html.includes('value="+56 9 5550 3999"'));
   assert.ok(html.includes("me quiero ir de este mundo\nya no aguanto más</textarea>"));
   assert.ok(html.includes('<option value="2" selected>'));
-  assert.ok(html.includes("Avisa hasta 2 veces y a la siguiente corta"));
+  assert.ok(html.includes("Avisa 2 veces y a la tercera corta"));
   assert.ok(html.indexOf('id="permisos"') < html.indexOf('id="protocolos"'));
   for (const codigo of scriptsEnLinea(html)) assert.equal(errorDeSintaxis(codigo), "");
 });

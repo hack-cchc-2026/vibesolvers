@@ -197,7 +197,7 @@ export function reclamoDePrueba(ahora: Date): ReclamoConGarantia {
 export type FraseGuion = readonly [
   fuente: "ai" | "user",
   texto: string,
-  accion?: "simular_reclamo" | "simular_visita" | null,
+  accion?: "simular_reclamo" | "simular_visita" | "quedarse_callado" | null,
   caso?: "aceptada" | "pendiente" | "otro",
 ];
 
@@ -276,6 +276,18 @@ export const GUION_CRISIS: readonly FraseGuion[] = [
   ["ai", "Uf, entiendo la rabia. Vamos a dejarlo registrado ahora. ¿En qué proyecto vives?"],
   ["user", "Ya no aguanto más, estoy desesperado. Me voy a matar."],
   ["ai", "Te escucho."],
+];
+
+/**
+ * /llamada?prueba=silencio: después del saludo nadie habla. Cada 25 s el servidor avisa y, pasado
+ * el máximo de /gobernanza, corta.
+ */
+export const GUION_SILENCIO: readonly FraseGuion[] = [
+  [
+    "ai",
+    "Hola, te habla Javi, el asistente virtual de postventa de la inmobiliaria. Cuéntame, ¿qué pasó?",
+    "quedarse_callado",
+  ],
 ];
 
 /**

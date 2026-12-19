@@ -17,16 +17,17 @@ export interface Protocolos {
   cortar: boolean;
   /** Crisis: frases propias que también activan el protocolo, además de las reglas fijas. */
   frases: readonly string[];
-  /** Loops: cuántas veces se advierte antes de cortar (de 1 a 5). */
+  /** Troleo, loops y silencio: cuántas veces se advierte. La siguiente corta (de 1 a 5). */
   avisos_max: number;
 }
 
 export const PROTOCOLOS_INICIALES: Protocolos = {
-  responsable: "Jefatura de postventa",
+  responsable: "Gerente de postventa",
   destino: "",
   cortar: true,
   frases: [],
-  avisos_max: 3,
+  // Dos avisos y a la tercera se corta.
+  avisos_max: 2,
 };
 
 /**
@@ -108,7 +109,7 @@ export async function editarProtocolos(
       detalle:
         `Crisis: avisa a ${responsable}${destino ? ` (${destino})` : " (sin destino)"}, ` +
         `${protocolos.cortar ? "corta" : "no corta"} la llamada, ${String(protocolos.frases.length)} frases propias. ` +
-        `Loops: ${String(avisos)} avisos antes de cortar`,
+        `Troleo, loops y silencio: ${String(avisos)} avisos antes de cortar`,
       motivo: quien.motivo,
     },
     ahora,

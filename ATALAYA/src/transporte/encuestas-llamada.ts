@@ -32,7 +32,7 @@ export class EncuestasLlamada {
     const ahora = new Date();
     // Sin conversation_id, la llamada se adivina solo si hay una en curso. Con varias, la nota
     // queda sin llamada antes que en la llamada de otra persona.
-    const enCurso = (await this.vivo.todas()).filter((l) => l.estado !== "terminada");
+    const enCurso = (await this.vivo.todas(ahora)).filter((l) => l.estado !== "terminada");
     const unica = enCurso.length === 1 ? enCurso[0] : undefined;
     const id = texto(body.conversation_id, 100) || (unica?.id ?? "");
     const donde = await this.donde(id);

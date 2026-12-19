@@ -1,7 +1,7 @@
 // Script del navegador para /llamada (módulo). Va como texto dentro de una plantilla: no usa
 // comillas invertidas ni ${} propios; los valores del servidor se insertan con JSON.stringify.
 
-import { GUION, GUION_CRISIS, GUION_LOOP } from "../datos/demo.ts";
+import { GUION, GUION_CRISIS, GUION_LOOP, GUION_SILENCIO } from "../datos/demo.ts";
 import { VERSION_SDK_ELEVENLABS } from "./comun.ts";
 
 export function scriptLlamada(agentId: string): string {
@@ -10,8 +10,9 @@ import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@${
 
 const AGENT_ID = ${JSON.stringify(agentId)};
 const PRUEBA = new URLSearchParams(location.search).has("prueba");
-// ?prueba sigue el guion normal; ?prueba=crisis y ?prueba=loop muestran los protocolos de /gobernanza.
-const GUIONES = ${JSON.stringify({ normal: GUION, crisis: GUION_CRISIS, loop: GUION_LOOP })};
+// ?prueba sigue el guion normal; ?prueba=crisis, ?prueba=loop y ?prueba=silencio muestran los
+// protocolos de /gobernanza.
+const GUIONES = ${JSON.stringify({ normal: GUION, crisis: GUION_CRISIS, loop: GUION_LOOP, silencio: GUION_SILENCIO })};
 const GUION = GUIONES[new URLSearchParams(location.search).get("prueba") || "normal"] || GUIONES.normal;
 const $ = (id) => document.getElementById(id);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -58,7 +59,7 @@ function enviar(evento) {
 function aplicarControl(c) {
   if (c.accion === "advertir") {
     contexto(c.decir);
-    enHilo("sistema", "Control de la llamada: aviso " + c.aviso + " de " + c.max);
+    enHilo("sistema", (c.motivo === "silencio" ? "Nadie habla: aviso " : "Control de la llamada: aviso ") + c.aviso + " de " + c.max);
     return;
   }
   if (c.accion === "crisis" && !c.cortar) {
@@ -67,7 +68,7 @@ function aplicarControl(c) {
     return;
   }
   cortadaPor = c.accion === "crisis" ? "crisis" : "control";
-  terminar(c.accion === "crisis" ? "" : "La llamada se cortó: la conversación no avanzaba.");
+  terminar(c.accion === "crisis" ? "" : c.motivo === "silencio" ? "La llamada se cortó porque nadie hablaba." : "La llamada se cortó: la conversación no avanzaba.");
   decirEnVoz(c.decir);
   if (c.accion === "crisis") mostrarCrisis(c);
 }
@@ -134,6 +135,7 @@ function enHilo(clase, contenido) {
 }
 
 function frase(fuente, texto) {
+  if (texto) ultimaFrase = Date.now();
   subtitulo(fuente, texto);
   if (texto) enHilo(fuente === "ai" ? "burbuja otra" : "burbuja mia", texto);
   if (!texto) return;
@@ -186,6 +188,26 @@ function sonarTimbre() {
 
 function pararTimbre() { if (timbre) timbre(); }
 
+// Silencio: si nadie habla en 25 s, el servidor lo cuenta. Avisa y, pasado el máximo, corta.
+// Motivo: una llamada abierta sin hablar gasta voz y créditos.
+const SILENCIO_MS = 25000;
+let ultimaFrase = 0;
+let vigia = 0;
+function vigilarSilencio() {
+  clearInterval(vigia);
+  ultimaFrase = Date.now();
+  vigia = setInterval(() => {
+    if (colgada) { clearInterval(vigia); return; }
+    if (Date.now() - ultimaFrase < SILENCIO_MS) return;
+    ultimaFrase = Date.now();
+    const id = llamadaActual;
+    enviar({ tipo: "silencio" })
+      .then((r) => (r && r.ok ? r.json() : null))
+      .then((d) => { if (d && d.control && id === llamadaActual && !colgada) aplicarControl(d.control); })
+      .catch(() => {});
+  }, 1000);
+}
+
 function conectado() {
   pararTimbre();
   enviar({ tipo: "conectada" });
@@ -193,6 +215,7 @@ function conectado() {
   inicio = Date.now();
   estado("00:00");
   reloj = setInterval(() => estado(mmss(Date.now() - inicio)), 500);
+  vigilarSilencio();
 }
 
 // Con motivo, la llamada no se pudo hacer o se cortó: el título lo dice y el motivo queda abajo.
@@ -201,6 +224,7 @@ async function terminar(motivo) {
   colgada = true;
   pararTimbre();
   clearInterval(reloj);
+  clearInterval(vigia);
   const duracion = inicio ? mmss(Date.now() - inicio) : null;
   if (conversacion) { const c = conversacion; conversacion = null; try { await c.endSession(); } catch {} }
   enviar({ tipo: "fin" });
@@ -308,6 +332,12 @@ async function simular() {
     modo = fuente === "ai" ? "speaking" : "listening";
     frase(fuente, texto);
     await esperar(900 + texto.length * 45);
+    if (accion === "quedarse_callado") {
+      // La persona no habla más: la llamada sigue abierta hasta que el servidor corta.
+      modo = "listening";
+      while (vigente()) await esperar(1000);
+      return;
+    }
     if (accion === "simular_visita") {
       // Como el agente: anota la preferencia si depende de la constructora; si no, llama al técnico.
       modo = "coordinando";

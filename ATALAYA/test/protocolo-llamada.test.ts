@@ -194,3 +194,29 @@ test("una alerta de crisis interna sale también con pausa global y en modo obse
   const comun = decidirSalida({ ...g, modo: "produccion" }, {});
   assert.ok("estado" in comun && comun.estado === "detenido_pausa");
 });
+
+test("una llamada sin señal del navegador en 3 minutos se ve terminada", async () => {
+  const { vivo } = armar();
+  await llamada(vivo, "uuid-7");
+  await frase(vivo, "uuid-7", "hola, tengo una gotera");
+  const enUnMinuto = await vivo.todas(new Date(AHORA.getTime() + 60_000));
+  assert.equal(enUnMinuto.find((l) => l.id === "uuid-7")?.estado, "en_curso");
+  const enCuatro = await vivo.todas(new Date(AHORA.getTime() + 4 * 60_000));
+  const l = enCuatro.find((x) => x.id === "uuid-7");
+  assert.equal(l?.estado, "terminada");
+  assert.equal(l.corte, "sin señal del navegador");
+});
+
+test("el silencio en /llamada pasa por la defensa: dos avisos y al tercero corta", async () => {
+  const { vivo, protocolo } = armar();
+  await llamada(vivo, "uuid-8");
+  await frase(vivo, "uuid-8", "hola");
+  const acciones: (string | undefined)[] = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await vivo.evento({ llamada_id: "uuid-8", tipo: "silencio" }, AHORA);
+    assert.ok(r.ok);
+    acciones.push((await protocolo.alEvento("silencio", r.llamada, AHORA))?.accion);
+  }
+  assert.deepEqual(acciones, ["advertir", "advertir", "cortar"]);
+  assert.equal((await actual(vivo, "uuid-8")).corte, "silencio");
+});

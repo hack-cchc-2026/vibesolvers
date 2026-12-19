@@ -35,5 +35,5 @@ test("un reclamo de postventa normal no activa el protocolo", () => {
 test("la despedida da los números de emergencia y dice que llama una persona", () => {
   assert.match(despedidaDeCrisis("autolesion"), /cuatro uno cuatro uno/);
   assert.match(despedidaDeCrisis("violencia"), /ciento treinta y uno/);
-  assert.match(despedidaDeCrisis("autolesion"), /jefatura de postventa/);
+  assert.match(despedidaDeCrisis("autolesion"), /gerente de postventa/);
 });

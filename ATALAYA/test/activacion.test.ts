@@ -12,6 +12,7 @@ import {
   validarCsv,
 } from "../src/dominio/importacion.ts";
 import { evaluarRequisitos } from "../src/dominio/requisitos.ts";
+import { ETAPAS } from "../src/paginas/activacion-contenido.ts";
 import { paginaActivacion } from "../src/paginas/activacion.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
 import { errorDeSintaxis, scriptsEnLinea } from "./sintaxis.ts";
@@ -138,4 +139,32 @@ test("/activacion muestra requisitos, importaciones y errores por fila, con JS v
     "docs/activacion.md",
   ])
     assert.ok(html.includes(texto), texto);
+});
+
+test("cada requisito pertenece a una etapa, y cada planilla trae su plantilla y un ejemplo que valida", async () => {
+  const almacen = almacenEnMemoria();
+  const gobernanza = await new Gobernanza(almacen).estado();
+  const requisitos = evaluarRequisitos({ gobernanza, importado: {} });
+  assert.deepEqual(
+    ETAPAS.flatMap((e) => e.requisitos).toSorted(),
+    requisitos.map((r) => r.id).toSorted(),
+  );
+  const html = paginaActivacion("Inmobiliaria Demo", {
+    gobernanza,
+    importaciones: await new Importaciones(almacen).estado(),
+    requisitos,
+  });
+  const archivo = (nombre: string) => {
+    const m = new RegExp(`download="${nombre}\\.csv" href="data:text/csv;charset=utf-8,([^"]+)"`);
+    const csv = decodeURIComponent(m.exec(html)?.[1] ?? "");
+    // El BOM hace que Excel lea las tildes.
+    assert.ok(csv.startsWith("\uFEFF"), nombre);
+    return csv.slice(1);
+  };
+  const unidades = validarCsv("unidades", EJEMPLOS_CSV.unidades).filas;
+  for (const tipo of TIPOS_IMPORTACION) {
+    const ejemplo = archivo(`ejemplo-${tipo}`);
+    assert.deepEqual(validarCsv(tipo, ejemplo, { unidades }).errores, [], tipo);
+    assert.equal(archivo(`plantilla-${tipo}`).trim(), ejemplo.split("\n")[0], tipo);
+  }
 });

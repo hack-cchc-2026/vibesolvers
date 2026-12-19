@@ -17,9 +17,12 @@ import { SalidaControlada } from "../src/dominio/salida.ts";
 import { Tareas } from "../src/dominio/tareas.ts";
 import { ejecutarTool } from "../src/dominio/tools.ts";
 import { Trazador } from "../src/dominio/trazador.ts";
+import { paginaConstructora } from "../src/paginas/constructora.ts";
+import { paginaIncidentes } from "../src/paginas/incidentes.ts";
 import { Coordinador } from "../src/transporte/coordinador.ts";
-import { Incidencias } from "../src/transporte/incidencias.ts";
+import { Incidencias, NOMBRE_ESCENARIO } from "../src/transporte/incidencias.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
+import { errorDeSintaxis, scriptsEnLinea } from "./sintaxis.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
 
@@ -429,4 +432,49 @@ test("en observación se usan solo los datos importados y las salidas quedan blo
   const aviso = (await m.bandeja()).find((b) => b.para === "vecino");
   assert.equal(aviso?.estado, "bloqueado_observacion");
   assert.equal((await m.lista()).find((x) => x.id === i.id)?.contactos[0]?.estado, "aprobado");
+});
+
+test("/incidentes y /constructora ponen primero lo que espera a una persona, con JS válido", async () => {
+  const m = montar();
+  await m.registrar({
+    nombre: "<script>alert(1)</script>",
+    proyecto: "Edificio Mirador Ñuñoa",
+    unidad: "1204",
+    torre: "A",
+    categoria: "gasfiteria",
+    partida: "agua_potable_desagues",
+    riesgos: "agua_activa",
+    descripcion: "Cae agua <img src=x onerror=alert(1)> bajo el lavamanos",
+    urgencia: "alta",
+  });
+  await m.simular("filtracion_1204");
+  const datos = {
+    gobernanza: await new Gobernanza(m.almacen).estado(),
+    incidentes: await m.lista(),
+    solicitudes: await m.coord.solicitudes().lista(),
+    tareas: await m.coord.tareas().lista(),
+    bandeja: await m.bandeja(),
+  };
+  const incidentes = paginaIncidentes("Inmobiliaria Demo", datos, NOMBRE_ESCENARIO);
+  const constructora = paginaConstructora("Inmobiliaria Demo", datos);
+  for (const html of [incidentes, constructora]) {
+    for (const codigo of scriptsEnLinea(html)) assert.equal(errorDeSintaxis(codigo), "");
+    assert.ok(!html.includes("<script>alert(1)"));
+    assert.ok(!html.includes("<img src=x"));
+  }
+  // Primero los pendientes, después los casos y al final el registro de prueba, solo en demo.
+  const orden = ["Aprobar", "Historial", "Registrar un caso de prueba"].map((t) =>
+    incidentes.indexOf(t),
+  );
+  assert.ok(
+    orden.every((x, i) => x > (orden[i - 1] ?? -1)),
+    JSON.stringify(orden),
+  );
+  const piloto = paginaIncidentes(
+    "Inmobiliaria Demo",
+    { ...datos, gobernanza: { ...datos.gobernanza, modo: "piloto" } },
+    NOMBRE_ESCENARIO,
+  );
+  assert.ok(!piloto.includes("Registrar un caso de prueba"));
+  assert.ok(constructora.includes("Aceptar y coordinar"));
 });

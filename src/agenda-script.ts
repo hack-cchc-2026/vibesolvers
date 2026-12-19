@@ -12,6 +12,12 @@ const pendientes = new Set();  // ids que esperan que el cursor los cree
 let firma = "";
 let primera = true;
 let cola = Promise.resolve();
+// Llamada en vivo que se está mostrando.
+let llamadaMostrada = "";
+let mensajesMostrados = 0;
+let notasPedidas = {};  // último valor de cada campo que se le pidió escribir al cursor
+let llamadaEnVivo = null;
+let desfase = 0;        // reloj del navegador menos reloj del servidor
 const cursor = document.getElementById("cursor");
 const form = document.getElementById("form");
 let cx = 0, cy = 0;
@@ -256,6 +262,89 @@ async function tipear(caja, texto) {
   caja.classList.remove("enfoco");
 }
 
+// ---- Llamada en vivo ----
+
+function mmss(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+
+function relojLlamada() {
+  const l = llamadaEnVivo;
+  const reloj = document.getElementById("vivo-reloj");
+  if (!l || l.estado === "sonando") { reloj.textContent = ""; return; }
+  const fin = l.fin ? Date.parse(l.fin) : Date.now() - desfase;
+  reloj.textContent = mmss(fin - Date.parse(l.inicio));
+}
+
+function actualizarLlamada(l) {
+  llamadaEnVivo = l;
+  const panel = document.getElementById("en-vivo");
+  panel.className = "en-vivo" + (l ? " " + l.estado : "");
+  document.getElementById("vivo-estado").textContent = !l ? "Sin llamada en curso"
+    : l.estado === "sonando" ? "Entrando una llamada…"
+    : l.estado === "en_curso" ? "Llamada en vivo" + (l.prueba ? " (prueba)" : "")
+    : "Llamada terminada";
+  document.getElementById("vivo-ayuda").hidden = !!l && l.estado !== "terminada";
+  relojLlamada();
+  if (!l) return;
+
+  const transcripcion = document.getElementById("transcripcion");
+  if (l.id !== llamadaMostrada) {
+    llamadaMostrada = l.id;
+    mensajesMostrados = 0;
+    notasPedidas = {};
+    transcripcion.replaceChildren(el("p", "vacio", "Esperando que alguien hable…"));
+    for (const caja of document.querySelectorAll("[data-nota]")) caja.textContent = "";
+  }
+  if (l.mensajes.length > mensajesMostrados) {
+    if (!mensajesMostrados) transcripcion.replaceChildren();
+    for (const m of l.mensajes.slice(mensajesMostrados)) {
+      const b = el("div", "burbuja " + m.fuente);
+      b.append(el("small", null, m.fuente === "ai" ? "Agente" : "Cliente"), el("span", null, m.texto));
+      transcripcion.append(b);
+    }
+    mensajesMostrados = l.mensajes.length;
+    transcripcion.scrollTop = transcripcion.scrollHeight;
+  }
+  for (const campo of Object.keys(l.notas || {})) {
+    const valor = l.notas[campo];
+    if (!valor || notasPedidas[campo] === valor) continue;
+    notasPedidas[campo] = valor;
+    const evento = { tipo: "nota", campo: campo, valor: valor, llamada: l.id };
+    cola = cola.then(() => anotar(evento)).catch((e) => console.error("nota", e));
+  }
+}
+
+// El cursor escribe un dato en la ficha, como alguien tomando notas durante la llamada.
+async function anotar(evento) {
+  // Si ya hay un valor más nuevo para este campo, ese lo escribe su propio turno.
+  if (evento.llamada !== llamadaMostrada || notasPedidas[evento.campo] !== evento.valor) return;
+  const caja = document.querySelector('[data-nota="' + evento.campo + '"]');
+  if (!caja || caja.textContent === evento.valor) return;
+  estadoAgente("Anotando " + caja.dataset.etiqueta.toLowerCase() + "…", true);
+  await mostrarCursor();
+  // En pantallas angostas la ficha queda bajo el calendario: traerla a la vista.
+  const b = caja.getBoundingClientRect();
+  if (b.top < 80 || b.bottom > innerHeight) {
+    caja.scrollIntoView({ block: "center", behavior: "smooth" });
+    await esperar(450);
+  }
+  await irA(caja, 520);
+  await clic(caja);
+  if (caja.textContent) {
+    caja.classList.add("seleccion");
+    await esperar(220);
+    caja.classList.remove("seleccion");
+    caja.textContent = "";
+  }
+  await tipear(caja, evento.valor);
+  if (!pendientes.size) {
+    estadoAgente(llamadaEnVivo && llamadaEnVivo.estado === "en_curso" ? "En llamada…" : ESPERANDO, llamadaEnVivo && llamadaEnVivo.estado === "en_curso");
+    guardarCursor();
+  }
+}
+
 // ---- Un evento: el cursor lo crea ----
 
 async function animar(evento) {
@@ -304,7 +393,8 @@ async function animar(evento) {
   }
   await esperar(600);
   if (!pendientes.size) {
-    estadoAgente(ESPERANDO, false);
+    const enCurso = llamadaEnVivo && llamadaEnVivo.estado === "en_curso";
+    estadoAgente(enCurso ? "En llamada…" : ESPERANDO, enCurso);
     guardarCursor();
   }
 }
@@ -316,12 +406,25 @@ async function cargar() {
     if (!r.ok) return;
     datos = await r.json();
   } catch { return; }
+  desfase = Date.now() - Date.parse(datos.ahora);
+  const esPrimera = primera;
   const nueva = JSON.stringify([datos.reclamos, datos.visitas, datos.calendario.map((d) => d.dia)]);
-  if (nueva === firma) return;
-  firma = nueva;
-  const nuevos = pintar(datos);
-  primera = false;
-  for (const evento of nuevos) cola = cola.then(() => animar(evento)).catch((e) => { console.error("animación", e); pendientes.delete(evento.id); });
+  if (nueva !== firma) {
+    firma = nueva;
+    const nuevos = pintar(datos);
+    primera = false;
+    for (const evento of nuevos) cola = cola.then(() => animar(evento)).catch((e) => { console.error("animación", e); pendientes.delete(evento.id); });
+  }
+  // Al abrir la página, la ficha de una llamada ya en curso aparece escrita, sin cursor.
+  if (esPrimera && datos.llamada) {
+    llamadaMostrada = datos.llamada.id;
+    notasPedidas = Object.assign({}, datos.llamada.notas);
+    for (const c of Object.keys(notasPedidas)) {
+      const caja = document.querySelector('[data-nota="' + c + '"]');
+      if (caja) caja.textContent = notasPedidas[c];
+    }
+  }
+  actualizarLlamada(datos.llamada);
 }
 
 document.getElementById("reiniciar").addEventListener("click", async () => {
@@ -329,6 +432,10 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
   await fetch("/api/reiniciar", { method: "POST" });
   vistos.clear();
   pendientes.clear();
+  llamadaMostrada = "";
+  mensajesMostrados = 0;
+  notasPedidas = {};
+  for (const caja of document.querySelectorAll("[data-nota]")) caja.textContent = "";
   firma = "";
   primera = true;
   estadoAgente(ESPERANDO, false);
@@ -336,5 +443,6 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
 });
 
 cargar();
-setInterval(cargar, 1500);
+setInterval(cargar, 1000);
+setInterval(relojLlamada, 500);
 `;

@@ -1,0 +1,144 @@
+// La llamada en vivo: el celular (/llamada) manda cada frase de la conversación y la
+// agenda del PC la muestra al instante, junto con la ficha que la IA va llenando.
+
+import type { Almacen } from "./agenda.ts";
+
+export type Fuente = "ai" | "user";
+
+export interface Mensaje {
+  fuente: Fuente;
+  texto: string;
+  t: string;
+}
+
+export const CAMPOS_NOTAS = ["cliente", "proyecto", "unidad", "problema", "urgencia", "animo"] as const;
+export type CampoNota = (typeof CAMPOS_NOTAS)[number];
+export type Notas = Partial<Record<CampoNota, string>>;
+
+export interface Llamada {
+  id: string;
+  estado: "sonando" | "en_curso" | "terminada";
+  inicio: string; // cuando contestó (o cuando empezó a sonar, hasta que conteste)
+  fin: string | null;
+  prueba: boolean;
+  mensajes: Mensaje[];
+  notas: Notas;
+  notasBasadasEn: number; // cuántos mensajes había cuando se sacaron las notas
+}
+
+const MAX_MENSAJES = 200;
+const MAX_TEXTO = 1000;
+
+function texto(valor: unknown, max: number): string {
+  return String(valor ?? "").trim().slice(0, max);
+}
+
+// Lo que los modelos ponen a veces cuando no saben un dato (incluidas las etiquetas del prompt).
+const VACIOS = new Set(["", "-", "—", "null", "undefined", "desconocido", "no especificado", "no dijo", "n/a", "ninguno", "cliente", "el cliente", "agente"]);
+
+/** Deja solo los campos conocidos, como texto corto; descarta los vacíos. */
+export function limpiarNotas(crudo: unknown): Notas {
+  const notas: Notas = {};
+  if (typeof crudo !== "object" || crudo === null) return notas;
+  const datos = crudo as Record<string, unknown>;
+  for (const campo of CAMPOS_NOTAS) {
+    const valor = typeof datos[campo] === "string" ? texto(datos[campo], 140) : "";
+    if (!VACIOS.has(valor.toLowerCase())) notas[campo] = valor;
+  }
+  if (notas.urgencia) {
+    const u = notas.urgencia.toLowerCase();
+    notas.urgencia = u.includes("alta") ? "alta" : u.includes("baja") ? "baja" : "media";
+  }
+  return notas;
+}
+
+export type Resultado =
+  | { ok: true; llamada: Llamada; extraer: boolean }
+  | { ok: false; error: string };
+
+export class LlamadaEnVivo {
+  private readonly almacen: Almacen;
+
+  constructor(almacen: Almacen) {
+    this.almacen = almacen;
+  }
+
+  async actual(): Promise<Llamada | null> {
+    return (await this.almacen.get<Llamada | null>("llamada")) ?? null;
+  }
+
+  async evento(body: Record<string, unknown>, ahora: Date): Promise<Resultado> {
+    const id = texto(body.llamada_id, 64);
+    const tipo = texto(body.tipo, 20);
+    if (!id) return { ok: false, error: "Falta llamada_id" };
+
+    if (tipo === "inicio") {
+      const llamada: Llamada = {
+        id,
+        estado: "sonando",
+        inicio: ahora.toISOString(),
+        fin: null,
+        prueba: body.prueba === true,
+        mensajes: [],
+        notas: {},
+        notasBasadasEn: 0,
+      };
+      await this.almacen.put("llamada", llamada);
+      return { ok: true, llamada, extraer: false };
+    }
+
+    const llamada = await this.actual();
+    if (!llamada || llamada.id !== id) return { ok: false, error: "No es la llamada en curso" };
+
+    if (tipo === "conectada") {
+      if (llamada.estado === "sonando") {
+        llamada.estado = "en_curso";
+        llamada.inicio = ahora.toISOString();
+        await this.almacen.put("llamada", llamada);
+      }
+      return { ok: true, llamada, extraer: false };
+    }
+
+    if (tipo === "mensaje") {
+      if (llamada.estado === "terminada") return { ok: false, error: "La llamada ya terminó" };
+      const fuente: Fuente = body.fuente === "user" ? "user" : "ai";
+      const t = texto(body.texto, MAX_TEXTO);
+      if (!t) return { ok: false, error: "Mensaje vacío" };
+      if (llamada.estado === "sonando") {
+        llamada.estado = "en_curso";
+        llamada.inicio = ahora.toISOString();
+      }
+      llamada.mensajes = [...llamada.mensajes, { fuente, texto: t, t: ahora.toISOString() }].slice(-MAX_MENSAJES);
+      await this.almacen.put("llamada", llamada);
+      return { ok: true, llamada, extraer: true };
+    }
+
+    if (tipo === "fin") {
+      if (llamada.estado !== "terminada") {
+        llamada.estado = "terminada";
+        llamada.fin = ahora.toISOString();
+        await this.almacen.put("llamada", llamada);
+      }
+      return { ok: true, llamada, extraer: false };
+    }
+
+    return { ok: false, error: `Evento desconocido: ${tipo}` };
+  }
+
+  /**
+   * Guarda las notas que sacó la IA. Si llegan desordenadas, gana la que leyó más
+   * mensajes; un campo que la IA dejó vacío conserva lo que ya se sabía.
+   */
+  async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {
+    const llamada = await this.actual();
+    if (!llamada || llamada.id !== id || basadoEn <= llamada.notasBasadasEn) return false;
+    llamada.notas = { ...llamada.notas, ...notas };
+    llamada.notasBasadasEn = basadoEn;
+    await this.almacen.put("llamada", llamada);
+    return true;
+  }
+
+  async reiniciar(): Promise<void> {
+    await this.almacen.put("llamada", null);
+  }
+}

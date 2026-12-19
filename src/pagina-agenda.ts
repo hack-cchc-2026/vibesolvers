@@ -2,11 +2,40 @@
 // crea un cursor «Agente IA» que usa la página como una persona (ver agenda-script.ts).
 
 import { EQUIPO } from "./agenda.ts";
+import { CAMPOS_NOTAS, type CampoNota } from "./llamada.ts";
 import { SCRIPT_AGENDA } from "./agenda-script.ts";
 import { ESTILOS, escapar } from "./paginas.ts";
 
 const ESTILOS_AGENDA = `
-  body { padding-top: 0; }
+  body { padding-top: 0; max-width: 1500px; }
+  .principal { display: grid; gap: 18px; align-items: start; }
+  @media (min-width: 1180px) { .principal { grid-template-columns: minmax(0, 1fr) 370px; } }
+  .en-vivo { border: 1px solid var(--borde); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  @media (min-width: 1180px) { .en-vivo { position: sticky; top: 92px; max-height: calc(100vh - 110px); } }
+  .vivo-cab { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .vivo-cab b { font-weight: 600; }
+  #vivo-reloj { margin-left: auto; font-variant-numeric: tabular-nums; opacity: .8; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: #6b7280; flex: none; }
+  .en-vivo.sonando .punto { background: #f59e0b; animation: latido 1s ease-in-out infinite; }
+  .en-vivo.en_curso .punto { background: #ef4444; animation: latido 1.2s ease-in-out infinite; }
+  @keyframes latido { 50% { box-shadow: 0 0 0 6px #ef444433; } }
+  .vivo-ayuda { margin: 0; font-size: 13px; opacity: .7; }
+  .vivo-ayuda b { font-family: ui-monospace, monospace; font-weight: 600; }
+  .en-vivo h3 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+  .ficha { display: grid; grid-template-columns: 78px 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .ficha label { opacity: .65; }
+  .ficha .valor { min-height: 30px; border: 1px solid var(--borde); border-radius: 7px; padding: 4px 9px; background: var(--suave); }
+  .ficha .valor:empty::before { content: "—"; opacity: .35; }
+  .ficha .valor.enfoco { border-color: #16a34a; box-shadow: 0 0 0 3px #16a34a33; }
+  .ficha .valor.enfoco::after { content: "|"; margin-left: 1px; animation: parpadeo .8s steps(1) infinite; }
+  .ficha .valor.seleccion { background: #2563eb55; }
+  .transcripcion { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 120px; max-height: 46vh; padding-right: 4px; }
+  .transcripcion .vacio { font-size: 13px; }
+  .burbuja { max-width: 88%; padding: 6px 10px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; animation: entra .25s ease-out; }
+  .burbuja small { display: block; font-size: 11px; opacity: .6; margin-bottom: 1px; }
+  .burbuja.ai { align-self: flex-start; background: #16a34a26; border-bottom-left-radius: 4px; }
+  .burbuja.user { align-self: flex-end; background: var(--suave); border: 1px solid var(--borde); border-bottom-right-radius: 4px; }
+  @keyframes entra { from { transform: translateY(6px); opacity: 0; } }
   .barra { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
     gap: 16px; flex-wrap: wrap; padding: 14px 0; background: Canvas; border-bottom: 1px solid var(--borde); margin-bottom: 16px; }
   .agente { display: flex; align-items: center; gap: 12px; }
@@ -87,7 +116,19 @@ const ICONO_AGENTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 const CURSOR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2 L3 19.5 L7.6 15.2 L10.8 22 L13.7 20.7 L10.6 14 L17 14 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="nombre">Agente IA</span>`;
 
-export function paginaAgenda(inmobiliaria: string): string {
+const ETIQUETAS: Record<CampoNota, string> = {
+  cliente: "Cliente",
+  proyecto: "Proyecto",
+  unidad: "Unidad",
+  problema: "Problema",
+  urgencia: "Urgencia",
+  animo: "Ánimo",
+};
+
+export function paginaAgenda(inmobiliaria: string, host: string): string {
+  const ficha = CAMPOS_NOTAS.map(
+    (c) => `<label>${ETIQUETAS[c]}</label><div class="valor" data-nota="${c}" data-etiqueta="${ETIQUETAS[c]}"></div>`,
+  ).join("");
   const personas = EQUIPO.map((t) => {
     const iniciales = t.nombre
       .split(" ")
@@ -120,14 +161,26 @@ export function paginaAgenda(inmobiliaria: string): string {
     </div>
     <button id="reiniciar" class="boton-sutil" type="button">↺ Reiniciar demo</button>
   </div>
-  <p class="equipo-titulo">Equipo de postventa</p>
-  <div class="equipo">${personas}</div>
-  <div class="tabla"><table id="calendario"></table></div>
-  <div class="titulo-reclamos">
-    <h2>Reclamos</h2>
-    <button id="nuevo-reclamo" type="button">+ Nuevo reclamo</button>
+  <div class="principal">
+    <div>
+      <p class="equipo-titulo">Equipo de postventa</p>
+      <div class="equipo">${personas}</div>
+      <div class="tabla"><table id="calendario"></table></div>
+      <div class="titulo-reclamos">
+        <h2>Reclamos</h2>
+        <button id="nuevo-reclamo" type="button">+ Nuevo reclamo</button>
+      </div>
+      <div id="reclamos" class="reclamos"></div>
+    </div>
+    <aside class="en-vivo" id="en-vivo">
+      <div class="vivo-cab"><span class="punto"></span><b id="vivo-estado">Sin llamada en curso</b><span id="vivo-reloj"></span></div>
+      <p class="vivo-ayuda" id="vivo-ayuda">Llama desde tu celular: abre <b>${escapar(host)}/llamada</b></p>
+      <h3>Ficha del reclamo</h3>
+      <div class="ficha">${ficha}</div>
+      <h3>Conversación</h3>
+      <div class="transcripcion" id="transcripcion"><p class="vacio">Aquí aparece lo que se dice en la llamada.</p></div>
+    </aside>
   </div>
-  <div id="reclamos" class="reclamos"></div>
   <div id="form" role="dialog" aria-label="Formulario del agente"></div>
   <div id="cursor" aria-hidden="true">${CURSOR}</div>
 <script>${SCRIPT_AGENDA}</script>

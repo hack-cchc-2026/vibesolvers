@@ -1,6 +1,6 @@
 # Vibesolvers · agente de voz de postventa inmobiliaria (demo)
 
-Abres el simulador de llamada a pantalla completa (`/llamada`), reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. En otra pantalla, la agenda (`/agenda`) muestra un cursor «Agente IA» que hace clic, llena el formulario y guarda la visita, como una persona usando la app.
+Abres el simulador de llamada (`/llamada`) en tu celular, reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. En el PC, la agenda (`/agenda`) muestra la llamada **en vivo**: la conversación transcrita, una ficha que el cursor «Agente IA» va llenando mientras hablas (cliente, proyecto, unidad, problema, urgencia, ánimo) y, al final, el reclamo y la visita que crea haciendo clic y escribiendo como una persona.
 
 ```
 /llamada (micrófono del navegador) ──▶ ElevenLabs Agents ──webhooks──▶ Cloudflare Worker (este repo)
@@ -11,11 +11,13 @@ Abres el simulador de llamada a pantalla completa (`/llamada`), reclamas (con to
                                                                       └─ Durable Object: reclamos y visitas
 ```
 
-Para la presentación: `/llamada` en una pantalla (o en el celular) y `/agenda` en otra.
+Para la presentación: `/agenda` en el PC (pantalla ancha, ficha y conversación a la derecha) y `/llamada` en el navegador del celular.
+
+**Cómo llega la llamada al PC:** `/llamada` manda cada frase y cada cambio de estado a `POST /api/llamada`. El Worker guarda la llamada en el Durable Object y, en segundo plano, le pide a Workers AI (`@cf/mistralai/mistral-small-3.1-24b-instruct`, `src/notas-ia.ts`) la ficha del reclamo a partir de la transcripción. La agenda consulta cada segundo y el cursor escribe en la ficha lo que cambió. El modelo se eligió comparando varios de Workers AI con una conversación real: fue el más rápido (~1,5 s) sin inventar datos.
 
 - **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz, el LLM que piensa (GPT, Claude o Gemini, a elección) y la voz sintética, en tiempo real.
 - **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, urgencias y bloqueo de doble reserva.
-- **La llamada** (`/llamada`) se ve como una llamada telefónica: timbre chileno, reloj, barras de voz (verde el agente, blanco tú), subtítulos, silenciar y colgar. Se pone en pantalla completa al llamar (o con el botón ⛶). Con `/llamada?prueba` simula una conversación sin agente, para ver la interfaz.
+- **La llamada** (`/llamada`) se ve como una llamada telefónica: timbre chileno, reloj, barras de voz (verde el agente, blanco tú), subtítulos, silenciar y colgar. Se pone en pantalla completa al llamar (o con el botón ⛶). Con `/llamada?prueba` simula una conversación completa sin agente (y la manda igual al PC, con reclamo y visita), para probar todo sin gastar minutos de ElevenLabs.
 - **La agenda** (`/agenda`) parte vacía. Cada reclamo o visita nueva la crea un cursor «Agente IA»: va a «+ Nuevo reclamo» o a la celda del técnico, hace clic, escribe los datos y aprieta Guardar. La fila de la persona se ilumina y sube su contador de visitas. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
 - **La personalidad** está en [`agent/prompt.md`](agent/prompt.md): frases cortas, muletillas chilenas, aguanta garabatos sin ofenderse, deja desahogarse y después lleva a lo concreto.
 

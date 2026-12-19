@@ -61,17 +61,20 @@ const ICONOS = {
   cc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6" stroke-linecap="round"/></svg>`,
 };
 
-// Diálogo de muestra para ?prueba (sin agente real).
+// Diálogo de muestra para ?prueba (sin agente real). El tercer elemento pide al Worker
+// que haga lo que haría el agente con sus tools (registrar el reclamo, agendar).
 const GUION = [
   ["ai", "Hola, buenas, te habla Javi, de postventa. Cuéntame, ¿qué pasó?"],
   ["user", "Oye, llevo tres semanas con una mancha de humedad en el dormitorio y nadie me pesca."],
   ["ai", "Uf, tres semanas… no, tienes toda la razón en estar molesto. ¿La mancha ha ido creciendo?"],
   ["user", "Sí, y ahora huele a hongo. Tengo una guagua."],
   ["ai", "Ya, ya, eso es grave. Lo vemos con prioridad. ¿Me das tu nombre y el número del depto?"],
-  ["user", "Pedro, depto 1204 del Mirador Ñuñoa."],
+  ["user", "Pedro, depto 1204 del Mirador Ñuñoa.", "simular_reclamo"],
   ["ai", "A ver, déjame revisar la agenda… Tengo a Jorge, que ve justo humedad, mañana a las 11. ¿Te sirve?"],
-  ["user", "Ya, perfecto."],
+  ["user", "Ya, perfecto.", "simular_visita"],
   ["ai", "Listo, quedó agendado. Jorge va mañana entre las 11 y la 1. ¿Algo más en que te pueda ayudar?"],
+  ["user", "No, eso. Gracias."],
+  ["ai", "A ti, Pedro. Que estés bien, chao."],
 ];
 
 // Script del navegador (módulo). Sin comillas invertidas ni ${}: vive dentro de una plantilla.
@@ -97,6 +100,19 @@ let llamadaId = 0;  // cada llamada nueva invalida la simulación anterior
 let audio = null;
 let timbre = null;
 
+let llamadaActual = "";
+
+// Cada frase y cada cambio de estado van al Worker, para que la agenda del PC los muestre.
+function enviar(evento) {
+  if (!llamadaActual) return;
+  fetch("/api/llamada", {
+    method: "POST",
+    keepalive: true,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(Object.assign({ llamada_id: llamadaActual }, evento)),
+  }).catch(() => {});
+}
+
 function estado(texto) { $("estado").textContent = texto; }
 function aviso(html) { $("aviso").innerHTML = html || ""; }
 
@@ -104,6 +120,11 @@ function vista(nombre) {
   document.body.className = nombre;
   $("ctrl-llamar").hidden = nombre !== "inicio" && nombre !== "terminada";
   $("ctrl-mic").hidden = $("ctrl-cc").hidden = $("ctrl-colgar").hidden = !(nombre === "llamando" || nombre === "en-llamada");
+}
+
+function frase(fuente, texto) {
+  subtitulo(fuente, texto);
+  if (texto) enviar({ tipo: "mensaje", fuente: fuente, texto: texto });
 }
 
 function subtitulo(fuente, texto) {
@@ -143,6 +164,7 @@ function pararTimbre() { if (timbre) timbre(); }
 
 function conectado() {
   pararTimbre();
+  enviar({ tipo: "conectada" });
   vista("en-llamada");
   inicio = Date.now();
   estado("00:00");
@@ -156,6 +178,7 @@ async function terminar(motivo) {
   clearInterval(reloj);
   const duracion = inicio ? mmss(Date.now() - inicio) : null;
   if (conversacion) { const c = conversacion; conversacion = null; try { await c.endSession(); } catch {} }
+  enviar({ tipo: "fin" });
   vista("terminada");
   estado(duracion ? "Llamada finalizada · " + duracion : "Llamada finalizada");
   if (motivo) aviso(motivo);
@@ -170,6 +193,8 @@ async function llamar() {
   }
   colgada = false;
   llamadaId++;
+  llamadaActual = crypto.randomUUID();
+  enviar({ tipo: "inicio", prueba: PRUEBA });
   inicio = 0;
   aviso("");
   subtitulo("ai", "");
@@ -196,7 +221,7 @@ async function llamar() {
       onDisconnect: () => terminar(),
       onError: (m) => terminar("Se cortó la llamada: " + (m && m.message ? m.message : m)),
       onModeChange: (m) => { modo = m.mode; },
-      onMessage: (m) => subtitulo(m.source, m.message),
+      onMessage: (m) => frase(m.source, m.message),
     });
     if (colgada) { const c = conversacion; conversacion = null; c.endSession(); }
   } catch (e) {
@@ -210,13 +235,16 @@ async function simular() {
   await esperar(2600);
   if (!vigente()) return;
   conectado();
-  for (const [fuente, texto] of GUION) {
+  for (const [fuente, texto, accion] of GUION) {
     if (!vigente()) return;
     modo = fuente === "ai" ? "speaking" : "listening";
-    subtitulo(fuente, texto);
+    frase(fuente, texto);
     await esperar(900 + texto.length * 45);
+    if (accion) enviar({ tipo: accion });
   }
   modo = "listening";
+  await esperar(1200);
+  if (vigente()) terminar();
 }
 
 // Barras y halo según quién habla: el agente (verde) o tú (blanco).

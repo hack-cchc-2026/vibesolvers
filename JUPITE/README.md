@@ -45,6 +45,8 @@ Conversa, diagnostica, explica lo básico con el manual, prueba arreglos simples
 - El manual de uso y mantención de cada proyecto, para que las fichas reflejen lo que la inmobiliaria ya entrega.
 - Un piloto acotado (un proyecto, algunas semanas) que mida tiempo de primera respuesta, porcentaje resuelto en la llamada, acierto del agente según los cierres y la nota del 1 al 7, con la jefatura revisando conversaciones y reglas.
 
+El detalle pieza por pieza (de dónde sale cada dato, en qué formato, qué ya está detrás de una interfaz con adaptador de demo, permisos por actor y datos personales según la Ley 19.628) está en [`docs/integracion-real.md`](docs/integracion-real.md).
+
 ## Cómo funciona
 
 **Principio: la IA conversa y extrae datos; urgencia, garantía y asignación salen de reglas.**
@@ -96,6 +98,7 @@ Qué decide cada parte:
 - **Cloudflare Worker + Durable Object.** Un solo objeto con la agenda serializa las escrituras (dos llamadas no toman la misma hora), guarda el estado sin base de datos aparte y responde a los webhooks de ElevenLabs con baja latencia.
 - **Robusto ante reintentos y caídas.** Las tools son idempotentes (un reintento de ElevenLabs no duplica reclamos ni visitas), cada operación guarda en una sola escritura atómica, el Worker reintenta si el Durable Object se reinicia a mitad y la ficha sigue si Workers AI cae o tarda. El análisis completo está en [`docs/robustez.md`](docs/robustez.md).
 - **Trazable y con costo.** Cada evento de un reclamo queda en un registro append-only con actor, regla, qué lo disparó y su costo estimado (minutos de voz, tokens del LLM, Workers AI), exportable en JSON.
+- **Cada actor recibe un documento que ya sabe usar.** El subcontratista, una orden de trabajo imprimible y una invitación `.ics` para su calendario; la constructora, un CSV para Excel sin nombres ni teléfonos; los avisos (SMS al cliente, correo al técnico, aviso a la jefatura) pasan por una interfaz chica cuyo adaptador de demo los deja en una bandeja sin enviar nada.
 - **Dominio puro, probado en Node.** `src/dominio/` no depende de Cloudflare: recibe el almacén, el catálogo y la hora por parámetro. Las pruebas corren con `node --test` en segundos.
 - **Datos de prueba separados.** Inmobiliaria, proyectos, equipo, partidas, fechas y subcontratistas son inventados y viven en `src/datos/`; la lógica no nombra a nadie, así que cambiar de inmobiliaria es cambiar esos archivos.
 
@@ -109,6 +112,8 @@ Qué decide cada parte:
 | `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, cierra o reabre el reclamo, y muestra la auditoría de cada cierre. «Usar ejemplo» llena un caso ficticio. |
 | `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente; decisiones sugeridas por reglas. Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
 | `/traza` | La jefatura, auditoría | Línea de tiempo de cada reclamo: quién decidió qué, con qué regla, qué lo disparó y cuánto costó. `/api/traza?descargar=1` la exporta. |
+| `/api/reporte.csv` | La constructora | Reclamos por partida y responsable, listo para Excel. |
+| `/orden/VIS-…` | El subcontratista o técnico | Orden de trabajo imprimible con la ficha, la dirección, la garantía y el contacto; `/api/orden/VIS-….ics` la entrega como invitación de calendario. |
 | `/manual` | Cualquiera | Busca en las fichas del manual como lo diría un cliente y muestra lo que recibiría el agente, con la fuente. |
 | `/` | Cualquiera | Instrucciones y el widget de ElevenLabs. |
 
@@ -134,7 +139,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 pnpm run test     # solo las pruebas
 ```
 
-Hoy son 174 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
+Hoy son 189 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
 
 Recorrido de la demo, sin voz: abre `/agenda` en el PC y `/tecnico` en otra pestaña o en el celular (toca «Activar teléfono»), y luego `/llamada?prueba`. La conversación aparece en la agenda, se registra el reclamo, las reglas deciden que la mancha de humedad es de la red de agua y desagües (5 años, vigente) y que responde el subcontratista de gasfitería, suena el teléfono y, al tocar «Contestar» y «Sí, puedo», la visita queda agendada. Después, `/traza?reclamo=REC-1001` muestra cada paso y `/cierre` permite corregirlo. El guion de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
 
@@ -158,6 +163,8 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 - [Lámina de valor de uso](docs/lamina-valor.md) ([versión para proyectar](docs/lamina-valor.html)).
 - [Guion de la demo](docs/guion-demo.md).
 - [Robustez](docs/robustez.md): qué pasa cuando falla cada pieza.
+- [Integración en una empresa real](docs/integracion-real.md): datos, calendario, telefonía, documentos por actor, permisos y datos personales.
+- [Trazabilidad](docs/trazabilidad.md): herramientas evaluadas, costos por reclamo y cómo activar el webhook post-llamada y Cloudflare AI Gateway.
 - [Trazabilidad y costos](docs/trazabilidad.md): quién decidió qué en cada reclamo, con qué regla y cuánto costó (`/traza`), y cómo activar AI Gateway y el webhook post-llamada.
 - [`CLAUDE.md`](CLAUDE.md): estructura del código y convenciones.
 

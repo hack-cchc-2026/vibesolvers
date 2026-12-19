@@ -51,6 +51,8 @@ import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import { evaluarRequisitos } from "../dominio/requisitos.ts";
+import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
+import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
   accionGobernanza,
   conPermisos,
@@ -131,6 +133,20 @@ export class AgendaDO extends DurableObject<Env> {
       Object.entries(importaciones.vigentes).map(([t, v]) => [t, v.version]),
     );
     return { gobernanza, importaciones, requisitos: evaluarRequisitos({ gobernanza, importado }) };
+  }
+
+  /** /proactivo: clima y mudanza a la hora del reloj de prueba. */
+  async vistaProactivo(reloj: string, escenario: EscenarioClima) {
+    return {
+      gobernanza: await new Gobernanza(this.almacen()).estado(),
+      vista: await vistaProactivo(
+        this.almacen(),
+        new Date(reloj),
+        escenario,
+        this.env.NOMBRE_INMOBILIARIA,
+      ),
+      tareas: await this.coordinador().tareas().lista(),
+    };
   }
 
   /** POST /api/reiniciar: solo en modo demo (con datos reales, el reinicio queda deshabilitado). */
@@ -394,6 +410,17 @@ export class AgendaDO extends DurableObject<Env> {
       await this.programarAlarma(await this.proximaTarea());
       return r;
     }
+    if (area === "proactivo")
+      return conPermisos(async () => {
+        const escenario = (aTexto(body.escenario) || "seco") as EscenarioClima;
+        const vista = await vistaProactivo(
+          this.almacen(),
+          new Date(aTexto(body.reloj)),
+          escenario,
+          this.env.NOMBRE_INMOBILIARIA,
+        );
+        return aplicarProactivo(this.almacen(), actor, body, vista);
+      });
     if (area === "activacion")
       return conPermisos(async () => ({
         intento: await new Importaciones(this.almacen()).importar(actor, body, ahora),

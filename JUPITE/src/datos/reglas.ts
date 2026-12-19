@@ -104,6 +104,38 @@ export const REGLAS_INICIALES: readonly ContenidoRegla[] = [
     parametros: { minutos_acuse: 5 },
   },
   {
+    id: "clima_preventivo",
+    nombre: "Clima: tarea preventiva antes de la lluvia y seguimiento después",
+    disparador: "Pronóstico de lluvia relevante o lluvia observada en la zona del proyecto",
+    datos_minimos:
+      "Lectura vigente con proveedor, hora de consulta, zona, pronóstico y observación por separado",
+    exclusiones:
+      "Datos vencidos o proveedor caído (se suspende y se muestra la causa); una predicción aislada no genera reclamos, visitas ni llamadas",
+    accion:
+      "Antes: una tarea para administración (fachadas y cubiertas expuestas, con antecedentes). Después: proponer seguimiento solo a unidades con antecedentes",
+    aprobador: "Jefatura aprueba los umbrales; postventa aprueba cada seguimiento",
+    responsable: "Administración del edificio (tarea preventiva) y ejecutivo de postventa",
+    plazo_interno: "Antes del inicio de la lluvia pronosticada",
+    alternativa: "Sin lectura vigente, revisión manual del pronóstico por el ejecutivo",
+    cierre: "Tarea preventiva hecha o seguimientos respondidos",
+    parametros: { mm_relevante: 10, probabilidad_min: 60, horas_anticipacion: 24 },
+  },
+  {
+    id: "seguimiento_mudanza",
+    nombre: "Seguimiento 48 horas después de la mudanza",
+    disparador: "Fecha de mudanza confirmada (no la entrega de llaves)",
+    datos_minimos: "Fecha confirmada, contacto autorizado y preferencia de canal y horario",
+    exclusiones:
+      "Sin fecha, mudanza aplazada, incidente crítico abierto, rechazo de contacto o caso en curso",
+    accion: "Una sola llamada o mensaje 48 horas después, en horario autorizado",
+    aprobador: "La regla lo autoriza; la salida revalida modo y pausa antes de enviar",
+    responsable: "Ejecutivo de postventa",
+    plazo_interno: "48 horas después de la mudanza",
+    alternativa: "Si se omite o reprograma, queda el motivo a la vista",
+    cierre: "Respuesta registrada: dudas al manual, fallas al filtro, rechazo respetado",
+    parametros: { horas_despues: 48 },
+  },
+  {
     id: "conversacion_sin_promesas",
     nombre: "Límites de la conversación",
     disparador: "Toda conversación del agente",

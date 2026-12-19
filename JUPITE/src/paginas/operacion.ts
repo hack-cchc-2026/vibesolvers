@@ -34,6 +34,7 @@ const NAV = [
   ["/gobernanza", "Gobernanza"],
   ["/incidentes", "Incidentes"],
   ["/activacion", "Activación"],
+  ["/proactivo", "Clima y mudanza"],
   ["/constructora", "Constructora"],
   ["/agenda", "Agenda"],
   ["/panel", "Panel"],

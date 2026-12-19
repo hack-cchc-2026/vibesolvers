@@ -4,7 +4,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import prettierConfig from "eslint-config-prettier";
 import globals from "globals";
 
-// Mismo tope que Plazip: un archivo que pasa de 750 líneas se parte.
+// Tope de tamaño: un archivo que pasa de 750 líneas se parte.
 const maxLinesRule = ["error", { max: 750, skipBlankLines: true, skipComments: true }];
 
 export default defineConfig([

@@ -24,7 +24,9 @@ export function Ficha({ hallazgo: id, abrir, alCerrar, alFotografiar }: Props) {
   const h = estado.hallazgos.find((x) => x.id === id || x.id === estado.hechas[id]);
   if (!h) return null;
   const fotos = estado.capturas.filter((c) => c.hallazgo === h.id);
-  const medida = estado.mediciones.findLast((m) => m.puntoPlan !== null && m.puntoPlan === h.puntoPlan);
+  const m = estado.mediciones.findLast((x) => x.puntoPlan !== null && x.puntoPlan === h.puntoPlan);
+  const tolerancia = m && m.tolerancia !== null ? { maximo: m.tolerancia, fuente: '' } : null;
+  const medida = m && evaluarMedicion(m.valor, m.margen, tolerancia).texto;
   const ref = visita.referencia(h.id);
 
   async function anotar(e: FormEvent) {
@@ -43,9 +45,7 @@ export function Ficha({ hallazgo: id, abrir, alCerrar, alFotografiar }: Props) {
           <span className="etiqueta">{NOMBRE_ESTADO[h.estado]}</span>
         </p>
         <p>{h.descripcion}</p>
-        {medida && (
-          <p className="ayuda">{evaluarMedicion(medida.valor, medida.margen, medida.tolerancia === null ? null : { maximo: medida.tolerancia, fuente: '' }).texto}</p>
-        )}
+        {medida && !h.descripcion.includes(medida) && <p className="ayuda">{medida}</p>}
 
         <div className="fotos">
           {fotos.map((c) => (

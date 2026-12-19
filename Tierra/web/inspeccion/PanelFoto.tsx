@@ -1,5 +1,6 @@
 import { CreditCard, Eraser, PenLine, X } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { enSuperficie } from '../../src/dominio/costos.ts';
 import { areaRealM2, ordenarEsquinas } from '../../src/dominio/geometria.ts';
 import type { Captura, Punto2D } from '../../src/dominio/tipos.ts';
 import { puntos } from '../compartido/dibujo.ts';
@@ -126,11 +127,9 @@ function Marcador({ captura, imagen, alCerrar, alGuardar }: Props) {
               ? 'Si no quedó bien, dibuja de nuevo.'
               : 'Rodea el daño con el dedo.'
             : esquinas.length < 4
-              ? `Pon una tarjeta junto al daño, sácale la foto y toca sus cuatro esquinas (${esquinas.length} de 4).`
+              ? `Si hay una tarjeta junto al daño, toca sus cuatro esquinas y se calcula la superficie (${esquinas.length} de 4).`
               : 'Arrastra las esquinas para ajustarlas.'}
-          {area !== null && (
-            <strong className="dato"> {area.toLocaleString('es-CL', { maximumFractionDigits: 3 })} m²</strong>
-          )}
+          {area !== null && <strong> Superficie: {enSuperficie(area)}</strong>}
         </p>
         <div className="botones">
           <button

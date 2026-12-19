@@ -26,6 +26,8 @@ export interface Vista {
 const CADA_CUANTO = 5000;
 /** Cuánto se espera que algo suba antes de dar por hecho que no hay señal. */
 const PACIENCIA = 6000;
+/** Sin señal se guarda un cuadro cada tanto: alcanza para la segunda pasada y no llena el celular. */
+const CUADRO_SIN_SENAL = 4000;
 
 const numero = (n: number) => String(Math.max(0, Math.round(n)));
 
@@ -51,6 +53,10 @@ export class VisitaLocal {
   /** Imágenes que este celular ya tiene, para no bajarlas de vuelta. */
   readonly #fotos = new Map<string, string>();
   #base: EstadoVisita | null = null;
+  #conexion: Vista['conexion'] = 'conectando';
+  /** Este celular grabó algo de la visita. Quien solo la abre a mirar no avisa que terminó de subir. */
+  #grabo = false;
+  #ultimoCuadro = Number.NEGATIVE_INFINITY;
   #desfase = 0;
   #pidiendo = false;
   #otraVez = false;
@@ -84,6 +90,7 @@ export class VisitaLocal {
       v.#desfase = previa.desfase;
     }
     await v.#cola.cargar();
+    v.#grabo = v.#cola.filas.length > 0;
     const reloj = setInterval(() => {
       if (!v.#enVivo) void v.refrescar();
     }, CADA_CUANTO);
@@ -94,7 +101,7 @@ export class VisitaLocal {
         conexion: (abierta) => {
           v.#enVivo = abierta;
           if (abierta) void v.refrescar();
-          else v.#poner({ conexion: navigator.onLine ? 'conectando' : 'sin_senal' });
+          else v.#conectada(navigator.onLine ? 'conectando' : 'sin_senal');
         },
         sinAcceso: () => v.#poner({ corte: 'Te quitaron el acceso a esta visita' }),
       }),
@@ -124,6 +131,11 @@ export class VisitaLocal {
     for (const avisar of this.#oyentes) avisar();
   }
 
+  #conectada(conexion: Vista['conexion']) {
+    this.#conexion = conexion;
+    this.#publicar();
+  }
+
   /** Qué había por aplicar la última vez: si no cambió, la copia sigue siendo la misma. */
   #vistoCon: { base: EstadoVisita | null; claves: string } = { base: null, claves: '' };
 
@@ -134,7 +146,23 @@ export class VisitaLocal {
     const visita = igual ? this.vista.visita : this.#base && verConPendientes(this.#base, pendientes, this.ahora);
     this.#vistoCon = { base: this.#base, claves };
     const porSubir = this.#cola.porSubir('orden');
-    this.#poner({ visita, porSubir, archivosPorSubir: this.#cola.porSubir() - porSubir });
+    this.#poner({
+      visita,
+      porSubir,
+      archivosPorSubir: this.#cola.porSubir() - porSubir,
+      conexion: this.#cola.trabada ? 'sin_senal' : this.#conexion,
+    });
+    void this.#avisarSubida();
+  }
+
+  /** Ya cerrada y con todo arriba, el servidor puede empezar a revisar sin esperar más. */
+  async #avisarSubida() {
+    const { visita, porSubir, archivosPorSubir } = this.vista;
+    const clave = `subido-${this.inspeccion}`;
+    if (!this.#grabo || visita?.inspeccion.estado !== 'cerrada' || porSubir + archivosPorSubir > 0) return;
+    if (clave in visita.hechas || this.#cola.pendientes.some((p) => p.clave === clave)) return;
+    this.#grabo = false;
+    await this.#cola.agregar({ ...this.#sobre(), clave, clase: 'operacion', operacion: { tipo: 'subido' } });
   }
 
   // ─── Reloj: los segundos se cuentan con la hora del servidor
@@ -173,15 +201,16 @@ export class VisitaLocal {
           estado,
           desfase: this.#desfase,
         });
-        this.#publicar();
-        if (this.vista.conexion !== 'en_vivo' || this.vista.corte) {
-          this.#poner({ conexion: 'en_vivo', corte: null });
+        const volvio = this.vista.conexion !== 'en_vivo' || this.vista.corte !== null;
+        if (volvio) {
+          this.#poner({ corte: null });
           this.#cola.despertar();
         }
+        this.#conectada('en_vivo');
       } while (this.#otraVez);
     } catch (e) {
       if (!(e instanceof ErrorApi)) throw e;
-      if (e.pasajero) this.#poner({ conexion: 'sin_senal' });
+      if (e.pasajero) this.#conectada('sin_senal');
       else this.#poner({ corte: e.message });
     } finally {
       this.#pidiendo = false;
@@ -226,6 +255,7 @@ export class VisitaLocal {
     if (!visita) throw new Rechazo('La visita todavía se está abriendo');
     const no = porQueNo(visita, hecho, this.ahora);
     if (no) throw new Rechazo(no);
+    this.#grabo = true;
     await this.#cola.agregar(hecho, archivo);
     return hecho.clave;
   }
@@ -265,6 +295,9 @@ export class VisitaLocal {
   }
 
   async subirCuadro(bytes: ArrayBuffer, cambio: number): Promise<void> {
+    const ahora = performance.now();
+    if (this.vista.conexion !== 'en_vivo' && ahora - this.#ultimoCuadro < CUADRO_SIN_SENAL) return;
+    this.#ultimoCuadro = ahora;
     await this.#cola.agregar({ clase: 'cuadro', ms: this.ms, cambio }, { bytes, tipo: 'image/jpeg' });
   }
 

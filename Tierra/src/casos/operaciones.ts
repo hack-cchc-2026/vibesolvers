@@ -29,6 +29,7 @@ import {
   quitarOrdenes,
   type Resolucion,
   resolverPunto,
+  subidaCompleta,
   visitaDe,
 } from './visita.ts';
 
@@ -59,7 +60,9 @@ export type Operacion =
   | { tipo: 'nota'; texto: string; hallazgo: string | null }
   | { tipo: 'ir_a'; recinto: string | null; puntoPlan: string | null }
   | { tipo: 'cancelar_orden'; orden: string; motivo: string | null }
-  | { tipo: 'cerrar'; aunqueFalte: boolean; motivo: string | null };
+  | { tipo: 'cerrar'; aunqueFalte: boolean; motivo: string | null }
+  /** El celular ya no tiene nada pendiente de esta visita. */
+  | { tipo: 'subido' };
 
 export interface Sobre {
   clave: string;
@@ -235,6 +238,10 @@ function hacer(p: P, id: string, op: Operacion, { clave, ms, cuando }: Sobre, qu
         cierre,
       };
     }
+
+    case 'subido':
+      subidaCompleta(p, id);
+      return { resumen: 'el celular terminó de subir lo grabado', creado: null };
   }
 }
 

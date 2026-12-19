@@ -1,3 +1,4 @@
+import { programar } from '../almacen/tareas.ts';
 import { areaRealM2 } from '../dominio/geometria.ts';
 import { evaluarMedicion, GIRO_MINIMO, type Lectura, medirPorInversion } from '../dominio/medicion.ts';
 import { cobertura, type Cobertura, restoConforme, siguientePunto } from '../dominio/plan.ts';
@@ -473,6 +474,18 @@ export interface Cierre {
  * Cierra la visita. Si quedan puntos, los devuelve y no cierra, salvo que el inspector insista: ahí
  * quedan como no revisados, con el motivo a la vista del responsable.
  */
+/** Cuánto se espera a que el celular termine de subir, antes de revisar con lo que haya llegado. */
+const ESPERA_ARCHIVOS = 10 * 60_000;
+/** El último tramo de video sale del celular justo después de cerrar. */
+const RESPIRO = 3000;
+
+/** El celular ya no tiene nada por subir: no hace falta esperar más para revisar la visita. */
+export function subidaCompleta(p: P, id: string): void {
+  if (p.almacen.exigir('inspecciones', id).estado !== 'cerrada') return;
+  if (p.almacen.leer('tareas', `consolidar:${id}`)?.estado !== 'pendiente') return;
+  programar(p.almacen, 'consolidar', id, new Date(p.almacen.ahora().getTime() + RESPIRO));
+}
+
 export function cerrarVisita(
   p: P,
   id: string,
@@ -518,6 +531,7 @@ export function cerrarVisita(
       quien,
       'cerrar',
     );
+    programar(p.almacen, 'consolidar', id, new Date(p.almacen.ahora().getTime() + ESPERA_ARCHIVOS));
     return {
       cerrada: true,
       cobertura: cobertura(p.almacen.buscar('plan', { inspeccion: id }), planta.recorrido),

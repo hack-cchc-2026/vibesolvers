@@ -25,6 +25,9 @@ export const enCantidad = (n: number) =>
 
 export const UNIDADES = { m2: 'm²', m: 'm', u: 'un.' } as const;
 
+/** Una superficie medida, en la unidad que se entiende mejor: un daño chico, en centímetros cuadrados. */
+export const enSuperficie = (m2: number) => (m2 < 0.1 ? `${enCantidad(Math.round(m2 * 10_000))} cm²` : `${enCantidad(m2)} m²`);
+
 /** Casos reales desde los que manda la experiencia propia y no la base. */
 export const REALES_SUFICIENTES = 3;
 

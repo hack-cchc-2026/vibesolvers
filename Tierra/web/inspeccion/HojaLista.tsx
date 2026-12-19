@@ -154,19 +154,21 @@ function Punto({ punto: x, elegido, alElegir, abrir, alCerrar }: PropsPunto) {
                 )}
               </>
             )}
-            <button
-              type="button"
-              className="boton chico"
-              onClick={async () => {
-                const op = seMide
-                  ? ({ tipo: 'pedir_medicion', puntoPlan: x.id } as const)
-                  : ({ tipo: 'ir_a', puntoPlan: x.id, recinto: null } as const);
-                if (await hacer(op, seMide ? undefined : '(marcado en la pantalla)')) alCerrar();
-              }}
-            >
-              {seMide ? <Ruler size={16} aria-hidden /> : <Navigation size={16} aria-hidden />}
-              {seMide ? 'Medir' : 'Ir aquí'}
-            </button>
+            {(seMide || estado.inspeccion.puntoActual !== x.id) && (
+              <button
+                type="button"
+                className="boton chico"
+                onClick={async () => {
+                  const op = seMide
+                    ? ({ tipo: 'pedir_medicion', puntoPlan: x.id } as const)
+                    : ({ tipo: 'ir_a', puntoPlan: x.id, recinto: null } as const);
+                  if (await hacer(op, seMide ? undefined : '(marcado en la pantalla)')) alCerrar();
+                }}
+              >
+                {seMide ? <Ruler size={16} aria-hidden /> : <Navigation size={16} aria-hidden />}
+                {seMide ? 'Medir' : 'Ir aquí'}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -67,15 +67,16 @@ const operacion = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('ir_a'), recinto: texto(40).nullable(), puntoPlan: texto(20).nullable() }),
   z.object({ tipo: z.literal('cancelar_orden'), orden: texto(80), motivo }),
   z.object({ tipo: z.literal('cerrar'), aunqueFalte: z.boolean(), motivo }),
+  z.object({ tipo: z.literal('subido') }),
 ]) satisfies z.ZodType<Operacion>;
 
 const DE_INSPECCION = { permiso: 'inspeccionar', inspeccion: 'id' } as const;
 
 /** Los archivos siguen llegando un rato después de cerrar: la cola del celular se vacía al final. */
 function recibeArchivos(p: Puertos, id: string) {
-  const { estado } = p.almacen.exigir('inspecciones', id);
-  if (estado === 'programada') throw new Rechazo('La visita todavía no empieza');
-  if (estado === 'consolidada') throw new Rechazo('La visita ya se revisó');
+  if (p.almacen.exigir('inspecciones', id).estado === 'programada') {
+    throw new Rechazo('La visita todavía no empieza');
+  }
 }
 
 const numero = (consulta: URLSearchParams, nombre: string, forma: z.ZodType<number> = ms) => {

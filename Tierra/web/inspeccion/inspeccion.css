@@ -1021,6 +1021,10 @@
   color: var(--apagado);
   font-size: 15px;
 }
+/* Siempre del mismo alto: si el texto cambia, la foto no se corre bajo el dedo. */
+.foto > footer p {
+  min-height: 3em;
+}
 .foto > footer strong {
   color: var(--tinta);
 }

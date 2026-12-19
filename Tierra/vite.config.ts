@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { sinRed } from './web/compilar/sin-red.ts';
 
 // La aplicación web se compila a dist/web y la publica el mismo Worker (plan, I1).
 // `npm run dev:web` levanta solo la interfaz con recarga en caliente y le pide los datos al Worker local.
@@ -7,7 +8,7 @@ const servidor = 'http://localhost:8787';
 
 export default defineConfig({
   root: 'web',
-  plugins: [react()],
+  plugins: [react(), sinRed()],
   build: { outDir: '../dist/web', emptyOutDir: true, target: 'es2022' },
   server: {
     port: 5173,

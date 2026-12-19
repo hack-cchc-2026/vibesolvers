@@ -9,6 +9,9 @@ import { Portada } from './entrada/Portada.tsx';
 const Visita = lazy(() => import('./inspeccion/Visita.tsx'));
 const Panel = lazy(() => import('./panel/Panel.tsx'));
 
+// Con esto la visita se abre aunque no haya señal.
+if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js').catch(console.warn);
+
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <Suspense fallback={null}>

@@ -69,6 +69,11 @@ export class Cola {
     return this.filas.filter(esPendiente);
   }
 
+  /** El último intento falló y se está esperando para probar de nuevo. */
+  get trabada(): boolean {
+    return this.#fallos > 0;
+  }
+
   porSubir(carril?: Carril): number {
     return this.filas.filter((f) => !this.#subidas.has(f.n) && (!carril || CARRIL[f.clase] === carril)).length;
   }
@@ -147,6 +152,7 @@ export class Cola {
       this.#reloj = null;
       this.#mover();
     }, espera);
+    this.#o.alCambiar();
   }
 
   async #sacar(fila: Fila): Promise<void> {

@@ -1,5 +1,5 @@
 import type { Tarea } from '../dominio/tipos.ts';
-import type { Almacen } from './almacen.ts';
+import type { Almacen, AlmacenBase } from './almacen.ts';
 
 /**
  * Trabajo para más tarde: insistir a una contraparte, revisar un lote de cuadros, leer una respuesta.
@@ -16,7 +16,7 @@ export type Manejador = (datos: Record<string, unknown>, tarea: Tarea) => Promis
 
 /** Programa una tarea. Con la misma clave se reprograma, no se duplica. */
 export function programar(
-  almacen: Almacen,
+  almacen: AlmacenBase,
   tipo: string,
   clave: string,
   cuando: Date,

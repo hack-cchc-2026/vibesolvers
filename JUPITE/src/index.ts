@@ -13,6 +13,7 @@ import { paginaLlamada } from "./paginas/llamada.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
 import type { AgendaDO } from "./transporte/agenda-do.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
+import { stubConReintentos } from "./transporte/reintentos.ts";
 import { html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
 
 export { AgendaDO } from "./transporte/agenda-do.ts";
@@ -45,7 +46,14 @@ function tecnicoConocido(quien: string): boolean {
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
-    const agenda = env.AGENDA.get(env.AGENDA.idFromName("demo"));
+    // Si el DO se reinicia a mitad de una llamada (un deploy), se reintenta con un stub nuevo.
+    const agenda = stubConReintentos(() => env.AGENDA.get(env.AGENDA.idFromName("demo")), {
+      alReintentar: (e, intento) => {
+        console.warn(
+          JSON.stringify({ reintento_do: intento, ruta: url.pathname, error: String(e) }),
+        );
+      },
+    });
 
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));

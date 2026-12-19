@@ -20,13 +20,13 @@ Lo que motivó el foco está en la [lámina de valor](docs/lamina-valor.md): seg
 ## Las 5 preguntas
 
 **¿Quién es su dueño?**
-La jefatura de postventa de la inmobiliaria: define los proyectos, el equipo técnico, los horarios y las reglas, y responde por lo que el agente dice. *(En desarrollo: la constructora como receptora de los reclamos que le tocan, en un panel propio.)*
+La jefatura de postventa de la inmobiliaria: define los proyectos, el equipo técnico, los horarios y las reglas, responde por lo que el agente dice y recibe los casos escalados. La constructora es la otra receptora: en `/panel` ve fallas repetidas por partida y subcontratista, cuánto cubre la garantía y cuánto es mal uso, con decisiones sugeridas (revisar antes de liquidar una retención, pedir revisión de una partida, reforzar el manual).
 
 **¿Cuándo actúa?**
-En cada llamada entrante de un propietario, a cualquier hora. Durante esa llamada, cuando el cliente acepta una hora, el agente llama al técnico por teléfono para confirmarla. Si ninguna hora le sirve al cliente, deja pedido que un técnico de la especialidad lo llame dentro de 72 horas. Después de la visita, quien fue cierra el reclamo en `/cierre`. *(En desarrollo: la llamada al subcontratista responsable.)*
+En cada llamada entrante de un propietario, a cualquier hora. Durante esa llamada, cuando el cliente acepta una hora, el agente llama al técnico por teléfono para confirmarla. Si el técnico no contesta o no puede, propone a otro del equipo libre a esa misma hora; después de dos intentos sin confirmar, escala el caso a la jefatura. Si ninguna hora le sirve al cliente, o si algo falla, deja registrado que una persona lo llame dentro de 72 horas. Después de la visita, quien fue cierra el reclamo en `/cierre`. *(En desarrollo: la llamada al subcontratista responsable.)*
 
 **¿Hasta dónde llega sola?**
-Conversa, diagnostica, prueba arreglos simples y seguros (nunca abrir el tablero, tocar cables ni el gas), confirma los datos en voz alta, registra el reclamo, ofrece horas reales y agenda la visita confirmada con el técnico. **No decide** la disponibilidad ni quién va: eso sale de la agenda y de las especialidades del equipo, en código. **Nunca promete** compensaciones, reembolsos ni plazos de reparación: eso lo define el técnico en la visita. Si el cliente pide hablar con una persona, lo anota para que lo llame la supervisora.
+Conversa, diagnostica, prueba arreglos simples y seguros (nunca abrir el tablero, tocar cables ni el gas), confirma los datos en voz alta, registra el reclamo, ofrece horas reales y agenda la visita confirmada con el técnico. **No decide** la disponibilidad ni quién va: eso sale de la agenda y de las especialidades del equipo, en código. **Nunca promete** compensaciones, reembolsos ni plazos de reparación: eso lo define el técnico en la visita. Si el cliente pide hablar con una persona, o una herramienta falla dos veces, deriva: queda registrada una devolución de llamada de una persona de postventa en 72 horas.
 
 **¿Cómo se corrige?**
 Después de la visita, quien fue (técnico o subcontratista) abre `/cierre` y confirma o corrige lo que dijo el agente: categoría y causa real (falla de construcción, mal uso o falta de mantención), si quedó resuelto y un comentario. Cada cierre queda en una tabla de auditoría (quién, cuándo, «valor del agente → valor corregido»), lo corregido manda sobre lo que dijo la IA y, si no quedó resuelto, el reclamo se reabre. Todo queda a la vista en la agenda en vivo (`/agenda`): transcripción, ficha, visitas, llamadas al técnico y cierres. El técnico puede decir que no a la hora propuesta, y esa hora no se vuelve a ofrecer. Las reglas (bloques de visita, quién atiende qué categoría, qué urgencia se agenda para hoy) son código legible con pruebas automáticas, no instrucciones al modelo. Los prompts de los agentes están en [`agent/`](agent/) y cambiarlos es editar un archivo de texto.
@@ -78,6 +78,7 @@ Qué decide cada parte, hoy:
 - **Cloudflare Worker + Durable Object.** Un solo objeto con la agenda serializa las escrituras (dos llamadas no toman la misma hora), guarda el estado sin base de datos aparte y responde a los webhooks de ElevenLabs con baja latencia.
 - **Dominio puro, probado en Node.** `src/dominio/` no depende de Cloudflare: recibe el almacén, el catálogo y la hora por parámetro. Las pruebas corren con `node --test` en menos de un segundo.
 - **Workers AI para la ficha.** Se eligió el modelo comparando varios con una conversación real: el más rápido que llenó todos los campos sin inventar. Corre en segundo plano y no retrasa la llamada.
+- **Robusto ante reintentos y caídas.** ElevenLabs reintenta un webhook si tarda: las tools son idempotentes (no duplican reclamos ni visitas), cada operación guarda en una sola escritura atómica y el Worker reintenta si el Durable Object se reinicia a mitad.
 - **Datos de prueba separados.** Equipo, proyectos y direcciones son inventados y viven en `src/datos/demo.ts`; la lógica no nombra a nadie, así que cambiar de inmobiliaria es cambiar ese archivo.
 
 ## Pantallas de la demo
@@ -88,6 +89,7 @@ Qué decide cada parte, hoy:
 | `/agenda` | La jefatura de postventa (en el PC) | Llamada en vivo con transcripción y ficha, reclamos, contactos pendientes y la semana de cada técnico. |
 | `/tecnico` | El técnico (en el celular) | Su teléfono: recibe la llamada del agente y responde por voz o con «Sí, puedo» / «No puedo». |
 | `/cierre` | El técnico o subcontratista, después de la visita | Confirma o corrige categoría y causa, cierra o reabre el reclamo, y muestra la auditoría de cada cierre. «Usar ejemplo» llena un caso ficticio. |
+| `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente según los cierres; decisiones sugeridas por reglas fijas (`src/dominio/panel.ts`). Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
 | `/` | Cualquiera | Instrucciones y el widget de ElevenLabs. |
 
 ## Cómo correrlo
@@ -112,7 +114,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 pnpm run test     # solo las pruebas
 ```
 
-Hoy son 65 pruebas: agenda y disponibilidad, confirmación con el técnico, cierre y auditoría, validación de teléfono y unidad, llamada en vivo, catálogo, textos y que las páginas generen JavaScript válido.
+Hoy son 118 pruebas: agenda y disponibilidad, confirmación con el técnico y escalamiento, reglas de garantía, búsqueda en el manual, panel, cierre y auditoría, robustez ante reintentos, validación de teléfono y unidad, llamada en vivo, catálogo, textos y que las páginas generen JavaScript válido.
 
 Recorrido de la demo, sin voz: abre `/agenda` en el PC y `/tecnico` en otra pestaña o en el celular (toca «Activar teléfono»), y luego `/llamada?prueba`. La conversación aparece en la agenda, se registra el reclamo, suena el teléfono del técnico y, al tocar «Sí, puedo», la visita queda en la semana del técnico. El guion completo de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
 
@@ -133,9 +135,8 @@ Recorrido de la demo, sin voz: abre `/agenda` en el PC y `/tecnico` en otra pest
 
 Estas piezas se están construyendo ahora; esta sección se actualiza cuando llegan al repositorio:
 
-- Garantía legal por reglas (plazos de 3, 5 y 10 años según la LGUC, art. 18) y derivación al subcontratista responsable.
-- Panel de la constructora con los reclamos que le corresponden.
-- Base de conocimiento del manual del propietario para resolver lo básico en la llamada.
+- Garantía legal por reglas: los plazos de 3, 5 y 10 años (LGUC, art. 18) por partida ya están escritos y probados en `src/dominio/garantias.ts`, con datos ficticios de partidas, entregas y subcontratistas en `src/datos/garantias.ts`; falta aplicarlos durante la llamada y llamar al subcontratista responsable.
+- Manual del propietario: las fichas y la búsqueda ya están en `src/conocimiento/`; falta la tool con que el agente las consulta en la llamada.
 
 ## Límites conocidos
 

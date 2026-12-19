@@ -33,6 +33,7 @@ Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fue
 ## Si sobra tiempo
 
 - **Clima y mudanza** (`/proactivo`): con el reloj de prueba, una lluvia pronosticada genera una sola tarea para administración, sin reclamos ni llamadas masivas. Con datos vencidos se suspende y muestra la causa. La llamada después de la mudanza se omite o reprograma con motivo (aplazada, rechazo, caso en curso, incidente crítico).
+- **Chat tipo WhatsApp** (`/chat`): el residente escribe y manda una foto de la gotera desde `/chat/cliente?reclamo=REC-1001`. Queda «sin validar» mientras no esté configurado el proveedor de visión; con `ANTHROPIC_API_KEY`, Claude la revisa y el resultado es preliminar, para revisión humana. El técnico recibe la ficha de su visita en su chat (`/chat/tecnico?id=rodrigo`), en versión imprimible y en `.md`, y manda las fotos del informe por el mismo canal.
 - **La llamada guionada** (`/llamada?prueba`): Pedro, 1204, humedad que crece. El agente se presenta como asistente virtual, no promete plazos ni cobertura, envía la solicitud a la constructora y deja anotada la disponibilidad: «Por ahora no hay una visita confirmada».
 
 ## Plan B

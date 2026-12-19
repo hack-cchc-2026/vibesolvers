@@ -18,7 +18,7 @@ const SECCIONES = [
       ["/constructora", "Constructora"],
       ["/chat", "Chat"],
       ["/cierre", "Cierre de visitas"],
-      ["/proactivo", "Clima y mudanza"],
+      ["/proactivo", "Proactividad"],
       ["/manual", "Manual del propietario"],
     ],
   },

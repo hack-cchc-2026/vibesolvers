@@ -34,10 +34,35 @@ const ESTILOS_AGENDA = `
   .vacio { color: var(--tinta-2); }
 
   /* La llamada en vivo y la ficha que se va llenando. */
-  .en-vivo { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); padding: 1.125rem 1.25rem; display: grid; gap: 1rem; }
-  .vivo-cab { display: flex; align-items: center; gap: .625rem; font: 500 1.0625rem/1.3 var(--display); }
-  .vivo-cab b { font-weight: 600; }
-  #vivo-reloj { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .en-vivo { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); padding: 1rem 1.125rem; display: grid; gap: .75rem; align-content: start; }
+  .vivo-cab { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .vivo-cab h2 { margin: 0; font-size: 1.25rem; }
+  .vivo-cab .boton { padding: .4375rem .875rem; font-size: .875rem; }
+  #sin-llamadas { margin: 0; font-size: .875rem; }
+  .llamadas { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; }
+  .llamadas:empty { display: none; }
+  .llamada-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .625rem; padding: .5rem .5rem .5rem .75rem; border: 1px solid var(--linea); font-size: .9375rem; }
+  .llamada-fila.en_curso, .llamada-fila.sonando { border-color: var(--acento); }
+  .llamada-fila.en_curso .punto, .llamada-fila.sonando .punto { background: var(--acento); animation: latido 1.2s ease-in-out infinite; }
+  .llamada-fila .que { font-weight: 600; }
+  .llamada-fila .reloj { font-variant-numeric: tabular-nums; color: var(--tinta-2); font-size: .875rem; }
+  .llamada-fila .crear-ficha { padding: .3125rem .625rem; font-size: .8125rem; }
+  .ventanas { position: fixed; inset: 0; pointer-events: none; z-index: 25; }
+  .ventana { pointer-events: auto; position: absolute; right: calc(26rem + var(--n, 0) * 1.75rem); top: calc(5.5rem + var(--n, 0) * 1.75rem); width: min(23rem, calc(100vw - 2rem)); max-height: min(34rem, calc(100vh - 3rem));
+    display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--superficie); border: 1px solid var(--linea-fuerte); box-shadow: 0 24px 48px -20px rgb(14 12 30 / .35); animation: abre .2s ease-out; }
+  .ventana[hidden] { display: none; }
+  @media (max-width: 1100px) { .ventana { right: calc(1rem + var(--n, 0) * 1.25rem); top: auto; bottom: calc(1rem + var(--n, 0) * 1.25rem); } }
+  @keyframes abre { from { opacity: 0; transform: translateY(10px); } }
+  .ventana-barra { display: flex; align-items: center; gap: .75rem; padding: .375rem .375rem .375rem .875rem; background: var(--noche); color: #fff; cursor: grab; user-select: none; touch-action: none; font: 600 .6875rem/1 var(--mono); letter-spacing: .06em; }
+  .ventana-barra .reloj { margin-left: auto; color: #bdb4d2; font-variant-numeric: tabular-nums; }
+  .ventana-barra button { all: unset; cursor: pointer; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; font-size: 1.125rem; color: #bdb4d2; }
+  .ventana-barra button:hover { color: #fff; background: #ffffff1f; }
+  .ventana-cuerpo { overflow-y: auto; padding: .875rem 1rem 1rem; display: flex; flex-direction: column; gap: .5rem; scrollbar-width: thin; }
+  .ventana-cuerpo > * { flex: none; }
+  .ventana-cuerpo .estado-ficha { align-self: flex-start; }
+  .ventana-cuerpo h3 { margin: .5rem 0 0; font: 600 .6875rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+  .ventana .ficha { margin: 0; }
+  .ventana .transcripcion { max-height: 11rem; margin: 0; }
   .punto { width: .625rem; height: .625rem; border-radius: 50%; background: var(--linea-fuerte); flex: none; }
   .en-vivo.sonando, .en-vivo.en_curso { border-color: var(--acento); }
   .en-vivo.sonando .punto, .en-vivo.en_curso .punto { background: var(--acento); animation: latido 1.2s ease-in-out infinite; }
@@ -271,12 +296,10 @@ export function paginaAgenda(
       </div>
       <div id="reclamos" class="lista"></div>
     </div>
-    <aside class="en-vivo" id="en-vivo" aria-label="Llamada en vivo">
-      <div class="vivo-cab"><span class="punto"></span><b id="vivo-estado">Sin llamada en curso</b><span id="vivo-reloj"></span></div>
-      <div class="vivo-ayuda" id="vivo-ayuda">
-        <p>Llama y la ficha se llena mientras hablas. Desde un celular, abre <code>${escapar(host)}/llamada</code></p>
-        <div><a class="boton primario" href="/llamada" target="_blank" rel="noopener">Hacer una llamada</a><a class="boton" href="/llamada?prueba" target="_blank" rel="noopener">Prueba con guion</a></div>
-      </div>
+    <aside class="en-vivo" id="en-vivo" aria-label="Llamadas en vivo">
+      <div class="vivo-cab"><h2>Llamadas</h2><a class="boton primario" href="/llamada" target="_blank" rel="noopener">Hacer una llamada</a></div>
+      <p class="vacio" id="sin-llamadas">Sin llamadas en curso.</p>
+      <ul class="llamadas" id="llamadas"></ul>
       <div class="tel" id="tel" hidden>
         <div class="tel-cab">
           <span class="tel-avatar" id="tel-avatar" aria-hidden="true"></span>
@@ -286,12 +309,18 @@ export function paginaAgenda(
         <div class="tel-estado" id="tel-estado"></div>
         <div class="tel-dialogo" id="tel-dialogo"></div>
       </div>
-      <section><h3>Ficha del reclamo <span id="ficha-estado" class="chip" hidden></span></h3>
-      <dl class="ficha">${ficha}</dl></section>
-      <section><h3>Conversación</h3>
-      <div class="transcripcion" id="transcripcion"><p class="vacio">Aquí aparece lo que se dice en la llamada.</p></div></section>
     </aside>
   </div></div>
+  <div class="ventanas" id="ventanas"></div>
+  <template id="plantilla-ficha"><section class="ventana" role="dialog" aria-label="Ficha del reclamo">
+    <header class="ventana-barra"><span>:: FICHA DEL RECLAMO</span><span class="reloj"></span><button type="button" data-cerrar aria-label="Cerrar">×</button></header>
+    <div class="ventana-cuerpo">
+      <span class="chip estado-ficha"></span>
+      <dl class="ficha">${ficha}</dl>
+      <h3>Conversación</h3>
+      <div class="transcripcion"></div>
+    </div>
+  </section></template>
   <div id="form" role="dialog" aria-label="Formulario que llena el asistente"></div>
   <div id="cursor" aria-hidden="true">${CURSOR}</div>
 <script>${SCRIPT_CONEXION}</script>`;

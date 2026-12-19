@@ -391,8 +391,8 @@ export class Trazador {
    */
   async notas(id: string, basadoEn: number, antes: Notas, despues: Notas, ahora: Date) {
     await this.seguro(async () => {
-      const llamada = await new LlamadaEnVivo(this.almacen).actual();
-      const mensajes = llamada?.id === id ? llamada.mensajes.slice(0, basadoEn) : [];
+      const llamada = await new LlamadaEnVivo(this.almacen).deId(id);
+      const mensajes = llamada ? llamada.mensajes.slice(0, basadoEn) : [];
       const entrada = tokensDe(
         promptNotas(mensajes)
           .map((m) => m.content)

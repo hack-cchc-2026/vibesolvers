@@ -106,11 +106,11 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
   ).join("");
   const tareas = d.tareas.filter((t) => TIPOS.includes(t.tipo) && t.estado !== "hecha").slice(-12);
   return documento(
-    "Clima y mudanza",
+    "Proactividad",
     inmobiliaria,
     "/proactivo",
     ESTILOS_PROACTIVO,
-    `${cabecera("Clima y mudanza", "Avisos antes de que alguien llame: lluvia y mudanzas.", d.gobernanza, "proactivo", "ejecutivo")}
+    `${cabecera("Proactividad", "A quién llamar para ver cómo va su compra, y avisos antes de que alguien llame.", d.gobernanza, "proactivo", "ejecutivo")}
     <div class="simulador">
       <form class="reloj" method="get" action="/proactivo">
         <label>Hora de Chile<input type="datetime-local" name="reloj" value="${escapar(d.relojLocal)}"></label>

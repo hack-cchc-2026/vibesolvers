@@ -21,6 +21,11 @@ const NOMBRES: Readonly<Record<string, string>> = {
   conversaciones_llamante_dia_max: "Llamadas de un mismo número por día",
   falla_global_umbral: "Fallas para entrar en modo degradado",
   falla_global_ventana_min: "Ventana del modo degradado (min)",
+  aprobar_accion: "Aprobar acción",
+  descartar_accion: "Descartar acción",
+  registrar_respuesta_contacto: "Registrar respuesta de contacto",
+  verificar_telefonia: "Verificar telefonía",
+  aprobar_campana: "Aprobar campaña",
 };
 
 export function nombreParametro(id: string): string {

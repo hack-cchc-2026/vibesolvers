@@ -676,9 +676,8 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Modo prueba de /llamada: el cliente del guion pide un día y una hora (VISITA_DEL_GUION). */
   async simularVisita(llamadaId: string) {
-    const actual = await this.llamada().actual();
-    if (!actual?.prueba || actual.id !== llamadaId)
-      return { ok: false as const, error: "Solo en llamadas de prueba" };
+    const actual = await this.llamada().deId(llamadaId);
+    if (!actual?.prueba) return { ok: false as const, error: "Solo en llamadas de prueba" };
     const ahora = new Date();
     const agenda = this.agenda();
     const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
@@ -784,6 +783,13 @@ export class AgendaDO extends DurableObject<Env> {
       })),
       derivaciones: await new Derivaciones(this.almacen()).lista(),
       llamada: await this.llamada().actual(),
+      // Cada llamada con su reclamo (por la traza), así varias a la vez no se confunden.
+      llamadas: await Promise.all(
+        (await this.llamada().todas()).map(async (l) => ({
+          ...l,
+          reclamo_id: (await this.conversacionYReclamo(l.id)).reclamo,
+        })),
+      ),
       consultas,
     };
   }
@@ -793,19 +799,19 @@ export class AgendaDO extends DurableObject<Env> {
     // En modo prueba no hay agente que llame a las tools: el celular avisa cuándo
     // registraría el reclamo y se hace aquí con datos fijos (la visita: simularVisita).
     if (body.tipo === "simular_reclamo") {
-      const actual = await this.llamada().actual();
-      if (!actual?.prueba || actual.id !== body.llamada_id)
-        return { ok: false, error: "Solo en llamadas de prueba" };
+      const actual = await this.llamada().deId(texto(body.llamada_id, 64));
+      if (!actual?.prueba) return { ok: false, error: "Solo en llamadas de prueba" };
       // Como el agente: antes de registrar, busca en el manual lo que contó el cliente.
-      await this.tool("/tools/consultar-manual", CONSULTA_PRUEBA);
-      await this.tool("/tools/registrar-reclamo", RECLAMO_PRUEBA);
+      // Con el id de la llamada, como ElevenLabs: así varias pruebas a la vez no se mezclan.
+      const conversation_id = actual.id;
+      await this.tool("/tools/consultar-manual", { ...CONSULTA_PRUEBA, conversation_id });
+      await this.tool("/tools/registrar-reclamo", { ...RECLAMO_PRUEBA, conversation_id });
       return { ok: true, llamada: actual, extraer: false };
     }
     // /llamada avisa el id que ElevenLabs le dio a la conversación (para el webhook post-llamada).
     if (body.tipo === "conversacion") {
-      const actual = await this.llamada().actual();
-      if (!actual || actual.id !== body.llamada_id)
-        return { ok: false, error: "No es la llamada en curso" };
+      const actual = await this.llamada().deId(texto(body.llamada_id, 64));
+      if (!actual) return { ok: false, error: "No es una llamada en curso" };
       await this.trazador().llamada(body, ahora);
       return { ok: true, llamada: actual, extraer: false };
     }
@@ -815,7 +821,7 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {
-    const antes = (await this.llamada().actual())?.notas ?? {};
+    const antes = (await this.llamada().deId(id))?.notas ?? {};
     const guardadas = await this.llamada().guardarNotas(id, basadoEn, notas);
     await this.trazador().notas(id, basadoEn, antes, guardadas ? notas : {}, new Date());
     return guardadas;

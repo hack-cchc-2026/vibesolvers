@@ -57,7 +57,7 @@ El menú de la aplicación agrupa las pantallas por función. Este es el mismo o
 | `/constructora` | Constructora | Solicitudes justificadas: aceptar, pedir antecedentes o declinar con motivo |
 | `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita. Cada aviso que el demo da por enviado aparece una sola vez en el chat de quien lo recibe (cliente, técnico o subcontratista, constructora) |
 | `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, con auditoría |
-| `/proactivo` | Jefatura | Clima y mudanza con reloj de prueba |
+| `/proactivo` | Jefatura | Proactividad: llamadas a quienes compraron hace poco y avisos de clima, con reloj de prueba |
 
 ### Supervisión
 

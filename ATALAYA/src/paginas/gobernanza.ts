@@ -69,11 +69,14 @@ const ESTILOS_GOBERNANZA = `
   .parametros { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .5rem 2rem; width: 100%; font-size: .875rem; margin-bottom: .25rem; }
   .parametros label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
   .parametros input { width: 6rem; flex: none; }
-  .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; }
+  .permisos th, .permisos td { vertical-align: middle; padding: .3125rem .5rem; }
+  .permisos tr > :first-child { padding-left: .75rem; white-space: nowrap; }
+  .permisos tr:first-child th { vertical-align: bottom; padding-block: .625rem; font-size: .8125rem; font-weight: 600; color: var(--tinta-2); line-height: 1.3; }
+  .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; width: 7.5rem; }
   .permisos th[scope="row"] { font-weight: 400; text-align: left; }
   .permisos th:last-child, .permisos td:last-child { border-left: 1px solid var(--linea); }
-  .permisos input { appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle; width: 2rem; height: 2rem; margin: 0; border: 1px solid var(--linea); border-radius: 0; cursor: pointer;
-    background: var(--superficie) center / 1.125rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7cc' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+  .permisos input { appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin: 0; border: 1px solid var(--linea); border-radius: 0; cursor: pointer;
+    background: var(--superficie) center / 1rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7cc' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
     transition: background-color .12s, border-color .12s; }
   .permisos input:checked { border-color: var(--acento); background-color: var(--acento-suave);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b49e4' stroke-width='2.6' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }

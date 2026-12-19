@@ -35,13 +35,82 @@ test("la llamada pasa de sonando a en curso a terminada y guarda los mensajes", 
   assert.equal(tarde.ok, false);
 });
 
-test("una llamada nueva reemplaza a la anterior y los eventos de la vieja se ignoran", async () => {
+test("varias llamadas a la vez: cada una con sus mensajes y sus notas", async () => {
+  const vivo = new LlamadaEnVivo(almacenEnMemoria());
+  await vivo.evento({ tipo: "inicio", llamada_id: "a" }, T0);
+  await vivo.evento({ tipo: "inicio", llamada_id: "b" }, despues(10));
+  const ra = await vivo.evento({ tipo: "mensaje", llamada_id: "a", texto: "humedad" }, despues(11));
+  assert.equal(ra.ok, true);
+  await vivo.evento(
+    { tipo: "mensaje", llamada_id: "b", fuente: "user", texto: "filtración" },
+    despues(12),
+  );
+  assert.equal(await vivo.guardarNotas("a", 1, { cliente: "Pedro" }, despues(13)), true);
+  assert.equal(await vivo.guardarNotas("b", 1, { cliente: "Ana" }, despues(14)), true);
+  const todas = await vivo.todas();
+  const a = todas.at(0);
+  const b = todas.at(1);
+  assert.deepEqual(
+    a?.mensajes.map((m) => m.texto),
+    ["humedad"],
+  );
+  assert.deepEqual(
+    b?.mensajes.map((m) => m.texto),
+    ["filtración"],
+  );
+  assert.equal(a.notas.cliente, "Pedro");
+  assert.equal(b.notas.cliente, "Ana");
+  // Un «inicio» repetido (reintento del celular) no duplica ni borra la llamada.
+  await vivo.evento({ tipo: "inicio", llamada_id: "a" }, despues(15));
+  assert.equal((await vivo.todas()).length, 2);
+  assert.equal((await vivo.deId("a"))?.mensajes.length, 1);
+  // Terminar una no toca la otra; la actual es la más reciente que sigue viva.
+  await vivo.evento({ tipo: "fin", llamada_id: "b" }, despues(20));
+  assert.equal((await vivo.actual())?.id, "a");
+  assert.equal((await vivo.deId("a"))?.estado, "en_curso");
+  const ajena = await vivo.evento({ tipo: "mensaje", llamada_id: "z", texto: "x" }, despues(21));
+  assert.equal(ajena.ok, false);
+});
+
+test("las terminadas se ven unos minutos y después se podan; reiniciar borra todas", async () => {
   const vivo = new LlamadaEnVivo(almacenEnMemoria());
   await vivo.evento({ tipo: "inicio", llamada_id: "vieja" }, T0);
-  await vivo.evento({ tipo: "inicio", llamada_id: "nueva" }, despues(10));
-  const r = await vivo.evento({ tipo: "mensaje", llamada_id: "vieja", texto: "hola" }, despues(11));
-  assert.equal(r.ok, false);
-  assert.equal((await vivo.actual())?.mensajes.length, 0);
+  await vivo.evento({ tipo: "fin", llamada_id: "vieja" }, despues(30));
+  await vivo.evento({ tipo: "inicio", llamada_id: "nueva" }, despues(60));
+  assert.deepEqual(
+    (await vivo.todas()).map((l) => l.id),
+    ["vieja", "nueva"],
+  );
+  // Once minutos después de terminar, la vieja ya no está.
+  await vivo.evento({ tipo: "conectada", llamada_id: "nueva" }, despues(30 + 11 * 60));
+  assert.deepEqual(
+    (await vivo.todas()).map((l) => l.id),
+    ["nueva"],
+  );
+  await vivo.reiniciar();
+  assert.deepEqual(await vivo.todas(), []);
+  assert.equal(await vivo.actual(), null);
+});
+
+test("la llamada guardada con el formato de una sola se sigue leyendo", async () => {
+  const almacen = almacenEnMemoria();
+  await almacen.put("llamada", {
+    id: "previa",
+    estado: "en_curso",
+    inicio: T0.toISOString(),
+    fin: null,
+    prueba: false,
+    mensajes: [],
+    notas: {},
+    notasBasadasEn: 0,
+  });
+  const vivo = new LlamadaEnVivo(almacen);
+  assert.equal((await vivo.actual())?.id, "previa");
+  await vivo.evento({ tipo: "inicio", llamada_id: "otra" }, despues(5));
+  assert.deepEqual(
+    (await vivo.todas()).map((l) => l.id),
+    ["previa", "otra"],
+  );
 });
 
 test("las notas más nuevas ganan y un campo vacío no borra lo que ya se sabía", async () => {

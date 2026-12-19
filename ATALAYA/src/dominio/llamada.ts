@@ -1,5 +1,6 @@
-// La llamada en vivo: el celular (/llamada) manda cada frase de la conversación y la
-// agenda del PC la muestra al instante, junto con la ficha que la IA va llenando.
+// Las llamadas en vivo: cada celular (/llamada) manda cada frase de su conversación y la agenda
+// del PC las muestra al instante, cada una con la ficha que la IA va llenando. Pueden ser varias
+// a la vez.
 
 import { texto } from "./texto.ts";
 import type { Almacen } from "./tipos.ts";
@@ -78,6 +79,20 @@ export function limpiarNotas(crudo: unknown): Notas {
 export type Resultado =
   { ok: true; llamada: Llamada; extraer: boolean } | { ok: false; error: string };
 
+/** Cuánto sigue a la vista una llamada terminada, y cuántas se guardan como máximo. */
+const VIGENCIA_TERMINADA_MS = 10 * 60_000;
+/** Una llamada que nunca avisó su fin (se cerró el navegador) deja de estar viva a las 2 horas. */
+const VIGENCIA_VIVA_MS = 2 * 60 * 60_000;
+const MAX_LLAMADAS = 12;
+
+type Mapa = Record<string, Llamada>;
+
+const porInicio = (a: Llamada, b: Llamada) => a.inicio.localeCompare(b.inicio);
+
+/**
+ * Las llamadas en vivo: varias a la vez, cada una con su conversación y su ficha. Se guardan en
+ * un mapa por id; las terminadas quedan a la vista unos minutos y después se podan.
+ */
 export class LlamadaEnVivo {
   private readonly almacen: Almacen;
 
@@ -85,8 +100,46 @@ export class LlamadaEnVivo {
     this.almacen = almacen;
   }
 
+  private async mapa(): Promise<Mapa> {
+    const mapa = await this.almacen.get<Mapa>("llamadas");
+    if (mapa) return mapa;
+    // Antes se guardaba una sola llamada en «llamada»: se lee como el mapa de una.
+    const vieja = await this.almacen.get<Llamada | null>("llamada");
+    return vieja ? { [vieja.id]: vieja } : {};
+  }
+
+  /** Guarda una llamada y poda las que ya no sirven (terminadas viejas y vivas abandonadas). */
+  private async guardar(llamada: Llamada, ahora: Date): Promise<void> {
+    const mapa = { ...(await this.mapa()), [llamada.id]: llamada };
+    const t = ahora.getTime();
+    const vigentes = Object.values(mapa).filter((l) =>
+      l.estado === "terminada"
+        ? t - Date.parse(l.fin ?? l.inicio) < VIGENCIA_TERMINADA_MS || l.id === llamada.id
+        : t - Date.parse(l.inicio) < VIGENCIA_VIVA_MS || l.id === llamada.id,
+    );
+    // Si son demasiadas, se van primero las terminadas más antiguas.
+    const orden = vigentes.sort(
+      (a, b) =>
+        Number(a.estado !== "terminada") - Number(b.estado !== "terminada") || porInicio(a, b),
+    );
+    const quedan = orden.slice(Math.max(0, orden.length - MAX_LLAMADAS));
+    await this.almacen.put("llamadas", Object.fromEntries(quedan.map((l) => [l.id, l])));
+    await this.almacen.put("llamada", null);
+  }
+
+  /** Todas las llamadas a la vista: las vivas y las terminadas recientes, por hora de inicio. */
+  async todas(): Promise<Llamada[]> {
+    return Object.values(await this.mapa()).sort(porInicio);
+  }
+
+  async deId(id: string): Promise<Llamada | null> {
+    return (await this.mapa())[id] ?? null;
+  }
+
+  /** La más reciente de las que siguen vivas; si no hay ninguna, la última que hubo. */
   async actual(): Promise<Llamada | null> {
-    return (await this.almacen.get<Llamada | null>("llamada")) ?? null;
+    const todas = await this.todas();
+    return todas.findLast((l) => l.estado !== "terminada") ?? todas.at(-1) ?? null;
   }
 
   async evento(body: Record<string, unknown>, ahora: Date): Promise<Resultado> {
@@ -96,8 +149,8 @@ export class LlamadaEnVivo {
 
     if (tipo === "inicio") {
       // Un «inicio» repetido (el celular reintentó) no borra la llamada que ya empezó.
-      const ya = await this.actual();
-      if (ya?.id === id) return { ok: true, llamada: ya, extraer: false };
+      const ya = await this.deId(id);
+      if (ya) return { ok: true, llamada: ya, extraer: false };
       const llamada: Llamada = {
         id,
         estado: "sonando",
@@ -108,18 +161,18 @@ export class LlamadaEnVivo {
         notas: {},
         notasBasadasEn: 0,
       };
-      await this.almacen.put("llamada", llamada);
+      await this.guardar(llamada, ahora);
       return { ok: true, llamada, extraer: false };
     }
 
-    const llamada = await this.actual();
-    if (!llamada || llamada.id !== id) return { ok: false, error: "No es la llamada en curso" };
+    const llamada = await this.deId(id);
+    if (!llamada) return { ok: false, error: "No es una llamada en curso" };
 
     if (tipo === "conectada") {
       if (llamada.estado === "sonando") {
         llamada.estado = "en_curso";
         llamada.inicio = ahora.toISOString();
-        await this.almacen.put("llamada", llamada);
+        await this.guardar(llamada, ahora);
       }
       return { ok: true, llamada, extraer: false };
     }
@@ -139,7 +192,7 @@ export class LlamadaEnVivo {
       llamada.mensajes = [...llamada.mensajes, { fuente, texto: t, t: ahora.toISOString() }].slice(
         -MAX_MENSAJES,
       );
-      await this.almacen.put("llamada", llamada);
+      await this.guardar(llamada, ahora);
       return { ok: true, llamada, extraer: true };
     }
 
@@ -147,7 +200,7 @@ export class LlamadaEnVivo {
       if (llamada.estado !== "terminada") {
         llamada.estado = "terminada";
         llamada.fin = ahora.toISOString();
-        await this.almacen.put("llamada", llamada);
+        await this.guardar(llamada, ahora);
       }
       return { ok: true, llamada, extraer: false };
     }
@@ -159,25 +212,31 @@ export class LlamadaEnVivo {
    * Guarda las notas que sacó la IA. Si llegan desordenadas, gana la que leyó más
    * mensajes; un campo que la IA dejó vacío conserva lo que ya se sabía.
    */
-  async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {
-    const llamada = await this.actual();
-    if (!llamada || llamada.id !== id || basadoEn <= llamada.notasBasadasEn) return false;
+  async guardarNotas(
+    id: string,
+    basadoEn: number,
+    notas: Notas,
+    ahora = new Date(),
+  ): Promise<boolean> {
+    const llamada = await this.deId(id);
+    if (!llamada || basadoEn <= llamada.notasBasadasEn) return false;
     llamada.notas = { ...llamada.notas, ...notas };
     llamada.notasBasadasEn = basadoEn;
     llamada.notasFallaron = null;
-    await this.almacen.put("llamada", llamada);
+    await this.guardar(llamada, ahora);
     return true;
   }
 
   /** La IA de las notas falló: la ficha lo muestra y se queda con lo confirmado en las tools. */
   async notasFallaron(id: string, ahora: Date): Promise<void> {
-    const llamada = await this.actual();
-    if (!llamada || llamada.id !== id) return;
+    const llamada = await this.deId(id);
+    if (!llamada) return;
     llamada.notasFallaron = ahora.toISOString();
-    await this.almacen.put("llamada", llamada);
+    await this.guardar(llamada, ahora);
   }
 
   async reiniciar(): Promise<void> {
+    await this.almacen.put("llamadas", {});
     await this.almacen.put("llamada", null);
   }
 }

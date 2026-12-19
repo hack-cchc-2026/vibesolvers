@@ -12,11 +12,10 @@ const pendientes = new Set();  // ids que esperan que el cursor los cree
 let firma = "";
 let primera = true;
 let cola = Promise.resolve();
-// Llamada en vivo que se está mostrando.
-let llamadaMostrada = "";
-let mensajesMostrados = 0;
-let notasPedidas = {};  // último valor de cada campo que se le pidió escribir al cursor
-let llamadaEnVivo = null;
+// Llamadas en vivo: pueden ser varias a la vez; cada una con su fila y su ficha en una ventana.
+const llamadas = new Map();  // id -> { datos, fila, ventana, mensajes, notas, confirmado }
+let enfrente = 40;
+let llamadaEnVivo = null;    // la última en curso, para el estado del agente
 let desfase = 0;        // reloj del navegador menos reloj del servidor
 // Llamadas del agente al técnico.
 const telVistas = new Set();   // ya detectadas
@@ -399,101 +398,185 @@ function mmss(ms) {
 }
 
 function relojLlamada() {
-  const l = llamadaEnVivo;
-  const reloj = document.getElementById("vivo-reloj");
-  if (!l || l.estado === "sonando") { reloj.textContent = ""; return; }
-  const fin = l.fin ? Date.parse(l.fin) : Date.now() - desfase;
-  reloj.textContent = mmss(fin - Date.parse(l.inicio));
+  for (const c of llamadas.values()) {
+    const l = c.datos;
+    const t = l.estado === "sonando" ? "" : mmss((l.fin ? Date.parse(l.fin) : Date.now() - desfase) - Date.parse(l.inicio));
+    c.fila.querySelector(".reloj").textContent = t;
+    if (c.ventana) c.ventana.querySelector(".reloj").textContent = t;
+  }
 }
 
 // El reclamo que se registró durante esta llamada (ya confirmado por la persona), si lo hay.
 function reclamoDeLaLlamada(l, reclamos) {
   if (!l) return null;
+  // El servidor dice qué reclamo es de cada llamada; sin ese dato, el último creado desde que empezó.
+  if ("reclamo_id" in l) return reclamos.find((r) => r.id === l.reclamo_id && vistos.has(r.id) && !pendientes.has(r.id)) || null;
   const desde = Date.parse(l.inicio) - 5000;
   const propios = reclamos.filter((r) => Date.parse(r.creado) >= desde && vistos.has(r.id) && !pendientes.has(r.id));
   return propios.length ? propios[propios.length - 1] : null;
 }
 
-function estadoFicha(l, confirmado) {
-  const chip = document.getElementById("ficha-estado");
-  const ficha = document.querySelector(".ficha");
-  chip.hidden = !l;
-  ficha.classList.toggle("borrador", !!l && !confirmado);
-  if (!l) return;
-  chip.className = "chip " + (confirmado ? "confirmado ok" : "borrador alerta");
-  chip.textContent = (confirmado ? "Confirmado, " + confirmado.id : "Borrador, por confirmar") + (l.notasFallaron ? ". IA de notas sin respuesta" : "");
+function estadoTexto(l) {
+  return l.estado === "sonando" ? "Entrando…" : l.estado === "en_curso" ? (l.prueba ? "En curso, prueba" : "En curso") : "Terminada";
 }
 
-function actualizarLlamada(l, reclamos) {
-  llamadaEnVivo = l;
-  const panel = document.getElementById("en-vivo");
-  panel.className = "en-vivo" + (l ? " " + l.estado : "");
-  document.getElementById("vivo-estado").textContent = !l ? "Sin llamada en curso"
-    : l.estado === "sonando" ? "Entrando una llamada…"
-    : l.estado === "en_curso" ? (l.prueba ? "Llamada de prueba en curso" : "Llamada en curso")
-    : "Llamada terminada";
-  document.getElementById("vivo-ayuda").hidden = !!l && l.estado !== "terminada";
-  relojLlamada();
-  const agente = document.getElementById("agente");
-  if ((!l || l.estado !== "en_curso") && !pendientes.size && agente.classList.contains("activo") && document.getElementById("estado-agente").textContent === "En llamada…") {
-    estadoAgente(ESPERANDO, false);
-  }
-  const confirmado = reclamoDeLaLlamada(l, reclamos || []);
-  estadoFicha(l, confirmado);
-  if (!l) return;
+function filaLlamada(id) {
+  const fila = el("li", "llamada-fila");
+  fila.dataset.llamada = id;
+  const boton = el("button", "boton crear-ficha", "Crear ficha");
+  boton.type = "button";
+  boton.hidden = true;
+  boton.addEventListener("click", () => abrirVentana(id, true));
+  fila.append(el("span", "punto"), el("b", "que"), el("span", "reloj"), boton);
+  document.getElementById("llamadas").append(fila);
+  return fila;
+}
 
-  const transcripcion = document.getElementById("transcripcion");
-  if (l.id !== llamadaMostrada) {
-    llamadaMostrada = l.id;
-    mensajesMostrados = 0;
-    notasPedidas = {};
-    transcripcion.replaceChildren(el("p", "vacio", "Esperando que alguien hable…"));
-    for (const caja of document.querySelectorAll("[data-nota]")) caja.textContent = "";
+// La ventana se arrastra por su barra.
+function arrastrable(v) {
+  const barra = v.querySelector(".ventana-barra");
+  barra.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    const caja = v.getBoundingClientRect();
+    const dx = e.clientX - caja.left, dy = e.clientY - caja.top;
+    barra.setPointerCapture(e.pointerId);
+    const mover = (m) => {
+      v.style.left = Math.max(0, Math.min(innerWidth - caja.width, m.clientX - dx)) + "px";
+      v.style.top = Math.max(0, Math.min(innerHeight - 40, m.clientY - dy)) + "px";
+      v.style.right = v.style.bottom = "auto";
+    };
+    barra.addEventListener("pointermove", mover);
+    barra.addEventListener("pointerup", () => barra.removeEventListener("pointermove", mover), { once: true });
+  });
+}
+
+// Abre (o trae al frente) la ficha de una llamada. Con «rellenar», escribe de una lo ya anotado.
+function abrirVentana(id, rellenar) {
+  const c = llamadas.get(id);
+  if (!c) return;
+  if (!c.ventana) {
+    const v = document.getElementById("plantilla-ficha").content.firstElementChild.cloneNode(true);
+    v.dataset.llamada = id;
+    v.style.setProperty("--n", String(document.querySelectorAll(".ventana").length % 6));
+    v.querySelector("[data-cerrar]").addEventListener("click", () => { v.hidden = true; });
+    v.addEventListener("pointerdown", () => { v.style.zIndex = String(++enfrente); });
+    arrastrable(v);
+    document.getElementById("ventanas").append(v);
+    c.ventana = v;
+    if (rellenar) for (const campo of Object.keys(c.notas)) {
+      const caja = v.querySelector('[data-nota="' + campo + '"]');
+      if (caja) caja.textContent = c.notas[campo];
+    }
+    pintarVentana(c);
+    relojLlamada();
   }
-  if (l.mensajes.length > mensajesMostrados) {
-    if (!mensajesMostrados) transcripcion.replaceChildren();
-    for (const m of l.mensajes.slice(mensajesMostrados)) {
+  c.ventana.hidden = false;
+  c.ventana.style.zIndex = String(++enfrente);
+  const boton = c.fila.querySelector(".crear-ficha");
+  boton.hidden = false;
+  boton.textContent = "Ver ficha";
+}
+
+function pintarVentana(c) {
+  const v = c.ventana, l = c.datos;
+  const chip = v.querySelector(".estado-ficha");
+  chip.className = "chip estado-ficha " + (c.confirmado ? "ok" : "alerta");
+  chip.textContent = c.confirmado ? "Confirmada, " + c.confirmado.id : "Borrador" + (l.notasFallaron ? ", sin IA de notas" : "");
+  v.querySelector(".ficha").classList.toggle("borrador", !c.confirmado);
+  const t = v.querySelector(".transcripcion");
+  if (l.mensajes.length > c.mensajes) {
+    if (!c.mensajes) t.replaceChildren();
+    for (const m of l.mensajes.slice(c.mensajes)) {
       const b = el("div", "burbuja " + m.fuente);
       b.append(el("small", null, m.fuente === "ai" ? "Asistente" : "Residente"), el("span", null, m.texto));
-      transcripcion.append(b);
+      t.append(b);
     }
-    mensajesMostrados = l.mensajes.length;
-    transcripcion.scrollTop = transcripcion.scrollHeight;
+    c.mensajes = l.mensajes.length;
+    t.scrollTop = t.scrollHeight;
+  } else if (!l.mensajes.length && !t.children.length) t.append(el("p", "vacio", "Esperando que alguien hable…"));
+}
+
+function actualizarLlamadas(lista, reclamos, esPrimera) {
+  const vivas = new Set(lista.map((l) => l.id));
+  for (const [id, c] of llamadas) {
+    if (vivas.has(id)) continue;
+    c.fila.remove();
+    if (c.ventana) c.ventana.remove();
+    llamadas.delete(id);
   }
-  // Lo que la persona confirmó manda sobre lo que la IA entendió de la transcripción.
-  const notas = Object.assign({}, l.notas);
-  if (confirmado) {
-    notas.cliente = confirmado.nombre_cliente;
-    notas.proyecto = confirmado.proyecto;
-    notas.unidad = confirmado.unidad;
-    notas.urgencia = confirmado.urgencia;
-    // Si la IA de notas no alcanzó a sacarlos (o está caída), van los del reclamo.
-    if (!notas.problema) notas.problema = confirmado.descripcion.slice(0, 140);
-    if (!notas.revisado && confirmado.diagnostico) notas.revisado = confirmado.diagnostico.slice(0, 140);
+  for (const l of lista) {
+    let c = llamadas.get(l.id);
+    if (!c) {
+      c = { datos: l, fila: filaLlamada(l.id), ventana: null, mensajes: 0, notas: {}, confirmado: null };
+      llamadas.set(l.id, c);
+    }
+    c.datos = l;
+    c.fila.className = "llamada-fila " + l.estado;
+    c.fila.querySelector(".que").textContent = estadoTexto(l);
+    c.confirmado = reclamoDeLaLlamada(l, reclamos || []);
+    // Lo que la persona confirmó manda sobre lo que la IA entendió de la transcripción.
+    const notas = Object.assign({}, l.notas);
+    if (c.confirmado) {
+      const r = c.confirmado;
+      notas.cliente = r.nombre_cliente;
+      notas.proyecto = r.proyecto;
+      notas.unidad = r.unidad;
+      notas.urgencia = r.urgencia;
+      if (!notas.problema) notas.problema = r.descripcion.slice(0, 140);
+      if (!notas.revisado && r.diagnostico) notas.revisado = r.diagnostico.slice(0, 140);
+    }
+    if (c.ventana) pintarVentana(c);
+    for (const campo of Object.keys(notas)) {
+      const valor = notas[campo];
+      if (!valor || c.notas[campo] === valor) continue;
+      c.notas[campo] = valor;
+      // Al abrir la página, lo ya anotado no se vuelve a escribir con el cursor.
+      if (esPrimera) continue;
+      const evento = { campo: campo, valor: valor, llamada: l.id };
+      cola = cola.then(() => anotar(evento)).catch((e) => console.error("nota", e));
+    }
+    if (esPrimera && Object.keys(c.notas).length) c.fila.querySelector(".crear-ficha").hidden = false;
+    if (esPrimera && Object.keys(c.notas).length) c.fila.querySelector(".crear-ficha").textContent = "Ver ficha";
   }
-  for (const campo of Object.keys(notas)) {
-    const valor = notas[campo];
-    if (!valor || notasPedidas[campo] === valor) continue;
-    notasPedidas[campo] = valor;
-    const evento = { tipo: "nota", campo: campo, valor: valor, llamada: l.id };
-    cola = cola.then(() => anotar(evento)).catch((e) => console.error("nota", e));
+  document.getElementById("sin-llamadas").hidden = lista.length > 0;
+  const enCurso = lista.filter((l) => l.estado === "en_curso");
+  llamadaEnVivo = enCurso.length ? enCurso[enCurso.length - 1] : null;
+  document.getElementById("en-vivo").className = "en-vivo" + (llamadaEnVivo ? " en_curso" : "");
+  relojLlamada();
+  const agente = document.getElementById("agente");
+  if (!llamadaEnVivo && !pendientes.size && agente.classList.contains("activo") && document.getElementById("estado-agente").textContent === "En llamada…") {
+    estadoAgente(ESPERANDO, false);
   }
 }
 
-// El cursor escribe un dato en la ficha, como alguien tomando notas durante la llamada.
+// El agente aprieta «Crear ficha» con la primera nota de una llamada y después escribe cada dato,
+// como alguien tomando notas. Con varias llamadas a la vez, la cola las recorre una tras otra.
 async function anotar(evento) {
+  const c = llamadas.get(evento.llamada);
   // Si ya hay un valor más nuevo para este campo, ese lo escribe su propio turno.
-  if (evento.llamada !== llamadaMostrada || notasPedidas[evento.campo] !== evento.valor) return;
-  const caja = document.querySelector('[data-nota="' + evento.campo + '"]');
+  if (!c || c.notas[evento.campo] !== evento.valor) return;
+  if (!c.ventana) {
+    const boton = c.fila.querySelector(".crear-ficha");
+    boton.hidden = false;
+    estadoAgente("Creando la ficha…", true);
+    await mostrarCursor();
+    const b = boton.getBoundingClientRect();
+    if (b.top < 80 || b.bottom > innerHeight) {
+      boton.scrollIntoView({ block: "center", behavior: "smooth" });
+      await esperar(450);
+    }
+    await irA(boton, 520);
+    await clic(boton);
+    abrirVentana(evento.llamada, false);
+    await esperar(250);
+  }
+  const caja = c.ventana.querySelector('[data-nota="' + evento.campo + '"]');
   if (!caja || caja.textContent === evento.valor) return;
+  // Si la cerraron, se anota sin mostrarla de nuevo.
+  if (c.ventana.hidden) { caja.textContent = evento.valor; return; }
+  c.ventana.style.zIndex = String(++enfrente);
   estadoAgente("Anotando " + caja.dataset.etiqueta.toLowerCase() + "…", true);
   await mostrarCursor();
-  // En pantallas angostas la ficha queda bajo el calendario: traerla a la vista.
-  const b = caja.getBoundingClientRect();
-  if (b.top < 80 || b.bottom > innerHeight) {
-    caja.scrollIntoView({ block: "center", behavior: "smooth" });
-    await esperar(450);
-  }
   await irA(caja, 520);
   await clic(caja);
   if (caja.textContent) {
@@ -504,7 +587,7 @@ async function anotar(evento) {
   }
   await tipear(caja, evento.valor);
   if (!pendientes.size) {
-    estadoAgente(llamadaEnVivo && llamadaEnVivo.estado === "en_curso" ? "En llamada…" : ESPERANDO, llamadaEnVivo && llamadaEnVivo.estado === "en_curso");
+    estadoAgente(llamadaEnVivo ? "En llamada…" : ESPERANDO, !!llamadaEnVivo);
     guardarCursor();
   }
 }
@@ -571,8 +654,7 @@ async function animar(evento) {
   }
   await esperar(600);
   if (!pendientes.size) {
-    const enCurso = llamadaEnVivo && llamadaEnVivo.estado === "en_curso";
-    estadoAgente(enCurso ? "En llamada…" : ESPERANDO, enCurso);
+    estadoAgente(llamadaEnVivo ? "En llamada…" : ESPERANDO, !!llamadaEnVivo);
     guardarCursor();
   }
 }
@@ -629,8 +711,7 @@ function pintarTel(c) {
   personaActiva(c.tecnico_id, !final);
   const estadoActual = document.getElementById("estado-agente").textContent;
   if (final && !pendientes.size && /^(Llamando a|Confirmando la hora)/.test(estadoActual)) {
-    const enCurso = llamadaEnVivo && llamadaEnVivo.estado === "en_curso";
-    estadoAgente(enCurso ? "En llamada…" : ESPERANDO, enCurso);
+    estadoAgente(llamadaEnVivo ? "En llamada…" : ESPERANDO, !!llamadaEnVivo);
   }
   if (!final) estadoAgente(c.estado === "sonando" ? "Llamando a " + tec.nombre.split(" ")[0] + " para confirmar la hora…" : "Confirmando la hora con " + tec.nombre.split(" ")[0] + "…", true);
   relojTel();
@@ -693,16 +774,7 @@ async function cargar() {
     primera = false;
     for (const evento of nuevos) cola = cola.then(() => animar(evento)).catch((e) => { console.error("animación", e); pendientes.delete(evento.id); });
   }
-  // Al abrir la página, la ficha de una llamada ya en curso aparece escrita, sin cursor.
-  if (esPrimera && datos.llamada) {
-    llamadaMostrada = datos.llamada.id;
-    notasPedidas = Object.assign({}, datos.llamada.notas);
-    for (const c of Object.keys(notasPedidas)) {
-      const caja = document.querySelector('[data-nota="' + c + '"]');
-      if (caja) caja.textContent = notasPedidas[c];
-    }
-  }
-  actualizarLlamada(datos.llamada, datos.reclamos);
+  actualizarLlamadas(datos.llamadas || (datos.llamada ? [datos.llamada] : []), datos.reclamos, esPrimera);
   actualizarTel(datos.consultas, esPrimera);
 }
 
@@ -711,10 +783,8 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
   await fetch("/api/reiniciar", { method: "POST" });
   vistos.clear();
   pendientes.clear();
-  llamadaMostrada = "";
-  mensajesMostrados = 0;
-  notasPedidas = {};
-  for (const caja of document.querySelectorAll("[data-nota]")) caja.textContent = "";
+  for (const c of llamadas.values()) { c.fila.remove(); if (c.ventana) c.ventana.remove(); }
+  llamadas.clear();
   telVistas.clear();
   telListas.clear();
   telActual = null;

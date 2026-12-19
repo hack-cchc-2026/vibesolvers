@@ -97,7 +97,7 @@ const ROLES: readonly (readonly [string, readonly (readonly [string, string])[]]
     "Administración del edificio",
     [
       ["/incidentes", "Alertas"],
-      ["/proactivo", "Clima y mudanza"],
+      ["/proactivo", "Proactividad"],
     ],
   ],
 ];

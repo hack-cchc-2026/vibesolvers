@@ -55,6 +55,8 @@ const TIPOS_EVENTO = [
   "accion_descartada",
   "tarea",
   "validacion_foto",
+  "control_conversacion",
+  "cierre_llamada",
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 

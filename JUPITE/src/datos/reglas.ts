@@ -151,6 +151,49 @@ export const REGLAS_INICIALES: readonly ContenidoRegla[] = [
     cierre: "No aplica",
     parametros: {},
   },
+  {
+    id: "limites_conversacion",
+    nombre: "Guardián de la conversación: límites de tiempo, acciones, reintentos y gasto",
+    disparador:
+      "Cada tool del agente, cada mensaje del chat y cada fin de llamada, antes de ejecutar",
+    datos_minimos: "Id de la conversación; si llega, el número que llama",
+    exclusiones:
+      "Una emergencia (gas, agua cayendo, electricidad, riesgo para una persona) nunca se bloquea: se registra y se escala aunque se haya pasado un límite",
+    accion:
+      "Contar en el Worker, sin depender del modelo: si la conversación no avanza, reconducir; si sigue, derivar a una persona; al pasar el tope, cerrar con motivo. Lo que se bloquea no se ejecuta",
+    aprobador: "Jefatura de postventa (publica los topes)",
+    responsable: "Jefatura de postventa",
+    plazo_interno: "En cada intento",
+    alternativa:
+      "Con fallas repetidas de una tool en varias conversaciones, modo degradado: se registra y se deriva sin agendar, y se avisa a la jefatura",
+    cierre:
+      "El fin de la llamada queda con su motivo; el reclamo sigue abierto hasta que lo cierre una persona",
+    parametros: {
+      duracion_aviso_min: 12,
+      duracion_max_min: 20,
+      tools_max: 30,
+      tools_por_minuto_max: 12,
+      errores_consecutivos_max: 3,
+      datos_invalidos_max: 4,
+      busquedas_max: 8,
+      agendar_max: 3,
+      contactos_tecnico_max: 2,
+      derivaciones_max: 2,
+      reclamos_nuevos_max: 3,
+      manual_max: 8,
+      costo_max_usd: 1.5,
+      llamadas_tecnico_dia_max: 40,
+      conversaciones_dia_max: 300,
+      reclamos_unidad_dia_max: 3,
+      conversaciones_llamante_dia_max: 6,
+      falla_global_umbral: 5,
+      falla_global_ventana_min: 10,
+      chat_mensajes_10min_max: 20,
+      chat_largo_max: 1000,
+      chat_fotos_conversacion_max: 6,
+      validaciones_foto_dia_max: 60,
+    },
+  },
 ];
 
 /**

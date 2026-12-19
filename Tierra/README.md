@@ -15,7 +15,7 @@ Construido durante el evento, desde el sábado 19/12 a las 03:38 (ver la [declar
 | Expediente al cerrar la visita: segunda pasada, fichas, costos con su fuente | Lista |
 | Revisión y aprobación del responsable en el panel, con la visita en vivo, la traza y la gestión | Lista |
 | Envío a cada contraparte por correo o WhatsApp, lectura de respuestas, insistencia y calendario | Lista |
-| Reinspección en el celular, comparando con la foto original: cada reparación se cierra o vuelve a la empresa | Lista en pruebas automáticas; revisada solo en parte en el navegador |
+| Reinspección en el celular, comparando con la foto original: cada reparación se cierra o vuelve a la empresa | Lista. Recorrida completa en Chrome; falta en un celular de verdad |
 | PDF del expediente, acta final y costo real de cada reparación | Por hacer |
 
 Todo lo que depende de una cuenta se construyó contra el servicio real y se probó hasta donde se puede sin ella. Lo que falta para encenderlo está en [`FALTA.md`](FALTA.md), y la pantalla de ajustes del panel muestra qué está conectado. El detalle por módulo está en el [plan](docs/plan.md#6-estado).

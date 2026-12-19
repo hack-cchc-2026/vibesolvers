@@ -315,6 +315,19 @@ Lo que se comprueba por regla: un candidato parecido a algo que el inspector des
 
 Cada tramo y cada ficha se guardan apenas terminan. Si algo falla se reintenta tres veces, y solo lo que faltaba. Si al final sigue faltando, el expediente sale igual y dice qué le falta, en vez de no salir.
 
+### Cómo se comprueba una reparación
+
+La reinspección usa el mismo plan, la misma pantalla y el mismo agente que la primera visita. Cambia qué se pide en cada punto: hay uno por reparación avisada, donde estaba el problema.
+
+- **Qué visita corresponde lo decide una regla.** Si hay reparaciones avisadas, la reinspección, con esas y nada más. Si todavía no hay ninguna, no se puede programar y el panel dice por qué. Si avisan de otra cuando la visita ya está programada o en curso, se suma; si una deja de importar, sale.
+- **Se compara con la foto original.** Al abrir la visita, el celular baja las fotos de cada reparación: la original con su marca, la de la última vez que se volvió y las que mandó la empresa. La original se puede poner encima de la cámara para mirar desde el mismo lugar, y todas quedan en el celular por si no hay señal. Esa visita abre esas fotos y ninguna otra de la inspección anterior.
+- **Lo que se encontró midiendo se mide de nuevo**, y el número decide. Lo que se probaba se vuelve a probar. Lo demás se mira.
+- **La persona dice cómo quedó**: quedó bien, sigue mal (y qué le falta) o no se puede revisar. El agente acompaña y pregunta, no decide.
+- **El resultado se aplica cuando el celular terminó de subir**, una sola vez por visita. Lo que quedó bien se cierra. Lo que sigue mal vuelve solo a la empresa, con lo que dijo el inspector y las fotos nuevas. Lo que no se alcanzó a mirar espera otra visita. Desde la segunda reparación que no resulta, además se avisa al responsable, por si conviene cambiar de empresa.
+- **Un daño nuevo va a otro expediente**, que se revisa y se aprueba como el primero. Sin daños nuevos no hay expediente.
+- **Cada comprobación queda en la ficha del hallazgo**: qué se vio, cuándo y quién. La empresa lo ve sin el nombre del inspector.
+- **Lo que se vio corrige al Coordinador.** Si había dado por buena una foto y en la vivienda no estaba reparado, queda como un error suyo en la traza.
+
 ## 7. Reglas
 
 Código puro en `src/dominio/`, sin dependencias de Cloudflare, probado en Node. Recibe los datos y la hora por parámetro.
@@ -330,7 +343,10 @@ Código puro en `src/dominio/`, sin dependencias de Cloudflare, probado en Node.
 | `costos` | Cantidad × costo unitario, con rango; «sin precio» si no hay fila comparable; se salta si la organización no paga (D6) |
 | `calendario` | Orden entre especialidades, topes en la unidad, fechas propuestas |
 | `insistencia` | Cuándo recordar, cuándo cambiar de canal, cuándo escalar |
-| `cierre` | Si quedan hallazgos que bloquean; estado de la unidad |
+| `mensajes` | De qué caso es un mensaje que llega; qué no puede decir uno que escribió el agente; si todavía se espera respuesta |
+| `tiempo` | Días y horas hábiles en Chile, con sus feriados |
+| `reinspeccion` | Qué reparaciones se comprueban, en qué orden y si cada una se mide, se prueba o se mira |
+| `cierre` | Si quedan hallazgos que bloquean; estado de la unidad; qué visita corresponde |
 
 ## 8. Datos
 
@@ -432,6 +448,7 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 | Falla | Qué hace el sistema |
 |---|---|
 | Se cae la conexión del celular | La aplicación sigue grabando y muestra el plan como lista; sube todo al volver |
+| El sistema corta la cámara (una llamada, el celular bloqueado) | Se enciende sola al volver a la aplicación. Si la corta apenas la entrega, se pide una vez más. Si no vuelve, la pantalla lo dice y ofrece encenderla; la visita sigue, con fotos guardadas |
 | El servicio de voz no responde | Mismo modo de lista; el inspector marca y escribe |
 | Hay demasiado ruido para la voz | Mantener para hablar es el modo normal; si aun así falla, modo de lista |
 | El modelo tarda o falla en un turno | Nuestro servidor responde «se me cortó, repite por favor» y lo registra; al segundo fallo, el punto queda para marcar a mano |

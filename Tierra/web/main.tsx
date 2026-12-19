@@ -21,7 +21,9 @@ createRoot(document.getElementById('raiz')!).render(
         <Route path="/p/:proyecto/visita/:inspeccion">
           {({ proyecto, inspeccion }) => <Visita key={inspeccion} proyecto={proyecto} inspeccion={inspeccion} />}
         </Route>
-        <Route path="/p/:proyecto/*?">{({ proyecto }) => <Panel proyecto={proyecto} />}</Route>
+        <Route path="/p/:proyecto" nest>
+          {({ proyecto }) => <Panel key={proyecto} proyecto={proyecto} />}
+        </Route>
         <Route component={Portada} />
       </Switch>
     </Suspense>

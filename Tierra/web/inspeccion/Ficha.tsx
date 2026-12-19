@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { evaluarMedicion } from '../../src/dominio/medicion.ts';
 import { NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import type { Captura, Hallazgo } from '../../src/dominio/tipos.ts';
-import { puntos } from '../compartido/dibujo.ts';
+import { Foto } from '../compartido/Foto.tsx';
 import { Hoja } from '../compartido/Hoja.tsx';
 import { Planta } from '../compartido/Planta.tsx';
 import { nombreRecinto, useVisita } from './contexto.ts';
@@ -111,10 +111,7 @@ function Miniatura({ captura: c, alTocar }: { captura: Captura; alTocar(): void 
   }, [visita, c]);
   return (
     <button type="button" className="miniatura" onClick={alTocar} aria-label="Abrir la foto y marcar el daño">
-      <svg viewBox={`0 0 ${c.ancho} ${c.alto}`} preserveAspectRatio="xMidYMid slice">
-        {imagen && <image href={imagen} width={c.ancho} height={c.alto} />}
-        {c.marca && <polygon points={puntos(c.marca)} className="dano" strokeWidth={c.ancho / 90} />}
-      </svg>
+      <Foto captura={c} imagen={imagen} />
       <span>
         <PenLine size={13} aria-hidden /> {c.marca ? 'Marcada' : 'Marcar'}
       </span>

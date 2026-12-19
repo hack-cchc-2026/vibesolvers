@@ -702,22 +702,6 @@
   color: var(--apagado);
   font-size: 14px;
 }
-.sin-borde {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.sin-borde legend {
-  margin-bottom: 6px;
-  padding: 0;
-  font-size: 14.5px;
-  font-weight: 500;
-}
-.etiquetas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .fotos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -731,10 +715,6 @@
   border-radius: 12px;
   background: var(--superficie-2);
   overflow: hidden;
-}
-.fotos .miniatura > svg {
-  width: 100%;
-  height: 100%;
 }
 .fotos .miniatura span {
   position: absolute;
@@ -757,11 +737,6 @@
   gap: 6px;
   border-style: dashed;
   font-size: 14px;
-}
-.dano {
-  fill: rgb(255 92 80 / 0.2);
-  stroke: #ff5c50;
-  stroke-linejoin: round;
 }
 .faltan {
   margin: 0;

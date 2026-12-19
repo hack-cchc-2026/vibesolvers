@@ -22,7 +22,7 @@ export function MisInspecciones({ proyecto }: { proyecto: string }) {
       {error && <p role="alert">{error.message}</p>}
       {data?.length === 0 && <p>No tienes inspecciones asignadas.</p>}
       {data?.map((i) => (
-        <Link key={i.id} href={`/p/${proyecto}/visita/${i.id}`} className="boton entre">
+        <Link key={i.id} href={`/visita/${i.id}`} className="boton entre">
           <span>
             <strong>{i.unidad}</strong>
             <small>{ESTADO[i.estado]}</small>

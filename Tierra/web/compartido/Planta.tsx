@@ -1,5 +1,14 @@
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Elemento, Planta as DatosPlanta, Punto2D, Recinto, Severidad } from '../../src/dominio/tipos.ts';
 import { giroHaciaMuro, hojaDe, lugarDelNombre, puntos, separar, vanoDe } from './dibujo.ts';
 
@@ -8,6 +17,8 @@ export interface Pin extends Punto2D {
   /** Lo que se lee dentro del pin. */
   marca: string | number;
   tono: Severidad | 'bien';
+  /** Solo el borde: falta que alguien lo confirme. */
+  hueco?: boolean;
   /** Para quien no ve el dibujo. */
   titulo: string;
 }
@@ -133,6 +144,18 @@ export function Planta(props: Props) {
     };
   }
 
+  // Con Ctrl, que es lo que manda el gesto de pellizcar de un trackpad. La rueda sola mueve la página.
+  useEffect(() => {
+    const dibujo = svg.current!;
+    const alRodar = (e: WheelEvent) => {
+      if (!acercable || !e.ctrlKey) return;
+      e.preventDefault();
+      acercar(e.deltaY < 0 ? 1.18 : 1 / 1.18, lugarDe(e));
+    };
+    dibujo.addEventListener('wheel', alRodar, { passive: false });
+    return () => dibujo.removeEventListener('wheel', alRodar);
+  });
+
   function alBajar(e: PointerEvent) {
     movido.current = false;
     dedos.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -183,7 +206,6 @@ export function Planta(props: Props) {
         onPointerMove={alMover}
         onPointerUp={alSoltar}
         onPointerCancel={alSoltar}
-        onWheel={acercable ? (e) => acercar(e.deltaY < 0 ? 1.18 : 1 / 1.18, lugarDe(e)) : undefined}
         onClick={alTocarLugar ? (e) => siToco(() => alTocarLugar(lugarDe(e)))() : undefined}
         style={alTocarLugar ? { cursor: 'crosshair' } : undefined}
       >
@@ -253,7 +275,7 @@ export function Planta(props: Props) {
         {abiertos.map((p) => (
           <g
             key={p.id}
-            className={`pin ${p.tono}`}
+            className={`pin ${p.tono}${p.hueco ? ' hueco' : ''}`}
             transform={`translate(${p.x} ${p.y}) scale(${mm * (p.id === elegido ? 1.2 : 1)})`}
             {...(alElegir && {
               role: 'button',

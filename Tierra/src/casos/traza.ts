@@ -25,12 +25,14 @@ export interface Quien {
   clase: 'agente' | 'regla' | 'persona' | 'contraparte';
 }
 
+const REGLA: Quien = { id: 'sistema', nombre: 'La regla', clase: 'regla' };
+
 /** Le pone nombre a quien hizo algo, también si después salió del proyecto. */
 export function nombrar({ almacen }: P): (id: string) => Quien {
   const vistos = new Map<string, Quien>();
   const buscar = (id: string): Quien => {
     if (id in NOMBRE_AGENTE) return { id, nombre: NOMBRE_AGENTE[id as NombreAgente], clase: 'agente' };
-    if (id === 'sistema') return { id, nombre: 'Regla', clase: 'regla' };
+    if (id === REGLA.id) return REGLA;
     const contraparte = almacen.leer('contrapartes', id);
     if (contraparte) return { id, nombre: contraparte.nombre, clase: 'contraparte' };
     const enlace = almacen.leer('enlaces', id);
@@ -186,22 +188,26 @@ export type PasoTraza =
 /** Cambian siempre junto con otra cosa, y no dicen nada por sí solos. */
 const SIN_INTERES = new Set(['id', 'actualizado', 'hallazgo', 'unidad', 'inspeccion']);
 
-function diferencias(antes: unknown, despues: unknown): CampoCambiado[] {
-  if (!antes || !despues) return [];
-  const [a, b] = [antes, despues] as [Record<string, unknown>, Record<string, unknown>];
+/** Quien sea que las pida, estas cuentas las hace siempre una regla. */
+const CUENTAS = new Set(['calcular cantidad', 'estimar']);
+
+function diferencias({ tabla, antes, despues }: Evento): CampoCambiado[] {
+  // De un hallazgo recién creado ya se cuenta quién lo propuso y con qué datos.
+  if (!despues || (!antes && tabla === 'hallazgos')) return [];
+  const [a, b] = [antes ?? {}, despues] as [Record<string, unknown>, Record<string, unknown>];
   return [...new Set([...Object.keys(a), ...Object.keys(b)])]
-    .filter((k) => !SIN_INTERES.has(k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
-    .map((campo) => ({ campo, antes: a[campo] ?? null, despues: b[campo] ?? null }));
+    .map((campo) => ({ campo, antes: a[campo] ?? null, despues: b[campo] ?? null }))
+    .filter((c) => !SIN_INTERES.has(c.campo) && JSON.stringify(c.antes) !== JSON.stringify(c.despues));
 }
 
 const pasoDe = (e: Evento, quien: (id: string) => Quien): PasoTraza => ({
   tipo: 'cambio',
   cuando: e.cuando,
   n: e.n,
-  quien: quien(e.quien),
+  quien: CUENTAS.has(e.que) ? REGLA : quien(e.quien),
   tabla: e.tabla,
   que: e.que,
-  cambios: diferencias(e.antes, e.despues),
+  cambios: diferencias(e),
 });
 
 /** Cada decisión y cada cambio sobre lo mismo, en orden. */

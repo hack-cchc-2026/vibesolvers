@@ -51,6 +51,7 @@ export function verGestion(p: Pick<Puertos, 'almacen'>): Gestion {
           todos.filter((h) => h.unidad === u.id),
           compromisos,
           diaDe(almacen.ahora()),
+          almacen.contar('expedientes', { unidad: u.id }) > 0,
         ) ?? [],
     ),
   };

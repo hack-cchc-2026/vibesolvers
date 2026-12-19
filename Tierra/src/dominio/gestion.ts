@@ -1,5 +1,5 @@
 import { bloqueos } from './cierre.ts';
-import { diaDe, habilesEntre } from './tiempo.ts';
+import { diaDe, diaEnPalabras, habilesEntre } from './tiempo.ts';
 import type { Compromiso, Contraparte, Estimacion, Hallazgo, Partida, PuntoRevision, Unidad } from './tipos.ts';
 
 /** Lo que se ve al mirar todas las unidades juntas. Cuenta solo hallazgos que alguien confirmó. */
@@ -143,7 +143,8 @@ export interface Entrega {
   unidad: string;
   nombre: string;
   entregaEl: string;
-  llega: boolean;
+  /** `null` si todavía no hay cómo saberlo. */
+  llega: boolean | null;
   motivo: string;
 }
 
@@ -153,6 +154,7 @@ export function llegaALaEntrega(
   hallazgos: Hallazgo[],
   compromisos: Pick<Compromiso, 'hallazgo' | 'fecha' | 'estado'>[],
   hoy: string,
+  inspeccionada: boolean,
 ): Entrega | null {
   const { entregaEl } = unidad;
   if (!entregaEl) return null;
@@ -164,12 +166,13 @@ export function llegaALaEntrega(
   const tarde = detienen.filter((h) => (fechas.get(h.id) ?? '') > entregaEl);
   if (tarde.length > 0) {
     const ultima = tarde.map((h) => fechas.get(h.id)!).sort().at(-1)!;
-    return { ...fila, llega: false, motivo: `Hay reparaciones que bloquean comprometidas hasta el ${ultima}` };
+    return { ...fila, llega: false, motivo: `Hay reparaciones que bloquean comprometidas hasta el ${diaEnPalabras(ultima)}` };
   }
   const sinFecha = detienen.filter((h) => !fechas.has(h.id)).length;
   if (sinFecha > 0) {
     const cuales = sinFecha === 1 ? '1 hallazgo que bloquea no tiene' : `${sinFecha} hallazgos que bloquean no tienen`;
-    return { ...fila, llega: true, motivo: `${cuales} fecha de reparación` };
+    return { ...fila, llega: null, motivo: `${cuales} fecha de reparación` };
   }
+  if (!inspeccionada) return { ...fila, llega: null, motivo: 'Falta terminar la inspección' };
   return { ...fila, llega: true, motivo: detienen.length > 0 ? 'Todo lo que bloquea tiene fecha a tiempo' : 'Nada bloquea la entrega' };
 }

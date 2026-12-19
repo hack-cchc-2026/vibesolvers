@@ -84,20 +84,22 @@ describe('si llega a su entrega', () => {
   const fecha = (dia: string, estado: 'vigente' | 'reemplazado' = 'vigente') => ({ hallazgo: grave.id, fecha: dia, estado });
 
   test.each([
-    ['sin fecha de entrega', { ...unidad, entregaEl: null }, [], [], null, null],
     ['apta', { ...unidad, apta: { por: 'x', cuando: 'x', nota: '' } }, [grave], [], true, 'Ya está apta'],
     ['nada la detiene', unidad, [hallazgo()], [], true, 'Nada bloquea la entrega'],
-    ['sin fecha de reparación', unidad, [grave], [], true, '1 hallazgo que bloquea no tiene fecha de reparación'],
+    ['sin fecha de reparación', unidad, [grave], [], null, '1 hallazgo que bloquea no tiene fecha de reparación'],
     ['a tiempo', unidad, [grave], [fecha('2027-01-05')], true, 'Todo lo que bloquea tiene fecha a tiempo'],
-    ['tarde', unidad, [grave], [fecha('2027-01-12')], false, 'Hay reparaciones que bloquean comprometidas hasta el 2027-01-12'],
-    ['una fecha reemplazada no cuenta', unidad, [grave], [fecha('2027-01-12', 'reemplazado')], true, '1 hallazgo que bloquea no tiene fecha de reparación'],
+    ['tarde', unidad, [grave], [fecha('2027-01-12')], false, 'Hay reparaciones que bloquean comprometidas hasta el martes 12 de ene'],
+    ['una fecha reemplazada no cuenta', unidad, [grave], [fecha('2027-01-12', 'reemplazado')], null, '1 hallazgo que bloquea no tiene fecha de reparación'],
   ] as const)('%s', (_, u, hallazgos, compromisos, llega, motivo) => {
-    const r = llegaALaEntrega(u, [...hallazgos], [...compromisos], hoy);
-    if (llega === null) expect(r).toBeNull();
-    else expect(r).toMatchObject({ llega, motivo });
+    expect(llegaALaEntrega(u, [...hallazgos], [...compromisos], hoy, true)).toMatchObject({ llega, motivo });
   });
 
   test('la fecha ya pasó', () => {
-    expect(llegaALaEntrega(unidad, [], [], '2027-01-09')).toMatchObject({ llega: false });
+    expect(llegaALaEntrega(unidad, [], [], '2027-01-09', true)).toMatchObject({ llega: false });
+  });
+
+  test('sin inspeccionar no se sabe, y sin fecha de entrega no hay nada que decir', () => {
+    expect(llegaALaEntrega(unidad, [], [], hoy, false)).toMatchObject({ llega: null });
+    expect(llegaALaEntrega({ ...unidad, entregaEl: null }, [], [], hoy, true)).toBeNull();
   });
 });

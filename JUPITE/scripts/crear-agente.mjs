@@ -49,19 +49,22 @@ const faltan = [
   ["TOOLS_SECRET", config.toolsSecret],
 ].filter(([, v]) => !v && !mostrar);
 if (faltan.length) {
-  console.error(`Faltan en .env: ${faltan.map(([k]) => k).join(", ")}. Mira .env.example y el README.`);
+  console.error(
+    `Faltan en .env: ${faltan.map(([k]) => k).join(", ")}. Mira .env.example y el README.`,
+  );
   process.exit(1);
 }
 
-const leerPrompt = (archivo) => readFileSync(join(raiz, archivo), "utf8")
-  .replaceAll("__INMOBILIARIA__", config.inmobiliaria)
-  .replaceAll("__NOMBRE_AGENTE__", config.nombreAgente)
-  .replaceAll(
-    "__SOBRE_TI__",
-    config.genero === "femenino"
-      ? "Eres mujer: cuando hablas de ti, usa el femenino («yo estaría igual de enojada», «estoy segura»)."
-      : "Eres hombre: cuando hablas de ti, usa el masculino («yo estaría igual de enojado», «estoy seguro»).",
-  );
+const leerPrompt = (archivo) =>
+  readFileSync(join(raiz, archivo), "utf8")
+    .replaceAll("__INMOBILIARIA__", config.inmobiliaria)
+    .replaceAll("__NOMBRE_AGENTE__", config.nombreAgente)
+    .replaceAll(
+      "__SOBRE_TI__",
+      config.genero === "femenino"
+        ? "Eres mujer: cuando hablas de ti, usa el femenino («yo estaría igual de enojada», «estoy segura»)."
+        : "Eres hombre: cuando hablas de ti, usa el masculino («yo estaría igual de enojado», «estoy seguro»).",
+    );
 const prompt = leerPrompt("agent/prompt.md");
 const promptTecnico = leerPrompt("agent/prompt-tecnico.md");
 
@@ -102,7 +105,9 @@ const toolTecnico = webhook(
   {
     consulta_id: { type: "string", dynamic_variable: "consulta_id", description: "" },
     puede: siNo("true si el técnico dijo que puede ir a esa hora; false si dijo que no"),
-    comentario: texto("Lo que dijo el técnico, corto, por ejemplo 'sí, dale, voy' o 'no, tengo otra visita; puedo en la tarde'"),
+    comentario: texto(
+      "Lo que dijo el técnico, corto, por ejemplo 'sí, dale, voy' o 'no, tengo otra visita; puedo en la tarde'",
+    ),
   },
   ["consulta_id", "puede", "comentario"],
   // Con el técnico no hace falta anunciarla: la usa apenas responde.
@@ -114,7 +119,13 @@ const toolTecnico = webhook(
 const ESPERA_RELLENO_S = 1.2;
 // Con el técnico, más margen: sus respuestas vienen después de una herramienta y las muletillas se apilaban.
 const ESPERA_RELLENO_TECNICO_S = 2;
-const RELLENOS_CLIENTE = ["Mmm, ya…", "A ver…", "Ya, déjame ver…", "Ajá, un segundito…", "Ya, te entiendo…"];
+const RELLENOS_CLIENTE = [
+  "Mmm, ya…",
+  "A ver…",
+  "Ya, déjame ver…",
+  "Ajá, un segundito…",
+  "Ya, te entiendo…",
+];
 const RELLENOS_TECNICO = ["Ya…", "A ver…", "Mmm, déjame ver…"];
 
 function relleno(frases, segundos = ESPERA_RELLENO_S) {
@@ -136,17 +147,41 @@ const tools = [
     "/tools/registrar-reclamo",
     {
       nombre_cliente: texto("Nombre del propietario que llama, tal como lo confirmó"),
-      proyecto: texto("Proyecto inmobiliario: Edificio Mirador Ñuñoa, Condominio Los Robles Chicureo o Edificio Parque Providencia"),
+      proyecto: texto(
+        "Proyecto inmobiliario: Edificio Mirador Ñuñoa, Condominio Los Robles Chicureo o Edificio Parque Providencia",
+      ),
       unidad: texto("Departamento o casa con su número, por ejemplo 'depto 1204' o 'casa 15'"),
-      categoria: texto("Una de: humedad, filtracion, electrico, gasfiteria, terminaciones, ventanas_puertas, otro"),
-      descripcion: texto("Resumen del problema en una o dos frases, con lo que contó el cliente (desde cuándo, dónde, si empeora)"),
-      urgencia: texto("alta (filtración activa, sin luz, gas, riesgo), media (humedad, un enchufe, una puerta) o baja (estético)"),
-      diagnostico: texto("Lo que preguntaste, lo que la persona revisó y lo que probaron en la llamada, para que el técnico llegue sabiendo. Ejemplo: 'Mancha en muro que da al baño, a 1 m del suelo; no está mojada; ventila a diario'"),
-      resuelto_en_llamada: siNo("true si el problema se solucionó durante la llamada con un arreglo simple (p. ej. apretar la llave, subir el automático) y no hace falta visita"),
-      datos_confirmados: siNo("true solo si le leíste los datos a la persona y ella dijo que estaban bien"),
-      telefono_contacto: texto("Teléfono de contacto si el cliente lo dio y lo confirmaste; si no, déjalo vacío"),
+      categoria: texto(
+        "Una de: humedad, filtracion, electrico, gasfiteria, terminaciones, ventanas_puertas, otro",
+      ),
+      descripcion: texto(
+        "Resumen del problema en una o dos frases, con lo que contó el cliente (desde cuándo, dónde, si empeora)",
+      ),
+      urgencia: texto(
+        "alta (filtración activa, sin luz, gas, riesgo), media (humedad, un enchufe, una puerta) o baja (estético)",
+      ),
+      diagnostico: texto(
+        "Lo que preguntaste, lo que la persona revisó y lo que probaron en la llamada, para que el técnico llegue sabiendo. Ejemplo: 'Mancha en muro que da al baño, a 1 m del suelo; no está mojada; ventila a diario'",
+      ),
+      resuelto_en_llamada: siNo(
+        "true si el problema se solucionó durante la llamada con un arreglo simple (p. ej. apretar la llave, subir el automático) y no hace falta visita",
+      ),
+      datos_confirmados: siNo(
+        "true solo si le leíste los datos a la persona y ella dijo que estaban bien",
+      ),
+      telefono_contacto: texto(
+        "Teléfono de contacto si el cliente lo dio y lo confirmaste; si no, déjalo vacío",
+      ),
     },
-    ["nombre_cliente", "proyecto", "unidad", "categoria", "descripcion", "urgencia", "datos_confirmados"],
+    [
+      "nombre_cliente",
+      "proyecto",
+      "unidad",
+      "categoria",
+      "descripcion",
+      "urgencia",
+      "datos_confirmados",
+    ],
   ),
   webhook(
     "buscar_disponibilidad",
@@ -154,7 +189,9 @@ const tools = [
     "/tools/buscar-disponibilidad",
     {
       reclamo_id: texto("El reclamo_id que devolvió registrar_reclamo, por ejemplo REC-1001"),
-      fecha_preferida: texto("El día que pidió la persona, como lo dijo: 'miércoles', 'mañana', 'pasado mañana', '23 de diciembre'. Vacío si no pidió un día"),
+      fecha_preferida: texto(
+        "El día que pidió la persona, como lo dijo: 'miércoles', 'mañana', 'pasado mañana', '23 de diciembre'. Vacío si no pidió un día",
+      ),
       preferencia_horario: texto("manana, tarde o vacío, según lo que prefiera el cliente"),
     },
     ["reclamo_id"],
@@ -166,12 +203,18 @@ const tools = [
     {
       reclamo_id: texto("El reclamo_id del reclamo"),
       tecnico_id: texto("El tecnico_id exacto de la opción elegida en buscar_disponibilidad"),
-      inicio: texto("El campo inicio exacto (fecha ISO) de la opción elegida en buscar_disponibilidad"),
+      inicio: texto(
+        "El campo inicio exacto (fecha ISO) de la opción elegida en buscar_disponibilidad",
+      ),
       confirmado_por_cliente: siNo("true solo si repetiste la opción y la persona dijo que sí"),
     },
     ["reclamo_id", "tecnico_id", "inicio", "confirmado_por_cliente"],
     // Espera la llamada al técnico (timbre + conversación); mientras, el cliente escucha música.
-    { response_timeout_secs: 60, tool_call_sound: config.musicaEspera, tool_call_sound_behavior: "always" },
+    {
+      response_timeout_secs: 60,
+      tool_call_sound: config.musicaEspera,
+      tool_call_sound_behavior: "always",
+    },
   ),
   webhook(
     "solicitar_contacto_tecnico",
@@ -180,17 +223,34 @@ const tools = [
     {
       reclamo_id: texto("El reclamo_id del reclamo"),
       telefono: texto("Teléfono confirmado, por ejemplo '+56 9 8765 4321'"),
-      motivo: texto("Por qué la llaman y qué prefiere, por ejemplo 'ningún horario le sirve; prefiere miércoles en la tarde'"),
+      motivo: texto(
+        "Por qué la llaman y qué prefiere, por ejemplo 'ningún horario le sirve; prefiere miércoles en la tarde'",
+      ),
     },
     ["reclamo_id", "telefono", "motivo"],
   ),
 ];
 
-function conversationConfig(toolIds, secretId, { texto = prompt, primero = primerMensaje, variables, rellenos = RELLENOS_CLIENTE, esperaRelleno = ESPERA_RELLENO_S, colgar = false } = {}) {
+function conversationConfig(
+  toolIds,
+  secretId,
+  {
+    texto = prompt,
+    primero = primerMensaje,
+    variables,
+    rellenos = RELLENOS_CLIENTE,
+    esperaRelleno = ESPERA_RELLENO_S,
+    colgar = false,
+  } = {},
+) {
   const llm = claudePropio
     ? {
         llm: "custom-llm",
-        custom_llm: { url: "https://api.anthropic.com/v1", model_id: config.llm, api_key: { secret_id: secretId } },
+        custom_llm: {
+          url: "https://api.anthropic.com/v1",
+          model_id: config.llm,
+          api_key: { secret_id: secretId },
+        },
       }
     : { llm: config.llm };
   return {
@@ -205,7 +265,17 @@ function conversationConfig(toolIds, secretId, { texto = prompt, primero = prime
         temperature: claudePropio ? null : 0.7,
         tool_ids: toolIds,
         // El agente del técnico cuelga solo después de despedirse.
-        ...(colgar ? { built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } } } : {}),
+        ...(colgar
+          ? {
+              built_in_tools: {
+                end_call: {
+                  name: "end_call",
+                  description: "",
+                  params: { system_tool_type: "end_call" },
+                },
+              },
+            }
+          : {}),
       },
     },
     turn: { soft_timeout_config: relleno(rellenos, esperaRelleno) },
@@ -236,20 +306,39 @@ async function api(metodo, ruta, body) {
 
 function sinSecreto(valor) {
   let texto = JSON.stringify(valor);
-  for (const secreto of [config.toolsSecret, config.anthropicKey]) if (secreto) texto = texto.replaceAll(secreto, "***");
+  for (const secreto of [config.toolsSecret, config.anthropicKey])
+    if (secreto) texto = texto.replaceAll(secreto, "***");
   return JSON.parse(texto);
 }
 
 const huella = (valor) => createHash("sha256").update(valor).digest("hex").slice(0, 16);
 
 if (mostrar) {
-  console.log(JSON.stringify(sinSecreto({ tools: [...tools, toolTecnico], agente: { name: `Postventa ${config.inmobiliaria}`, conversation_config: conversationConfig(tools.map(() => "<id>"), "<secreto>") } }), null, 2));
+  console.log(
+    JSON.stringify(
+      sinSecreto({
+        tools: [...tools, toolTecnico],
+        agente: {
+          name: `Postventa ${config.inmobiliaria}`,
+          conversation_config: conversationConfig(
+            tools.map(() => "<id>"),
+            "<secreto>",
+          ),
+        },
+      }),
+      null,
+      2,
+    ),
+  );
   process.exit(0);
 }
 
-const previo = existsSync(archivoAgente) && !forzar ? JSON.parse(readFileSync(archivoAgente, "utf8")) : {};
+const previo =
+  existsSync(archivoAgente) && !forzar ? JSON.parse(readFileSync(archivoAgente, "utf8")) : {};
 // .agente.json viejo: tool_ids en el orden de las tres primeras tools.
-const idsPrevios = previo.tools ?? Object.fromEntries((previo.tool_ids ?? []).map((id, i) => [tools[i]?.tool_config.name, id]));
+const idsPrevios =
+  previo.tools ??
+  Object.fromEntries((previo.tool_ids ?? []).map((id, i) => [tools[i]?.tool_config.name, id]));
 
 const idsTools = {};
 for (const tool of [...tools, toolTecnico]) {
@@ -270,17 +359,28 @@ let secreto = previo.secreto_anthropic ?? null;
 if (claudePropio) {
   const nueva = huella(config.anthropicKey);
   if (!secreto) {
-    const { secret_id } = await api("POST", "/v1/convai/secrets", { type: "new", name: "anthropic-api-key-postventa", value: config.anthropicKey });
+    const { secret_id } = await api("POST", "/v1/convai/secrets", {
+      type: "new",
+      name: "anthropic-api-key-postventa",
+      value: config.anthropicKey,
+    });
     secreto = { id: secret_id, huella: nueva };
     console.log("Key de Anthropic guardada como secreto en ElevenLabs.");
   } else if (secreto.huella !== nueva) {
-    await api("PATCH", `/v1/convai/secrets/${secreto.id}`, { type: "update", name: "anthropic-api-key-postventa", value: config.anthropicKey });
+    await api("PATCH", `/v1/convai/secrets/${secreto.id}`, {
+      type: "update",
+      name: "anthropic-api-key-postventa",
+      value: config.anthropicKey,
+    });
     secreto = { ...secreto, huella: nueva };
     console.log("Secreto de Anthropic actualizado en ElevenLabs.");
   }
 }
 
-const conversation_config = conversationConfig(tools.map((t) => idsTools[t.tool_config.name]), secreto?.id);
+const conversation_config = conversationConfig(
+  tools.map((t) => idsTools[t.tool_config.name]),
+  secreto?.id,
+);
 let agentId = previo.agent_id;
 if (agentId) {
   await api("PATCH", `/v1/convai/agents/${agentId}`, { conversation_config });
@@ -318,13 +418,23 @@ if (agenteTecnico) {
     tags: ["vibesolvers", "demo"],
     conversation_config: configTecnico,
   }));
-  console.log(`Agente del técnico creado: ${agenteTecnico}. Ponlo en TECNICO_AGENT_ID de wrangler.jsonc y despliega.`);
+  console.log(
+    `Agente del técnico creado: ${agenteTecnico}. Ponlo en TECNICO_AGENT_ID de wrangler.jsonc y despliega.`,
+  );
 }
-console.log(`LLM: ${claudePropio ? `${config.llm} con tu key de Anthropic` : config.llm}. Voz: ${config.voiceId}.`);
+console.log(
+  `LLM: ${claudePropio ? `${config.llm} con tu key de Anthropic` : config.llm}. Voz: ${config.voiceId}.`,
+);
 writeFileSync(
   archivoAgente,
   JSON.stringify(
-    { agent_id: agentId, agent_tecnico_id: agenteTecnico, tools: idsTools, secreto_anthropic: secreto, actualizado: new Date().toISOString() },
+    {
+      agent_id: agentId,
+      agent_tecnico_id: agenteTecnico,
+      tools: idsTools,
+      secreto_anthropic: secreto,
+      actualizado: new Date().toISOString(),
+    },
     null,
     2,
   ) + "\n",

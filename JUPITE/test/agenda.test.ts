@@ -34,8 +34,14 @@ test("hora de Chile: desdeLocal y partesLocales son inversas, también en invier
 });
 
 test("cuandoHablado dice hoy/mañana y la hora como se habla", () => {
-  assert.equal(cuandoHablado(desdeLocal(2026, 12, 19, 11), AHORA), "mañana sábado 19 de diciembre a las 11 de la mañana");
-  assert.equal(cuandoHablado(desdeLocal(2026, 12, 22, 16), AHORA), "el martes 22 de diciembre a las 4 de la tarde");
+  assert.equal(
+    cuandoHablado(desdeLocal(2026, 12, 19, 11), AHORA),
+    "mañana sábado 19 de diciembre a las 11 de la mañana",
+  );
+  assert.equal(
+    cuandoHablado(desdeLocal(2026, 12, 22, 16), AHORA),
+    "el martes 22 de diciembre a las 4 de la tarde",
+  );
 });
 
 test("flujo completo: registrar, buscar y agendar deja la visita en el calendario", async () => {
@@ -45,7 +51,12 @@ test("flujo completo: registrar, buscar y agendar deja la visita en el calendari
   assert.equal(r.reclamo_id, "REC-1001");
 
   // El agente puede decir el número hablado: «mil uno».
-  const d = await ejecutarTool("/tools/buscar-disponibilidad", agenda, { reclamo_id: "1001" }, AHORA);
+  const d = await ejecutarTool(
+    "/tools/buscar-disponibilidad",
+    agenda,
+    { reclamo_id: "1001" },
+    AHORA,
+  );
   const opciones = d.opciones as { tecnico_id: string; inicio: string }[];
   assert.ok(opciones.length >= 2);
   // Humedad: solo Jorge tiene la especialidad.
@@ -55,7 +66,12 @@ test("flujo completo: registrar, buscar y agendar deja la visita en el calendari
 
   const elegida = opciones[0];
   assert.ok(elegida);
-  const a = await ejecutarTool("/tools/agendar-visita", agenda, { reclamo_id: "REC-1001", ...elegida, confirmado_por_cliente: true }, AHORA);
+  const a = await ejecutarTool(
+    "/tools/agendar-visita",
+    agenda,
+    { reclamo_id: "REC-1001", ...elegida, confirmado_por_cliente: true },
+    AHORA,
+  );
   assert.equal(a.ok, true);
   assert.equal(a.reagendada, false);
 
@@ -77,12 +93,19 @@ test("dos reclamos no pueden tomar la misma hora del mismo técnico", async () =
   assert.ok(elegida);
   await agenda.agendar("REC-1001", elegida.tecnico_id, elegida.inicio, AHORA);
 
-  const r = await ejecutarTool("/tools/agendar-visita", agenda, { reclamo_id: "REC-1002", ...elegida, confirmado_por_cliente: true }, AHORA);
+  const r = await ejecutarTool(
+    "/tools/agendar-visita",
+    agenda,
+    { reclamo_id: "REC-1002", ...elegida, confirmado_por_cliente: true },
+    AHORA,
+  );
   assert.equal(r.ok, false);
   assert.match(String(r.error), /ya no está disponible/);
 
   const otra = await agenda.disponibilidad("REC-1002", "", AHORA);
-  assert.ok(!otra.opciones.some((o) => o.inicio === elegida.inicio && o.tecnico_id === elegida.tecnico_id));
+  assert.ok(
+    !otra.opciones.some((o) => o.inicio === elegida.inicio && o.tecnico_id === elegida.tecnico_id),
+  );
 });
 
 test("reagendar reemplaza la visita anterior del mismo reclamo", async () => {
@@ -94,7 +117,10 @@ test("reagendar reemplaza la visita anterior del mismo reclamo", async () => {
   await agenda.agendar("REC-1001", primera.tecnico_id, primera.inicio, AHORA);
   const r = await agenda.agendar("REC-1001", segunda.tecnico_id, segunda.inicio, AHORA);
   assert.equal(r.reagendada, true);
-  assert.deepEqual((await agenda.estado(AHORA)).visitas.map((v) => v.inicio), [segunda.inicio]);
+  assert.deepEqual(
+    (await agenda.estado(AHORA)).visitas.map((v) => v.inicio),
+    [segunda.inicio],
+  );
 });
 
 test("urgencia alta ofrece horas de hoy si quedan, y la preferencia de tarde se respeta", async () => {
@@ -109,7 +135,9 @@ test("urgencia alta ofrece horas de hoy si quedan, y la preferencia de tarde se 
 
 test("la agenda parte vacía; las horas ocupadas de antes son opcionales", async () => {
   const estados = async (agenda: Agenda) =>
-    (await agenda.estado(AHORA)).calendario.flatMap((d) => d.bloques.flatMap((b) => b.tecnicos.map((t) => t.estado)));
+    (await agenda.estado(AHORA)).calendario.flatMap((d) =>
+      d.bloques.flatMap((b) => b.tecnicos.map((t) => t.estado)),
+    );
   const vacia = await estados(new Agenda(almacenEnMemoria()));
   assert.ok(!vacia.includes("ocupado"));
   assert.ok(!vacia.includes("visita"));
@@ -119,15 +147,30 @@ test("la agenda parte vacía; las horas ocupadas de antes son opcionales", async
 
 test("errores de datos vuelven como ok:false para que el agente los maneje", async () => {
   const agenda = new Agenda(almacenEnMemoria());
-  const sinUnidad = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, unidad: "" }, AHORA);
+  const sinUnidad = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...RECLAMO, unidad: "" },
+    AHORA,
+  );
   assert.equal(sinUnidad.ok, false);
-  const noExiste = await ejecutarTool("/tools/buscar-disponibilidad", agenda, { reclamo_id: "REC-9999" }, AHORA);
+  const noExiste = await ejecutarTool(
+    "/tools/buscar-disponibilidad",
+    agenda,
+    { reclamo_id: "REC-9999" },
+    AHORA,
+  );
   assert.equal(noExiste.ok, false);
   await agenda.registrarReclamo(RECLAMO, AHORA);
   const horaRara = await ejecutarTool(
     "/tools/agendar-visita",
     agenda,
-    { reclamo_id: "REC-1001", tecnico_id: "jorge", inicio: "2026-12-21T13:30:00.000Z", confirmado_por_cliente: true },
+    {
+      reclamo_id: "REC-1001",
+      tecnico_id: "jorge",
+      inicio: "2026-12-21T13:30:00.000Z",
+      confirmado_por_cliente: true,
+    },
     AHORA,
   );
   assert.equal(horaRara.ok, false);
@@ -154,7 +197,12 @@ test("resolverDia entiende días de la semana, hoy/mañana y fechas", () => {
 test("con día pedido busca ese día aunque haya horas antes (el caso del miércoles)", async () => {
   const agenda = new Agenda(almacenEnMemoria());
   await agenda.registrarReclamo(RECLAMO, AHORA);
-  const r = await ejecutarTool("/tools/buscar-disponibilidad", agenda, { reclamo_id: "1001", fecha_preferida: "el miércoles" }, AHORA);
+  const r = await ejecutarTool(
+    "/tools/buscar-disponibilidad",
+    agenda,
+    { reclamo_id: "1001", fecha_preferida: "el miércoles" },
+    AHORA,
+  );
   const opciones = r.opciones as { inicio: string }[];
   assert.ok(opciones.length >= 2);
   assert.ok(opciones.every((o) => partesLocales(new Date(o.inicio)).dia === 23));
@@ -169,11 +217,18 @@ test("si el día pedido está lleno ofrece los días más cercanos y el contacto
     const otro = await agenda.registrarReclamo({ ...RECLAMO, unidad: `depto ${300 + i}` }, AHORA);
     await agenda.agendar(otro.id, "jorge", desdeLocal(2026, 12, 23, hora).toISOString(), AHORA);
   }
-  const r = await ejecutarTool("/tools/buscar-disponibilidad", agenda, { reclamo_id: "1001", fecha_preferida: "miércoles" }, AHORA);
+  const r = await ejecutarTool(
+    "/tools/buscar-disponibilidad",
+    agenda,
+    { reclamo_id: "1001", fecha_preferida: "miércoles" },
+    AHORA,
+  );
   const pedido = r.dia_pedido as { hay_horas: boolean; motivo: string };
   assert.equal(pedido.hay_horas, false);
   assert.match(pedido.motivo, /todo tomado/);
-  const dias = new Set((r.opciones as { inicio: string }[]).map((o) => partesLocales(new Date(o.inicio)).dia));
+  const dias = new Set(
+    (r.opciones as { inicio: string }[]).map((o) => partesLocales(new Date(o.inicio)).dia),
+  );
   assert.deepEqual([...dias].sort(), [22, 24]); // martes y jueves
   assert.match(String(r.para_decir), /72 horas/);
   assert.match(String(r.para_decir), /solicitar_contacto_tecnico/);
@@ -188,29 +243,54 @@ test("si el día pedido está lleno ofrece los días más cercanos y el contacto
 test("el contacto de un técnico pide teléfono y vence en 72 horas", async () => {
   const agenda = new Agenda(almacenEnMemoria());
   await agenda.registrarReclamo({ ...RECLAMO, categoria: "electrico" }, AHORA);
-  const sinFono = await ejecutarTool("/tools/solicitar-contacto", agenda, { reclamo_id: "1001" }, AHORA);
+  const sinFono = await ejecutarTool(
+    "/tools/solicitar-contacto",
+    agenda,
+    { reclamo_id: "1001" },
+    AHORA,
+  );
   assert.equal(sinFono.ok, false);
   assert.match(String(sinFono.error), /teléfono/);
-  const r = await ejecutarTool("/tools/solicitar-contacto", agenda, { reclamo_id: "1001", telefono: "+56 9 8765 4321", motivo: "No le sirve ningún horario" }, AHORA);
+  const r = await ejecutarTool(
+    "/tools/solicitar-contacto",
+    agenda,
+    { reclamo_id: "1001", telefono: "+56 9 8765 4321", motivo: "No le sirve ningún horario" },
+    AHORA,
+  );
   assert.equal(r.ok, true);
   assert.equal(r.tecnico, "Felipe Rojas");
   assert.equal(r.plazo, "2026-12-21T18:00:00.000Z");
   assert.match(String(r.para_decir), /a más tardar el lunes 21 de diciembre/);
   // Pedirlo de nuevo reemplaza el anterior.
-  await ejecutarTool("/tools/solicitar-contacto", agenda, { reclamo_id: "1001", telefono: "987654321" }, AHORA);
+  await ejecutarTool(
+    "/tools/solicitar-contacto",
+    agenda,
+    { reclamo_id: "1001", telefono: "987654321" },
+    AHORA,
+  );
   assert.equal((await agenda.estado(AHORA)).contactos.length, 1);
 });
 
 test("registrar y agendar exigen que la persona confirme los datos", async () => {
   const agenda = new Agenda(almacenEnMemoria());
-  const sinConfirmar = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, datos_confirmados: false }, AHORA);
+  const sinConfirmar = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...RECLAMO, datos_confirmados: false },
+    AHORA,
+  );
   assert.equal(sinConfirmar.ok, false);
   assert.match(String(sinConfirmar.error), /dígito por dígito/);
   assert.equal((await agenda.estado(AHORA)).reclamos.length, 0);
 
   await ejecutarTool("/tools/registrar-reclamo", agenda, RECLAMO, AHORA);
   const { opciones } = await agenda.disponibilidad("1001", "", AHORA);
-  const r = await ejecutarTool("/tools/agendar-visita", agenda, { reclamo_id: "1001", ...opciones[0] }, AHORA);
+  const r = await ejecutarTool(
+    "/tools/agendar-visita",
+    agenda,
+    { reclamo_id: "1001", ...opciones[0] },
+    AHORA,
+  );
   assert.equal(r.ok, false);
   assert.equal((await agenda.estado(AHORA)).visitas.length, 0);
 });
@@ -222,12 +302,27 @@ test("el proyecto se corrige aunque venga mal transcrito, y la unidad debe tener
   assert.equal(buscarProyecto("Torre Las Condes"), null);
 
   const agenda = new Agenda(almacenEnMemoria());
-  const mal = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, proyecto: "Torre Las Condes" }, AHORA);
+  const mal = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...RECLAMO, proyecto: "Torre Las Condes" },
+    AHORA,
+  );
   assert.equal(mal.ok, false);
   assert.match(String(mal.error), /Edificio Mirador Ñuñoa/);
-  const sinNumero = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, unidad: "el depto de arriba" }, AHORA);
+  const sinNumero = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...RECLAMO, unidad: "el depto de arriba" },
+    AHORA,
+  );
   assert.equal(sinNumero.ok, false);
-  const bien = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, proyecto: "mirado nunoa" }, AHORA);
+  const bien = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...RECLAMO, proyecto: "mirado nunoa" },
+    AHORA,
+  );
   assert.equal(bien.proyecto, "Edificio Mirador Ñuñoa");
 });
 
@@ -236,13 +331,26 @@ test("un reclamo resuelto en la llamada guarda el diagnóstico y no se agenda", 
   const r = await ejecutarTool(
     "/tools/registrar-reclamo",
     agenda,
-    { ...RECLAMO, categoria: "gasfiteria", diagnostico: "Llave del lavamanos goteaba; estaba suelta, la apretó y paró", resuelto_en_llamada: true },
+    {
+      ...RECLAMO,
+      categoria: "gasfiteria",
+      diagnostico: "Llave del lavamanos goteaba; estaba suelta, la apretó y paró",
+      resuelto_en_llamada: true,
+    },
     AHORA,
   );
   assert.equal(r.resuelto_en_llamada, true);
   assert.match(String(r.para_decir), /no hace falta visita/);
   const [guardado] = (await agenda.estado(AHORA)).reclamos;
-  assert.equal(guardado?.diagnostico, "Llave del lavamanos goteaba; estaba suelta, la apretó y paró");
-  const d = await ejecutarTool("/tools/buscar-disponibilidad", agenda, { reclamo_id: "1001" }, AHORA);
+  assert.equal(
+    guardado?.diagnostico,
+    "Llave del lavamanos goteaba; estaba suelta, la apretó y paró",
+  );
+  const d = await ejecutarTool(
+    "/tools/buscar-disponibilidad",
+    agenda,
+    { reclamo_id: "1001" },
+    AHORA,
+  );
   assert.equal(d.ok, false);
 });

@@ -32,7 +32,8 @@ export function promptNotas(mensajes: Mensaje[]): { role: string; content: strin
 /** Lee la respuesta del modelo, venga como objeto o como texto con JSON adentro. */
 export function leerRespuesta(respuesta: unknown): Notas {
   let valor: unknown = respuesta;
-  if (typeof valor === "object" && valor !== null && "response" in valor) valor = (valor as { response: unknown }).response;
+  if (typeof valor === "object" && valor !== null && "response" in valor)
+    valor = (valor as { response: unknown }).response;
   if (typeof valor === "string") {
     const inicio = valor.indexOf("{");
     const fin = valor.lastIndexOf("}");

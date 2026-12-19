@@ -32,7 +32,12 @@ async function preparar() {
   await agenda.registrarReclamo(RECLAMO, AHORA);
   const [opcion] = (await agenda.disponibilidad("1001", "", AHORA)).opciones;
   assert.ok(opcion);
-  const body = { reclamo_id: "1001", tecnico_id: opcion.tecnico_id, inicio: opcion.inicio, confirmado_por_cliente: true };
+  const body = {
+    reclamo_id: "1001",
+    tecnico_id: opcion.tecnico_id,
+    inicio: opcion.inicio,
+    confirmado_por_cliente: true,
+  };
   return { agenda, consultas, body };
 }
 
@@ -41,8 +46,14 @@ test("sin /tecnico abierto, el técnico contesta solo y acepta", async () => {
   const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
   assert.ok(r.ok);
   assert.equal(r.consulta.simulada, true);
-  assert.match(r.consulta.pregunta, /^Hola Jorge, te habla Javi, de postventa\. Estoy en línea con Pedro, de Edificio Mirador Ñuñoa, depto 1204/);
-  assert.match(r.consulta.pregunta, /¿Puedes ir mañana sábado 19 de diciembre a las 9 de la mañana\?$/);
+  assert.match(
+    r.consulta.pregunta,
+    /^Hola Jorge, te habla Javi, de postventa\. Estoy en línea con Pedro, de Edificio Mirador Ñuñoa, depto 1204/,
+  );
+  assert.match(
+    r.consulta.pregunta,
+    /¿Puedes ir mañana sábado 19 de diciembre a las 9 de la mañana\?$/,
+  );
   assert.equal((await consultas.consulta(r.consulta.id, mas(2)))?.estado, "sonando");
   assert.equal((await consultas.consulta(r.consulta.id, mas(6)))?.estado, "en_curso");
   const final = await consultas.consulta(r.consulta.id, mas(11));
@@ -84,7 +95,10 @@ test("si no contesta en 20 segundos no se agenda y el agente ofrece otra cosa", 
   assert.match(String(fin.para_decir), /72 horas/);
   assert.equal((await agenda.estado(AHORA)).visitas.length, 0);
   // Contestar después de vencido no revive la llamada.
-  assert.equal((await consultas.responder(r.consulta.id, "contestar", mas(22)))?.estado, "sin_respuesta");
+  assert.equal(
+    (await consultas.responder(r.consulta.id, "contestar", mas(22)))?.estado,
+    "sin_respuesta",
+  );
 });
 
 test("«no puedo» bloquea esa hora para ese técnico", async () => {
@@ -93,7 +107,12 @@ test("«no puedo» bloquea esa hora para ese técnico", async () => {
   const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
   assert.ok(r.ok);
   await consultas.responder(r.consulta.id, "contestar", mas(3));
-  const c = await consultas.responder(r.consulta.id, "no_puedo", mas(8), "tiene otra visita; en la tarde sí podría");
+  const c = await consultas.responder(
+    r.consulta.id,
+    "no_puedo",
+    mas(8),
+    "tiene otra visita; en la tarde sí podría",
+  );
   assert.equal(c?.estado, "no_puede");
   assert.ok(c);
   const fin = await terminarConfirmacion(agenda, c, body, mas(8));
@@ -107,7 +126,13 @@ test("«no puedo» bloquea esa hora para ese técnico", async () => {
 
 test("no llama al técnico si la persona no confirmó la hora", async () => {
   const { agenda, consultas, body } = await preparar();
-  const r = await iniciarConfirmacion(agenda, consultas, { ...body, confirmado_por_cliente: false }, AHORA, "Javi");
+  const r = await iniciarConfirmacion(
+    agenda,
+    consultas,
+    { ...body, confirmado_por_cliente: false },
+    AHORA,
+    "Javi",
+  );
   assert.equal(r.ok, false);
   assert.equal((await consultas.lista(AHORA)).length, 0);
 });
@@ -132,7 +157,10 @@ test("la conversación de voz con el técnico se guarda frase por frase, solo de
   assert.equal(await consultas.mensaje(r.consulta.id, "ai", "Hola Jorge, ¿puedes?", mas(3)), true);
   assert.equal(await consultas.mensaje(r.consulta.id, "tecnico", "Sí, dale, voy", mas(6)), true);
   const c = await consultas.responder(r.consulta.id, "puedo", mas(7), "Sí, dale, voy");
-  assert.deepEqual(c?.dialogo.map((d) => d.fuente), ["ai", "tecnico"]);
+  assert.deepEqual(
+    c?.dialogo.map((d) => d.fuente),
+    ["ai", "tecnico"],
+  );
   assert.equal(c?.respuesta, "Sí, dale, voy");
 });
 
@@ -141,12 +169,27 @@ test("la llamada al técnico lleva la ficha de la visita: dirección, problema, 
   const agenda = new Agenda(almacen);
   const consultas = new Consultas(almacen);
   await agenda.registrarReclamo(
-    { ...RECLAMO, telefono_contacto: "+56 9 8765 4321", diagnostico: "La mancha está seca; no hay filtración visible en la llave" },
+    {
+      ...RECLAMO,
+      telefono_contacto: "+56 9 8765 4321",
+      diagnostico: "La mancha está seca; no hay filtración visible en la llave",
+    },
     AHORA,
   );
   const [opcion] = (await agenda.disponibilidad("1001", "", AHORA)).opciones;
   assert.ok(opcion);
-  const r = await iniciarConfirmacion(agenda, consultas, { reclamo_id: "1001", tecnico_id: opcion.tecnico_id, inicio: opcion.inicio, confirmado_por_cliente: true }, AHORA, "Javi");
+  const r = await iniciarConfirmacion(
+    agenda,
+    consultas,
+    {
+      reclamo_id: "1001",
+      tecnico_id: opcion.tecnico_id,
+      inicio: opcion.inicio,
+      confirmado_por_cliente: true,
+    },
+    AHORA,
+    "Javi",
+  );
   assert.ok(r.ok);
   const d = r.consulta.detalle;
   assert.match(d, /mañana sábado 19 de diciembre a las 9 de la mañana/);
@@ -159,9 +202,17 @@ test("la llamada al técnico lleva la ficha de la visita: dirección, problema, 
 
 test("el problema en la pregunta al técnico no queda cortado a la mitad de una oración", async () => {
   const { problemaEnCorto } = await import("../src/consultas.ts");
-  const goteo = "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo. El papel mural se está despegando y huele a humedad en todo el living.";
-  assert.equal(problemaEnCorto(goteo, 110), "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo");
-  const larga = "Mancha de humedad en el dormitorio principal que empezó hace tres semanas, crece todos los días y ya huele a hongo en toda la pieza";
-  assert.equal(problemaEnCorto(larga, 110), "Mancha de humedad en el dormitorio principal que empezó hace tres semanas");
+  const goteo =
+    "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo. El papel mural se está despegando y huele a humedad en todo el living.";
+  assert.equal(
+    problemaEnCorto(goteo, 110),
+    "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo",
+  );
+  const larga =
+    "Mancha de humedad en el dormitorio principal que empezó hace tres semanas, crece todos los días y ya huele a hongo en toda la pieza";
+  assert.equal(
+    problemaEnCorto(larga, 110),
+    "Mancha de humedad en el dormitorio principal que empezó hace tres semanas",
+  );
   assert.equal(problemaEnCorto("La llave del baño gotea.", 110), "La llave del baño gotea");
 });

@@ -1,7 +1,15 @@
 // Lógica del demo: reclamos, equipo de postventa y calendario de visitas.
 // No depende del runtime de Workers, así que las pruebas la corren en Node.
 
-import { cuandoHablado, desdeLocal, diaLocal, fechaHablada, normalizar, partesLocales, resolverDia } from "./tiempo.ts";
+import {
+  cuandoHablado,
+  desdeLocal,
+  diaLocal,
+  fechaHablada,
+  normalizar,
+  partesLocales,
+  resolverDia,
+} from "./tiempo.ts";
 
 export const CATEGORIAS = [
   "humedad",
@@ -138,11 +146,25 @@ function semilla(texto: string): number {
  * Visitas que el equipo ya tenía antes del demo (solo con OCUPADOS_DE_ANTES = "true").
  * Son fijas por técnico y fecha: la misma consulta da siempre el mismo resultado.
  */
-export function ocupadoDeAntes(tecnicoId: string, anio: number, mes: number, dia: number, hora: number): boolean {
+export function ocupadoDeAntes(
+  tecnicoId: string,
+  anio: number,
+  mes: number,
+  dia: number,
+  hora: number,
+): boolean {
   return semilla(`${tecnicoId}|${anio}-${mes}-${dia}|${hora}`) % 5 < 2;
 }
 
-const PALABRAS_GENERICAS = new Set(["edificio", "condominio", "torre", "proyecto", "del", "los", "las"]);
+const PALABRAS_GENERICAS = new Set([
+  "edificio",
+  "condominio",
+  "torre",
+  "proyecto",
+  "del",
+  "los",
+  "las",
+]);
 
 function distancia(a: string, b: string): number {
   const fila = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -151,7 +173,11 @@ function distancia(a: string, b: string): number {
     fila[0] = i;
     for (let j = 1; j <= b.length; j++) {
       const arriba = fila[j] ?? 0;
-      fila[j] = Math.min(arriba + 1, (fila[j - 1] ?? 0) + 1, diagonal + (a[i - 1] === b[j - 1] ? 0 : 1));
+      fila[j] = Math.min(
+        arriba + 1,
+        (fila[j - 1] ?? 0) + 1,
+        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
       diagonal = arriba;
     }
   }
@@ -174,7 +200,9 @@ export function buscarProyecto(dicho: string): string | null {
   let puntaje = 0;
   let empate = false;
   for (const proyecto of PROYECTOS) {
-    const n = palabras(proyecto).filter((p) => dichas.some((d) => d === p || (p.length >= 5 && distancia(d, p) <= 1))).length;
+    const n = palabras(proyecto).filter((p) =>
+      dichas.some((d) => d === p || (p.length >= 5 && distancia(d, p) <= 1)),
+    ).length;
     if (n > puntaje) [mejor, puntaje, empate] = [proyecto, n, false];
     else if (n === puntaje && n > 0) empate = true;
   }
@@ -187,7 +215,9 @@ export function normalizarReclamoId(valor: unknown): string | null {
 }
 
 function texto(valor: unknown, max = 500): string {
-  return String(valor ?? "").trim().slice(0, max);
+  return String(valor ?? "")
+    .trim()
+    .slice(0, max);
 }
 
 export class ErrorDeDatos extends Error {}
@@ -241,7 +271,8 @@ export class Agenda {
       descripcion: texto(datos.descripcion, 1000),
     };
     const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !campos[k]);
-    if (faltan.length) throw new ErrorDeDatos(`Faltan datos para registrar el reclamo: ${faltan.join(", ")}.`);
+    if (faltan.length)
+      throw new ErrorDeDatos(`Faltan datos para registrar el reclamo: ${faltan.join(", ")}.`);
     const proyecto = buscarProyecto(campos.proyecto);
     if (!proyecto) {
       throw new ErrorDeDatos(
@@ -263,7 +294,8 @@ export class Agenda {
       categoria: CATEGORIAS.includes(categoria) ? categoria : "otro",
       urgencia: URGENCIAS.includes(urgencia) ? urgencia : "media",
       diagnostico: texto(datos.diagnostico, 800) || null,
-      resuelto_en_llamada: datos.resuelto_en_llamada === true || datos.resuelto_en_llamada === "true",
+      resuelto_en_llamada:
+        datos.resuelto_en_llamada === true || datos.resuelto_en_llamada === "true",
     };
     await this.almacen.put("reclamos", [...(await this.reclamos()), reclamo]);
     return reclamo;
@@ -272,7 +304,8 @@ export class Agenda {
   async reclamo(id: unknown): Promise<Reclamo> {
     const normal = normalizarReclamoId(id);
     const encontrado = (await this.reclamos()).find((r) => r.id === normal);
-    if (!encontrado) throw new ErrorDeDatos(`No existe el reclamo ${String(id)}. Primero hay que registrarlo.`);
+    if (!encontrado)
+      throw new ErrorDeDatos(`No existe el reclamo ${String(id)}. Primero hay que registrarlo.`);
     return encontrado;
   }
 
@@ -282,14 +315,23 @@ export class Agenda {
     return conEspecialidad.length ? conEspecialidad : EQUIPO;
   }
 
-  private libre(tecnico: Tecnico, inicio: Date, visitas: Visita[], ignorarReclamo?: string, bloqueos: string[] = []): boolean {
+  private libre(
+    tecnico: Tecnico,
+    inicio: Date,
+    visitas: Visita[],
+    ignorarReclamo?: string,
+    bloqueos: string[] = [],
+  ): boolean {
     if (bloqueos.includes(`${tecnico.id}|${inicio.toISOString()}`)) return false;
     const p = partesLocales(inicio);
     if (!tecnico.dias.includes(p.diaSemana)) return false;
     if (!bloquesDelDia(p.diaSemana).includes(p.hora) || p.minuto !== 0) return false;
     if (this.conOcupados && ocupadoDeAntes(tecnico.id, p.anio, p.mes, p.dia, p.hora)) return false;
     return !visitas.some(
-      (v) => v.tecnico_id === tecnico.id && v.inicio === inicio.toISOString() && v.reclamo_id !== ignorarReclamo,
+      (v) =>
+        v.tecnico_id === tecnico.id &&
+        v.inicio === inicio.toISOString() &&
+        v.reclamo_id !== ignorarReclamo,
     );
   }
 
@@ -322,7 +364,9 @@ export class Agenda {
       if (pref.startsWith("tar") && hora < 12) continue;
       const inicio = desdeLocal(d.anio, d.mes, d.dia, hora);
       if (inicio.getTime() < margen) continue;
-      const tecnico = this.tecnicosPara(reclamo.categoria).find((t) => this.libre(t, inicio, visitas, reclamo.id, bloqueos));
+      const tecnico = this.tecnicosPara(reclamo.categoria).find((t) =>
+        this.libre(t, inicio, visitas, reclamo.id, bloqueos),
+      );
       if (tecnico) opciones.push(this.opcion(tecnico, inicio, ahora));
       if (opciones.length >= max) break;
     }
@@ -332,7 +376,9 @@ export class Agenda {
   private async reclamoParaVisita(reclamoId: unknown): Promise<Reclamo> {
     const reclamo = await this.reclamo(reclamoId);
     if (reclamo.resuelto_en_llamada) {
-      throw new ErrorDeDatos(`El reclamo ${reclamo.id} quedó resuelto en la llamada y no necesita visita. Si el problema volvió, registra un reclamo nuevo.`);
+      throw new ErrorDeDatos(
+        `El reclamo ${reclamo.id} quedó resuelto en la llamada y no necesita visita. Si el problema volvió, registra un reclamo nuevo.`,
+      );
     }
     return reclamo;
   }
@@ -346,7 +392,12 @@ export class Agenda {
     preferencia: unknown,
     ahora: Date,
     opciones: { fecha?: unknown; max?: number } = {},
-  ): Promise<{ reclamo: Reclamo; opciones: Opcion[]; dia_pedido?: DiaPedido; fecha_no_entendida?: string }> {
+  ): Promise<{
+    reclamo: Reclamo;
+    opciones: Opcion[];
+    dia_pedido?: DiaPedido;
+    fecha_no_entendida?: string;
+  }> {
     const reclamo = await this.reclamoParaVisita(reclamoId);
     const visitas = { visitas: await this.visitas(), bloqueos: await this.bloqueos() };
     const pref = normalizar(texto(preferencia));
@@ -357,15 +408,22 @@ export class Agenda {
     if (pedido === null) {
       const cercanas: Opcion[] = [];
       for (let n = 0; n < DIAS_A_BUSCAR && cercanas.length < max; n++) {
-        cercanas.push(...this.horasDelDia(reclamo, visitas, n, pref, ahora, Math.min(2, max - cercanas.length)));
+        cercanas.push(
+          ...this.horasDelDia(reclamo, visitas, n, pref, ahora, Math.min(2, max - cercanas.length)),
+        );
       }
-      return { reclamo, opciones: cercanas, ...(fechaDicha ? { fecha_no_entendida: fechaDicha } : {}) };
+      return {
+        reclamo,
+        opciones: cercanas,
+        ...(fechaDicha ? { fecha_no_entendida: fechaDicha } : {}),
+      };
     }
 
     const d = diaLocal(ahora, pedido);
     const cuando = fechaHablada(desdeLocal(d.anio, d.mes, d.dia, 12), ahora);
     const delDia = this.horasDelDia(reclamo, visitas, pedido, pref, ahora, max);
-    if (delDia.length) return { reclamo, opciones: delDia, dia_pedido: { cuando, hay_horas: true } };
+    if (delDia.length)
+      return { reclamo, opciones: delDia, dia_pedido: { cuando, hay_horas: true } };
 
     // Sin horas en el horario pedido, pero sí en el resto del día.
     if (pref) {
@@ -379,8 +437,10 @@ export class Agenda {
     const tecnicos = this.tecnicosPara(reclamo.categoria);
     let motivo = "ese día ya está todo tomado";
     if (d.diaSemana === 0) motivo = "el equipo no hace visitas los domingos";
-    else if (!tecnicos.some((t) => t.dias.includes(d.diaSemana))) motivo = "el técnico de esta especialidad no trabaja ese día";
-    else if (pedido === 0 && reclamo.urgencia !== "alta") motivo = "para hoy solo se agendan las urgencias";
+    else if (!tecnicos.some((t) => t.dias.includes(d.diaSemana)))
+      motivo = "el técnico de esta especialidad no trabaja ese día";
+    else if (pedido === 0 && reclamo.urgencia !== "alta")
+      motivo = "para hoy solo se agendan las urgencias";
     else if (pedido === 0) motivo = "hoy ya no quedan horas";
 
     // Las más cercanas al día pedido, antes o después, de máximo dos días distintos.
@@ -410,12 +470,21 @@ export class Agenda {
   ): Promise<{ reclamo: Reclamo; tecnico: Tecnico; inicio: Date }> {
     const reclamo = await this.reclamoParaVisita(reclamoId);
     const tecnico = EQUIPO.find((t) => t.id === texto(tecnicoId).toLowerCase());
-    if (!tecnico) throw new ErrorDeDatos(`No existe el técnico ${String(tecnicoId)}. Usa un tecnico_id de buscar_disponibilidad.`);
+    if (!tecnico)
+      throw new ErrorDeDatos(
+        `No existe el técnico ${String(tecnicoId)}. Usa un tecnico_id de buscar_disponibilidad.`,
+      );
     const inicio = new Date(texto(inicioIso));
-    if (Number.isNaN(inicio.getTime())) throw new ErrorDeDatos("La hora de inicio no es válida. Usa el campo inicio de buscar_disponibilidad.");
-    if (inicio.getTime() <= ahora.getTime()) throw new ErrorDeDatos("Ese horario ya pasó. Busca disponibilidad de nuevo.");
+    if (Number.isNaN(inicio.getTime()))
+      throw new ErrorDeDatos(
+        "La hora de inicio no es válida. Usa el campo inicio de buscar_disponibilidad.",
+      );
+    if (inicio.getTime() <= ahora.getTime())
+      throw new ErrorDeDatos("Ese horario ya pasó. Busca disponibilidad de nuevo.");
     if (!this.libre(tecnico, inicio, await this.visitas(), reclamo.id, await this.bloqueos())) {
-      throw new ErrorDeDatos("Ese horario ya no está disponible. Busca disponibilidad de nuevo y ofrece otras opciones.");
+      throw new ErrorDeDatos(
+        "Ese horario ya no está disponible. Busca disponibilidad de nuevo y ofrece otras opciones.",
+      );
     }
     return { reclamo, tecnico, inicio };
   }
@@ -426,7 +495,12 @@ export class Agenda {
     inicioIso: unknown,
     ahora: Date,
   ): Promise<{ visita: Visita; reclamo: Reclamo; tecnico: Tecnico; reagendada: boolean }> {
-    const { reclamo, tecnico, inicio } = await this.validarVisita(reclamoId, tecnicoId, inicioIso, ahora);
+    const { reclamo, tecnico, inicio } = await this.validarVisita(
+      reclamoId,
+      tecnicoId,
+      inicioIso,
+      ahora,
+    );
     const visitas = await this.visitas();
     const anteriores = visitas.filter((v) => v.reclamo_id === reclamo.id);
     const visita: Visita = {
@@ -437,7 +511,10 @@ export class Agenda {
       fin: new Date(inicio.getTime() + DURACION_HORAS * 3600_000).toISOString(),
       creado: ahora.toISOString(),
     };
-    await this.almacen.put("visitas", [...visitas.filter((v) => v.reclamo_id !== reclamo.id), visita]);
+    await this.almacen.put("visitas", [
+      ...visitas.filter((v) => v.reclamo_id !== reclamo.id),
+      visita,
+    ]);
     return { visita, reclamo, tecnico, reagendada: anteriores.length > 0 };
   }
 
@@ -453,11 +530,15 @@ export class Agenda {
     const reclamo = await this.reclamo(reclamoId);
     const telefono = texto(datos.telefono, 40) || reclamo.telefono_contacto || "";
     if (telefono.replace(/\D/g, "").length < 8) {
-      throw new ErrorDeDatos("Falta un teléfono para que el técnico llame. Pídelo y léelo de vuelta dígito por dígito antes de confirmarlo.");
+      throw new ErrorDeDatos(
+        "Falta un teléfono para que el técnico llame. Pídelo y léelo de vuelta dígito por dígito antes de confirmarlo.",
+      );
     }
     const contactos = (await this.contactos()).filter((c) => c.reclamo_id !== reclamo.id);
     const pendientes = (t: Tecnico) => contactos.filter((c) => c.tecnico_id === t.id).length;
-    const [tecnico] = [...this.tecnicosPara(reclamo.categoria)].sort((a, b) => pendientes(a) - pendientes(b));
+    const [tecnico] = [...this.tecnicosPara(reclamo.categoria)].sort(
+      (a, b) => pendientes(a) - pendientes(b),
+    );
     if (!tecnico) throw new ErrorDeDatos("No hay técnicos en el equipo.");
     const plazo = new Date(ahora.getTime() + HORAS_PARA_CONTACTAR * 3600_000);
     const contacto: Contacto = {
@@ -489,9 +570,12 @@ export class Agenda {
           tecnicos: EQUIPO.map((t) => {
             const visita = visitas.find((v) => v.tecnico_id === t.id && v.inicio === inicio);
             if (visita) return { tecnico_id: t.id, estado: "visita" as const, visita };
-            if (!t.dias.includes(d.diaSemana)) return { tecnico_id: t.id, estado: "no_trabaja" as const };
-            if (new Date(inicio).getTime() < ahora.getTime()) return { tecnico_id: t.id, estado: "pasado" as const };
-            if (this.conOcupados && ocupadoDeAntes(t.id, d.anio, d.mes, d.dia, hora)) return { tecnico_id: t.id, estado: "ocupado" as const };
+            if (!t.dias.includes(d.diaSemana))
+              return { tecnico_id: t.id, estado: "no_trabaja" as const };
+            if (new Date(inicio).getTime() < ahora.getTime())
+              return { tecnico_id: t.id, estado: "pasado" as const };
+            if (this.conOcupados && ocupadoDeAntes(t.id, d.anio, d.mes, d.dia, hora))
+              return { tecnico_id: t.id, estado: "ocupado" as const };
             return { tecnico_id: t.id, estado: "libre" as const };
           }),
         };

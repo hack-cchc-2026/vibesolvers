@@ -5,7 +5,11 @@ import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
 import { type Consulta, type Consultas, FINALES } from "./consultas.ts";
 import { cuandoHablado } from "./tiempo.ts";
 
-export type Tool = (agenda: Agenda, body: Record<string, unknown>, ahora: Date) => Promise<Record<string, unknown>>;
+export type Tool = (
+  agenda: Agenda,
+  body: Record<string, unknown>,
+  ahora: Date,
+) => Promise<Record<string, unknown>>;
 
 const confirmado = (valor: unknown) => valor === true || valor === "true";
 
@@ -42,10 +46,20 @@ const OFRECER_CONTACTO =
   "(tool solicitar_contacto_tecnico, con el teléfono confirmado dígito por dígito).";
 
 const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
-  const r = await agenda.disponibilidad(body.reclamo_id, body.preferencia_horario, ahora, { fecha: body.fecha_preferida });
-  const base = { ok: true, reclamo_id: r.reclamo.id, dia_pedido: r.dia_pedido ?? null, opciones: r.opciones };
+  const r = await agenda.disponibilidad(body.reclamo_id, body.preferencia_horario, ahora, {
+    fecha: body.fecha_preferida,
+  });
+  const base = {
+    ok: true,
+    reclamo_id: r.reclamo.id,
+    dia_pedido: r.dia_pedido ?? null,
+    opciones: r.opciones,
+  };
   if (!r.opciones.length) {
-    return { ...base, para_decir: `No hay horarios libres en las próximas dos semanas. ${OFRECER_CONTACTO}` };
+    return {
+      ...base,
+      para_decir: `No hay horarios libres en las próximas dos semanas. ${OFRECER_CONTACTO}`,
+    };
   }
   const pedido = r.dia_pedido;
   if (pedido && !pedido.hay_horas) {
@@ -57,7 +71,9 @@ const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
     };
   }
   const aviso = pedido?.motivo ? `Ojo: ${pedido.motivo}. ` : "";
-  const noEntendi = r.fecha_no_entendida ? `No entendí la fecha «${r.fecha_no_entendida}»; estas son las más cercanas, confirma qué día prefiere. ` : "";
+  const noEntendi = r.fecha_no_entendida
+    ? `No entendí la fecha «${r.fecha_no_entendida}»; estas son las más cercanas, confirma qué día prefiere. `
+    : "";
   return {
     ...base,
     para_decir:
@@ -78,7 +94,12 @@ function exigirConfirmacion(body: Record<string, unknown>): void {
 
 const agendarVisita: Tool = async (agenda, body, ahora) => {
   exigirConfirmacion(body);
-  const { visita, tecnico, reagendada } = await agenda.agendar(body.reclamo_id, body.tecnico_id, body.inicio, ahora);
+  const { visita, tecnico, reagendada } = await agenda.agendar(
+    body.reclamo_id,
+    body.tecnico_id,
+    body.inicio,
+    ahora,
+  );
   const cuando = cuandoHablado(new Date(visita.inicio), ahora);
   return {
     ok: true,
@@ -124,8 +145,16 @@ export async function iniciarConfirmacion(
 ): Promise<{ ok: true; consulta: Consulta } | { ok: false; error: string }> {
   try {
     exigirConfirmacion(body);
-    const { reclamo, tecnico, inicio } = await agenda.validarVisita(body.reclamo_id, body.tecnico_id, body.inicio, ahora);
-    return { ok: true, consulta: await consultas.crear({ tecnico, reclamo, inicio, agente }, ahora) };
+    const { reclamo, tecnico, inicio } = await agenda.validarVisita(
+      body.reclamo_id,
+      body.tecnico_id,
+      body.inicio,
+      ahora,
+    );
+    return {
+      ok: true,
+      consulta: await consultas.crear({ tecnico, reclamo, inicio, agente }, ahora),
+    };
   } catch (e) {
     if (e instanceof ErrorDeDatos) return { ok: false, error: e.message };
     throw e;
@@ -140,9 +169,18 @@ export async function terminarConfirmacion(
   ahora: Date,
 ): Promise<Record<string, unknown>> {
   const nombre = consulta.tecnico.split(" ")[0] ?? consulta.tecnico;
-  const base = { consulta_id: consulta.id, tecnico: consulta.tecnico, resultado_llamada_tecnico: consulta.estado };
+  const base = {
+    consulta_id: consulta.id,
+    tecnico: consulta.tecnico,
+    resultado_llamada_tecnico: consulta.estado,
+  };
   if (consulta.estado === "aceptada") {
-    const r = await ejecutarTool("/tools/agendar-visita", agenda, { ...body, confirmado_por_cliente: true }, ahora);
+    const r = await ejecutarTool(
+      "/tools/agendar-visita",
+      agenda,
+      { ...body, confirmado_por_cliente: true },
+      ahora,
+    );
     if (!r.ok) return { ...base, ...r };
     return {
       ...r,
@@ -159,7 +197,10 @@ export async function terminarConfirmacion(
         ? `${nombre} no pudo contestar (cortó la llamada)`
         : `${nombre} no contestó el teléfono`;
   // Lo que dijo el técnico («en la tarde sí podría») le sirve al agente para la próxima opción.
-  const dijo = consulta.estado === "no_puede" && consulta.respuesta ? ` ${nombre} dijo: «${consulta.respuesta}». Si propone otro horario, búscalo primero.` : "";
+  const dijo =
+    consulta.estado === "no_puede" && consulta.respuesta
+      ? ` ${nombre} dijo: «${consulta.respuesta}». Si propone otro horario, búscalo primero.`
+      : "";
   return {
     ok: false,
     ...base,

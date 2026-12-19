@@ -15,7 +15,11 @@ type Agenda = DurableObjectStub<import("./agenda-do.ts").AgendaDO>;
 const ESPERA_TECNICO_MS = 52_000;
 
 /** Espera que el técnico conteste y responda (o que venza el plazo), y termina de agendar. */
-async function esperarTecnico(agenda: Agenda, id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function esperarTecnico(
+  agenda: Agenda,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const hasta = Date.now() + ESPERA_TECNICO_MS;
   while (Date.now() < hasta) {
     const c = await agenda.consulta(id);
@@ -39,7 +43,9 @@ function html(cuerpo: string): Response {
 async function leerObjeto(request: Request): Promise<Record<string, unknown> | null> {
   try {
     const body: unknown = await request.json();
-    return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+    return typeof body === "object" && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
@@ -60,14 +66,23 @@ export default {
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/agenda") return html(paginaAgenda(env.NOMBRE_INMOBILIARIA, url.host));
-      if (url.pathname === "/llamada") return html(paginaLlamada(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
+      if (url.pathname === "/llamada")
+        return html(paginaLlamada(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/tecnico") {
-        return html(paginaTecnico(env.NOMBRE_INMOBILIARIA, env.NOMBRE_AGENTE || "Javi", url.host, env.TECNICO_AGENT_ID));
+        return html(
+          paginaTecnico(
+            env.NOMBRE_INMOBILIARIA,
+            env.NOMBRE_AGENTE || "Javi",
+            url.host,
+            env.TECNICO_AGENT_ID,
+          ),
+        );
       }
       if (url.pathname === "/api/agenda") return json(await agenda.estado());
       if (url.pathname === "/api/tecnico") {
         const quien = url.searchParams.get("id") ?? "todos";
-        if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
+        if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien))
+          return json({ ok: false, error: "Técnico desconocido" }, 404);
         return json(await agenda.telefono(quien));
       }
     }
@@ -81,8 +96,12 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/tecnico/prueba") {
       const body = await leerObjeto(request);
       const quien = typeof body?.id === "string" ? body.id : "todos";
-      if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
-      return json({ ok: true, consulta: await agenda.llamadaDePrueba(quien, env.NOMBRE_AGENTE || "Javi") });
+      if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien))
+        return json({ ok: false, error: "Técnico desconocido" }, 404);
+      return json({
+        ok: true,
+        consulta: await agenda.llamadaDePrueba(quien, env.NOMBRE_AGENTE || "Javi"),
+      });
     }
 
     // /tecnico: contestar, rechazar, «sí, puedo», «no puedo», y cada frase de la conversación.
@@ -90,18 +109,26 @@ export default {
       const body = await leerObjeto(request);
       const id = typeof body?.consulta_id === "string" ? body.consulta_id : "";
       const accion = typeof body?.accion === "string" ? body.accion : "";
-      if (!body || !id || !accion) return json({ ok: false, error: "Faltan consulta_id y accion" }, 400);
-      if (accion === "mensaje") return json({ ok: await agenda.mensajeConsulta(id, body.fuente, body.texto) });
+      if (!body || !id || !accion)
+        return json({ ok: false, error: "Faltan consulta_id y accion" }, 400);
+      if (accion === "mensaje")
+        return json({ ok: await agenda.mensajeConsulta(id, body.fuente, body.texto) });
       return json({ ok: true, consulta: await agenda.responderConsulta(id, accion) });
     }
 
     // Modo prueba de /llamada: agenda llamando al técnico, y responde cuando él contesta.
     if (request.method === "POST" && url.pathname === "/api/llamada/visita") {
       const body = await leerObjeto(request);
-      const r = await agenda.simularVisita(typeof body?.llamada_id === "string" ? body.llamada_id : "");
+      const r = await agenda.simularVisita(
+        typeof body?.llamada_id === "string" ? body.llamada_id : "",
+      );
       if (!r.ok) return json(r, 409);
       const fin = await esperarTecnico(agenda, r.consulta.id, r.body);
-      return json({ ok: true, resultado: fin.resultado_llamada_tecnico, tecnico: r.consulta.tecnico });
+      return json({
+        ok: true,
+        resultado: fin.resultado_llamada_tecnico,
+        tecnico: r.consulta.tecnico,
+      });
     }
 
     // La página /llamada (en el celular) manda aquí cada frase de la conversación.
@@ -134,7 +161,11 @@ export default {
       if (url.pathname === "/tools/responder-consulta") {
         // El agente que habla con el técnico registra lo que él respondió.
         const puede = body.puede === true || body.puede === "true";
-        const c = await agenda.responderConsulta(String(body.consulta_id ?? ""), puede ? "puedo" : "no_puedo", String(body.comentario ?? ""));
+        const c = await agenda.responderConsulta(
+          String(body.consulta_id ?? ""),
+          puede ? "puedo" : "no_puedo",
+          String(body.comentario ?? ""),
+        );
         respuesta = !c
           ? { ok: false, error: "No existe esa llamada." }
           : {
@@ -149,7 +180,9 @@ export default {
       } else if (url.pathname === "/tools/agendar-visita") {
         // Antes de agendar, el agente llama al técnico para confirmar la hora.
         const inicio = await agenda.iniciarConfirmacion(body);
-        respuesta = inicio.ok ? await esperarTecnico(agenda, inicio.consulta.id, body) : { ok: false, error: inicio.error };
+        respuesta = inicio.ok
+          ? await esperarTecnico(agenda, inicio.consulta.id, body)
+          : { ok: false, error: inicio.error };
       } else {
         respuesta = await agenda.tool(url.pathname, body);
       }

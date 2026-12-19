@@ -426,9 +426,17 @@ setInterval(vigilarAudio, 300);
 `;
 }
 
-export function paginaTecnico(inmobiliaria: string, agente: string, host: string, agenteTecnico: string): string {
+export function paginaTecnico(
+  inmobiliaria: string,
+  agente: string,
+  host: string,
+  agenteTecnico: string,
+): string {
   const opciones = [{ id: "todos", nombre: "Todo el equipo" }, ...EQUIPO]
-    .map((t) => `<a href="/tecnico${t.id === "todos" ? "" : `?id=${escapar(t.id)}`}" data-id="${escapar(t.id)}">${escapar(t.nombre)}</a>`)
+    .map(
+      (t) =>
+        `<a href="/tecnico${t.id === "todos" ? "" : `?id=${escapar(t.id)}`}" data-id="${escapar(t.id)}">${escapar(t.nombre)}</a>`,
+    )
     .join("");
   return `<!doctype html>
 <html lang="es">

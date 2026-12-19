@@ -11,7 +11,15 @@ export interface Mensaje {
   t: string;
 }
 
-export const CAMPOS_NOTAS = ["cliente", "proyecto", "unidad", "problema", "revisado", "urgencia", "animo"] as const;
+export const CAMPOS_NOTAS = [
+  "cliente",
+  "proyecto",
+  "unidad",
+  "problema",
+  "revisado",
+  "urgencia",
+  "animo",
+] as const;
 export type CampoNota = (typeof CAMPOS_NOTAS)[number];
 export type Notas = Partial<Record<CampoNota, string>>;
 
@@ -30,11 +38,27 @@ const MAX_MENSAJES = 200;
 const MAX_TEXTO = 1000;
 
 function texto(valor: unknown, max: number): string {
-  return String(valor ?? "").trim().slice(0, max);
+  return String(valor ?? "")
+    .trim()
+    .slice(0, max);
 }
 
 // Lo que los modelos ponen a veces cuando no saben un dato (incluidas las etiquetas del prompt).
-const VACIOS = new Set(["", "-", "—", "null", "undefined", "desconocido", "no especificado", "no dijo", "n/a", "ninguno", "cliente", "el cliente", "agente"]);
+const VACIOS = new Set([
+  "",
+  "-",
+  "—",
+  "null",
+  "undefined",
+  "desconocido",
+  "no especificado",
+  "no dijo",
+  "n/a",
+  "ninguno",
+  "cliente",
+  "el cliente",
+  "agente",
+]);
 
 /** Deja solo los campos conocidos, como texto corto; descarta los vacíos. */
 export function limpiarNotas(crudo: unknown): Notas {
@@ -53,8 +77,7 @@ export function limpiarNotas(crudo: unknown): Notas {
 }
 
 export type Resultado =
-  | { ok: true; llamada: Llamada; extraer: boolean }
-  | { ok: false; error: string };
+  { ok: true; llamada: Llamada; extraer: boolean } | { ok: false; error: string };
 
 export class LlamadaEnVivo {
   private readonly almacen: Almacen;
@@ -108,7 +131,9 @@ export class LlamadaEnVivo {
         llamada.estado = "en_curso";
         llamada.inicio = ahora.toISOString();
       }
-      llamada.mensajes = [...llamada.mensajes, { fuente, texto: t, t: ahora.toISOString() }].slice(-MAX_MENSAJES);
+      llamada.mensajes = [...llamada.mensajes, { fuente, texto: t, t: ahora.toISOString() }].slice(
+        -MAX_MENSAJES,
+      );
       await this.almacen.put("llamada", llamada);
       return { ok: true, llamada, extraer: true };
     }

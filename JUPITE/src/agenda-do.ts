@@ -1,5 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
-import { Agenda, EQUIPO, type Almacen, type Categoria, type Reclamo, type Urgencia } from "./agenda.ts";
+import {
+  Agenda,
+  EQUIPO,
+  type Almacen,
+  type Categoria,
+  type Reclamo,
+  type Urgencia,
+} from "./agenda.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "./llamada.ts";
 import { cierreParaTecnico, Consultas, DIRECCIONES, FINALES } from "./consultas.ts";
 import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "./tools.ts";
@@ -11,9 +18,11 @@ const RECLAMO_PRUEBA = {
   proyecto: "Edificio Mirador Ñuñoa",
   unidad: "depto 1204",
   categoria: "humedad",
-  descripcion: "Mancha de humedad en el dormitorio hace tres semanas, crece y huele a hongo; hay una guagua",
+  descripcion:
+    "Mancha de humedad en el dormitorio hace tres semanas, crece y huele a hongo; hay una guagua",
   urgencia: "alta",
-  diagnostico: "Mancha en el muro que da al baño, a 1 metro del suelo; no gotea. Ventila a diario y no se le va. El vecino de al lado tuvo lo mismo.",
+  diagnostico:
+    "Mancha en el muro que da al baño, a 1 metro del suelo; no gotea. Ventila a diario y no se le va. El vecino de al lado tuvo lo mismo.",
   datos_confirmados: true,
 };
 
@@ -67,7 +76,10 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
-  async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async terminarConfirmacion(
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     const consulta = await this.consultas().consulta(id, new Date());
     if (!consulta) return { ok: false, error: "No existe esa llamada al técnico." };
     return terminarConfirmacion(this.agenda(), consulta, body, new Date());
@@ -78,7 +90,9 @@ export class AgendaDO extends DurableObject<Env> {
     const ahora = new Date();
     await this.consultas().enLinea(quien, ahora);
     const lista = await this.consultas().lista(ahora);
-    const propias = lista.filter((c) => !c.simulada && (quien === "todos" || c.tecnico_id === quien));
+    const propias = lista.filter(
+      (c) => !c.simulada && (quien === "todos" || c.tecnico_id === quien),
+    );
     const consulta = propias.at(-1) ?? null;
     const reclamo = !consulta
       ? undefined
@@ -115,7 +129,15 @@ export class AgendaDO extends DurableObject<Env> {
     while (diaLocal(ahora, n).diaSemana === 0) n++;
     const dia = diaLocal(ahora, n);
     await this.consultas().enLinea(quien, ahora);
-    return this.consultas().crear({ tecnico, reclamo: reclamoDePrueba(ahora), inicio: desdeLocal(dia.anio, dia.mes, dia.dia, 11), agente }, ahora);
+    return this.consultas().crear(
+      {
+        tecnico,
+        reclamo: reclamoDePrueba(ahora),
+        inicio: desdeLocal(dia.anio, dia.mes, dia.dia, 11),
+        agente,
+      },
+      ahora,
+    );
   }
 
   async responderConsulta(id: string, accion: string, comentario = "") {
@@ -129,15 +151,24 @@ export class AgendaDO extends DurableObject<Env> {
   /** Modo prueba de /llamada: el cliente del guion pide «el miércoles, ojalá en la mañana» y elige las 11. */
   async simularVisita(llamadaId: string) {
     const actual = await this.llamada().actual();
-    if (!actual?.prueba || actual.id !== llamadaId) return { ok: false as const, error: "Solo en llamadas de prueba" };
+    if (!actual?.prueba || actual.id !== llamadaId)
+      return { ok: false as const, error: "Solo en llamadas de prueba" };
     const ahora = new Date();
     const agenda = this.agenda();
     const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
     if (!ultimo) return { ok: false as const, error: "No hay reclamo" };
-    const { opciones } = await agenda.disponibilidad(ultimo.id, "mañana", ahora, { fecha: "miércoles" });
-    const opcion = opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
+    const { opciones } = await agenda.disponibilidad(ultimo.id, "mañana", ahora, {
+      fecha: "miércoles",
+    });
+    const opcion =
+      opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
     if (!opcion) return { ok: false as const, error: "Sin horas" };
-    const body = { reclamo_id: ultimo.id, tecnico_id: opcion.tecnico_id, inicio: opcion.inicio, confirmado_por_cliente: true };
+    const body = {
+      reclamo_id: ultimo.id,
+      tecnico_id: opcion.tecnico_id,
+      inicio: opcion.inicio,
+      confirmado_por_cliente: true,
+    };
     const r = await this.iniciarConfirmacion(body);
     return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
   }
@@ -149,7 +180,11 @@ export class AgendaDO extends DurableObject<Env> {
   async estado() {
     const ahora = new Date();
     const consultas = (await this.consultas().lista(ahora)).slice(-5);
-    return { ...(await this.agenda().estado(ahora)), llamada: await this.llamada().actual(), consultas };
+    return {
+      ...(await this.agenda().estado(ahora)),
+      llamada: await this.llamada().actual(),
+      consultas,
+    };
   }
 
   async eventoLlamada(body: Record<string, unknown>): Promise<Resultado> {
@@ -158,7 +193,8 @@ export class AgendaDO extends DurableObject<Env> {
     // registraría el reclamo y se hace aquí con datos fijos (la visita: simularVisita).
     if (body.tipo === "simular_reclamo") {
       const actual = await this.llamada().actual();
-      if (!actual?.prueba || actual.id !== body.llamada_id) return { ok: false, error: "Solo en llamadas de prueba" };
+      if (!actual?.prueba || actual.id !== body.llamada_id)
+        return { ok: false, error: "Solo en llamadas de prueba" };
       await ejecutarTool("/tools/registrar-reclamo", this.agenda(), RECLAMO_PRUEBA, ahora);
       return { ok: true, llamada: actual, extraer: false };
     }

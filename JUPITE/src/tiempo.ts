@@ -53,7 +53,10 @@ export function desdeLocal(anio: number, mes: number, dia: number, hora: number)
 }
 
 /** Día local `n` días después de `fecha` (n puede ser 0). */
-export function diaLocal(fecha: Date, n: number): { anio: number; mes: number; dia: number; diaSemana: number } {
+export function diaLocal(
+  fecha: Date,
+  n: number,
+): { anio: number; mes: number; dia: number; diaSemana: number } {
   const p = partesLocales(fecha);
   const base = new Date(Date.UTC(p.anio, p.mes - 1, p.dia + n));
   return {
@@ -65,8 +68,18 @@ export function diaLocal(fecha: Date, n: number): { anio: number; mes: number; d
 }
 
 const MESES = [
-  "enero", "febrero", "marzo", "abril", "mayo", "junio",
-  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
 ];
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -88,7 +101,8 @@ export function fechaHablada(fecha: Date, ahora: Date): string {
   const manana = diaLocal(ahora, 1);
   const texto = `${DIAS[p.diaSemana]} ${p.dia} de ${MESES[p.mes - 1]}`;
   if (p.anio === hoy.anio && p.mes === hoy.mes && p.dia === hoy.dia) return `hoy ${texto}`;
-  if (p.anio === manana.anio && p.mes === manana.mes && p.dia === manana.dia) return `mañana ${texto}`;
+  if (p.anio === manana.anio && p.mes === manana.mes && p.dia === manana.dia)
+    return `mañana ${texto}`;
   return `el ${texto}`;
 }
 

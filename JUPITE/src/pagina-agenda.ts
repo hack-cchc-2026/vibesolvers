@@ -166,7 +166,8 @@ const ETIQUETAS: Record<CampoNota, string> = {
 
 export function paginaAgenda(inmobiliaria: string, host: string): string {
   const ficha = CAMPOS_NOTAS.map(
-    (c) => `<label>${ETIQUETAS[c]}</label><div class="valor" data-nota="${c}" data-etiqueta="${ETIQUETAS[c]}"></div>`,
+    (c) =>
+      `<label>${ETIQUETAS[c]}</label><div class="valor" data-nota="${c}" data-etiqueta="${ETIQUETAS[c]}"></div>`,
   ).join("");
   const personas = EQUIPO.map((t) => {
     const iniciales = t.nombre

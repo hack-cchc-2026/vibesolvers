@@ -221,3 +221,24 @@ test("agendar_visita separa la espera del técnico del procesamiento, y /traza l
   assert.ok(html.includes("derivacion_constructora@v2"));
   assert.ok(html.includes('class="tipo-costo desconocido"'));
 });
+
+/** La fuente que la traza le pone a registrar_reclamo con estas llamadas en vivo. */
+async function fuenteDe(cuerpo: Record<string, unknown>, pruebas: string[]) {
+  const { almacen, t, agenda } = armar();
+  const vivo = new LlamadaEnVivo(almacen);
+  for (const id of pruebas)
+    await vivo.evento({ llamada_id: id, tipo: "inicio", prueba: true }, AHORA);
+  const r = await ejecutarTool("/tools/registrar-reclamo", agenda, cuerpo, AHORA);
+  await t.tool("/tools/registrar-reclamo", cuerpo, r, mas(10), { inicio: AHORA, fin: mas(10) });
+  return (await t.vista(null)).eventos.find((e) => e.intento?.tool === "registrar_reclamo")?.intento
+    ?.fuente;
+}
+
+test("con conversation_id, la tool del guion de prueba sigue marcada como guion_prueba", async () => {
+  // Dos llamadas de prueba a la vez: cada tool dice de qué llamada viene.
+  const prueba = { ...RECLAMO_PRUEBA, conversation_id: "uuid-2" };
+  assert.equal(await fuenteDe(prueba, ["uuid-1", "uuid-2"]), "guion_prueba");
+  // Un id que no es de una llamada de prueba viene de ElevenLabs, aunque haya pruebas en curso.
+  const real = { ...RECLAMO_PRUEBA, conversation_id: "conv_elevenlabs", agent_id: "agent_x" };
+  assert.equal(await fuenteDe(real, ["uuid-1"]), "elevenlabs");
+});

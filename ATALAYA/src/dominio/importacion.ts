@@ -74,6 +74,7 @@ const ESQUEMAS: Readonly<Record<TipoImportacion, Readonly<Record<string, Regla |
     dias: listaDe(["0", "1", "2", "3", "4", "5", "6"], "un día (0 = domingo … 6 = sábado)"),
     rol: unoDe("tecnico", "jefatura"),
     empresa: null,
+    correo: patron(CORREO, "un correo como jperez@empresa.cl"),
   },
   subcontratos: {
     proyecto: null,
@@ -144,11 +145,11 @@ const ESQUEMAS: Readonly<Record<TipoImportacion, Readonly<Record<string, Regla |
 
 /**
  * Columnas que pueden faltar en el encabezado o venir vacías: la empresa de quien es del equipo
- * propio, el técnico y el término del contrato de un subcontrato, y la entrega de cada unidad
+ * propio, el correo de la orden de trabajo, el técnico y el término del contrato de un subcontrato, y la entrega de cada unidad
  * (sin ella vale la del proyecto).
  */
 const OPCIONALES: Readonly<Partial<Record<TipoImportacion, readonly string[]>>> = {
-  equipo: ["empresa"],
+  equipo: ["empresa", "correo"],
   subcontratos: ["tecnico_id", "hasta"],
   unidades: ["entrega"],
 };
@@ -381,6 +382,8 @@ export class Importaciones {
     const tipo = aTexto(body.tipo) as TipoImportacion;
     if (!TIPOS_IMPORTACION.includes(tipo))
       throw new ErrorDeDatos(`Tipo desconocido: ${tipo}. Son ${TIPOS_IMPORTACION.join(", ")}.`);
+    // Los turnos deciden quién contesta de noche: cargarlos es asignar turnos, no solo importar.
+    if (tipo === "turnos") exigirPermiso(actor, "asignar_turnos");
     const e = await this.estado();
     const { filas, errores } = validarCsv(tipo, aTexto(body.csv).slice(0, 500_000), {
       unidades: e.vigentes.unidades?.filas ?? [],

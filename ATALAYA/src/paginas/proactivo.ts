@@ -93,10 +93,21 @@ function mudanza({ mudanza: m, plan: p }: VistaProactivo["mudanzas"][number]): s
     <small>Mudanza ${m.fecha ? escapar(m.fecha) : "sin fecha"}, ${escapar(m.estado.replaceAll("_", " "))}</small></span></li>`;
 }
 
+/** El seguimiento tras la lluvia es una campaña: lo aprueba quien tenga aprobar_campana. */
+function aprobar(t: Tarea): string {
+  if (t.tipo !== "seguimiento" || t.estado !== "pendiente") return "";
+  return formulario(
+    "/api/proactivo",
+    "aprobar_campana",
+    `<input name="motivo" aria-label="Motivo de la aprobación" placeholder="Motivo de la aprobación" size="28"><button type="submit">Aprobar campaña</button>`,
+    { id: t.id },
+  );
+}
+
 function tarea(t: Tarea): string {
   const detalle = t.historial.length > 1 ? (t.historial.at(-1)?.detalle ?? "") : "";
   return `<li><span class="chip ${t.estado === "pendiente" ? "alerta" : ""}">${escapar(t.estado)}</span><span>${escapar(t.siguiente_paso)}
-    <small>${escapar(t.id)}, ${escapar(nombreActor(t.responsable))}, vence ${fechaCorta(t.vence)}</small>${detalle ? `<small>${escapar(detalle)}</small>` : ""}</span></li>`;
+    <small>${escapar(t.id)}, ${escapar(nombreActor(t.responsable))}, vence ${fechaCorta(t.vence)}</small>${detalle ? `<small>${escapar(detalle)}</small>` : ""}${aprobar(t)}</span></li>`;
 }
 
 export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string {
@@ -104,7 +115,7 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
   const escenarios = ESCENARIOS_CLIMA.map(
     (e) => `<option value="${e}"${e === v.escenario ? " selected" : ""}>${ESCENARIO[e]}</option>`,
   ).join("");
-  const tareas = d.tareas.filter((t) => TIPOS.includes(t.tipo) && t.estado !== "hecha").slice(-12);
+  const tareas = d.tareas.filter((t) => TIPOS.includes(t.tipo)).slice(-12);
   return documento(
     "Proactividad",
     inmobiliaria,

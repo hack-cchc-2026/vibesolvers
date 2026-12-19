@@ -6,6 +6,7 @@
 // funcione igual con dos pantallas.
 
 import type { ReclamoConGarantia } from "./garantias.ts";
+import { exigirPermiso } from "./gobernanza.ts";
 import { antecedenteParaTecnico, type Antecedente } from "./patrones.ts";
 import { texto } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
@@ -354,6 +355,9 @@ export class Consultas {
     ahora: Date,
     comentario = "",
   ): Promise<Consulta | null> {
+    // Contestar o rechazar es manejar el teléfono. Decir si puede a esa hora es la acción de la
+    // tabla de permisos: sin ella, la respuesta no cuenta para agendar.
+    if (accion === "puedo" || accion === "no_puedo") exigirPermiso("tecnico", "responder_hora");
     const consultas = await this.lista(ahora);
     const i = consultas.findIndex((c) => c.id === id);
     const c = consultas[i];

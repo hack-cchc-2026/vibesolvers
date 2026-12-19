@@ -79,6 +79,7 @@ export function armarCatalogo(
     dias: lista(f.dias).map(Number),
     color: COLORES[i % COLORES.length] ?? "#2563eb",
     ...(f.empresa ? { empresa: f.empresa } : {}),
+    ...(f.correo ? { correo: f.correo } : {}),
   }));
   const proyectos = filas("proyectos").map((f) => f.proyecto ?? "");
   const direcciones = Object.fromEntries(

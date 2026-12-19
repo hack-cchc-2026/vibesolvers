@@ -68,7 +68,7 @@ for (const form of document.querySelectorAll("form[data-reclamo]")) {
     boton.setAttribute("aria-busy", "true");
     boton.textContent = "Guardando";
     try {
-      const r = await fetch("/api/cierre", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
+      const r = await fetch("/api/cierre", { method: "POST", headers: { "content-type": "application/json", "x-actor": "tecnico" }, body: JSON.stringify(cuerpo) });
       const datos = await r.json();
       if (!datos.ok) throw new Error(datos.error || "No se pudo guardar");
       location.href = "/cierre?reclamo=" + encodeURIComponent(form.dataset.reclamo) + "&guardado=" + Date.now() + "#" + encodeURIComponent(form.dataset.reclamo);

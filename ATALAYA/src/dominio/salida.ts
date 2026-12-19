@@ -29,10 +29,6 @@ import {
 import { partesLocales } from "./tiempo.ts";
 import { guardarJuntas, type Almacen } from "./tipos.ts";
 
-interface CanalSalida {
-  enviar(mensaje: MensajeSaliente, ahora: Date): Promise<void>;
-}
-
 export type EstadoSalida =
   | "enviado"
   | "enviado_demo"
@@ -105,7 +101,8 @@ interface SalePorProveedor {
  * Orden: pausa, modo demo, modo observación, edificio en piloto, telefonía, proveedor.
  * Con `ruta` lista devuelve «proveedor».
  * La salida queda «enviado» solo con la respuesta del proveedor.
- * Atención: una salida sin `ctx.proyecto` no pasa por el filtro de edificios del piloto.
+ * Peligro: en piloto, una salida sin `ctx.proyecto` no sale. Sin edificio no se sabe si está
+ * en el piloto.
  */
 export function decidirSalida(
   g: Pick<EstadoGobernanza, "modo" | "pausas" | "edificios_piloto" | "telefonia_verificada">,
@@ -126,6 +123,11 @@ export function decidirSalida(
       motivo: "Modo observación: las salidas están bloqueadas",
     };
   // En producción salen todos los edificios. En piloto salen solo los edificios habilitados.
+  if (g.modo === "piloto" && !ctx.proyecto)
+    return {
+      estado: "fuera_de_piloto",
+      motivo: "Sin edificio: en piloto solo salen los edificios habilitados",
+    };
   if (g.modo === "piloto" && ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
     return { estado: "fuera_de_piloto", motivo: `${ctx.proyecto} no está habilitado en el piloto` };
   if (!g.telefonia_verificada)
@@ -217,8 +219,11 @@ export async function anotarEntranteWhatsApp(
 /** Lo que se hace con cada salida en el momento en que pasa a contar como enviada. */
 export type AlEnviar = (m: Enviado, ahora: Date) => Promise<unknown>;
 
-/** La bandeja con la revalidación antes de cada envío. Implementa CanalSalida. */
-export class SalidaControlada implements CanalSalida {
+/**
+ * La bandeja con la revalidación antes de cada envío.
+ * Motivo: no hay un enviar sin contexto. Cada envío dice su caso y su edificio (enviarCon).
+ */
+export class SalidaControlada {
   private readonly almacen: Almacen;
   private readonly gobernanza: Gobernanza;
   private readonly proveedor: ProveedorSalida | null;
@@ -252,10 +257,6 @@ export class SalidaControlada implements CanalSalida {
 
   async lista(): Promise<Enviado[]> {
     return (await this.almacen.get<Enviado[]>("bandeja")) ?? [];
-  }
-
-  async enviar(mensaje: MensajeSaliente, ahora: Date): Promise<void> {
-    await this.enviarCon(mensaje, { caso: mensaje.reclamo_id }, ahora);
   }
 
   /**

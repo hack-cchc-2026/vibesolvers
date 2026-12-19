@@ -225,7 +225,7 @@ test("al agendar sale un SMS al cliente y la orden con el .ics al técnico; un r
   );
   // La bandeja del demo guarda lo que se habría enviado, sin el contenido de los adjuntos.
   const bandeja = new SalidaControlada(almacen, new Gobernanza(almacen));
-  for (const m of avisos) await bandeja.enviar(m, AHORA);
+  for (const m of avisos) await bandeja.enviarCon(m, { caso: m.reclamo_id }, AHORA);
   const lista = await bandeja.lista();
   assert.deepEqual(
     lista.map((m) => [m.id, m.via]),

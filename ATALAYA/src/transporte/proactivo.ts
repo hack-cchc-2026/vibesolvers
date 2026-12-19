@@ -14,7 +14,8 @@ import {
 } from "../datos/proactivo.ts";
 import type { Solicitud } from "../dominio/constructora.ts";
 import { decidirClima, type DecisionClima, type LecturaClima } from "../dominio/clima.ts";
-import { exigirPermiso, Gobernanza } from "../dominio/gobernanza.ts";
+import { ErrorDeDatos } from "../dominio/agenda.ts";
+import { exigirPermiso, Gobernanza, NOMBRE_ACTOR } from "../dominio/gobernanza.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import type { Incidente } from "../dominio/incidentes.ts";
 import { planificarMudanza, type Mudanza, type PlanMudanza } from "../dominio/mudanza.ts";
@@ -225,6 +226,28 @@ export async function aplicarProactivo(
   return { creadas, motivo: aTexto(body.motivo) };
 }
 
+/**
+ * POST /api/proactivo con accion «aprobar_campana»: la jefatura aprueba el seguimiento tras la
+ * lluvia. La tarea queda hecha con quién aprobó y por qué.
+ * Motivo: llamar a varias unidades por un mismo evento es una campaña. Una campaña sale solo con
+ * la aprobación de quien la tabla de permisos habilita (aprobar_campana).
+ */
+export async function aprobarCampana(
+  almacen: Almacen,
+  actor: string,
+  body: Record<string, unknown>,
+  ahora: Date,
+): Promise<Record<string, unknown>> {
+  const quien = exigirPermiso(actor, "aprobar_campana", body.motivo);
+  const tareas = new Tareas(almacen);
+  const t = (await tareas.lista()).find((x) => x.id === aTexto(body.id));
+  if (t?.tipo !== "seguimiento" || t.estado !== "pendiente")
+    throw new ErrorDeDatos("Esa campaña no está esperando aprobación.");
+  const detalle = `Campaña aprobada por ${NOMBRE_ACTOR[quien.actor]}${quien.motivo ? `: ${quien.motivo}` : ""}`;
+  await tareas.terminar(t.id, detalle, ahora);
+  return { aprobada: t.id };
+}
+
 /** POST /api/proactivo: la vista a la hora del reloj de prueba y lo que se aplica, con permiso. */
 export function accionProactivo(
   almacen: Almacen,
@@ -233,6 +256,8 @@ export function accionProactivo(
   inmobiliaria: string,
 ): Promise<ResultadoAccion> {
   return conPermisos(async () => {
+    if (aTexto(body.accion) === "aprobar_campana")
+      return aprobarCampana(almacen, actor, body, new Date());
     const escenario = (aTexto(body.escenario) || "seco") as EscenarioClima;
     const reloj = new Date(aTexto(body.reloj));
     const vista = await vistaProactivo(almacen, reloj, escenario, inmobiliaria);

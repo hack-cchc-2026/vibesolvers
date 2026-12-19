@@ -133,7 +133,7 @@ El Worker conserva su nombre histórico, `vibesolvers-postventa`, porque su URL 
 
 - Todos los datos del modo demo son inventados: inmobiliaria, proyectos, equipo, subcontratistas, contratos e historial del panel.
 - Sin Cloudflare Access configurado todo es público y el actor se elige en la página (encabezado `x-actor`). Las tools sí exigen el secreto. Ver [docs/acceso.md](docs/acceso.md).
-- Las tools del agente pasan por el secreto, el guardián, las reglas del dominio y la salida controlada, pero hoy no revisan la tabla de permisos: las acciones `registrar_caso` y `coordinar_visita` están en la tabla y ninguna ruta las exige todavía.
+- La tabla de permisos protege a personas y al agente, pero sin Cloudflare Access el actor de una persona lo declara el navegador (`x-actor`). Las tools del agente actúan siempre como `agente`.
 - No hay telefonía real: propietario y técnico «llaman» desde el navegador.
 - En `/llamada?prueba` los costos de voz de la traza quedan en cero.
 

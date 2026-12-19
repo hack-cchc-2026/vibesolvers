@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOGO, CORREOS_DEMO } from "../src/datos/demo.ts";
+import { CATALOGO } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
 import { Chats } from "../src/dominio/chat.ts";
 import { conversacionDelAviso, publicarAviso } from "../src/dominio/chat-avisos.ts";
@@ -201,7 +201,7 @@ test("la visita agendada del demo llega al chat del cliente y la orden al del su
   const opciones = {
     inmobiliaria: "Inmobiliaria Demo",
     dominio: "postventa.example",
-    destino: (id: string) => CORREOS_DEMO[id] ?? "",
+    destino: (id: string) => CATALOGO.equipo.find((t) => t.id === id)?.correo ?? "",
   };
   const respuesta = { ok: true, visita_id: r.visita.id };
   const avisos = avisosDeRespuesta(

@@ -32,8 +32,8 @@ flowchart LR
   subgraph Cloudflare["Cloudflare (una instalación por inmobiliaria)"]
     G{{"Guardián<br/>topes y control"}}
     W["Worker<br/>páginas · /api · /tools · webhooks"]
-    DO[("Durable Object AgendaDO<br/>SQLite: casos, agenda, incidentes,<br/>solicitudes, reglas, traza")]
-    CH[("Durable Object ChatDO<br/>conversaciones y fotos")]
+    DO[("Durable Object AgendaDO<br/>SQLite: casos, agenda, incidentes,<br/>solicitudes, reglas, traza, chat y fotos")]
+    D1[("D1<br/>edificios, departamentos<br/>y tabla de permisos")]
     AL["alarm()<br/>tareas programadas"]
     WAI["Workers AI<br/>ficha en vivo"]
   end
@@ -48,7 +48,7 @@ flowchart LR
   W --> R
   W --> M
   W <--> DO
-  W <--> CH
+  DO <--> D1
   DO --> AL
   W -- transcripción --> WAI
   W -- foto --> V

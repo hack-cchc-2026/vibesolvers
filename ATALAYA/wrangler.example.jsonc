@@ -13,6 +13,17 @@
     "bindings": [{ "name": "AGENDA", "class_name": "AgendaDO" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AgendaDO"] }],
+  // D1 guarda los edificios y departamentos de producción y la tabla de permisos (/gobernanza).
+  // En local basta `pnpm run db:local`. Antes de desplegar: `pnpm exec wrangler d1 create atalaya`,
+  // poner aquí el database_id que entrega y `pnpm exec wrangler d1 migrations apply atalaya --remote`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "atalaya",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migraciones",
+    },
+  ],
   // Workers AI saca la ficha del reclamo de la transcripción en vivo (src/dominio/notas-ia.ts).
   "ai": { "binding": "AI", "remote": true },
   "vars": {

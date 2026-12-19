@@ -15,6 +15,7 @@ export const EQUIPO: Tecnico[] = [
     especialidades: ["terminaciones", "ventanas_puertas", "otro"],
     dias: [1, 2, 3, 4, 5],
     color: "#7c3aed",
+    correo: "supervision@postventa.example",
   },
   {
     id: "jorge",
@@ -23,6 +24,7 @@ export const EQUIPO: Tecnico[] = [
     especialidades: ["humedad", "filtracion", "terminaciones"],
     dias: [1, 2, 3, 4, 5, 6],
     color: "#2563eb",
+    correo: "humedad@subcontratista.example",
   },
   {
     id: "felipe",
@@ -31,6 +33,7 @@ export const EQUIPO: Tecnico[] = [
     especialidades: ["electrico", "gasfiteria", "filtracion"],
     dias: [1, 2, 3, 4, 5],
     color: "#ea580c",
+    correo: "electrico@subcontratista.example",
   },
   // Las personas de los subcontratistas que van a terreno cuando la garantía es de su partida
   // (src/datos/garantias.ts). El agente las llama a ellas para confirmar la hora.
@@ -89,16 +92,6 @@ export const EQUIPO: Tecnico[] = [
     color: "#059669",
   },
 ];
-
-/**
- * Correos inventados del equipo (dominio reservado .example): adonde iría la orden de trabajo. En
- * el demo no sale ningún correo; quedan en la bandeja (/api/bandeja).
- */
-export const CORREOS_DEMO: Readonly<Record<string, string>> = {
-  carolina: "supervision@postventa.example",
-  jorge: "humedad@subcontratista.example",
-  felipe: "electrico@subcontratista.example",
-};
 
 /** Adonde iría la solicitud de terreno de la constructora (inventado; en el demo queda en la bandeja). */
 export const CORREO_CONSTRUCTORA = "postventa@constructora.example";

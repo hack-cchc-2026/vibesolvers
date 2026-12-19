@@ -232,7 +232,7 @@ export class Solicitudes {
     body: Record<string, unknown>,
     ahora: Date,
   ): Promise<Solicitud> {
-    const quien = exigirPermiso(actor, "corregir_caso", body.antecedente);
+    const quien = exigirPermiso(actor, "confirmar_antecedentes", body.antecedente);
     const lista = await this.lista();
     const s = lista.find((x) => x.id === aTexto(body.id));
     if (!s || s.estado !== "antecedentes_pedidos")

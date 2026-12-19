@@ -2,13 +2,7 @@
 // demo (src/datos/). Cada método es una llamada RPC desde el Worker (src/index.ts).
 
 import { DurableObject } from "cloudflare:workers";
-import {
-  CORREOS_DEMO,
-  ID_PRUEBA,
-  CONSULTA_PRUEBA,
-  RECLAMO_PRUEBA,
-  reclamoDePrueba,
-} from "../datos/demo.ts";
+import { ID_PRUEBA, CONSULTA_PRUEBA, RECLAMO_PRUEBA, reclamoDePrueba } from "../datos/demo.ts";
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
@@ -19,7 +13,7 @@ import { CONFIG_PATRONES } from "../datos/patrones.ts";
 import { CONFIG_RETENCIONES } from "../datos/retenciones.ts";
 import { armarRetenciones, contratoDe, eventoRetencion } from "../dominio/retenciones.ts";
 import { armarPatrones, type Patrones } from "../dominio/patrones.ts";
-import { Consultas } from "../dominio/consultas.ts";
+import { Consultas, TODOS } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
 import {
   avisosDeRespuesta,
@@ -42,11 +36,12 @@ import { accionD1, AREAS_D1, leerD1 } from "./d1.ts";
 import { llamadaDeEjemplo, visitaDelGuion } from "./guion-prueba.ts";
 import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
-import { Gobernanza } from "../dominio/gobernanza.ts";
+import { ErrorDePermiso, exigirPermiso, Gobernanza } from "../dominio/gobernanza.ts";
 import {
   ejecutarTool,
   errorParaAgente,
   iniciarConfirmacion,
+  permisoDeTool,
   registrarRespuestaTecnico,
   terminarConHistorial,
 } from "../dominio/tools.ts";
@@ -274,10 +269,11 @@ export class AgendaDO extends DurableObject<Env> {
   /** /tools/registrar-encuesta: el agente registra la nota del 1 al 7 que dio el cliente. */
   async registrarEncuesta(body: Record<string, unknown>): Promise<RespuestaTool> {
     const ahora = new Date();
-    const enCurso = await this.llamada().actual();
-    const id =
-      texto(body.conversation_id, 100) ||
-      (enCurso && enCurso.estado !== "terminada" ? enCurso.id : "");
+    // Sin conversation_id, la llamada se adivina solo si hay una en curso. Con varias, la nota
+    // queda sin llamada antes que en la llamada de otra persona.
+    const enCurso = (await this.llamada().todas()).filter((l) => l.estado !== "terminada");
+    const unica = enCurso.length === 1 ? enCurso[0] : undefined;
+    const id = texto(body.conversation_id, 100) || (unica?.id ?? "");
     const donde = await this.conversacionYReclamo(id);
     const r = await registrarEncuesta(this.encuestas(), body, ahora, donde);
     const guardada = donde.conversacion ? await this.encuestas().de(donde.conversacion) : null;
@@ -349,10 +345,11 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** /api/cierre: quien fue a la visita confirma o corrige lo que dijo el agente. */
-  async cerrarVisita(body: Record<string, unknown>) {
+  async cerrarVisita(actor: string, body: Record<string, unknown>) {
     const ahora = new Date();
     const agenda = this.agenda();
     try {
+      exigirPermiso(actor, "cerrar_visita");
       const reclamo = await agenda.reclamo(body.reclamo_id);
       const { visitas } = await agenda.estado(ahora);
       const visita = visitas.find((v) => v.reclamo_id === reclamo.id) ?? null;
@@ -365,6 +362,8 @@ export class AgendaDO extends DurableObject<Env> {
       if (contrato) await this.trazador().evento(eventoRetencion(contrato, reclamo.id), ahora);
       return { ok: true as const, cierre };
     } catch (e) {
+      if (e instanceof ErrorDePermiso)
+        return { ok: false as const, permiso: true as const, error: e.message };
       if (e instanceof ErrorDeDatos) return { ok: false as const, error: e.message };
       throw e;
     }
@@ -590,7 +589,9 @@ export class AgendaDO extends DurableObject<Env> {
     const opciones = {
       inmobiliaria: this.env.NOMBRE_INMOBILIARIA,
       dominio,
-      destino: (tecnicoId: string) => CORREOS_DEMO[tecnicoId] ?? "",
+      // El correo sale del catálogo vigente: en demo, el equipo inventado; si no, el importado.
+      destino: (tecnicoId: string) =>
+        this.catalogo().equipo.find((t) => t.id === tecnicoId)?.correo ?? "",
     };
     // Cada aviso se revalida (modo, pausa, piloto) justo antes de salir; en el demo queda en la bandeja.
     // Con Twilio configurado y todo autorizado, el SMS o WhatsApp sale de verdad (docs/mensajeria.md).
@@ -646,6 +647,15 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** Lo que ve /tecnico: la última llamada para ese técnico (o para cualquiera, con «todos»). */
+  /**
+   * «todos» o alguien del equipo vigente.
+   * Motivo: el equipo sale del catálogo vigente (demo o importado), no de los datos del demo.
+   */
+  async tecnicoConocido(quien: string): Promise<boolean> {
+    await this.vivo.refrescar(this.almacen());
+    return quien === TODOS || this.catalogo().equipo.some((t) => t.id === quien);
+  }
+
   async telefono(quien: string) {
     const ahora = new Date();
     await this.consultas().enLinea(quien, ahora);
@@ -665,7 +675,15 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Lo que hace el técnico con los botones de /tecnico (contestar, rechazar, puedo…). */
   async responderConsulta(id: string, accion: string) {
-    return this.consultas().responder(id, accion, new Date());
+    try {
+      return {
+        ok: true as const,
+        consulta: await this.consultas().responder(id, accion, new Date()),
+      };
+    } catch (e) {
+      if (e instanceof ErrorDePermiso) return { ok: false as const, error: e.message };
+      throw e;
+    }
   }
 
   /** /tools/responder-consulta: el agente del técnico registra lo que él respondió. */
@@ -686,9 +704,11 @@ export class AgendaDO extends DurableObject<Env> {
     if (!actual?.prueba) return { ok: false as const, error: "Solo en llamadas de prueba" };
     const ahora = new Date();
     const agenda = this.agenda();
-    const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
-    if (!ultimo) return { ok: false as const, error: "No hay reclamo" };
-    const v = await visitaDelGuion({ agenda, tool: (r, b) => this.tool(r, b) }, ultimo.id, ahora);
+    // El reclamo de esta llamada, no el último del sistema: puede haber varias llamadas a la vez.
+    const { reclamo } = await this.conversacionYReclamo(llamadaId);
+    if (!reclamo) return { ok: false as const, error: "Esta llamada no tiene reclamo" };
+    const deps = { agenda, tool: (r: string, b: Record<string, unknown>) => this.tool(r, b) };
+    const v = await visitaDelGuion(deps, reclamo, llamadaId, ahora);
     if (v.tipo === "pendiente") return { ok: true as const, pendiente: true as const };
     if (v.tipo === "sin_horas") return { ok: false as const, error: "Sin horas" };
     const body = v.body;
@@ -708,18 +728,20 @@ export class AgendaDO extends DurableObject<Env> {
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
     // Inicio y fin reales alrededor de la tool: la traza guarda la duración de cada intento.
     const inicio = new Date();
+    // La tabla de permisos va primero: sin permiso no se anota ni la preferencia de hora.
+    // Con una solicitud a la constructora sin aceptar, buscar horas solo anota la preferencia.
+    const corte =
+      permisoDeTool(ruta) ??
+      (ruta === "/tools/buscar-disponibilidad"
+        ? await this.coordinador().preferenciaSiFalta(body, new Date())
+        : null);
+    if (corte) {
+      const fin = new Date();
+      await this.trazador().tool(ruta, body, corte, fin, { inicio, fin });
+      return corte;
+    }
     // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones).
     const patrones = ruta === "/tools/registrar-reclamo" ? await this.patrones() : undefined;
-    // Con una solicitud a la constructora sin aceptar, buscar horas solo anota la preferencia.
-    const pendiente =
-      ruta === "/tools/buscar-disponibilidad"
-        ? await this.coordinador().preferenciaSiFalta(body, new Date())
-        : null;
-    if (pendiente) {
-      const fin = new Date();
-      await this.trazador().tool(ruta, body, pendiente, fin, { inicio, fin });
-      return pendiente;
-    }
     const ejecutada = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
     // Después de registrar: el filtro (tres decisiones) y, si corresponde, la solicitud.
     const r =
@@ -730,20 +752,7 @@ export class AgendaDO extends DurableObject<Env> {
     // Un incidente de gas deja el plazo de acuse: la alarma lo revisa.
     if (r.emergencia === true) await this.programarAlarma(await this.proximaTarea());
     await this.trazador().tool(ruta, body, r, fin, { inicio, fin });
-    const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
-    if (patron && typeof r.reclamo_id === "string")
-      await this.trazador().evento(
-        {
-          actor: "regla",
-          tipo: "regla_aplicada",
-          reclamo_id: r.reclamo_id,
-          regla: { id: aTexto(patron.id), texto: aTexto(patron.texto) },
-          resumen:
-            "Foco en el edificio (memoria de patrones): el agente le dice al cliente que hay casos parecidos y se revisan en conjunto, sin datos de otros clientes",
-          datos: { uso: "aviso_cliente" },
-        },
-        new Date(),
-      );
+    await this.trazador().focoAvisado(r, new Date());
     return r;
   }
 

@@ -99,14 +99,17 @@ export class Trazador {
 
   /**
    * La conversación del cliente. Primero usa el `conversation_id` de la tool.
-   * Sin ese dato, usa la llamada viva más reciente de /llamada.
-   * Atención: con varias llamadas a la vez, una tool sin `conversation_id` va a la más reciente.
+   * Sin ese dato, usa la llamada de /llamada solo si hay una en curso.
+   * Peligro: con varias llamadas a la vez, una tool sin `conversation_id` queda sin conversación.
+   * Es mejor sin conversación que unida al reclamo de otra persona.
    */
   private async conversacion(body: Record<string, unknown>): Promise<string | null> {
     const propia = texto(body.conversation_id, 80) || texto(body.conversacion_id, 80);
     if (propia) return propia;
-    const llamada = await new LlamadaEnVivo(this.almacen).actual();
-    return llamada && llamada.estado !== "terminada" ? llamada.id : null;
+    const enCurso = (await new LlamadaEnVivo(this.almacen).todas()).filter(
+      (l) => l.estado !== "terminada",
+    );
+    return enCurso.length === 1 ? (enCurso[0]?.id ?? null) : null;
   }
 
   /** Guarda la cadena con la conversación y deja vinculado el reclamo a esa conversación. */
@@ -151,17 +154,20 @@ export class Trazador {
 
   /**
    * Quién pidió la tool: ElevenLabs (con su id de agente) o el guion de /llamada?prueba.
-   * Atención: con `conversation_id`, la fuente es «elevenlabs».
-   * El guion de prueba también manda `conversation_id` (agenda-do.ts).
+   * Motivo: el guion de prueba también manda `conversation_id` (el id de su llamada de prueba).
+   * Por eso la fuente sale de la llamada, no de que venga un `conversation_id`.
    */
   private async origen(body: Record<string, unknown>) {
     const agente = texto(body.agent_id, 80);
-    if (texto(body.conversation_id, 80))
-      return { fuente: "elevenlabs", version: agente || this.versionAgente };
-    const llamada = await new LlamadaEnVivo(this.almacen).actual();
-    return llamada?.prueba && llamada.estado !== "terminada"
-      ? { fuente: "guion_prueba", version: "guion de prueba (sin ElevenLabs)" }
-      : { fuente: "worker", version: agente || this.versionAgente };
+    const conversacion = texto(body.conversation_id, 80);
+    const vivo = new LlamadaEnVivo(this.almacen);
+    const llamada = conversacion ? await vivo.deId(conversacion) : await vivo.actual();
+    if (llamada?.prueba && llamada.estado !== "terminada")
+      return { fuente: "guion_prueba", version: "guion de prueba (sin ElevenLabs)" };
+    return {
+      fuente: conversacion ? "elevenlabs" : "worker",
+      version: agente || this.versionAgente,
+    };
   }
 
   /**
@@ -308,6 +314,24 @@ export class Trazador {
         causa: c ? await this.llamadaAlTecnico(c.id) : null,
       });
     }, ahora);
+  }
+
+  /** Si al registrar el agente avisó de un foco en el edificio (memoria de patrones), queda la regla. */
+  async focoAvisado(r: RespuestaTool, ahora: Date) {
+    const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
+    if (!patron || typeof r.reclamo_id !== "string") return;
+    await this.evento(
+      {
+        actor: "regla",
+        tipo: "regla_aplicada",
+        reclamo_id: r.reclamo_id,
+        regla: { id: texto(patron.id, 200), texto: texto(patron.texto, 500) },
+        resumen:
+          "Foco en el edificio (memoria de patrones): el agente le dice al cliente que hay casos parecidos y se revisan en conjunto, sin datos de otros clientes",
+        datos: { uso: "aviso_cliente" },
+      },
+      ahora,
+    );
   }
 
   /** Un evento suelto desde otro módulo (garantías, panel, etc.), con la misma protección. */

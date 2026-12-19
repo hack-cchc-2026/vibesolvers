@@ -10,11 +10,11 @@ export const EJEMPLOS_CSV: Readonly<Record<TipoImportacion, string>> = {
     "Edificio Mirador Ñuñoa;Av. Irarrázaval 3450, Ñuñoa;Constructora Cordillera Azul;Mesa de postventa;+56 2 2555 1000;2023-03-10;2024-01-15",
   ].join("\n"),
   equipo: [
-    "id;nombre;cargo;especialidades;dias;rol;empresa",
-    "carolina;Carolina Muñoz;supervisora de postventa;terminaciones|ventanas_puertas|otro;1|2|3|4|5;jefatura;",
-    "jorge;Jorge Pérez;técnico de humedad y filtraciones;humedad|filtracion|terminaciones;1|2|3|4|5|6;tecnico;",
-    "rodrigo;Rodrigo Salas;maestro gasfíter;gasfiteria|filtracion|humedad;1|2|3|4|5|6;tecnico;Gasfitería Los Aromos",
-    "daniela;Daniela Fuentes;técnica electricista;electrico;1|2|3|4|5;tecnico;Electro Quillay",
+    "id;nombre;cargo;especialidades;dias;rol;empresa;correo",
+    "carolina;Carolina Muñoz;supervisora de postventa;terminaciones|ventanas_puertas|otro;1|2|3|4|5;jefatura;;cmunoz@postventa.example",
+    "jorge;Jorge Pérez;técnico de humedad y filtraciones;humedad|filtracion|terminaciones;1|2|3|4|5|6;tecnico;;jperez@postventa.example",
+    "rodrigo;Rodrigo Salas;maestro gasfíter;gasfiteria|filtracion|humedad;1|2|3|4|5|6;tecnico;Gasfitería Los Aromos;",
+    "daniela;Daniela Fuentes;técnica electricista;electrico;1|2|3|4|5;tecnico;Electro Quillay;",
   ].join("\n"),
   subcontratos: [
     "proyecto;partida;empresa;contacto;telefono;tecnico_id;hasta",

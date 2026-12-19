@@ -18,6 +18,7 @@ interface Deps {
 export async function visitaDelGuion(
   d: Deps,
   reclamoId: string,
+  conversacionId: string,
   ahora: Date,
 ): Promise<
   | { tipo: "pendiente" }
@@ -29,6 +30,7 @@ export async function visitaDelGuion(
         tecnico_id: string;
         inicio: string;
         confirmado_por_cliente: true;
+        conversation_id: string;
       };
     }
 > {
@@ -38,6 +40,8 @@ export async function visitaDelGuion(
     fecha_preferida: fecha,
     preferencia_horario: preferencia,
     hora_preferida: hora,
+    // Con N llamadas a la vez, cada tool dice de qué llamada viene (la traza la une a su reclamo).
+    conversation_id: conversacionId,
   });
   if (buscada.preferencia_anotada === true) return { tipo: "pendiente" };
   const { opciones } = await d.agenda.disponibilidad(reclamoId, preferencia, ahora, { fecha });
@@ -51,6 +55,7 @@ export async function visitaDelGuion(
       tecnico_id: opcion.tecnico_id,
       inicio: opcion.inicio,
       confirmado_por_cliente: true,
+      conversation_id: conversacionId,
     },
   };
 }

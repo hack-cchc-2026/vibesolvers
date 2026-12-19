@@ -8,6 +8,7 @@ import { consultarManual } from "../conocimiento/tool.ts";
 import { type Agenda, ErrorDeDatos } from "./agenda.ts";
 import { type Consulta, type Consultas, FINALES, primerNombre } from "./consultas.ts";
 import { type DecisionGarantia, correspondeVisita } from "./garantias.ts";
+import { type Accion, ErrorDePermiso, exigirPermiso } from "./gobernanza.ts";
 import { avisoParaCliente } from "./patrones.ts";
 import { aTexto, esVerdadero } from "./texto.ts";
 import { cuandoHablado, fechaLarga } from "./tiempo.ts";
@@ -249,6 +250,8 @@ export async function iniciarConfirmacion(
   ahora: Date,
   agente: string,
 ): Promise<{ ok: true; consulta: Consulta } | { ok: false; error: string }> {
+  const negado = permisoDeTool("/tools/agendar-visita");
+  if (negado) return { ok: false, error: aTexto(negado.error) };
   try {
     exigirConfirmacion(body);
     const { reclamo, tecnico, inicio } = await agenda.validarVisita(
@@ -454,7 +457,13 @@ export async function registrarRespuestaTecnico(
 ): Promise<RespuestaTool> {
   const accion = esVerdadero(body.puede) ? "puedo" : "no_puedo";
   const comentario = aTexto(body.comentario).slice(0, 200);
-  const c = await consultas.responder(aTexto(body.consulta_id), accion, ahora, comentario);
+  let c: Consulta | null;
+  try {
+    c = await consultas.responder(aTexto(body.consulta_id), accion, ahora, comentario);
+  } catch (e) {
+    if (!(e instanceof ErrorDePermiso)) throw e;
+    return errorParaAgente(`${e.message} Dile al técnico que postventa lo va a llamar.`);
+  }
   if (!c) return errorParaAgente("No existe esa llamada. Despídete del técnico con amabilidad.");
   return {
     ok: true,
@@ -475,6 +484,34 @@ export const TOOLS: Record<string, Tool> = {
   "/tools/consultar-manual": (_agenda, body) => Promise.resolve(consultarManual(body)),
 };
 
+/** La acción de la tabla de permisos (Gobernanza) que cubre cada tool del agente. */
+const ACCION_DE_TOOL: Partial<Record<string, Accion>> = {
+  "/tools/registrar-reclamo": "registrar_caso",
+  "/tools/buscar-disponibilidad": "coordinar_visita",
+  "/tools/agendar-visita": "coordinar_visita",
+  "/tools/solicitar-contacto": "coordinar_visita",
+};
+
+/**
+ * Revisa la tabla de permisos antes de una tool del agente. Devuelve null si el agente puede.
+ * Si no puede, devuelve lo que el agente le dice al cliente.
+ * Motivo: la tabla es el harness del agente. Una casilla que la jefatura apaga en Gobernanza
+ * apaga la tool en la próxima llamada, sin deploy.
+ */
+export function permisoDeTool(ruta: string): RespuestaTool | null {
+  const accion = ACCION_DE_TOOL[ruta];
+  if (!accion) return null;
+  try {
+    exigirPermiso("agente", accion);
+    return null;
+  } catch (e) {
+    if (!(e instanceof ErrorDePermiso)) throw e;
+    return errorParaAgente(
+      `La jefatura no habilitó esta acción para el agente (${e.message}). Discúlpate con calma y ofrece que una persona de postventa lo llame.`,
+    );
+  }
+}
+
 /** Ejecuta una tool y convierte los errores de datos en una respuesta que el agente sabe manejar. */
 export async function ejecutarTool(
   ruta: string,
@@ -484,6 +521,8 @@ export async function ejecutarTool(
 ): Promise<RespuestaTool> {
   const tool = TOOLS[ruta];
   if (!tool) return errorParaAgente(`No existe la tool ${ruta}.`);
+  const negado = permisoDeTool(ruta);
+  if (negado) return negado;
   try {
     return await tool(agenda, body, ahora);
   } catch (e) {

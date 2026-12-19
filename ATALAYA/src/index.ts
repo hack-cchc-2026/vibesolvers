@@ -1,7 +1,6 @@
 // Entrada del Worker: rutas HTTP. Las páginas salen de src/paginas/, el estado vive en el
 // Durable Object (src/transporte/agenda-do.ts) y la lógica en src/dominio/.
 
-import { EQUIPO } from "./datos/demo.ts";
 import { FINALES, TODOS } from "./dominio/consultas.ts";
 import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
@@ -79,11 +78,6 @@ async function revisarDespues(
     console.error(JSON.stringify({ guardian: "despues", tool: ruta, falla: String(e) }));
     return r;
   }
-}
-
-/** «todos» o el id de alguien del equipo. */
-function tecnicoConocido(quien: string): boolean {
-  return quien === TODOS || EQUIPO.some((t) => t.id === quien);
 }
 
 export default {
@@ -195,7 +189,8 @@ async function atender(
     if (url.pathname === "/api/bandeja") return json(await agenda.bandejaSalida());
     if (url.pathname === "/api/tecnico") {
       const quien = url.searchParams.get("id") ?? TODOS;
-      if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
+      if (!(await agenda.tecnicoConocido(quien)))
+        return json({ ok: false, error: "Técnico desconocido" }, 404);
       return json(await agenda.telefono(quien));
     }
   }
@@ -234,15 +229,17 @@ async function atender(
   if (request.method === "POST" && url.pathname === "/api/cierre") {
     const body = await leerObjeto(request);
     if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
-    const r = await agenda.cerrarVisita(body);
-    return json(r, r.ok ? 200 : 400);
+    // Quien cierra viene en x-actor (con Access, el rol del correo): la tabla decide si puede.
+    const r = await agenda.cerrarVisita(request.headers.get("x-actor") ?? "", body);
+    return json(r, r.ok ? 200 : "permiso" in r ? 403 : 400);
   }
 
   // Botón «Llamada de prueba» de /tecnico: hace sonar el teléfono con una visita de ejemplo.
   if (request.method === "POST" && url.pathname === "/api/tecnico/prueba") {
     const body = await leerObjeto(request);
     const quien = typeof body?.id === "string" ? body.id : TODOS;
-    if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
+    if (!(await agenda.tecnicoConocido(quien)))
+      return json({ ok: false, error: "Técnico desconocido" }, 404);
     return json({
       ok: true,
       consulta: await agenda.llamadaDePrueba(quien, nombreAgente(env)),
@@ -258,7 +255,8 @@ async function atender(
       return json({ ok: false, error: "Faltan consulta_id y accion" }, 400);
     if (accion === "mensaje")
       return json({ ok: await agenda.mensajeConsulta(id, body.fuente, body.texto) });
-    return json({ ok: true, consulta: await agenda.responderConsulta(id, accion) });
+    const r = await agenda.responderConsulta(id, accion);
+    return r.ok ? json({ ok: true, consulta: r.consulta }) : json(r, 403);
   }
 
   // Modo prueba de /llamada: agenda llamando al técnico, y responde cuando él contesta.

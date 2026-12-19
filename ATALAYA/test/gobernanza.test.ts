@@ -74,6 +74,9 @@ test("la revalidación antes de enviar: demo a la bandeja, observación bloquea,
   assert.equal(decidirSalida({ ...base, modo: "observacion" }, {}).estado, "bloqueado_observacion");
   const piloto = { ...base, modo: "piloto" as const, edificios_piloto: ["Edificio A"] };
   assert.equal(decidirSalida(piloto, { proyecto: "Edificio B" }).estado, "fuera_de_piloto");
+  // Sin edificio no se sabe si está en el piloto: no sale.
+  assert.equal(decidirSalida(piloto, { caso: "REC-1001" }).estado, "fuera_de_piloto");
+  assert.equal(decidirSalida({ ...piloto, modo: "produccion" }, {}).estado, "cola_manual");
   // Sin telefonía verificada, la propuesta va a gestión manual y queda como no enviada.
   const manual = decidirSalida(piloto, { proyecto: "Edificio A" });
   assert.equal(manual.estado, "cola_manual");

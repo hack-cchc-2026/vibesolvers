@@ -27,6 +27,8 @@ export interface Tecnico {
   color: string; // para la agenda
   /** La empresa subcontratista a la que pertenece; sin empresa, es del equipo de postventa de la constructora. */
   empresa?: string;
+  /** Adonde va su orden de trabajo. Sale de la columna «correo» del equipo importado. */
+  correo?: string;
 }
 
 export interface Reclamo {

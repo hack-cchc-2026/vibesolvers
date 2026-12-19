@@ -474,7 +474,7 @@ export class Coordinador {
             adjuntos: [],
             reclamo_id: s.reclamo_id,
           },
-          { caso: s.incidente_id ?? s.reclamo_id },
+          { caso: s.incidente_id ?? s.reclamo_id, proyecto: s.proyecto },
           ahora,
         );
       await tareas.terminar(

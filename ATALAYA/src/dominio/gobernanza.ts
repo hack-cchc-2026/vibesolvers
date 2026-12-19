@@ -60,7 +60,8 @@ export const PERMISOS = {
   editar_edificios: { actores: ["jefatura"], motivo: false },
   editar_permisos: { actores: ["jefatura"], motivo: true },
   exportar_respaldo: { actores: ["jefatura"], motivo: false },
-  confirmar_antecedentes: { actores: ["administracion"], motivo: false },
+  // El antecedente que se reunió es el motivo: sin texto no se completa la solicitud.
+  confirmar_antecedentes: { actores: ["administracion", "ejecutivo"], motivo: true },
   acusar_alerta: { actores: ["administracion", "jefatura", "ejecutivo"], motivo: false },
   responder_solicitud: { actores: ["constructora"], motivo: false },
   responder_hora: { actores: ["tecnico"], motivo: false },
@@ -102,6 +103,7 @@ function esActor(valor: unknown): valor is ActorGobernanza {
  * Si la acción pide motivo, exige un motivo no vacío.
  * Devuelve el actor validado y el motivo. Si falta algo, lanza ErrorDePermiso.
  * Atención: una acción de PERMISOS sin llamada a exigirPermiso no queda protegida.
+ * Cada acción de PERMISOS tiene hoy su llamada (test/harness-permisos.test.ts las prueba).
  */
 export function exigirPermiso(
   actor: unknown,

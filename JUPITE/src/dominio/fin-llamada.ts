@@ -155,20 +155,28 @@ const RECONTACTAR_H = 2;
 const REVISAR_RECLAMO_H = 24;
 const EMERGENCIA_MIN = 10;
 
-/** Un intento que no terminó en reclamo: tool fallida, datos sin confirmar, ficha a medias. */
-function esIntento(e: Evento): boolean {
-  if (e.intento?.resultado === "error" || e.tipo === "error") return true;
-  if (e.tipo === "regla_aplicada" && e.regla?.id === "R-CONFIRMAR-DATOS") return true;
-  if (e.tipo === "tool_llamada" && e.datos.tool === "registrar_reclamo") return true;
-  // La ficha en vivo anotó datos del problema (campos, nunca los valores).
-  return e.tipo === "dato_extraido" && typeof e.datos.campos === "string";
+/**
+ * Intentos que no terminaron en reclamo: cada tool fallida (error de tool, datos inválidos o sin
+ * confirmar) o cada llamado a registrar_reclamo, más uno si la ficha en vivo alcanzó a anotar
+ * datos del problema (solo qué campos, nunca los valores). Una tool cuenta una vez, aunque deje
+ * también su evento de error o de regla.
+ */
+function contarIntentos(eventos: Evento[]): number {
+  const tools = eventos.filter(
+    (e) =>
+      e.tipo === "tool_llamada" && (e.datos.ok === false || e.datos.tool === "registrar_reclamo"),
+  ).length;
+  const ficha = eventos.some(
+    (e) => e.tipo === "dato_extraido" && typeof e.datos.campos === "string",
+  );
+  return tools + (ficha ? 1 : 0);
 }
 
 /** Qué queda pendiente al terminar la llamada. Determinista: solo reglas sobre la traza. */
 function decidirPendiente(e: EntradaPendiente): Pendiente {
   const ev = e.eventos;
   const hay = (tipo: Evento["tipo"]) => ev.some((x) => x.tipo === tipo);
-  const intentos = ev.filter(esIntento).length;
+  const intentos = contarIntentos(ev);
   const { motivo, reclamo } = e;
   const corteTecnico = motivo.codigo === "error_tecnico" || motivo.cierre === "falla_tecnica";
   const corte =
@@ -332,7 +340,10 @@ export async function registrarFinDeLlamada(
     });
     const tarea = pendiente.tarea ? (await tareas.programar(pendiente.tarea, ahora)).tarea : null;
     const causa = todos.findLast(
-      (x) => deLaLlamada(x) && x.datos.fuente === "elevenlabs_post_llamada",
+      (x) =>
+        deLaLlamada(x) &&
+        x.tipo === "llamada_terminada" &&
+        x.datos.fuente === "elevenlabs_post_llamada",
     );
     await traza.registrar(
       {

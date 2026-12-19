@@ -139,6 +139,8 @@ test("cortada antes de registrar, con intentos: tarea para recontactar al númer
   assert.equal(fin.datos.pendiente, "cortada_antes_de_registrar");
   assert.equal(fin.datos.tarea_id, tarea.id);
   assert.equal(fin.datos.con_contacto, true);
+  // La tool fallida deja su evento y su error, pero es un solo intento.
+  assert.equal(fin.datos.intentos, 1);
   // El número va en la tarea, nunca en la traza.
   assert.ok(!JSON.stringify(await trazador.traza.todos()).includes("11112222"));
 });

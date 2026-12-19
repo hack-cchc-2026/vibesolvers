@@ -7,18 +7,10 @@ import type { Patrones } from "../dominio/patrones.ts";
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_PATRONES = `
-  .patrones { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--sombra); }
-  .patrones h2 { margin-top: 0; }
-  .patrones h2 + .sub { margin-bottom: 14px; }
-  .patrones .alerta { margin-bottom: 8px; }
-  .patrones .alerta.foco { --color: var(--error); }
-  .patrones .alerta.concentracion { --color: var(--acento); }
-  .patrones .alerta.tendencia { --color: var(--info); }
-  .patrones .alerta.repetida { --color: var(--aviso); }
-  .patrones .alerta.dotacion { --color: var(--ok); }
-  .patrones td.alto { font-weight: 700; background: color-mix(in srgb, var(--acento) 10%, transparent); }
-  .patrones .sube { color: var(--error); font-weight: 700; }
-  .patrones ul { margin: 4px 0; padding-left: 18px; }
+  .patrones td.alto { font-weight: 700; background: var(--acento-suave); }
+  .patrones td.alto, .patrones td.n { padding-left: .5rem; }
+  .patrones .sube { color: var(--error); font-weight: 600; white-space: nowrap; }
+  .patrones ul { margin: 0; padding-left: 1.125rem; }
 `;
 
 type Recomendacion = Patrones["recomendaciones"][number];
@@ -31,18 +23,27 @@ const ETIQUETA: Record<Recomendacion["tipo"], string> = {
   dotacion: "Dotación",
 };
 
+const CHIP: Record<Recomendacion["tipo"], string> = {
+  foco: "mal",
+  concentracion: "alerta",
+  tendencia: "alerta",
+  repetida: "alerta",
+  dotacion: "curso",
+};
+
 const PARA: Record<Recomendacion["para"], string> = {
-  inmobiliaria: "para la inmobiliaria",
-  tecnico: "para el técnico o el subcontratista",
+  inmobiliaria: "Para la inmobiliaria",
+  tecnico: "Para el técnico o el subcontratista",
 };
 
 const pct = (x: number) => `${String(Math.round(x * 100))}%`;
 const coma = (x: number) => x.toLocaleString("es-CL");
 
 function recomendacion(r: Recomendacion): string {
-  return `<div class="alerta ${r.tipo}">
-    <span class="etiqueta">${ETIQUETA[r.tipo]} · ${PARA[r.para]}</span><br><strong>${escapar(r.texto)}</strong>
-    <div class="regla">Regla: ${escapar(r.regla)}</div>
+  return `<div class="decision">
+    <div><span class="chip ${CHIP[r.tipo]}">${ETIQUETA[r.tipo]}</span></div>
+    <div><strong>${escapar(r.texto)}</strong>
+      <p class="regla">${PARA[r.para]}. Regla: ${escapar(r.regla)}</p></div>
   </div>`;
 }
 
@@ -57,16 +58,15 @@ function matriz(p: Patrones): string {
         .map((rubro) => {
           const r = x.rubros.find((y) => y.rubro === rubro);
           if (!r) return `<td class="n">—</td>`;
-          const flecha =
-            r.tendencia === "sube" ? ` <span class="sube" title="al alza">↑</span>` : "";
+          const flecha = r.tendencia === "sube" ? `<br><span class="sube">al alza</span>` : "";
           return `<td class="n${concentra(x.proyecto, rubro) ? " alto" : ""}">${String(r.casos)} <small>(${pct(r.fraccion)})</small>${flecha}</td>`;
         })
         .join("");
       return `<tr><td><b>${escapar(x.proyecto)}</b></td><td class="n">${String(x.casos)}</td>${celdas}</tr>`;
     })
     .join("");
-  const cabeza = rubros.map((r) => `<th>${escapar(r)}</th>`).join("");
-  return `<div class="tabla"><table><tr><th>Proyecto</th><th>Reclamos</th>${cabeza}</tr>${filas}</table></div>`;
+  const cabeza = rubros.map((r) => `<th class="n">${escapar(r)}</th>`).join("");
+  return `<div class="recuadro"><table><tr><th>Proyecto</th><th class="n">Reclamos</th>${cabeza}</tr>${filas}</table></div>`;
 }
 
 /** Por proyecto: focos, unidades repetidas, el subcontratista que más falla y la dotación. */
@@ -93,7 +93,7 @@ function porProyecto(p: Patrones): string {
       return `<tr><td><b>${escapar(x.proyecto)}</b></td><td>${lista(focos)}</td><td>${lista(repetidas)}</td><td>${lista(subs)}</td><td>${lista(dotacion)}</td></tr>`;
     })
     .join("");
-  return `<div class="tabla"><table>
+  return `<div class="recuadro"><table>
     <tr><th>Proyecto</th><th>Focos (pisos vecinos)</th><th>Unidades repetidas</th><th>Fallas por subcontratista</th><th>Demanda de visitas</th></tr>
     ${filas}
   </table></div>`;
@@ -107,21 +107,21 @@ function dotacion(p: Patrones): string {
         `<tr><td><b>${escapar(d.especialidad)}</b></td><td class="n">${coma(d.visitasSemana)}</td><td class="n"><b>${String(d.jornadasMes)}</b></td></tr>`,
     )
     .join("");
-  return `<div class="tabla"><table><tr><th>Especialidad</th><th>Visitas por semana</th><th>Jornadas al mes</th></tr>${filas}</table></div>`;
+  return `<div class="recuadro"><table><tr><th>Especialidad</th><th class="n">Visitas por semana</th><th class="n">Jornadas al mes</th></tr>${filas}</table></div>`;
 }
 
 export function seccionPatrones(p: Patrones): string {
   const u = p.config.umbrales;
-  return `<section class="patrones">
-  <h2>Patrones y recomendaciones <small class="gris">(memoria por proyecto)</small></h2>
+  return `<section class="bloque patrones" id="patrones">
+  <header><h2>Patrones y recomendaciones</h2><span class="etiqueta-seccion">Memoria por proyecto</span></header>
   <p class="sub">Qué condominio tiene más problemas de qué tipo, casos parecidos en pisos vecinos y cuánta gente de cada especialidad hace falta. Sale del historial y de los cierres (manda lo que corrigió el técnico), con reglas revisables. La ficha del técnico lleva el antecedente del edificio; al cliente solo se le dice que hay casos parecidos en revisión, nunca datos de otros.</p>
-  ${p.recomendaciones.map(recomendacion).join("") || `<p>Sin patrones todavía.</p>`}
-  <h2>Reclamos por rubro en cada proyecto</h2>
+  <div class="recuadro">${p.recomendaciones.map(recomendacion).join("") || `<p class="gris">Sin patrones todavía.</p>`}</div>
+  <h3>Reclamos por rubro en cada proyecto</h3>
   ${matriz(p)}
-  <h2>Por proyecto</h2>
+  <h3>Focos, repeticiones y demanda por proyecto</h3>
   ${porProyecto(p)}
-  <h2>Dotación sugerida <small class="gris">(todos los proyectos)</small></h2>
+  <h3>Dotación sugerida en todos los proyectos</h3>
   ${dotacion(p)}
-  <p class="pie">Umbrales en src/datos/patrones.ts: foco ≥ ${String(u.focoCasos)} casos en ≤ ${String(u.focoPisos)} pisos en ${String(u.focoDias)} días · concentración ≥ ${pct(u.concentracion)} de un rubro (mínimo ${String(u.concentracionMinimo)}) · tendencia: últimos ${String(u.ventanaDias)} días ≥ ${String(u.tendenciaFactor)}× los anteriores · unidad repetida: ≥ ${String(u.repetidaCasos)} en ${String(u.repetidaDias)} días · ${coma(u.horasPorVisita)} h por visita, jornadas de ${String(u.horasJornada)} h.</p>
+  <p class="nota">Umbrales vigentes: foco, ${String(u.focoCasos)} casos o más en ${String(u.focoPisos)} pisos o menos y ${String(u.focoDias)} días · concentración, ${pct(u.concentracion)} o más de un rubro (mínimo ${String(u.concentracionMinimo)}) · tendencia, los últimos ${String(u.ventanaDias)} días suman ${String(u.tendenciaFactor)} veces los anteriores o más · unidad repetida, ${String(u.repetidaCasos)} o más en ${String(u.repetidaDias)} días · ${coma(u.horasPorVisita)} h por visita y jornadas de ${String(u.horasJornada)} h.</p>
 </section>`;
 }

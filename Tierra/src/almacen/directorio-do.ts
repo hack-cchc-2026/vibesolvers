@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Entorno } from '../entorno.ts';
 import { type Destino, Directorio, type DirectorioRemoto } from './directorio.ts';
-import { sqlDurable } from './sql.ts';
+import { sqlDurable } from './sql-durable.ts';
 
 /** Hay uno solo para toda la aplicación. */
 export class DirectorioDO extends DurableObject<Entorno> {

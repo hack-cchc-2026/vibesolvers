@@ -56,7 +56,7 @@ const casos: Caso[] = [
     espera: ['proponer_hallazgo'],
     antes: () => {
       const sobre = { clave: 'medida-01', ms: msDeSesion(puertos, almacen.exigir('inspecciones', id)), cuando: tiempo.reloj().toISOString() };
-      operar(puertos, id, sobre, { tipo: 'medicion', puntoPlan: punto('PR-01', 'puerta-bano'), lecturas: lecturas(6.1) }, quien);
+      operar(puertos, id, sobre, { tipo: 'medicion', puntoPlan: punto('PR-01', 'puerta-bano'), lecturas: lecturas(6.1), giro: 178 }, quien);
     },
   },
   { dice: 'sí, regístralo', espera: ['confirmar_hallazgo'] },

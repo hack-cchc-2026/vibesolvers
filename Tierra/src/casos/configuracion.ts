@@ -1,7 +1,8 @@
 import { normalizarCorreo, normalizarTelefono } from '../dominio/contrapartes.ts';
 import type { Contraparte, FilaCosto, Persona, Proyecto, PuntoRevision } from '../dominio/tipos.ts';
 import { Rechazo } from './errores.ts';
-import { proyectoDe, type Puertos } from './puertos.ts';
+import { proyectoDe } from './datos.ts';
+import type { Puertos } from './puertos.ts';
 
 /** El directorio es el que sabe, antes de abrir un proyecto, a cuál pertenece alguien. */
 async function anotarPersonas(p: Puertos) {

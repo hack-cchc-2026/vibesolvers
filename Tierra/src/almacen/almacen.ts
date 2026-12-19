@@ -105,11 +105,11 @@ export const NOMBRES_TABLAS = Object.keys(INDICES) as NombreTabla[];
 /** Súbela al cambiar los índices: los que falten se crean al abrir. */
 const VERSION_ESQUEMA = 3;
 
-type Filtro<T extends NombreTabla> = {
+export type Filtro<T extends NombreTabla> = {
   [C in Campo<T>]?: Valor | boolean | readonly (string | number)[];
 };
 
-interface Opciones<T extends NombreTabla> {
+export interface Opciones<T extends NombreTabla> {
   orden?: Campo<T>;
   descendente?: boolean;
   limite?: number;
@@ -402,6 +402,15 @@ export class Almacen {
     });
   }
 }
+
+/**
+ * Lo que un caso de uso necesita de un almacén. Lo cumplen este y el que lleva el celular en memoria
+ * (`memoria.ts`), para que las mismas reglas corran con y sin señal.
+ */
+export type AlmacenBase = Pick<
+  Almacen,
+  'ahora' | 'leer' | 'exigir' | 'buscar' | 'uno' | 'contar' | 'guardar' | 'cambiar' | 'transaccion' | 'siguienteId' | 'unaVez'
+>;
 
 /** Rehace las tablas a partir de los eventos. */
 export function reconstruir(eventos: Evento[]): Map<string, Map<string, unknown>> {

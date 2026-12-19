@@ -6,11 +6,13 @@ import type {
   Inspeccion,
   Medicion,
   Planta,
+  Proyecto,
   PuntoPlan,
   PuntoRevision,
   Turno,
+  Unidad,
 } from '../dominio/tipos.ts';
-import { proyectoDe, type Puertos } from './puertos.ts';
+import { proyectoDe, type SoloDatos } from './datos.ts';
 import { visitaDe } from './visita.ts';
 
 /** Si algo funciona y, si no, por qué y qué punto de FALTA.md lo resuelve. */
@@ -23,10 +25,11 @@ export interface Disponible {
 export interface EstadoVisita {
   /** Hora del servidor, para que el celular cuente los segundos igual que nosotros. */
   ahora: string;
-  proyecto: { id: string; nombre: string; organizacion: string };
+  proyecto: Proyecto;
   inspeccion: Inspeccion;
-  unidad: { id: string; nombre: string; entregaEl: string | null };
+  unidad: Unidad;
   planta: Planta;
+  /** Completa: un hallazgo puede pedir verificaciones que no estaban en el plan. */
   base: PuntoRevision[];
   plan: PuntoPlan[];
   cobertura: Cobertura;
@@ -36,22 +39,26 @@ export interface EstadoVisita {
   mediciones: Medicion[];
   capturas: Captura[];
   turnos: Turno[];
+  /** Lo que el celular ya subió: la clave de cada operación y lo que creó. */
+  hechas: Record<string, string | null>;
   guia: Disponible;
   voz: Disponible;
 }
 
-const disponible = (falta: { message: string; falta: string } | null): Disponible => ({
+export const disponible = (falta: { message: string; falta: string } | null): Disponible => ({
   disponible: falta === null,
   motivo: falta?.message ?? null,
   falta: falta?.falta ?? null,
 });
 
 /** Todo lo que necesita el celular para seguir la visita, también sin señal. */
-export function verVisita(p: Puertos, id: string): EstadoVisita {
+export function verVisita(
+  p: SoloDatos,
+  id: string,
+  servicios: Pick<EstadoVisita, 'guia' | 'voz'>,
+): EstadoVisita {
   const { inspeccion, unidad, planta, base, plan } = visitaDe(p, id);
   const { almacen } = p;
-  const proyecto = proyectoDe(p);
-  const usados = new Set(plan.map((x) => x.punto));
   const actual = plan.find((x) => x.id === inspeccion.puntoActual);
   const proximos = proximosPuntos(
     plan.filter((x) => x.id !== actual?.id),
@@ -61,11 +68,11 @@ export function verVisita(p: Puertos, id: string): EstadoVisita {
   ).map((x) => x.id);
   return {
     ahora: almacen.ahora().toISOString(),
-    proyecto: { id: proyecto.id, nombre: proyecto.nombre, organizacion: proyecto.organizacion },
+    proyecto: proyectoDe(p),
     inspeccion,
-    unidad: { id: unidad.id, nombre: unidad.nombre, entregaEl: unidad.entregaEl },
+    unidad,
     planta,
-    base: [...base.values()].filter((x) => usados.has(x.id)),
+    base: [...base.values()],
     plan,
     cobertura: cobertura(plan, planta.recorrido),
     proximos: actual ? [actual.id, ...proximos] : proximos,
@@ -73,8 +80,10 @@ export function verVisita(p: Puertos, id: string): EstadoVisita {
     mediciones: almacen.buscar('mediciones', { inspeccion: id }),
     capturas: almacen.buscar('capturas', { inspeccion: id }),
     turnos: almacen.buscar('turnos', { inspeccion: id }),
-    guia: disponible(p.arnes.falta),
-    voz: disponible(p.voz.falta),
+    hechas: Object.fromEntries(
+      almacen.buscar('acciones', { inspeccion: id }).map((a) => [a.id, a.creado] as const),
+    ),
+    ...servicios,
   };
 }
 
@@ -91,7 +100,7 @@ export interface Sesion {
   capturas: { ms: number; archivo: string; ancho: number; alto: number; punto: string | null }[];
 }
 
-export function exportarSesion(p: Puertos, id: string): Sesion {
+export function exportarSesion(p: SoloDatos, id: string): Sesion {
   const { almacen } = p;
   const propias = { inspeccion: id };
   const nombres = new Map(

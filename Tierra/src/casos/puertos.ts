@@ -24,10 +24,3 @@ export interface Puertos {
   /** Deja algo terminando aunque quien lo pidió ya se haya ido. */
   enFondo(trabajo: Promise<unknown>): void;
 }
-
-/** El proyecto de este almacén. Cada uno guarda uno solo. */
-export function proyectoDe(p: Pick<Puertos, 'almacen'>) {
-  const proyecto = p.almacen.uno('proyecto', {});
-  if (!proyecto) throw new Error('El almacén está vacío');
-  return proyecto;
-}

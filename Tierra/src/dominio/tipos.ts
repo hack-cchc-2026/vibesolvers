@@ -270,6 +270,8 @@ export interface Medicion {
   margen: number;
   /** Error propio del sensor que se canceló. */
   sesgo: number;
+  /** Cuánto giró el celular entre las dos lecturas, en grados. Nulo si no tiene giroscopio. */
+  giro: number | null;
   tolerancia: number | null;
   resultado: ResultadoMedicion;
   ms: number;

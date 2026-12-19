@@ -14,7 +14,7 @@ import type { Entorno } from '../entorno.ts';
 import { Almacen } from './almacen.ts';
 import { archivosR2 } from './archivos.ts';
 import { directorioDe } from './directorio-do.ts';
-import { sqlDurable } from './sql.ts';
+import { sqlDurable } from './sql-durable.ts';
 import { correrTareas, proximaTarea, rescatarTareas } from './tareas.ts';
 import { type Cambio, cambioDe, leInteresa, type Oyente } from './vivo.ts';
 

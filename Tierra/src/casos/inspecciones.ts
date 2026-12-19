@@ -3,7 +3,8 @@ import { armarPlan } from '../dominio/plan.ts';
 import type { Antecedentes } from '../dominio/riesgo.ts';
 import type { Enlace, Inspeccion, Persona } from '../dominio/tipos.ts';
 import { Rechazo } from './errores.ts';
-import { proyectoDe, type Puertos } from './puertos.ts';
+import { proyectoDe } from './datos.ts';
+import type { Puertos } from './puertos.ts';
 
 const HORA = 3_600_000;
 const VIGENCIA_ENLACE = 48 * HORA;
@@ -109,7 +110,7 @@ export async function crearEnlaceInspector(
     { proyecto: proyectoDe(p).id, inspeccion: id, enlace: enlace.id },
     vence,
   );
-  return { enlace, url: `${p.ajustes.urlPublica}/i/${codigo}` };
+  return { enlace, url: `${p.ajustes.urlPublica}/i#${codigo}` };
 }
 
 export function revocarEnlace(p: Puertos, id: string, quien: string): Enlace {

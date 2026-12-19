@@ -47,7 +47,7 @@ export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>,
   ).json()) as { id: string };
   const enlace = (await (await jefe.enProyecto('POST', `/inspecciones/${i.id}/enlace`)).json()) as { url: string };
   const celular = m.navegador();
-  await celular.pedir('POST', '/api/celular', { codigo: enlace.url.split('/i/')[1] });
+  await celular.pedir('POST', '/api/celular', { codigo: enlace.url.split('/i#')[1] });
 
   const aqui = `/inspecciones/${i.id}`;
   const ms = () => {

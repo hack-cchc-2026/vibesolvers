@@ -115,12 +115,12 @@ describe('enlace del inspector', () => {
     const jefe = await m.entrar('responsable');
     const ins = (await (await jefe.enProyecto('POST', '/inspecciones', { unidad: 'casa-12', inspector: { nombre: 'Externo' } })).json()) as { id: string };
     const enlace = (await (await jefe.enProyecto('POST', `/inspecciones/${ins.id}/enlace`)).json()) as { id: string; url: string };
-    return { m, jefe, ins, enlace, codigo: enlace.url.split('/i/')[1]! };
+    return { m, jefe, ins, enlace, codigo: enlace.url.split('/i#')[1]! };
   }
 
   test('queda atado al primer celular que lo abre', async () => {
     const { m, ins, enlace, codigo } = await conEnlace();
-    expect(enlace.url.startsWith(`${URL_PRUEBA}/i/`)).toBe(true);
+    expect(enlace.url.startsWith(`${URL_PRUEBA}/i#`)).toBe(true);
     const celular = m.navegador();
     expect(await (await celular.pedir('POST', '/api/celular', { codigo })).json()).toEqual({ proyecto: 'los-boldos', inspeccion: ins.id });
     // Reabrirlo en el mismo funciona; en otro, no.

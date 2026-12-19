@@ -1,6 +1,6 @@
 import type { Lectura } from '../dominio/medicion.ts';
 import { minutoSegundo } from '../dominio/tiempo.ts';
-import type { Accion, Entrada, Partida, Punto2D, Severidad } from '../dominio/tipos.ts';
+import type { Accion, Captura, Entrada, Partida, Punto2D, Severidad } from '../dominio/tipos.ts';
 import { Rechazo } from './errores.ts';
 import {
   anotarHallazgo,
@@ -10,8 +10,9 @@ import {
   ubicarHallazgo,
   verificacionesDe,
 } from './hallazgos.ts';
-import type { Puertos } from './puertos.ts';
+import type { SoloDatos } from './datos.ts';
 import {
+  anotarCaptura,
   anotarMedicion,
   avanzar,
   type Cierre,
@@ -31,7 +32,7 @@ import {
   visitaDe,
 } from './visita.ts';
 
-type P = Pick<Puertos, 'almacen'>;
+type P = SoloDatos;
 
 /**
  * Lo que el inspector hace tocando la pantalla. Todo viaja por una misma cola, con o sin señal: cada
@@ -42,7 +43,7 @@ export type Operacion =
   | { tipo: 'resultado'; puntoPlan: string; resolucion: Resolucion }
   | { tipo: 'resto_conforme'; recinto: string }
   | { tipo: 'pedir_medicion'; puntoPlan: string }
-  | { tipo: 'medicion'; puntoPlan: string; lecturas: [Lectura, Lectura] }
+  | { tipo: 'medicion'; puntoPlan: string; lecturas: [Lectura, Lectura]; giro: number | null }
   | {
       tipo: 'hallazgo';
       puntoPlan: string | null;
@@ -271,5 +272,55 @@ export function operar(p: P, inspeccion: string, sobre: Sobre, op: Operacion, qu
       ...(fuente && { fuente }),
     });
     return hecho;
+  });
+}
+
+export interface FotoTomada {
+  /** Dónde quedó el archivo. */
+  archivo: string;
+  ancho: number;
+  alto: number;
+  puntoPlan: string | null;
+  hallazgo: string | null;
+  /** Orden del agente que se cumple con esta foto. */
+  orden: string | null;
+}
+
+/** Una foto que llegó del celular, con su hallazgo y la orden que cumple. */
+export function recibirFoto(p: P, inspeccion: string, sobre: Sobre, foto: FotoTomada, quien: string): Captura {
+  return p.almacen.unaVez(`op:${inspeccion}:${sobre.clave}`, () => {
+    const { puntoPlan, ancho, alto } = foto;
+    const captura = anotarCaptura(
+      p,
+      inspeccion,
+      {
+        clave: foto.archivo,
+        ancho,
+        alto,
+        etapa: 'antes',
+        puntoPlan,
+        hallazgo: foto.hallazgo && identificador(p, foto.hallazgo),
+      },
+      { quien, ms: sobre.ms },
+    );
+    // Sin señal, el celular no conoce el número de la orden: cualquier foto del hallazgo la cumple.
+    quitarOrdenes(
+      p,
+      inspeccion,
+      (o) =>
+        o.id === foto.orden ||
+        (o.tipo === 'capturar' && o.hallazgo !== null && o.hallazgo === captura.hallazgo),
+      quien,
+    );
+    const de = captura.hallazgo ?? captura.puntoPlan;
+    const que = `foto${de ? ` de ${de}` : ''}`;
+    anotarAccion(p, inspeccion, quien, sobre, {
+      tipo: 'captura',
+      datos: { puntoPlan: captura.puntoPlan, ancho, alto },
+      resumen: `minuto ${minutoSegundo(sobre.ms)}, el celular guardó una ${que}`,
+      creado: captura.id,
+      fuente: { ref: captura.id, tipo: 'captura', detalle: que, ms: sobre.ms },
+    });
+    return captura;
   });
 }

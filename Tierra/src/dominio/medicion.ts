@@ -23,6 +23,25 @@ export const RUIDO_MAXIMO = 4;
 
 export const MUESTRAS_MINIMAS = 20;
 
+/**
+ * Sin la media vuelta, las dos lecturas salen iguales y la resta da cero: cualquier marco chueco
+ * parecería perfecto. El celular mide cuánto giró entre una y otra, en grados de 0 a 180.
+ */
+export const GIRO_MINIMO = 120;
+
+/** Hacia dónde mira la pantalla, en grados, según los ángulos de `deviceorientation`. */
+export function rumboPantalla(alfa: number, beta: number, gama: number): number | null {
+  const [a, b, g] = [alfa, beta, gama].map((x) => (x * Math.PI) / 180) as [number, number, number];
+  const este = Math.cos(a) * Math.sin(g) + Math.cos(g) * Math.sin(a) * Math.sin(b);
+  const norte = Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.cos(g) * Math.sin(b);
+  // Con la pantalla hacia el cielo o el suelo no hay un rumbo que comparar.
+  if (Math.hypot(este, norte) < 0.5) return null;
+  return (Math.atan2(este, norte) * 180) / Math.PI;
+}
+
+/** Cuánto giró entre dos rumbos, de 0 a 180. */
+export const giroEntre = (a: number, b: number) => Math.abs(((((b - a) % 360) + 540) % 360) - 180);
+
 export interface Lectura {
   /** Desvío en los ejes del celular, en milímetros por metro. */
   desvio: number;

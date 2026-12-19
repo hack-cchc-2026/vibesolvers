@@ -16,9 +16,9 @@ import type {
 } from '../dominio/tipos.ts';
 import { resolverCampo, resolverPendientes } from './desenlaces.ts';
 import { Rechazo } from './errores.ts';
-import { proyectoDe, type Puertos } from './puertos.ts';
+import { proyectoDe, type SoloDatos } from './datos.ts';
 
-type P = Pick<Puertos, 'almacen'>;
+type P = SoloDatos;
 
 export interface DatosHallazgo {
   puntoPlan: string | null;

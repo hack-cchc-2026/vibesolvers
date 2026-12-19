@@ -6,9 +6,3 @@ export interface Sql {
   /** Todo o nada. Se puede anidar. */
   transaccion<T>(f: () => T): T;
 }
-
-export const sqlDurable = (storage: DurableObjectStorage): Sql => ({
-  todo: <T>(consulta: string, ...valores: Valor[]) =>
-    storage.sql.exec(consulta, ...valores).toArray() as T[],
-  transaccion: (f) => storage.transactionSync(f),
-});

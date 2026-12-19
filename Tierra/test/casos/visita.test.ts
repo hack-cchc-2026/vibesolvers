@@ -48,6 +48,10 @@ describe('puntos que se miden', () => {
     const r = await v.operar({ tipo: 'medicion', puntoPlan: marco.id, lecturas: [a, a] });
     expect(r.status).toBe(409);
     expect(await errorDe(r)).toContain('media vuelta');
+    // Sin girar, un marco chueco daría cero y quedaría conforme.
+    const [b] = lecturas(6);
+    const igual = await v.operar({ tipo: 'medicion', puntoPlan: marco.id, lecturas: [b, b], giro: 4 });
+    expect(await errorDe(igual)).toContain('no dio la media vuelta');
     expect(v.almacen.buscar('mediciones')).toHaveLength(0);
   });
 });

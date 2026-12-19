@@ -1,12 +1,12 @@
 import * as z from 'zod';
 import { alAzar, firmar } from '../acceso/firmas.ts';
-import { exportarSesion, verVisita } from '../casos/estado-visita.ts';
-import { anotarAccion, operar, type Operacion } from '../casos/operaciones.ts';
-import { proyectoDe, type Puertos } from '../casos/puertos.ts';
+import { disponible, exportarSesion, verVisita } from '../casos/estado-visita.ts';
+import { operar, type Operacion, recibirFoto } from '../casos/operaciones.ts';
+import { proyectoDe } from '../casos/datos.ts';
+import type { Puertos } from '../casos/puertos.ts';
 import { Rechazo } from '../casos/errores.ts';
 import { contestar } from '../casos/turno.ts';
-import { anotarCaptura, anotarCuadro, anotarTramo, enCurso, quitarOrdenes } from '../casos/visita.ts';
-import { minutoSegundo } from '../dominio/tiempo.ts';
+import { anotarCuadro, anotarTramo, enCurso } from '../casos/visita.ts';
 import { leerBinario } from './binario.ts';
 import { partida, punto2D, severidad, texto } from './formas.ts';
 import { ruta } from './ruta.ts';
@@ -40,7 +40,12 @@ const operacion = z.discriminatedUnion('tipo', [
   }),
   z.object({ tipo: z.literal('resto_conforme'), recinto: texto(40) }),
   z.object({ tipo: z.literal('pedir_medicion'), puntoPlan: texto(20) }),
-  z.object({ tipo: z.literal('medicion'), puntoPlan: texto(20), lecturas: z.tuple([lectura, lectura]) }),
+  z.object({
+    tipo: z.literal('medicion'),
+    puntoPlan: texto(20),
+    lecturas: z.tuple([lectura, lectura]),
+    giro: z.number().min(0).max(180).nullable().default(null),
+  }),
   z.object({
     tipo: z.literal('hallazgo'),
     puntoPlan: texto(20).nullable(),
@@ -83,7 +88,7 @@ const carpeta = (p: Puertos, id: string) => `${proyectoDe(p).id}/${id}`;
 
 export const rutasVisita = [
   ruta('GET', '/inspecciones/:id', { permiso: ['leer', 'inspeccionar'], inspeccion: 'id' }, ({ p, de }) =>
-    verVisita(p, de('id')),
+    verVisita(p, de('id'), { guia: disponible(p.arnes.falta), voz: disponible(p.voz.falta) }),
   ),
 
   ruta(
@@ -177,44 +182,21 @@ export const rutasVisita = [
     const { bytes, tipo } = await leerBinario(peticion, ['image/jpeg'], 15 * MEGA);
     const donde = `${carpeta(p, id)}/capturas/${codigo.data}.jpg`;
     await p.archivos.guardar(donde, bytes, tipo);
-    return p.almacen.unaVez(`op:${id}:${codigo.data}`, () => {
-      const pedido = consulta.get('hallazgo');
-      const captura = anotarCaptura(
-        p,
-        id,
-        {
-          clave: donde,
-          ancho,
-          alto,
-          etapa: 'antes',
-          puntoPlan: consulta.get('punto'),
-          // Sin señal, el celular conoce el hallazgo por la clave con que lo creó.
-          hallazgo: pedido && (p.almacen.leer('acciones', pedido)?.creado ?? pedido),
-        },
-        { quien: quien.id, ms: momento },
-      );
-      const orden = consulta.get('orden');
-      if (orden) quitarOrdenes(p, id, (o) => o.id === orden, quien.id);
-      const que = `foto${captura.hallazgo ? ` de ${captura.hallazgo}` : captura.puntoPlan ? ` de ${captura.puntoPlan}` : ''}`;
-      anotarAccion(
-        p,
-        id,
-        quien.id,
-        {
-          clave: codigo.data,
-          ms: momento,
-          cuando: new Date(new Date(p.almacen.exigir('inspecciones', id).inicio!).getTime() + momento).toISOString(),
-        },
-        {
-          tipo: 'captura',
-          datos: { puntoPlan: captura.puntoPlan, ancho, alto },
-          resumen: `minuto ${minutoSegundo(momento)}, el celular guardó una ${que}`,
-          creado: captura.id,
-          fuente: { ref: captura.id, tipo: 'captura', detalle: que, ms: momento },
-        },
-      );
-      return captura;
-    });
+    const inicio = new Date(p.almacen.exigir('inspecciones', id).inicio!).getTime();
+    return recibirFoto(
+      p,
+      id,
+      { clave: codigo.data, ms: momento, cuando: new Date(inicio + momento).toISOString() },
+      {
+        archivo: donde,
+        ancho,
+        alto,
+        puntoPlan: consulta.get('punto'),
+        hallazgo: consulta.get('hallazgo'),
+        orden: consulta.get('orden'),
+      },
+      quien.id,
+    );
   }),
 
   ruta(

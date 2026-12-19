@@ -1,5 +1,5 @@
 import { areaRealM2 } from '../dominio/geometria.ts';
-import { evaluarMedicion, type Lectura, medirPorInversion } from '../dominio/medicion.ts';
+import { evaluarMedicion, GIRO_MINIMO, type Lectura, medirPorInversion } from '../dominio/medicion.ts';
 import { cobertura, type Cobertura, restoConforme, siguientePunto } from '../dominio/plan.ts';
 import type {
   Captura,
@@ -17,9 +17,9 @@ import type {
 } from '../dominio/tipos.ts';
 import { Rechazo } from './errores.ts';
 import { moverHallazgo, respaldar } from './hallazgos.ts';
-import type { Puertos } from './puertos.ts';
+import type { SoloDatos } from './datos.ts';
 
-type P = Pick<Puertos, 'almacen'>;
+type P = SoloDatos;
 
 /**
  * Lo que pasa durante una visita. El agente y la pantalla del celular usan estas mismas funciones:
@@ -299,13 +299,16 @@ export function ultimaMedicion(p: P, inspeccion: string, puntoPlan: string): Med
 export function anotarMedicion(
   p: P,
   id: string,
-  datos: { puntoPlan: string; lecturas: [Lectura, Lectura] },
+  datos: { puntoPlan: string; lecturas: [Lectura, Lectura]; giro: number | null },
   { quien, ms }: Momento,
 ): { medicion: Medicion; texto: string } {
   const inspeccion = enCurso(p, id);
   const punto = puntoDe(p, id, datos.puntoPlan);
   const revision = p.almacen.exigir('puntos', punto.punto);
   if (!revision.medicion) throw new Rechazo(`«${revision.titulo}» no se mide`);
+  if (datos.giro !== null && datos.giro < GIRO_MINIMO) {
+    throw new Rechazo('El celular no dio la media vuelta entre las dos lecturas. Hay que medir de nuevo');
+  }
   const calculo = medirPorInversion(...datos.lecturas);
   if ('error' in calculo) {
     throw new Rechazo('Las dos lecturas no calzan. Entre una y otra hay que dar media vuelta al celular');
@@ -320,6 +323,7 @@ export function anotarMedicion(
       hallazgo: null,
       tipo: revision.medicion.tipo,
       ...calculo,
+      giro: datos.giro === null ? null : Math.round(datos.giro),
       tolerancia: revision.medicion.tolerancia?.maximo ?? null,
       resultado,
       ms,

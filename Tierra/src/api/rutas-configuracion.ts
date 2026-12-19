@@ -7,7 +7,7 @@ import {
   guardarPunto,
   quitarPersona,
 } from '../casos/configuracion.ts';
-import { proyectoDe } from '../casos/puertos.ts';
+import { proyectoDe } from '../casos/datos.ts';
 import { dia, partida, severidad, texto, tipoElemento, unidadCantidad } from './formas.ts';
 import { ruta } from './ruta.ts';
 

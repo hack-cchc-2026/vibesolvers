@@ -1,7 +1,7 @@
 import type { Desenlace } from '../dominio/tipos.ts';
-import type { Puertos } from './puertos.ts';
+import type { SoloDatos } from './datos.ts';
 
-type P = Pick<Puertos, 'almacen'>;
+type P = SoloDatos;
 
 /** Sobre qué decidió el agente: un hallazgo o un mensaje. */
 export type Sobre = { hallazgo: string } | { mensaje: string };

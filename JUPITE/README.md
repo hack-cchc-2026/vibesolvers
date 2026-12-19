@@ -166,7 +166,6 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 - [Guion de la demo](docs/guion-demo.md).
 - [Robustez](docs/robustez.md): qué pasa cuando falla cada pieza.
 - [Integración en una empresa real](docs/integracion-real.md): datos, calendario, telefonía, documentos por actor, permisos y datos personales.
-- [Trazabilidad](docs/trazabilidad.md): herramientas evaluadas, costos por reclamo y cómo activar el webhook post-llamada y Cloudflare AI Gateway.
 - [Trazabilidad y costos](docs/trazabilidad.md): quién decidió qué en cada reclamo, con qué regla y cuánto costó (`/traza`), y cómo activar AI Gateway y el webhook post-llamada.
 - [`CLAUDE.md`](CLAUDE.md): estructura del código y convenciones.
 

@@ -1,7 +1,0 @@
-{
-  // Estas pruebas cruzan código del navegador con el mundo de prueba del servidor: necesitan los dos juegos de tipos.
-  "extends": "../../tsconfig.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
-  "include": ["."],
-  "exclude": []
-}

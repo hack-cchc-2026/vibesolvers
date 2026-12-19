@@ -1,7 +1,0 @@
-node_modules/
-.env
-data/runtime/
-
-.dev.vars
-.wrangler/
-.agente-voz.json

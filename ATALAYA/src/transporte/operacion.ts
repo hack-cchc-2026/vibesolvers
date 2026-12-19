@@ -10,6 +10,7 @@ import {
   permisosVigentes,
 } from "../dominio/gobernanza.ts";
 import { telefonoOculto, type ProveedorSalida } from "../dominio/mensajeria.ts";
+import { protocolosVigentes } from "../dominio/protocolos.ts";
 import { citaRegla, Reglas } from "../dominio/reglas.ts";
 import { type AlEnviar, SalidaControlada } from "../dominio/salida.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
@@ -68,6 +69,7 @@ export async function vistaGobernanza(
     reglas: await reglasDe(almacen).lista(ahora),
     bandeja: [...(await salidaDe(almacen).lista())].reverse(),
     permisos: permisosVigentes(),
+    protocolos: protocolosVigentes(),
     proveedor: proveedor ? { nombre: proveedor.nombre, canales: [...proveedor.canales] } : null,
   };
 }

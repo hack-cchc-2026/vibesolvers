@@ -257,6 +257,19 @@ test("la garantía, el manual, la derivación y el escalamiento quedan con su ac
     { ok: true, reclamo_id: "REC-1", categoria: "gasfiteria", urgencia: "alta", decision },
   );
   assert.ok(conDecision.some((e) => e.tipo === "decision_garantia"));
+  // La IA propuso «baja» y la regla decidió «alta»: la IA no aparece decidiendo la urgencia
+  // ni salta R-URGENCIA-DEFECTO (la urgencia la puso la regla de garantía, no un valor por defecto).
+  const propuesta = eventosDeTool(
+    "/tools/registrar-reclamo",
+    { urgencia: "baja", categoria: "gasfiteria", partida: "agua_desagues" },
+    { ok: true, reclamo_id: "REC-1", categoria: "gasfiteria", urgencia: "alta", decision },
+  );
+  const extraido = propuesta.find((e) => e.tipo === "dato_extraido");
+  assert.ok(extraido);
+  assert.doesNotMatch(extraido.resumen, /urgencia (alta|media|baja)/);
+  assert.match(extraido.resumen, /las deciden las reglas/);
+  assert.equal(extraido.datos?.urgencia_propuesta, "baja");
+  assert.ok(!propuesta.some((e) => e.regla?.id === REGLAS.urgenciaPorDefecto.id));
 
   const manual = eventosDeTool(
     "/tools/consultar-manual",

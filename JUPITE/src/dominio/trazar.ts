@@ -113,17 +113,32 @@ export function eventosDeTool(
   if (ruta === "/tools/registrar-reclamo") {
     const pedidaUrgencia = aTexto(body.urgencia).toLowerCase();
     const pedidaCategoria = aTexto(body.categoria).toLowerCase();
+    const decision = leerDecision(r.decision);
+    const partida = aTexto(body.partida);
+    // Con garantía, la urgencia la decide la regla (el evento decision_garantia): la IA solo extrae.
     const eventos: NuevoEvento[] = [
       llamadaTool(ruta, r),
       {
         actor: "agente_ia",
         tipo: "dato_extraido",
-        resumen: `La IA clasificó el problema: ${aTexto(r.categoria)}, urgencia ${aTexto(r.urgencia)}`,
-        datos: {
-          categoria: r.categoria,
-          urgencia: r.urgencia,
-          con_diagnostico: Boolean(aTexto(body.diagnostico)),
-        },
+        resumen: decision
+          ? `La IA extrajo los datos del problema: ${aTexto(r.categoria)}, ${decision.partida.nombre.toLowerCase()}. ` +
+            "La urgencia y la garantía las deciden las reglas"
+          : `La IA clasificó el problema: ${aTexto(r.categoria)}, urgencia ${aTexto(r.urgencia)}`,
+        datos: decision
+          ? {
+              categoria: r.categoria,
+              partida: partida || null,
+              riesgos: aTexto(body.riesgos) || null,
+              mal_uso: aTexto(body.mal_uso) || null,
+              urgencia_propuesta: pedidaUrgencia || null,
+              con_diagnostico: Boolean(aTexto(body.diagnostico)),
+            }
+          : {
+              categoria: r.categoria,
+              urgencia: r.urgencia,
+              con_diagnostico: Boolean(aTexto(body.diagnostico)),
+            },
       },
     ];
     if (pedidaCategoria !== r.categoria)
@@ -133,7 +148,7 @@ export function eventosDeTool(
         regla: REGLAS.categoriaPorDefecto,
         resumen: `Categoría «${pedidaCategoria || "vacía"}» no reconocida: queda «${aTexto(r.categoria)}»`,
       });
-    if (pedidaUrgencia !== r.urgencia)
+    if (!decision && pedidaUrgencia !== r.urgencia)
       eventos.push({
         actor: "regla",
         tipo: "regla_aplicada",
@@ -151,7 +166,6 @@ export function eventosDeTool(
         resuelto_en_llamada: r.resuelto_en_llamada,
       },
     });
-    const decision = leerDecision(r.decision);
     if (decision) eventos.push(eventoDeDecision(decision));
     if (r.resuelto_en_llamada === true)
       eventos.push({

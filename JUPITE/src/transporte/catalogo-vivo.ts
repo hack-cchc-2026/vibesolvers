@@ -7,7 +7,7 @@ import { CATALOGO } from "../datos/demo.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { armarCatalogo, type CatalogoImportado } from "../dominio/catalogo-importado.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
-import { evaluarRequisitos } from "../dominio/requisitos.ts";
+import { evaluarRequisitos, type EntradaRequisitos } from "../dominio/requisitos.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import type { Almacen, Catalogo } from "../dominio/tipos.ts";
 
@@ -50,7 +50,7 @@ export class CatalogoVivo {
   }
 
   /** Lo que muestra /activacion: requisitos evaluados, importaciones y el catálogo vigente. */
-  async vistaActivacion(almacen: Almacen) {
+  async vistaActivacion(almacen: Almacen, acceso?: EntradaRequisitos["acceso"]) {
     const gobernanza = await new Gobernanza(almacen).estado();
     const importaciones = await importacionesDe(almacen).estado();
     const importado = Object.fromEntries(
@@ -60,7 +60,7 @@ export class CatalogoVivo {
       gobernanza,
       importaciones,
       catalogo: await this.vigente(almacen),
-      requisitos: evaluarRequisitos({ gobernanza, importado }),
+      requisitos: evaluarRequisitos({ gobernanza, importado, ...(acceso ? { acceso } : {}) }),
     };
   }
 

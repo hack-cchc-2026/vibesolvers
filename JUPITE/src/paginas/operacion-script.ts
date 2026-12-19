@@ -8,7 +8,8 @@
 export function scriptOperacion(): string {
   return `
 const selector = document.getElementById("actor");
-if (selector) {
+// Con Cloudflare Access el selector viene fijo (deshabilitado) con el rol de quien entró.
+if (selector && !selector.disabled) {
   const guardado = localStorage.getItem("jupite_actor_" + selector.dataset.pagina);
   if (guardado) selector.value = guardado;
   selector.addEventListener("change", () => {

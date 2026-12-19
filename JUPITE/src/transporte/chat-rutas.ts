@@ -1,6 +1,7 @@
 // Rutas del chat estilo WhatsApp: las páginas (/chat, /chat/cliente, /chat/tecnico,
 // /chat/constructora), su API JSON (/api/chat/*) y la ficha en Markdown (/orden/VIS-….md).
-// Públicas como el resto del demo: los datos son de prueba.
+// Públicas en el demo; con Cloudflare Access, el portero (acceso.ts) deja entrar al equipo con su
+// cuenta y al cliente o subcontratista con un enlace firmado acotado a su conversación.
 
 import { normalizarReclamoId } from "../dominio/agenda.ts";
 import { leerFoto, leerIdConversacion, MAX_FOTO_BASE64 } from "../dominio/chat.ts";
@@ -9,6 +10,7 @@ import { texto } from "../dominio/texto.ts";
 import { revisarConReintento } from "../dominio/vision.ts";
 import { paginaChatBandeja, paginaChatCelular } from "../paginas/chat.ts";
 import type { AgendaDO } from "./agenda-do.ts";
+import { ENCABEZADO_ENLACE, firmarEnlaces } from "./acceso.ts";
 import { personaDelEquipo } from "./chat-do.ts";
 import { descarga, html, json, leerObjeto } from "./http.ts";
 import { validadorDelEntorno } from "./vision-claude.ts";
@@ -38,7 +40,9 @@ export async function rutasChat(
       const abierta = leerIdConversacion(url.searchParams.get("c"))
         ? url.searchParams.get("c")
         : null;
-      return html(paginaChatBandeja(inmobiliaria, await agenda.chatContactos(), abierta));
+      // Con ENLACES_SECRET, cada contacto lleva su enlace firmado para mandárselo.
+      const contactos = await firmarEnlaces(await agenda.chatContactos(), env, new Date());
+      return html(paginaChatBandeja(inmobiliaria, contactos, abierta));
     }
     if (ruta === "/chat/cliente") {
       const reclamo = normalizarReclamoId(url.searchParams.get("reclamo"));
@@ -48,8 +52,13 @@ export async function rutasChat(
           conversacion: `cliente:${reclamo}`,
           dueno: reclamo,
           detalle: `Reclamo ${reclamo} · te lee una persona de postventa`,
-          // El mismo flujo de voz de siempre; en modo prueba, la llamada simulada.
-          llamar: url.searchParams.has("prueba") ? "/llamada?prueba" : "/llamada",
+          // El mismo flujo de voz de siempre; en modo prueba, la llamada simulada. Quien entra
+          // con un enlace firmado no tiene cuenta para /llamada: llama al número de postventa.
+          llamar: request.headers.has(ENCABEZADO_ENLACE)
+            ? null
+            : url.searchParams.has("prueba")
+              ? "/llamada?prueba"
+              : "/llamada",
         }),
       );
     }
@@ -82,7 +91,10 @@ export async function rutasChat(
         }),
       );
     if (ruta === "/api/chat/contactos")
-      return json({ ok: true, contactos: await agenda.chatContactos() });
+      return json({
+        ok: true,
+        contactos: await firmarEnlaces(await agenda.chatContactos(), env, new Date()),
+      });
     if (ruta === "/api/chat/conversacion") {
       const id = url.searchParams.get("id") ?? "";
       const r = await agenda.chatAbrir(id);

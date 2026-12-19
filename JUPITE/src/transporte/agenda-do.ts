@@ -66,6 +66,7 @@ import { Guardia } from "./guardia.ts";
 import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
+import { firmarAvisos, resumenAcceso } from "./acceso.ts";
 import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
@@ -179,7 +180,7 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Lo que muestra /activacion: requisitos evaluados e importaciones por CSV. */
   async vistaActivacion() {
-    return this.vivo.vistaActivacion(this.almacen());
+    return this.vivo.vistaActivacion(this.almacen(), resumenAcceso(this.env));
   }
 
   /** /proactivo: clima y mudanza a la hora del reloj de prueba. */
@@ -574,7 +575,9 @@ export class AgendaDO extends DurableObject<Env> {
     // Cada aviso se revalida (modo, pausa, piloto) justo antes de salir; en el demo queda en la bandeja.
     // En producción, el adaptador real (SMS/WhatsApp, correo) va detrás de SalidaControlada.
     const salida = this.bandeja();
-    for (const m of avisosDeRespuesta(respuesta, estado, this.catalogo(), opciones, ahora)) {
+    const avisos = avisosDeRespuesta(respuesta, estado, this.catalogo(), opciones, ahora);
+    // Con ENLACES_SECRET, la orden del correo va firmada (el subcontratista no tiene cuenta).
+    for (const m of await firmarAvisos(avisos, this.env, ahora)) {
       const proyecto = estado.reclamos.find((r) => r.id === m.reclamo_id)?.proyecto ?? null;
       await salida.enviarCon(m, { caso: m.reclamo_id, proyecto }, ahora);
     }

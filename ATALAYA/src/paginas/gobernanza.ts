@@ -72,8 +72,14 @@ const ESTILOS_GOBERNANZA = `
   .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; }
   .permisos th[scope="row"] { font-weight: 400; text-align: left; }
   .permisos th:last-child, .permisos td:last-child { border-left: 1px solid var(--linea); }
-  .permisos input { width: 1.0625rem; height: 1.0625rem; accent-color: var(--acento); cursor: pointer; margin: 0; }
-  .permisos input:disabled { cursor: not-allowed; opacity: .55; }
+  .permisos input { appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle; width: 2rem; height: 2rem; margin: 0; border: 1px solid var(--linea); border-radius: 0; cursor: pointer;
+    background: var(--superficie) center / 1.125rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7cc' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
+    transition: background-color .12s, border-color .12s; }
+  .permisos input:checked { border-color: var(--acento); background-color: var(--acento-suave);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b49e4' stroke-width='2.6' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+  .permisos input:hover:not(:disabled) { border-color: var(--acento); }
+  .permisos input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .permisos input:disabled { cursor: not-allowed; border-style: dashed; }
   .permisos tr:has(input:hover) { background: var(--tablero); }
   .permisos-form { display: block; }
   .guardar-permisos { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }

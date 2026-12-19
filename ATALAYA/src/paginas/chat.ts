@@ -6,7 +6,7 @@
 import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
 import { ESTILOS_BANDEJA, ESTILOS_CELULAR, ESTILOS_CHAT, ICONOS_CHAT } from "./chat-estilos.ts";
 import { scriptChat } from "./chat-script.ts";
-import { navegacion } from "./operacion.ts";
+import { cabezaHtml, encabezado, paginaConMarco } from "./marco.ts";
 
 /** El hilo, el panel de fichas y el compositor: igual en la bandeja y en el celular. */
 function cuerpoConversacion(conFoto: string): string {
@@ -27,10 +27,7 @@ function documento(titulo: string, estilos: string, cuerpo: string, script: stri
   return `<!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${titulo}</title>
-<style>${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_CHAT}${estilos}</style>
+${cabezaHtml(titulo, `${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_CHAT}${estilos}`)}
 </head>
 <body>
 ${cuerpo}
@@ -65,7 +62,7 @@ export function paginaChatCelular(inmobiliaria: string, v: VistaCelular): string
   ${cuerpoConversacion("Mandar foto")}
 </div>`;
   return documento(
-    `Chat · ${escapar(v.dueno)} · ${escapar(inmobiliaria)}`,
+    `Chat · ${v.dueno} · ${inmobiliaria}`,
     ESTILOS_CELULAR,
     cuerpo,
     scriptChat({ conversacion: v.conversacion, yo: "persona", bandeja: false, contactos: [] }),
@@ -89,11 +86,10 @@ export function paginaChatBandeja(
         `<button type="button" data-filtro="${id ?? ""}" aria-pressed="${String(i === 0)}">${t ?? ""}</button>`,
     )
     .join("");
-  const cuerpo = `
-${navegacion("/chat")}
-<p class="kicker">${escapar(inmobiliaria)} · postventa</p>
-<h1>Chat</h1>
-<p class="sub">Clientes, técnicos, subcontratistas y constructora escriben, mandan fotos y reciben la ficha de la visita. Lo escribe una persona de postventa; el asistente solo pide fotos y avisa, por reglas. La revisión de fotos es preliminar y queda para revisión humana.</p>
+  const cuerpo = `${encabezado(
+    "Chat",
+    "Clientes, técnicos, subcontratistas y constructora escriben, mandan fotos y reciben la ficha de la visita. Lo escribe una persona de postventa; el asistente solo pide fotos y avisa, por reglas. La revisión de fotos es preliminar y queda para revisión humana.",
+  )}
 <div class="bandeja">
   <aside class="lista">
     <div class="filtros">${filtros}</div>
@@ -111,10 +107,12 @@ ${navegacion("/chat")}
     </div>
   </section>
 </div>`;
-  return documento(
-    `Chat · Postventa ${escapar(inmobiliaria)}`,
-    `${ESTILOS_BANDEJA} #conversacion[hidden] { display: none !important; }`,
+  return paginaConMarco({
+    titulo: "Chat",
+    inmobiliaria,
+    ruta: "/chat",
+    estilos: `${ESTILOS_CHAT}${ESTILOS_BANDEJA} #conversacion[hidden] { display: none !important; }`,
     cuerpo,
-    scriptChat({ conversacion: abierta, yo: "postventa", bandeja: true, contactos }),
-  );
+    script: scriptChat({ conversacion: abierta, yo: "postventa", bandeja: true, contactos }),
+  });
 }

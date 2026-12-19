@@ -151,13 +151,14 @@ export function paginaIncidentes(
   return documento(
     "Incidentes",
     inmobiliaria,
+    "/incidentes",
     `.incidente .fila { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
      .incidente.gas { border-left: 3px solid var(--error); }
      .incidente h3 { font-size: 14px; margin: 16px 0 6px; }
      .incidente td.mensaje { max-width: 420px; }
      .escenarios { display: flex; gap: 8px; flex-wrap: wrap; }
      .resumen { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }`,
-    `${cabecera("Incidentes", inmobiliaria, d.gobernanza, "incidentes", "ejecutivo")}
+    `${cabecera("Incidentes", "", d.gobernanza, "incidentes", "ejecutivo")}
     <div class="resumen">
       <span class="chip ${cola.length ? "alerta" : ""}">Cola de aprobaciones: ${String(cola.length)} contacto${cola.length === 1 ? "" : "s"} preventivo${cola.length === 1 ? "" : "s"}</span>
       <span class="chip ${alertas.length ? "mal" : ""}">Alertas de emergencia sin acuse: ${String(alertas.length)}</span>

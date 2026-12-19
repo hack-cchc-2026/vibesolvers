@@ -71,9 +71,10 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
   return documento(
     "Clima y mudanza",
     inmobiliaria,
+    "/proactivo",
     `.reloj { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
      .reloj label { display: grid; gap: 4px; font-size: 13px; }`,
-    `${cabecera("Clima y mudanza", inmobiliaria, d.gobernanza, "proactivo", "ejecutivo")}
+    `${cabecera("Clima y mudanza", "", d.gobernanza, "proactivo", "ejecutivo")}
     <div class="tarjeta"><h2>Reloj de prueba</h2>
       <form class="reloj" method="get" action="/proactivo">
         <label>Hora (Chile)<input type="datetime-local" name="reloj" value="${escapar(d.relojLocal)}"></label>

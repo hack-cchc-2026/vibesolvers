@@ -165,8 +165,9 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
   return documento(
     "Gobernanza",
     inmobiliaria,
+    "/gobernanza",
     "",
-    `${cabecera("Gobernanza y activación", inmobiliaria, d.estado, "gobernanza", "jefatura")}
+    `${cabecera("Gobernanza", "", d.estado, "gobernanza", "jefatura")}
     <div class="grilla">${tarjetaModo(d.estado, d.proyectos ?? PROYECTOS)}${tarjetaPausas(d.estado)}</div>
     ${tarjetaMensajeria(d.estado, d.proveedor ?? null)}
     <h2>Reglas versionadas</h2>

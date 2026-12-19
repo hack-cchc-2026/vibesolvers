@@ -90,10 +90,11 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
   return documento(
     "Conversaciones",
     inmobiliaria,
+    "/conversaciones",
     `.escenarios { display: flex; flex-wrap: wrap; gap: 8px; }
      .escenarios form { margin: 0; }
      .lista-explica li { margin: 2px 0; }`,
-    `${cabecera("Conversaciones", inmobiliaria, d.gobernanza, "conversaciones", "jefatura")}
+    `${cabecera("Conversaciones", "", d.gobernanza, "conversaciones", "jefatura")}
     <div class="tarjeta"><h2>Guardián de la conversación <span class="gris">regla ${escapar(g.regla)}</span></h2>
       <p>Revisa cada acción del agente <b>antes</b> de ejecutarla, en el servidor y sin depender del modelo: reconduce, ofrece una persona o cierra con motivo. Una emergencia nunca se bloquea, y cerrar la llamada no cierra el reclamo. Además, ElevenLabs corta por duración y por silencio (límites duros del agente).</p>
       <p class="gris">Hoy (${escapar(g.dia.fecha)}): ${String(g.dia.conversaciones)} conversaciones, ${String(g.dia.llamadas_tecnico)} llamadas a técnicos. ${g.degradadas.length ? `<span class="chip mal">Modo degradado: ${escapar(g.degradadas.join(", "))}</span>` : "Ninguna herramienta en modo degradado."}</p>

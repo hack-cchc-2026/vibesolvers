@@ -8,14 +8,13 @@ import type { Indicadores } from "../dominio/indicadores.ts";
 import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
 import type { Patrones } from "../dominio/patrones.ts";
 import type { Retenciones } from "../dominio/retenciones.ts";
-import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
+import { escapar } from "./comun.ts";
 import { ESTILOS_INDICADORES, seccionIndicadores } from "./indicadores.ts";
-import { navegacion } from "./operacion.ts";
+import { encabezado, paginaConMarco } from "./marco.ts";
 import { ESTILOS_PATRONES, seccionPatrones } from "./patrones.ts";
 import { ESTILOS_RETENCIONES, seccionRetenciones } from "./retenciones.ts";
 
 const ESTILOS_PANEL = `
-  body { max-width: 1180px; }
   .seccion { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--sombra); }
   .seccion > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .seccion > header h2 { margin: 0; font-size: 18px; }
@@ -188,21 +187,16 @@ export function paginaPanel(
     `<div class="kpi"><div class="rotulo">${rotulo}</div><div class="valor">${valor}</div><div class="detalle">${detalle}</div></div>`;
   const seccion = (titulo: string, contenido: string, etiqueta = "") =>
     `<section class="seccion"><header><h2>${titulo}</h2>${etiqueta ? `<span class="etiqueta-seccion">${etiqueta}</span>` : ""}</header>${contenido}</section>`;
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="20">
-<title>Panel de postventa · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}${ESTILOS_INDICADORES}</style>
-</head>
-<body>
-  ${navegacion("/panel")}
-  <p class="kicker">${escapar(inmobiliaria)} · postventa</p>
-  <h1>Panel de postventa</h1>
-  <p class="sub">Qué retener, a quién pedir revisión y con quién trabajar en el próximo proyecto. Cuenta lo que corrigió el técnico al cerrar, no lo que supuso el agente.</p>
-
+  return paginaConMarco({
+    titulo: "Panel de postventa",
+    inmobiliaria,
+    ruta: "/panel",
+    cabeza: `\n<meta http-equiv="refresh" content="20">`,
+    estilos: `${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}${ESTILOS_INDICADORES}`,
+    cuerpo: `${encabezado(
+      "Panel de postventa",
+      "Qué retener, a quién pedir revisión y con quién trabajar en el próximo proyecto. Cuenta lo que corrigió el técnico al cerrar, no lo que supuso el agente.",
+    )}
   <div class="kpis">
     ${kpi("Reclamos", String(p.total), `${String(p.enVivo)} de la demo en vivo`)}
     ${kpi("Resueltos en la llamada", `${String(p.resueltosEnLlamada.n)}<small> / ${String(p.resueltosEnLlamada.deVoz)}</small>`, `${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)} de los atendidos por voz, sin visita`)}
@@ -242,7 +236,6 @@ export function paginaPanel(
 
   ${patrones ? seccionPatrones(patrones) : ""}
 
-  <p class="pie">Historial ficticio de la demo (junio a diciembre de 2026; hasta octubre por correo, desde noviembre con el agente de voz) más los reclamos de la demo en vivo. Las reglas de las decisiones están en src/dominio/panel.ts.</p>
-</body>
-</html>`;
+  <p class="pie">Historial ficticio de la demo (junio a diciembre de 2026; hasta octubre por correo, desde noviembre con el agente de voz) más los reclamos de la demo en vivo. Las reglas de las decisiones están en src/dominio/panel.ts.</p>`,
+  });
 }

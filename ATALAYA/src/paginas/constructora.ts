@@ -94,9 +94,10 @@ export function paginaConstructora(inmobiliaria: string, d: DatosConstructora): 
   return documento(
     "Constructora",
     inmobiliaria,
+    "/constructora",
     `.solicitud .fila { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
      .solicitud .acciones { display: flex; gap: 6px 14px; flex-wrap: wrap; }`,
-    `${cabecera("Solicitudes de terreno", inmobiliaria, d.gobernanza, "constructora", "constructora")}
+    `${cabecera("Constructora", "", d.gobernanza, "constructora", "constructora")}
     <p class="gris">Recibir una solicitud no implica aceptar el caso. Pedir antecedentes, declinar o no responder no cierra el reclamo ni confirma una visita.</p>
     ${lista.length ? lista.map((s) => tarjeta(s, d.tareas)).join("") : `<div class="tarjeta gris">No hay solicitudes. Llegan solo las que pasaron el filtro: inspección física necesaria, destinatario identificado y antecedentes completos.</div>`}`,
   );

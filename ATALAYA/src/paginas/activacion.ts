@@ -105,13 +105,14 @@ export function paginaActivacion(inmobiliaria: string, d: DatosActivacion): stri
   return documento(
     "Activación",
     inmobiliaria,
+    "/activacion",
     `.importacion { border-top: 1px solid var(--linea); padding: 10px 0; }
      .importacion summary { cursor: pointer; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
      form.bloque { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
      .importacion textarea { width: 100%; font: 12.5px/1.5 var(--mono); }
      .importacion .errores { margin: 8px 0; }
      .tabla td { vertical-align: top; }`,
-    `${cabecera("Activación del lunes", inmobiliaria, d.gobernanza, "activacion", "jefatura")}
+    `${cabecera("Activación", "", d.gobernanza, "activacion", "jefatura")}
     <div class="tarjeta"><h2>Requisitos <span class="gris">${String(cumplidos)} de ${String(d.requisitos.length)} cumplidos</span></h2>
       <p class="gris">Ningún canal se declara listo sin una prueba de extremo a extremo. Lo que falta bloquea la función indicada; el resto puede operar en modo observación. Instalación, pausa y reversión: <code>docs/activacion.md</code>.</p>
       ${tablaRequisitos(d.requisitos)}</div>

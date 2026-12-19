@@ -100,9 +100,28 @@ export default {
     // Cloudflare Access (docs/acceso.md): sin ACCESO_EQUIPO ni ACCESO_AUD pasa todo, como siempre.
     const paso = await revisarAcceso(request, url, env, consultasDeAgenda(agenda));
     if (paso.tipo === "respuesta") return paso.respuesta;
-    return ajustarRespuesta(await atender(paso.pedido, url, env, ctx, agenda), paso);
+    const respuesta = await ajustarRespuesta(
+      await atender(paso.pedido, url, env, ctx, agenda),
+      paso,
+    );
+    return incrustada(request, respuesta);
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * La sala de demostración de / muestra las páginas reales en un iframe. El navegador lo avisa en
+ * Sec-Fetch-Dest: ahí la página va con la clase «incrustada», que esconde el menú (marco.ts).
+ */
+async function incrustada(request: Request, respuesta: Response): Promise<Response> {
+  const tipo = respuesta.headers.get("content-type") ?? "";
+  if (request.headers.get("sec-fetch-dest") !== "iframe" || !tipo.startsWith("text/html"))
+    return respuesta;
+  const pagina = await respuesta.text();
+  return new Response(
+    pagina.replace('<html lang="es">', '<html lang="es" class="incrustada">'),
+    respuesta,
+  );
+}
 
 /** Las rutas del Worker, con el pedido que ya pasó por el portero de acceso. */
 async function atender(

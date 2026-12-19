@@ -15,6 +15,8 @@ export const ESTILOS_CHAT = `
   .burbuja .autor { display: block; font-size: 11.5px; font-weight: 600; color: var(--tinta-2); margin-bottom: 2px; }
   .burbuja .hora { display: block; text-align: right; font: 10.5px/1.2 var(--mono); color: var(--tinta-3); margin-top: 3px; }
   .burbuja p { margin: 0; white-space: pre-wrap; }
+  .burbuja .asunto { display: block; font-weight: 600; margin-bottom: 2px; }
+  .burbuja .canal { display: block; font-size: 11px; color: var(--tinta-3); margin-top: 4px; }
   .burbuja img { display: block; max-width: 100%; max-height: 320px; border-radius: 10px; margin: 2px 0 6px; background: var(--tablero); }
   .sistema { align-self: center; max-width: 86%; text-align: center; font-size: 12.5px; color: var(--tinta-2);
     background: var(--tablero); border-radius: 10px; padding: 6px 12px; }

@@ -200,6 +200,10 @@ export interface MensajeSaliente {
   reclamo_id: string;
   /** El tipo de aviso (elige la plantilla de WhatsApp); sin él, «aviso_<para>». */
   aviso?: string;
+  /** La persona del equipo a quien va (su chat en el demo: src/dominio/chat-avisos.ts). */
+  tecnico_id?: string;
+  /** La visita del aviso: al técnico o subcontratista le llega además su ficha en el chat. */
+  visita_id?: string;
 }
 
 /** Al agendar: SMS al cliente con su número y la hora, y correo al técnico con la orden y el .ics. */
@@ -226,6 +230,7 @@ function mensajesDeVisita(
       adjuntos: [],
       reclamo_id: reclamo.id,
       aviso: "visita_confirmada",
+      visita_id: visita.id,
     });
   }
   mensajes.push({
@@ -249,6 +254,8 @@ function mensajesDeVisita(
       },
     ],
     reclamo_id: reclamo.id,
+    tecnico_id: tecnico.id,
+    visita_id: visita.id,
   });
   return mensajes;
 }
@@ -270,6 +277,7 @@ function mensajeDeEscalamiento(
       `${HORAS_SEGUIMIENTO_INTERNO} horas (${contacto.plazo}; seguimiento interno, no se le prometió un plazo al cliente).`,
     adjuntos: [],
     reclamo_id: reclamo.id,
+    tecnico_id: jefatura.id,
   };
 }
 

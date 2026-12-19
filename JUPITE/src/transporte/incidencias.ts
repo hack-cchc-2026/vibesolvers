@@ -17,7 +17,7 @@ import {
 } from "../dominio/incidentes.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import type { ProveedorSalida } from "../dominio/mensajeria.ts";
-import { cuentaComoEnviado } from "../dominio/salida.ts";
+import { cuentaComoEnviado, type SalidaControlada } from "../dominio/salida.ts";
 import { Tareas, type Tarea } from "../dominio/tareas.ts";
 import { aTexto } from "../dominio/texto.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
@@ -39,6 +39,8 @@ export interface DepsIncidencias {
   empresa: string;
   /** El proveedor de SMS/WhatsApp si está configurado (src/transporte/twilio.ts). */
   proveedor?: ProveedorSalida | null;
+  /** La salida controlada del Worker (publica lo enviado en el chat); sin ella, una sin chat. */
+  salida?: () => SalidaControlada;
 }
 
 /** Las tareas de incidentes que corre la alarma. */
@@ -209,6 +211,11 @@ export class Incidencias {
     );
   }
 
+  /** Las alertas y contactos salen por la salida controlada (con el chat, si la trae el Worker). */
+  private salida(): SalidaControlada {
+    return this.d.salida?.() ?? salidaDe(this.d.almacen, this.d.proveedor);
+  }
+
   private tareas(): Tareas {
     return new Tareas(this.d.almacen);
   }
@@ -290,7 +297,7 @@ export class Incidencias {
     let enviadas = 0;
     const inc = await this.incidentes();
     for (const a of alertas) {
-      const salida = await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
+      const salida = await this.salida().enviarCon(
         {
           para: PARA_ALERTA[a.rol],
           canal: a.destino.includes("@") ? "correo" : "sms",
@@ -384,7 +391,7 @@ export class Incidencias {
   private async pedirMapa(i: Incidente, reclamoId: string, ahora: Date): Promise<void> {
     const admin = (await this.incidentes()).matriz(i.proyecto)?.administracion ?? null;
     if (admin)
-      await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
+      await this.salida().enviarCon(
         {
           para: "administracion",
           canal: "correo",
@@ -473,7 +480,7 @@ export class Incidencias {
     const c = i.contactos.find((x) => x.id === contactoId);
     if (!c?.aprobacion || c.aprobacion.version !== c.version || c.aprobacion.destino !== c.destino)
       throw new ErrorDeDatos("La aprobación no corresponde a la versión vigente del mensaje.");
-    const salida = await salidaDe(this.d.almacen, this.d.proveedor).enviarCon(
+    const salida = await this.salida().enviarCon(
       {
         para: "vecino",
         canal: c.canal,

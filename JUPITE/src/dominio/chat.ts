@@ -64,6 +64,15 @@ export interface DocumentoAdjunto {
   imprimible: string;
 }
 
+/** Un aviso de la salida controlada que llegó a este chat (src/dominio/chat-avisos.ts). */
+export interface AvisoEnChat {
+  /** El id del mensaje en la bandeja (MSJ-n): un aviso se publica una sola vez. */
+  id: string;
+  asunto: string;
+  /** Por dónde salía o habría salido: SMS, WhatsApp o correo. */
+  canal: string;
+}
+
 export interface Mensaje {
   id: string;
   n: number;
@@ -73,6 +82,7 @@ export interface Mensaje {
   texto: string;
   foto?: FotoAdjunta;
   documento?: DocumentoAdjunto;
+  aviso?: AvisoEnChat;
 }
 
 export interface Conversacion {
@@ -126,6 +136,7 @@ function vistaPrevia(m: Mensaje | undefined): string {
   if (!m) return "";
   if (m.tipo === "foto") return m.texto ? `Foto: ${m.texto}` : "Foto";
   if (m.tipo === "documento") return `Documento: ${m.documento?.titulo ?? m.texto}`;
+  if (m.aviso) return `${m.aviso.asunto}: ${m.texto}`.slice(0, 120);
   return m.texto.slice(0, 120);
 }
 
@@ -315,6 +326,14 @@ export class Chats {
     return this.agregar(id, (n) => ({
       ...this.mensaje(n, ahora, "postventa", "documento", `Ficha de la visita ${doc.visita_id}`),
       documento: doc,
+    }));
+  }
+
+  /** Un aviso de postventa (visita confirmada, orden, solicitud…) que salió por la bandeja. */
+  async aviso(id: string, a: AvisoEnChat, t: string, ahora: Date): Promise<Resultado<Mensaje>> {
+    return this.agregar(id, (n) => ({
+      ...this.mensaje(n, ahora, "postventa", "texto", texto(t, MAX_TEXTO)),
+      aviso: a,
     }));
   }
 

@@ -100,6 +100,8 @@ function documento(d) {
   return caja;
 }
 
+const CANAL = { sms: "SMS", whatsapp: "WhatsApp", correo: "correo" };
+
 function burbuja(m) {
   if (m.tipo === "sistema") return el("div", "sistema", m.texto);
   const mia = m.de === CFG.yo;
@@ -113,8 +115,10 @@ function burbuja(m) {
     if (m.foto.ancho && m.foto.alto) { img.width = m.foto.ancho; img.height = m.foto.alto; img.style.height = "auto"; }
     b.append(img);
   }
+  if (m.aviso) b.append(el("b", "asunto", m.aviso.asunto));
   if (m.documento) b.append(documento(m.documento));
   else if (m.texto) b.append(el("p", "", m.texto));
+  if (m.aviso) b.append(el("span", "canal", "Aviso automático · " + (CANAL[m.aviso.canal] || m.aviso.canal)));
   if (m.foto) b.append(revision(m.foto));
   b.append(el("span", "hora", hora(m.hora)));
   return b;

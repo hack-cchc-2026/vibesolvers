@@ -329,6 +329,18 @@ export async function anotarValidacion(
   return aviso.ok ? [foto, aviso.valor] : [foto];
 }
 
+/** La ficha de una visita como documento del chat: Markdown e imprimible. */
+export function fichaDe(visita: { id: string; reclamo_id: string }): DocumentoAdjunto {
+  return {
+    tipo: "ficha",
+    visita_id: visita.id,
+    reclamo_id: visita.reclamo_id,
+    titulo: `Ficha ${visita.id} · reclamo ${visita.reclamo_id}`,
+    markdown: `/orden/${visita.id}.md`,
+    imprimible: `/orden/${visita.id}`,
+  };
+}
+
 /** Manda la ficha de una visita a la conversación de un técnico o subcontratista. */
 export async function mandarFicha(
   e: EntornoChat,
@@ -342,13 +354,5 @@ export async function mandarFicha(
   if (!visita) return { ok: false, error: "No existe esa visita" };
   if (visita.tecnico_id !== leido.ref)
     return { ok: false, error: "Esa visita es de otra persona del equipo" };
-  const doc: DocumentoAdjunto = {
-    tipo: "ficha",
-    visita_id: visita.id,
-    reclamo_id: visita.reclamo_id,
-    titulo: `Ficha ${visita.id} · reclamo ${visita.reclamo_id}`,
-    markdown: `/orden/${visita.id}.md`,
-    imprimible: `/orden/${visita.id}`,
-  };
-  return e.chats.documento(conversacion, doc, ahora);
+  return e.chats.documento(conversacion, fichaDe(visita), ahora);
 }

@@ -9,6 +9,9 @@
 // de verdad y queda «enviado». Lo que no sale queda en la bandeja con su estado y su motivo:
 // nunca se cuenta como enviado. Una falla reintentable del proveedor se reintenta (máximo 2) por
 // el mismo camino de los pendientes, revalidando todo otra vez.
+//
+// Lo que cuenta como enviado se avisa una vez a `alEnviar` (en el Worker, el chat estilo WhatsApp
+// del destinatario: src/dominio/chat-avisos.ts); lo que no sale nunca se avisa.
 
 import type { MensajeSaliente } from "./documentos.ts";
 import { pausaQueAplica, type EstadoGobernanza, type Gobernanza } from "./gobernanza.ts";
@@ -206,17 +209,40 @@ export async function anotarEntranteWhatsApp(
   });
 }
 
+/** Lo que se hace con cada salida en el momento en que pasa a contar como enviada. */
+export type AlEnviar = (m: Enviado, ahora: Date) => Promise<unknown>;
+
 /** La bandeja con la revalidación antes de cada envío. Implementa CanalSalida. */
 export class SalidaControlada implements CanalSalida {
   private readonly almacen: Almacen;
   private readonly gobernanza: Gobernanza;
   private readonly proveedor: ProveedorSalida | null;
+  private readonly alEnviar: AlEnviar | null;
 
-  /** Sin `proveedor` (nada configurado), lo del piloto queda en la cola manual como siempre. */
-  constructor(almacen: Almacen, gobernanza: Gobernanza, proveedor: ProveedorSalida | null = null) {
+  /**
+   * Sin `proveedor` (nada configurado), lo del piloto queda en la cola manual como siempre.
+   * `alEnviar` se llama una sola vez por salida, cuando pasa a contar como enviada.
+   */
+  constructor(
+    almacen: Almacen,
+    gobernanza: Gobernanza,
+    proveedor: ProveedorSalida | null = null,
+    alEnviar: AlEnviar | null = null,
+  ) {
     this.almacen = almacen;
     this.gobernanza = gobernanza;
     this.proveedor = proveedor;
+    this.alEnviar = alEnviar;
+  }
+
+  /** Avisa que la salida quedó enviada. Si el aviso falla, la salida igual quedó en la bandeja. */
+  private async avisarEnviado(m: Enviado, ahora: Date): Promise<void> {
+    if (!this.alEnviar || !cuentaComoEnviado(m.estado)) return;
+    try {
+      await this.alEnviar(m, ahora);
+    } catch {
+      // El chat es un reflejo de la bandeja: si no se pudo publicar ahí, no se deshace el envío.
+    }
   }
 
   async lista(): Promise<Enviado[]> {
@@ -271,21 +297,26 @@ export class SalidaControlada implements CanalSalida {
   ): Promise<Enviado> {
     const proveedor = this.proveedor;
     if (!proveedor)
-      return this.actualizar(m, { motivo: "No hay adaptador de proveedor conectado" });
+      return this.actualizar(m, { motivo: "No hay adaptador de proveedor conectado" }, ahora);
     let r: ResultadoProveedor;
     try {
       r = await proveedor.enviar(envioDe(m, ruta));
     } catch (e) {
       r = { ok: false, error: `no se pudo llamar: ${String(e).slice(0, 160)}`, reintentable: true };
     }
-    return this.actualizar(m, trasEnviar(m, ruta, r, proveedor.nombre, ahora, reintentar));
+    return this.actualizar(m, trasEnviar(m, ruta, r, proveedor.nombre, ahora, reintentar), ahora);
   }
 
-  /** Cambia un mensaje de la bandeja releyéndola (otro envío pudo agregar mensajes entretanto). */
-  private async actualizar(m: Enviado, cambio: Partial<Enviado>): Promise<Enviado> {
+  /**
+   * Cambia un mensaje de la bandeja releyéndola (otro envío pudo agregar mensajes entretanto). Si
+   * con el cambio pasa a contar como enviado, se avisa (una vez: antes no contaba).
+   */
+  private async actualizar(m: Enviado, cambio: Partial<Enviado>, ahora: Date): Promise<Enviado> {
     const lista = await this.lista();
-    const nuevo: Enviado = { ...(lista.find((x) => x.id === m.id) ?? m), ...cambio };
+    const previo = lista.find((x) => x.id === m.id) ?? m;
+    const nuevo: Enviado = { ...previo, ...cambio };
     await guardarJuntas(this.almacen, { bandeja: lista.map((x) => (x.id === m.id ? nuevo : x)) });
+    if (!cuentaComoEnviado(previo.estado)) await this.avisarEnviado(nuevo, ahora);
     return nuevo;
   }
 
@@ -325,20 +356,28 @@ export class SalidaControlada implements CanalSalida {
       const d = decidirSalida(await this.gobernanza.estado(), m, await this.ruta(m, ahora));
       if (d.estado === "detenido_pausa") {
         const motivo = `Retenido: ${d.motivo}`;
-        if (m.motivo !== motivo) await this.actualizar(m, { motivo });
+        if (m.motivo !== motivo) await this.actualizar(m, { motivo }, ahora);
         continue;
       }
       if (d.estado === "proveedor") {
-        const enCurso = await this.actualizar(m, { estado: "cola_manual", motivo: EN_CURSO });
+        const enCurso = await this.actualizar(
+          m,
+          { estado: "cola_manual", motivo: EN_CURSO },
+          ahora,
+        );
         procesados.push(await this.despachar(enCurso, d.ruta, ahora));
         continue;
       }
       procesados.push(
-        await this.actualizar(m, {
-          estado: d.estado,
-          motivo: d.motivo,
-          via: d.estado === "enviado_demo" ? "demo" : "ninguna",
-        }),
+        await this.actualizar(
+          m,
+          {
+            estado: d.estado,
+            motivo: d.motivo,
+            via: d.estado === "enviado_demo" ? "demo" : "ninguna",
+          },
+          ahora,
+        ),
       );
     }
     return procesados;
@@ -376,6 +415,7 @@ export class SalidaControlada implements CanalSalida {
       seq_bandeja: n,
       bandeja: [...(await this.lista()), enviado].slice(-MAX_BANDEJA),
     });
+    await this.avisarEnviado(enviado, ahora);
     return enviado;
   }
 

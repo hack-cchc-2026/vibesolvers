@@ -58,6 +58,7 @@ const TIPO: Record<TipoEvento, string> = {
   alerta_emergencia: "alerta de emergencia",
   accion_descartada: "acción descartada",
   tarea: "tarea programada",
+  validacion_foto: "foto del chat",
 };
 
 const ESTILOS_TRAZA = `

@@ -47,6 +47,16 @@ import {
   registrarRespuestaTecnico,
   terminarConHistorial,
 } from "../dominio/tools.ts";
+import {
+  abrirConversacion,
+  anotarValidacion,
+  type EntornoChat,
+  escribirMensaje,
+  mandarFicha,
+  recibirFoto,
+} from "../dominio/chat-flujo.ts";
+import type { ValidacionFoto } from "../dominio/vision.ts";
+import { contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
 import { nombreAgente } from "./entorno.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
@@ -706,7 +716,56 @@ export class AgendaDO extends DurableObject<Env> {
     await this.llamada().notasFallaron(id, new Date());
   }
 
+  // --- Chat estilo WhatsApp (src/dominio/chat*.ts, src/transporte/chat-do.ts) ---------------
+
+  private chat(): EntornoChat {
+    return entornoChat(
+      this.almacen(),
+      this.env.NOMBRE_INMOBILIARIA,
+      () => this.agenda().estado(new Date()),
+      (e) => this.trazador().evento(e, new Date()),
+    );
+  }
+
+  /** La lista de /chat: los contactos (clientes, equipo, constructora) con su conversación. */
+  async chatContactos() {
+    const estado = await this.agenda().estado(new Date());
+    return contactosDelChat(estado, await this.chat().chats.lista());
+  }
+
+  async chatAbrir(id: string) {
+    return abrirConversacion(this.chat(), id, new Date());
+  }
+
+  async chatMensaje(body: Record<string, unknown>) {
+    return escribirMensaje(this.chat(), body, new Date());
+  }
+
+  async chatFoto(body: Record<string, unknown>) {
+    return recibirFoto(this.chat(), body, new Date());
+  }
+
+  async chatValidacion(conversacion: string, mensajeId: string, v: ValidacionFoto) {
+    return anotarValidacion(this.chat(), conversacion, mensajeId, v, new Date());
+  }
+
+  async chatFotoDatos(id: string) {
+    return this.chat().chats.foto(id);
+  }
+
+  /** Las visitas de la persona de esa conversación, para mandarle la ficha. */
+  async chatVisitas(tecnicoId: string) {
+    return visitasDe(await this.agenda().estado(new Date()), tecnicoId);
+  }
+
+  async chatFicha(conversacion: string, visitaId: string) {
+    const { visitas } = await this.agenda().estado(new Date());
+    const visita = visitas.find((v) => v.id === visitaId) ?? null;
+    return mandarFicha(this.chat(), conversacion, visita, new Date());
+  }
+
   async reiniciar(): Promise<void> {
+    await this.chat().chats.reiniciar();
     await this.agenda().reiniciar();
     await this.llamada().reiniciar();
     await this.consultas().reiniciar();

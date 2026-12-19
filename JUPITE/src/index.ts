@@ -20,6 +20,7 @@ import { stubConReintentos } from "./transporte/reintentos.ts";
 import { descarga, html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
 import { rutasOperacion } from "./transporte/operacion-rutas.ts";
 import { rutasTraza } from "./transporte/traza-rutas.ts";
+import { rutasChat } from "./transporte/chat-rutas.ts";
 
 export { AgendaDO } from "./transporte/agenda-do.ts";
 
@@ -67,6 +68,11 @@ export default {
     // /gobernanza y las acciones de operación, con el permiso del actor revisado en el servidor.
     const operacion = await rutasOperacion(request, url, env, agenda);
     if (operacion) return operacion;
+    // /chat estilo WhatsApp (texto, fotos, fichas), su API /api/chat/* y la ficha en Markdown.
+    const chat = await rutasChat(request, url, env, ctx, agenda, (e: unknown) => {
+      console.error("chat", e);
+    });
+    if (chat) return chat;
 
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));

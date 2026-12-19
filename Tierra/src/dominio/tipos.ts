@@ -192,6 +192,19 @@ export interface FilaCosto {
 
 export type EstadoInspeccion = 'programada' | 'en_curso' | 'cerrada' | 'consolidada';
 
+/**
+ * Algo que el celular tiene que hacer con el inspector. Queda guardado en la inspección, así la
+ * aplicación la recupera si perdió la conexión justo en ese momento.
+ */
+export interface Orden {
+  id: string;
+  tipo: 'medir' | 'capturar' | 'ubicar';
+  puntoPlan: string | null;
+  hallazgo: string | null;
+  medicion: TipoMedicion | null;
+  texto: string;
+}
+
 export interface Inspeccion {
   id: string;
   unidad: string;
@@ -206,6 +219,8 @@ export interface Inspeccion {
   /** Dónde está el inspector según el plan. */
   puntoActual: string | null;
   recintoActual: string | null;
+  /** Lo que el celular tiene pendiente de hacer. */
+  orden: Orden | null;
   resumen: string | null;
 }
 
@@ -592,7 +607,7 @@ export interface Tarea {
   cuando: string;
   datos: Record<string, unknown>;
   intentos: number;
-  estado: 'pendiente' | 'hecha' | 'fallida';
+  estado: 'pendiente' | 'corriendo' | 'hecha' | 'fallida';
   error: string | null;
 }
 

@@ -11,7 +11,8 @@ interface DatosPlan {
   antecedentes: Antecedentes;
 }
 
-const codigo = (n: number) => `PP-${String(n).padStart(3, '0')}`;
+/** Número del punto dentro de su inspección: INS-0003-012 es el punto 12 de la inspección 3. */
+const codigo = (inspeccion: string, n: number) => `${inspeccion}-${String(n).padStart(3, '0')}`;
 
 /**
  * Arma el recorrido: los recintos en el orden de la planta y, dentro de cada uno, los elementos
@@ -41,7 +42,7 @@ export function armarPlan(datos: DatosPlan): PuntoPlan[] {
     for (const { elemento, puntos } of grupos) {
       for (const { punto, riesgo, detalle } of puntos) {
         plan.push({
-          id: codigo(plan.length + 1),
+          id: codigo(datos.inspeccion, plan.length + 1),
           inspeccion: datos.inspeccion,
           punto: punto.id,
           recinto,
@@ -152,7 +153,7 @@ export function verificacionesPorHallazgo(
   const adelantar: PuntoPlan[] = [];
   const agregar: PuntoPlan[] = [];
   const inspeccion = plan[0]?.inspeccion ?? '';
-  let ultimo = Math.max(0, ...plan.map((p) => Number(p.id.slice(3))));
+  let ultimo = Math.max(0, ...plan.map((p) => Number(p.id.slice(-3))));
   for (const regla of origen.punto.siFalla ?? []) {
     const punto = base.find((p) => p.id === regla.punto);
     if (!punto) continue;
@@ -182,7 +183,7 @@ export function verificacionesPorHallazgo(
         }
         ultimo += 1;
         agregar.push({
-          id: codigo(ultimo),
+          id: codigo(inspeccion, ultimo),
           inspeccion,
           punto: punto.id,
           recinto,

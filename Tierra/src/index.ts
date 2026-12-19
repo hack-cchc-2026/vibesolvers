@@ -1,14 +1,7 @@
-import { DurableObject } from 'cloudflare:workers';
+import type { Entorno } from './entorno.ts';
 
-export interface Entorno {
-  PROYECTO: DurableObjectNamespace<ProyectoDO>;
-  DIRECTORIO: DurableObjectNamespace<DirectorioDO>;
-  ARCHIVOS: R2Bucket;
-  WEB: Fetcher;
-}
-
-export class ProyectoDO extends DurableObject<Entorno> {}
-export class DirectorioDO extends DurableObject<Entorno> {}
+export { DirectorioDO } from './almacen/directorio-do.ts';
+export { ProyectoDO } from './almacen/proyecto-do.ts';
 
 export default {
   async fetch(peticion, entorno): Promise<Response> {

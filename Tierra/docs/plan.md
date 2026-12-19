@@ -71,4 +71,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 |---|---|
 | M0 Esqueleto | Listo |
 | M1 Dominio y datos | Listo |
-| M2 a M11 | Por hacer |
+| M2 Almacén | Listo |
+| M3 a M11 | Por hacer |

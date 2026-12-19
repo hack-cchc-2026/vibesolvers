@@ -35,7 +35,7 @@ curl -s -X POST localhost:8787/tools/registrar-reclamo -H "$H" -d '{"nombre_clie
 curl -s -X POST localhost:8787/tools/buscar-disponibilidad -H "$H" -d '{"reclamo_id":"1001"}'
 ```
 
-Copia un `tecnico_id` y un `inicio` de las opciones y agéndalo con `/tools/agendar-visita`. En la agenda sale la flecha del agente y aparece la visita.
+Copia un `tecnico_id` y un `inicio` de las opciones y agéndalo con `/tools/agendar-visita`. En la agenda, el cursor «Agente IA» crea el reclamo y la visita.
 
 ```bash
 pnpm run check   # tipos + pruebas

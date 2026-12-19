@@ -6,6 +6,10 @@ const CAMBIO_MINIMO = 0.08;
 const DURACION_TRAMO = 20_000;
 const LADO_CUADRO = 768;
 const CALIDAD_VIDEO = 900_000;
+/** Si la cortan antes de esto, no fue una llamada ni alguien que bloqueó el celular: se pide otra vez. */
+const RECIEN_ENTREGADA = 3000;
+/** El sistema se demora un momento en volver a ofrecer la cámara que acaba de cortar. */
+const PARA_VOLVER_A_PEDIRLA = 1000;
 
 export type EstadoCamara = 'apagada' | 'pidiendo' | 'encendida' | 'sin_permiso' | 'no_hay';
 
@@ -101,6 +105,8 @@ export class Camara {
   #flujo: MediaStream | null = null;
   #grabadora: Grabadora | null = null;
   #cadaCuadro: ReturnType<typeof setInterval> | undefined;
+  /** Cambia al soltar la cámara: así se sabe que lo que se estaba esperando ya no corre. */
+  #pedido = 0;
 
   constructor(video: HTMLVideoElement, al: Oidos) {
     this.#video = video;
@@ -113,31 +119,50 @@ export class Camara {
   }
 
   async encender(): Promise<void> {
-    if (this.estado === 'encendida' || this.estado === 'pidiendo') return;
+    if (this.estado !== 'encendida' && this.estado !== 'pidiendo') await this.#pedir(true);
+  }
+
+  async #pedir(reintenta: boolean): Promise<void> {
     this.#poner('pidiendo');
+    const pedido = ++this.#pedido;
+    let flujo: MediaStream;
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('', 'NotFoundError');
-      this.#flujo = await navigator.mediaDevices.getUserMedia({
+      flujo = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       });
-      this.#video.srcObject = this.#flujo;
+      if (pedido !== this.#pedido) {
+        // Salió del recorrido mientras se pedía: no puede quedar prendida.
+        for (const pista of flujo.getTracks()) pista.stop();
+        return;
+      }
+      this.#flujo = flujo;
+      // Al bloquear el celular o contestar una llamada, el sistema puede quitarla. Se escucha desde ya:
+      // también puede cortarla apenas la entrega, y quedaría encendida en negro.
+      const desde = performance.now();
+      flujo.getVideoTracks()[0]!.onended = () => {
+        this.#soltar();
+        if (!reintenta || performance.now() - desde > RECIEN_ENTREGADA) return this.#poner('apagada');
+        this.#poner('pidiendo');
+        const espera = this.#pedido;
+        setTimeout(() => espera === this.#pedido && void this.#pedir(false), PARA_VOLVER_A_PEDIRLA);
+      };
+      this.#video.srcObject = flujo;
       await this.#video.play();
     } catch (e) {
+      if (pedido !== this.#pedido) return;
       const nombre = e instanceof DOMException ? e.name : '';
       this.#soltar();
-      this.#poner(nombre === 'NotAllowedError' ? 'sin_permiso' : 'no_hay');
+      // Si ya la había entregado una vez, cámara hay.
+      this.#poner(nombre === 'NotAllowedError' ? 'sin_permiso' : reintenta ? 'no_hay' : 'apagada');
       return;
     }
-    // Al bloquear el celular o contestar una llamada, el sistema puede quitar la cámara.
-    this.#flujo.getVideoTracks()[0]!.onended = () => {
-      this.#soltar();
-      this.#poner('apagada');
-    };
+    if (pedido !== this.#pedido) return;
     this.#poner('encendida');
     this.#tomarCuadros();
     try {
-      this.#grabadora = Grabadora.crear(this.#flujo, this.#al.tramo);
+      this.#grabadora = Grabadora.crear(flujo, this.#al.tramo);
       this.#grabadora?.empezar();
     } catch (e) {
       // Si este celular no puede grabar mientras conversa, quedan los cuadros (arquitectura, 14).
@@ -193,6 +218,7 @@ export class Camara {
   }
 
   #soltar() {
+    this.#pedido++;
     clearInterval(this.#cadaCuadro);
     this.#grabadora?.parar();
     this.#grabadora = null;

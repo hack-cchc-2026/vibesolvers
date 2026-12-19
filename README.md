@@ -1,0 +1,105 @@
+# Vibesolvers · agente de voz de postventa inmobiliaria (demo)
+
+Llamas por teléfono, reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. La visita aparece en vivo en la página `/agenda`.
+
+```
+Tu celular ──llamada──▶ número Twilio ──▶ ElevenLabs Agents ──webhooks──▶ Cloudflare Worker (este repo)
+                                          (voz + oído + LLM)              ├─ /tools/registrar-reclamo
+                                                                          ├─ /tools/buscar-disponibilidad
+Navegador ─────────── botón «hablar» ────────────┘                       ├─ /tools/agendar-visita
+                                                                          ├─ /agenda  (calendario en vivo)
+                                                                          └─ Durable Object: reclamos y visitas
+```
+
+- **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz, el LLM que piensa (GPT, Claude o Gemini, a elección) y la voz sintética, en tiempo real.
+- **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, horas ya ocupadas para que el calendario se vea real, urgencias y bloqueo de doble reserva.
+- **La personalidad** está en [`agent/prompt.md`](agent/prompt.md): frases cortas, muletillas chilenas, aguanta garabatos sin ofenderse, deja desahogarse y después lleva a lo concreto.
+
+## 1. Probar en local (sin cuentas)
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars
+pnpm run dev
+```
+
+Abre <http://localhost:8787/agenda> y simula lo que haría el agente:
+
+```bash
+H='x-tools-secret: secreto-local-de-prueba'
+curl -s -X POST localhost:8787/tools/registrar-reclamo -H "$H" -d '{"nombre_cliente":"Pedro","proyecto":"Edificio Mirador Ñuñoa","unidad":"depto 1204","categoria":"humedad","descripcion":"Mancha de humedad que crece","urgencia":"media"}'
+curl -s -X POST localhost:8787/tools/buscar-disponibilidad -H "$H" -d '{"reclamo_id":"1001"}'
+```
+
+Copia un `tecnico_id` y un `inicio` de las opciones y agéndalo con `/tools/agendar-visita`. La visita aparece en la agenda en unos 3 segundos.
+
+```bash
+pnpm run check   # tipos + pruebas
+```
+
+## 2. Desplegar el Worker en Cloudflare
+
+ElevenLabs necesita una URL pública para llamar a las tools.
+
+```bash
+pnpm exec wrangler login
+openssl rand -hex 24                      # copia el resultado: es tu TOOLS_SECRET
+pnpm exec wrangler secret put TOOLS_SECRET
+pnpm run deploy                           # muestra la URL: https://vibesolvers-postventa.<algo>.workers.dev
+```
+
+## 3. Crear el agente en ElevenLabs
+
+1. Crea una cuenta en ElevenLabs. El plan gratis alcanza para probar, pero tiene pocos minutos de agente.
+2. **API key**: Developers → API Keys, con permiso para Agents.
+3. **Voz**: Voice Library → filtra *Spanish* y acento *Chilean* o *Latin American* → escucha varias → «Add to my voices» → copia el *Voice ID*. Elige una que suene conversacional, no de locutor ni de audiolibro.
+4. Configura y crea:
+
+   ```bash
+   cp .env.example .env      # llena ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, TOOLS_URL y TOOLS_SECRET
+   pnpm run agente -- --mostrar   # revisa lo que se va a enviar (opcional)
+   pnpm run agente                # crea las 3 tools y el agente, y guarda los ids en .agente.json
+   ```
+
+5. Pon el `agent_id` en `AGENT_ID` de `wrangler.jsonc` y vuelve a desplegar con `pnpm run deploy`.
+6. Abre la URL del Worker: abajo a la derecha está el botón para hablar desde el navegador. Si no aparece, en el agente → *Advanced* → desactiva *Authentication* (el widget lo exige). Si quieres, en *Security* → *Allowlist* agrega el dominio del Worker.
+
+Para cambiar el tono o las reglas, edita `agent/prompt.md` y corre `pnpm run agente` otra vez: actualiza el mismo agente. Si cambias `TOOLS_URL` o `TOOLS_SECRET`, usa `pnpm run agente -- --forzar` para recrear todo.
+
+## 4. Número de teléfono para llamar
+
+1. Crea una cuenta en Twilio y compra un número con **Voice**. Uno de EE.UU. es el más rápido; uno chileno (+56) pide verificar identidad y dirección y puede tardar días.
+2. En ElevenLabs → Agents → **Phone Numbers** → *Import number* → *From Twilio*: pega el número, el *Account SID* y el *Auth Token* de Twilio.
+3. Asígnale el agente de postventa.
+4. Llama desde tu celular. Ten abierta `/agenda` en el computador y mira cómo aparece la visita.
+
+**Ojo con el costo de llamar a un número de EE.UU. desde Chile:** tu compañía te lo cobra como llamada internacional. Para el demo puede valer la pena el número chileno, o mostrarlo con el botón web.
+
+Para que te llamen a **tu** número: desvía tu celular al número de Twilio con `**21*+1XXXXXXXXXX#` (todas las llamadas) o `**61*+1XXXXXXXXXX#` (solo si no contestas). `##002#` quita los desvíos. Cada llamada desviada a un número extranjero también se cobra como internacional.
+
+## Cómo hacer que suene más humano
+
+- **Voz**: prueba varias de la biblioteca, porque la voz pesa más que cualquier otro ajuste. `stability` baja (0.3–0.45) la hace más expresiva; si se pone rara, súbela.
+- **Latencia**: `TTS_MODEL=eleven_flash_v2_5` y un LLM rápido (`gpt-4.1-mini`, `claude-haiku-4-5`, `gemini-2.5-flash`). Un LLM grande suena más inteligente pero tarda más en responder.
+- **Turnos**: en el agente → *Advanced* → *Turn taking*, ajusta qué tan rápido responde cuando te callas. Para gente que reclama largo, conviene que espere un poco más.
+- **Cortar la llamada**: activa la herramienta de sistema *End call* en el agente para que pueda despedirse y colgar solo.
+- **Prompt**: los ejemplos de diálogo al final de `agent/prompt.md` son lo que más mueve el tono. Agrega frases que diría tu equipo real.
+
+## Archivos
+
+| Archivo | Qué es |
+|---|---|
+| `agent/prompt.md` | Personalidad y reglas del agente |
+| `scripts/crear-agente.mjs` | Crea o actualiza las tools y el agente en ElevenLabs |
+| `src/agenda.ts` | Equipo, bloques, disponibilidad, agendamiento (lógica pura, probada) |
+| `src/tools.ts` | Las 3 tools que llama el agente |
+| `src/agenda-do.ts` | Durable Object donde se guardan reclamos y visitas |
+| `src/paginas.ts` | Página de demo con el botón y la agenda en vivo |
+| `src/tiempo.ts` | Fechas en hora de Chile, dichas como se hablan |
+| `test/agenda.test.ts` | Pruebas del flujo completo |
+
+## Límites del demo
+
+- Los datos son de prueba. El botón «Reiniciar demo» de `/agenda` borra todo y cualquiera con la URL puede usarlo.
+- Las tools se protegen con un secreto compartido en el header `x-tools-secret`: basta para un demo, pero no es autenticación de producción.
+- El calendario es propio. Conectarlo a Google Calendar u Outlook es el siguiente paso natural: reemplazar `ocupadoDeAntes` y el guardado de visitas por la API del calendario.

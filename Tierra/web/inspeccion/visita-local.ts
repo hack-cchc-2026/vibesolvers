@@ -31,9 +31,6 @@ const CUADRO_SIN_SENAL = 4000;
 
 const numero = (n: number) => String(Math.max(0, Math.round(n)));
 
-/** Lo que va en la dirección de un archivo: su clave sin el proyecto. */
-const sinProyecto = (clave: string) => clave.slice(clave.indexOf('/') + 1);
-
 /**
  * La visita en el celular: lo que mandó el servidor más lo que falta por subir. Todo lo que hace el
  * inspector pasa por aquí, y se ve de inmediato aunque no haya señal.
@@ -337,7 +334,7 @@ export class VisitaLocal {
   async #traerFoto(clave: string): Promise<string> {
     let archivo = await this.#guardado.archivo(clave);
     if (!archivo) {
-      const r = await pedirCrudo(`${this.camino}/reparaciones/${sinProyecto(clave)}`);
+      const r = await pedirCrudo(`${this.camino}/reparaciones/${clave}`);
       archivo = { bytes: await r.arrayBuffer(), tipo: r.headers.get('content-type') ?? 'image/jpeg' };
       await this.#guardado.guardarArchivo(clave, archivo);
     }

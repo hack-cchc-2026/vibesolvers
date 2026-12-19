@@ -6,7 +6,7 @@ import { operar, type Operacion, recibirFoto } from '../casos/operaciones.ts';
 import { proyectoDe } from '../casos/datos.ts';
 import type { Puertos } from '../casos/puertos.ts';
 import { Rechazo } from '../casos/errores.ts';
-import { fotoParaComparar } from '../casos/reinspeccion.ts';
+import { seCompara } from '../casos/reinspeccion.ts';
 import { contestar } from '../casos/turno.ts';
 import { anotarCuadro, anotarTramo, enCurso } from '../casos/visita.ts';
 import { leerBinario } from './binario.ts';
@@ -221,8 +221,8 @@ export const rutasVisita = [
     '/inspecciones/:id/reparaciones/*archivo',
     { permiso: ['leer', 'inspeccionar'], inspeccion: 'id', constancia: true },
     async ({ p, de, peticion }) => {
-      const donde = fotoParaComparar(p, de('id'), de('archivo'));
-      const archivo = donde && (await p.archivos.servir(donde, peticion.headers.get('range')));
+      const clave = de('archivo');
+      const archivo = seCompara(p, de('id'), clave) && (await p.archivos.servir(clave, peticion.headers.get('range')));
       if (!archivo) throw new Rechazo('Ese archivo no existe', 404);
       return archivo;
     },

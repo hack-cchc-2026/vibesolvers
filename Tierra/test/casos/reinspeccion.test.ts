@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Inicio } from '../../src/casos/inicio.ts';
 import type { VistaUnidad } from '../../src/casos/unidades.ts';
-import { SEGUNDO } from '../apoyo/caso.ts';
+import { anota, SEGUNDO } from '../apoyo/caso.ts';
 import { enTexto } from '../apoyo/expediente.ts';
 import type { Pedido } from '../apoyo/modelo.ts';
 import { enReparacion } from '../apoyo/reinspeccion.ts';
-import { lecturas, programada } from '../apoyo/visita.ts';
+import { JPEG, lecturas, programada } from '../apoyo/visita.ts';
 
 /** El final del diagrama 5 del flujo: volver a la vivienda, comprobar cada reparación y cerrar. */
 
@@ -112,12 +112,39 @@ describe('con qué se compara', () => {
     await v.reparan('HAL-0001');
     const visita = await v.volver();
     const abrir = (clave: string) =>
-      visita.celular.enProyecto('GET', `${visita.aqui}/reparaciones/${clave.split('/').slice(1).join('/')}`);
+      visita.celular.enProyecto('GET', `${visita.aqui}/reparaciones/${clave}`);
     const foto = (hallazgo: string) => v.almacen.uno('capturas', { hallazgo })!.clave;
     const r = await abrir(foto('HAL-0001'));
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('image/jpeg');
     expect((await abrir(foto('HAL-0002'))).status).toBe(404);
+  });
+
+  test('también la que mandó la empresa por correo, que se guarda fuera de la carpeta del proyecto', async () => {
+    const v = await enReparacion({
+      lee: (_, paso) =>
+        paso === 1
+          ? {
+              usar: [
+                anota('revisar_evidencia', {
+                  hallazgo: 'HAL-0001',
+                  adjuntos: ['EL-MENSAJE/1'],
+                  muestra_reparado: true,
+                  que_falta: null,
+                  citas: ['EL-MENSAJE/1'],
+                }),
+              ],
+            }
+          : { texto: 'Listo.' },
+    });
+    await v.porCorreo('Quedó lista la hoja', { adjuntos: [{ nombre: 'hoja.jpg', tipo: 'image/jpeg', bytes: JPEG }] });
+    const visita = await v.volver();
+    const [r] = (await visita.ver()).reparaciones;
+    const foto = r!.fotos.find((f) => f.momento === 'empresa')!;
+    expect(foto.clave).toMatch(/^entrantes\//);
+    const abierta = await visita.celular.enProyecto('GET', `${visita.aqui}/reparaciones/${foto.clave}`);
+    expect(abierta.status).toBe(200);
+    expect(new Uint8Array(await abierta.arrayBuffer())).toEqual(new Uint8Array(JPEG));
   });
 
   test('lo que se encontró midiendo se mide de nuevo, y decide el número', async () => {

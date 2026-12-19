@@ -1,6 +1,5 @@
 import { puntoDeReparacion } from '../dominio/reinspeccion.ts';
 import type { Inspeccion } from '../dominio/tipos.ts';
-import { proyectoDe } from './datos.ts';
 import { esImagen } from './coordinacion/adjuntos.ts';
 import { respaldoOriginal } from './coordinacion/respaldo.ts';
 import type { FotoParaComparar, ReparacionVista } from './estado-visita.ts';
@@ -81,8 +80,9 @@ export function reparacionesDe(p: P, visita: string): ReparacionVista[] {
   });
 }
 
-/** Dónde está guardada una foto, si es de las que se comparan en esa visita. */
-export function fotoParaComparar(p: P, visita: string, camino: string): string | null {
-  const clave = `${proyectoDe(p).id}/${camino}`;
-  return reparacionesDe(p, visita).some((r) => r.fotos.some((f) => f.clave === clave)) ? clave : null;
-}
+/**
+ * Si una foto es de las que se comparan en esa visita. Se busca por su clave completa: lo que llega por
+ * correo se guarda antes de saber de qué proyecto es, fuera de la carpeta del proyecto.
+ */
+export const seCompara = (p: P, visita: string, clave: string): boolean =>
+  reparacionesDe(p, visita).some((r) => r.fotos.some((f) => f.clave === clave));

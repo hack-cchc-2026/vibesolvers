@@ -10,3 +10,4 @@ Cada demo del equipo vive en su propia carpeta:
 | --- | --- |
 | [`JUPITE/`](JUPITE/) | Agente de voz de postventa inmobiliaria |
 | [`Kepler/`](Kepler/) | Holgura: agente que reprograma la obra cuando se atrasa un material crítico |
+| [`Tierra/`](Tierra/) | Agentes que acompañan la inspección de una vivienda terminada y la postventa que sigue |

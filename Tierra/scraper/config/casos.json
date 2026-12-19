@@ -1,0 +1,730 @@
+[
+ {
+  "id": "pjud-75725",
+  "titulo": "Departamento con filtración de aguas lluvia desde el quincho superior",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/75725",
+  "tribunal": "Corte Suprema",
+  "rol": "14.509-2021",
+  "comuna": "Ñuñoa",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$10.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-91001",
+  "titulo": "Departamento entregado con filtraciones y desperfectos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/91001",
+  "tribunal": "Corte Suprema",
+  "rol": "31.597-2022",
+  "comuna": "Recoleta",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "nota": "La Corte de Apelaciones rebajó la reparación de $5.853.000 a $5.376.420.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$5.376.420"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/31100"
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$10.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/31099"
+   }
+  ]
+ },
+ {
+  "id": "pjud-99722",
+  "titulo": "Departamento bajo una losa mal impermeabilizada",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/99722",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "8.233-2020",
+  "comuna": "Santiago",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "nota": "Además obliga a reparar la losa, el cielo y la pintura; ese costo no está en el fallo.",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$1.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/38105"
+   }
+  ]
+ },
+ {
+  "id": "pjud-84559",
+  "titulo": "Seis departamentos con defectos constructivos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/84559",
+  "tribunal": "Corte Suprema",
+  "rol": "56.350-2019",
+  "comuna": "Antofagasta",
+  "tipo": "departamento",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "afectados": 6,
+  "nota": "Un propietario recibió además $5.920.000 por arriendos perdidos.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$1.484.770",
+     "$1.484.770",
+     "$1.484.770",
+     "$1.716.890",
+     "$1.586.270",
+     "$6.359.611"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/26131"
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$5.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/26131"
+   }
+  ]
+ },
+ {
+  "id": "pjud-125774",
+  "titulo": "Condominio con fallas y filtraciones en departamentos y áreas comunes",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/125774",
+  "tribunal": "Segundo Juzgado Civil de Chillán",
+  "rol": "1892-2024",
+  "comuna": "Chillán",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "nota": "Primera instancia: pudo ser apelado. La noticia informa un total de $1.686.352.199 que no calza con la suma de su propio detalle; aquí se usa el detalle.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "lista": [
+     "daño emergente en las siguientes sumas:",
+     "y Comunidad Condominio"
+    ]
+   },
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$706.766.490"
+    ]
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$10.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-146296",
+  "titulo": "Estacionamientos subterráneos con filtraciones por la losa",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/146296",
+  "tribunal": "Corte Suprema",
+  "rol": "20.393-2024",
+  "comuna": "Santiago",
+  "tipo": "area_comun",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$170.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-143938",
+  "titulo": "Departamento con ruido y vibración por la piscina del piso superior",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/143938",
+  "tribunal": "Undécimo Juzgado Civil de Santiago",
+  "rol": "30.204-2019",
+  "comuna": "Las Condes",
+  "tipo": "departamento",
+  "defecto": "Ruido y aislación",
+  "resultado": "Condena",
+  "nota": "Primera instancia: pudo ser apelado.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$20.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/76668"
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$20.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/76668"
+   }
+  ]
+ },
+ {
+  "id": "pjud-61252",
+  "titulo": "Dos departamentos que la empresa debe reparar o indemnizar",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/61252",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": null,
+  "comuna": "Concón",
+  "tipo": "departamento",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "afectados": 2,
+  "nota": "Montos del peritaje, que se pagan solo si la empresa no repara.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$11.259.464",
+     "$9.553.790"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-146721",
+  "titulo": "Áreas comunes de un edificio",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/146721",
+  "tribunal": "Corte Suprema",
+  "rol": "30.542-2026",
+  "comuna": "San Bernardo",
+  "tipo": "area_comun",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$50.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-59272",
+  "titulo": "Departamento con defectos de construcción",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/59272",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "8.187-2019",
+  "comuna": "Las Condes",
+  "tipo": "departamento",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$11.670.479"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-139384",
+  "titulo": "Casa nueva con humedad y hongos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/139384",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "13.895-2022",
+  "comuna": null,
+  "tipo": "casa",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "nota": "El daño moral es para la pareja en conjunto.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$12.000.000"
+    ]
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "vivienda",
+    "literales": [
+     "$10.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-121628",
+  "titulo": "Vivienda con defectos tasados por un perito",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/121628",
+  "tribunal": "Corte Suprema",
+  "rol": "208.758-2023",
+  "comuna": null,
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$13.652.348"
+    ]
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$5.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-120032",
+  "titulo": "Vivienda con defectos de construcción",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/120032",
+  "tribunal": "Corte Suprema",
+  "rol": "51.853-2023",
+  "comuna": "Coquimbo",
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$5.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-108905",
+  "titulo": "Casas con la red de agua potable mal instalada",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/108905",
+  "tribunal": "Corte Suprema",
+  "rol": "111.186-2022",
+  "comuna": "La Serena",
+  "tipo": "casa",
+  "defecto": "Instalaciones",
+  "resultado": "Condena",
+  "nota": "Monto para cada demandante; se tomó un demandante por vivienda.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$11.601.838"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-124440",
+  "titulo": "Cinco casas de condominio con humedad, fisuras y pisos dañados",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/124440",
+  "tribunal": "Corte Suprema",
+  "rol": "124.625-2023",
+  "comuna": "La Reina",
+  "tipo": "casa",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "afectados": 5,
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "3.503,6 unidades de fomento"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/62070"
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$2.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/62070"
+   }
+  ]
+ },
+ {
+  "id": "pjud-102571",
+  "titulo": "Vivienda con defectos de construcción",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/102571",
+  "tribunal": "Corte Suprema",
+  "rol": "217.510-2023",
+  "comuna": "Las Condes",
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$10.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-88567",
+  "titulo": "Conjunto habitacional con defectos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/88567",
+  "tribunal": "Corte Suprema",
+  "rol": "32.657-2022",
+  "comuna": "Peñaflor",
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$2.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-128461",
+  "titulo": "Vivienda con defectos de construcción",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/128461",
+  "tribunal": "Corte Suprema",
+  "rol": null,
+  "comuna": "Valdivia",
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Total sin desglose",
+    "por": "vivienda",
+    "literales": [
+     "$28.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-93564",
+  "titulo": "Edificio con fallas en medidores de agua, shafts y bombas",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/93564",
+  "tribunal": "Corte Suprema",
+  "rol": "91.705-2021",
+  "comuna": "Ñuñoa",
+  "tipo": "area_comun",
+  "defecto": "Instalaciones",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$27.150.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-64173",
+  "titulo": "Departamento con la terraza sin impermeabilizar",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/64173",
+  "tribunal": "Corte Suprema",
+  "rol": "25.255-2019",
+  "comuna": "Lo Barnechea",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "nota": "La empresa ya había reparado; se indemnizó la molestia. La Corte rebajó el daño moral.",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$ 3.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/7553"
+   }
+  ]
+ },
+ {
+  "id": "pjud-95719",
+  "titulo": "Conjunto habitacional con defectos graves, según siete peritos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/95719",
+  "tribunal": "Primer Juzgado de Letras de Los Ángeles",
+  "rol": "487-2021",
+  "comuna": "Los Ángeles",
+  "tipo": "conjunto",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "afectados": 167,
+  "nota": "Incluye daño material, lucro cesante y daño moral de 167 residentes. Primera instancia: pudo ser apelado.",
+  "montos": [
+   {
+    "concepto": "Total sin desglose",
+    "por": "conjunto",
+    "literales": [
+     "$6.746.857.895"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-60297",
+  "titulo": "Espacios comunes de un edificio",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/60297",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "7.677-2019",
+  "comuna": "Santiago",
+  "tipo": "area_comun",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$60.763.189"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-107422",
+  "titulo": "Muro perimetral con fallas estructurales",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/107422",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "6.170-2022",
+  "comuna": "La Florida",
+  "tipo": "casa",
+  "defecto": "Estructura",
+  "resultado": "Condena",
+  "nota": "Más IVA.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$19.943.733"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-116974",
+  "titulo": "Departamentos de vivienda social",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/116974",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "3.443-2022",
+  "comuna": "La Cisterna",
+  "tipo": "departamento",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "nota": "Condena contra el Serviu. Monto para cada demandante.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "vivienda",
+    "literales": [
+     "$290.000"
+    ]
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$6.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-122533",
+  "titulo": "Casas con filtraciones por los codos de las cañerías",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/122533",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "13.495-2024",
+  "comuna": "Lampa",
+  "tipo": "conjunto",
+  "defecto": "Instalaciones",
+  "resultado": "Condena",
+  "nota": "La Corte eliminó el daño moral por falta de prueba.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "conjunto",
+    "literales": [
+     "$700.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-107835",
+  "titulo": "Viviendas sociales con filtraciones y hongos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/107835",
+  "tribunal": "Corte de Apelaciones de Concepción",
+  "rol": "3.182-2024",
+  "comuna": "Coronel",
+  "tipo": "conjunto",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "afectados": 25,
+  "nota": "La fuente no precisa si las 440 UF son por vivienda o en total, así que no entran en los promedios.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "sin precisar",
+    "literales": [
+     "440 UF"
+    ]
+   },
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$12.000.000"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pjud-98790",
+  "titulo": "Inmueble vendido con defectos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/98790",
+  "tribunal": "Corte Suprema",
+  "rol": "47-2022",
+  "comuna": null,
+  "tipo": "casa",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "nota": "Se rechazó la rebaja de precio y se concedió solo daño moral.",
+  "montos": [
+   {
+    "concepto": "Daño moral",
+    "por": "persona",
+    "literales": [
+     "$15.000.000"
+    ],
+    "url": "https://www.pjud.cl/prensa-y-comunicaciones/getRulingNew/37609"
+   }
+  ]
+ },
+ {
+  "id": "pjud-66839",
+  "titulo": "Edificio con defectos de construcción",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/66839",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": null,
+  "comuna": "Huechuraba",
+  "tipo": "area_comun",
+  "defecto": "Varios defectos",
+  "resultado": "Condena",
+  "nota": "El monto se fija después, en la etapa de cumplimiento.",
+  "montos": []
+ },
+ {
+  "id": "pjud-142259",
+  "titulo": "Conjunto de edificios en la costa",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/142259",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": "6.920-2023",
+  "comuna": "Algarrobo",
+  "tipo": "area_comun",
+  "defecto": "Varios defectos",
+  "resultado": "Rechazo",
+  "nota": "La acción estaba prescrita.",
+  "montos": []
+ },
+ {
+  "id": "pjud-83133",
+  "titulo": "Viviendas con humedad y hongos",
+  "url": "https://www.pjud.cl/prensa-y-comunicaciones/noticias-del-poder-judicial/83133",
+  "tribunal": "Corte de Apelaciones de Santiago",
+  "rol": null,
+  "comuna": "Temuco",
+  "tipo": "conjunto",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Rechazo",
+  "nota": "Había humedad, pero no se probó que viniera de un defecto de construcción.",
+  "montos": []
+ },
+ {
+  "id": "sernac-84765",
+  "titulo": "Condominio de departamentos: acuerdo por áreas comunes",
+  "url": "https://www.sernac.cl/portal/604/w3-article-84765.html",
+  "tribunal": "SERNAC, procedimiento voluntario colectivo",
+  "rol": null,
+  "comuna": "Rancagua",
+  "tipo": "area_comun",
+  "defecto": "Varios defectos",
+  "resultado": "Acuerdo",
+  "nota": "Sala de bombas $10.000.000, techumbres $2.803.998, reja $446.075, ducto $285.600, filtración exterior $214.200, sensores de luz $178.500.",
+  "montos": [
+   {
+    "concepto": "Daño material",
+    "por": "área común",
+    "literales": [
+     "$13.928.373"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sernac-2718",
+  "titulo": "Departamento con filtraciones que se vendió a menor precio",
+  "url": "https://www.sernac.cl/portal/604/w3-article-2718.html",
+  "tribunal": "Primer Juzgado de Policía Local de Ñuñoa",
+  "rol": null,
+  "comuna": "Ñuñoa",
+  "tipo": "departamento",
+  "defecto": "Filtraciones y humedad",
+  "resultado": "Condena",
+  "montos": [
+   {
+    "concepto": "Total sin desglose",
+    "por": "vivienda",
+    "literales": [
+     "$9 millones"
+    ]
+   }
+  ]
+ }
+]

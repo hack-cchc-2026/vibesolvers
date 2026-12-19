@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { evaluarMedicion } from '../../src/dominio/medicion.ts';
+import { textoMedicion } from '../../src/dominio/medicion.ts';
 import { NOMBRE_PARTIDA, NOMBRE_SEVERIDAD, PARTIDAS, SEVERIDADES } from '../../src/dominio/nombres.ts';
 import type { Partida, Severidad } from '../../src/dominio/tipos.ts';
 import { Hoja } from '../compartido/Hoja.tsx';
@@ -13,9 +13,7 @@ export function HojaHallazgo({ puntoPlan, alCerrar }: { puntoPlan: string | null
   const cerca = estado.planta.elementos.filter((e) => e.recinto === estado.inspeccion.recintoActual);
   const [elemento, ponerElemento] = useState(punto?.elemento.id ?? cerca[0]?.id ?? '');
   const [titulo, ponerTitulo] = useState(medida ? `${punto!.revision.titulo}: fuera de tolerancia` : '');
-  const [detalle, ponerDetalle] = useState(
-    medida ? evaluarMedicion(medida.valor, medida.margen, punto!.revision.medicion?.tolerancia).texto : '',
-  );
+  const [detalle, ponerDetalle] = useState(medida ? textoMedicion(medida) : '');
   const [severidad, ponerSeveridad] = useState<Severidad>(punto?.revision.severidad ?? 'media');
   const [partida, ponerPartida] = useState<Partida>(punto?.revision.partida ?? 'pintura');
 

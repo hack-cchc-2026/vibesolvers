@@ -1,5 +1,5 @@
 import type { PuntoPlan } from '../dominio/tipos.ts';
-import { nombrePunto, type Visita } from '../casos/visita.ts';
+import { indicacionEn, nombrePunto, type Visita } from '../casos/visita.ts';
 
 /** Lo que solo sirve por escrito: referencias, marcas de formato y códigos internos. */
 const limpiar = (texto: string) =>
@@ -63,5 +63,5 @@ export function yaLoDijo(dicho: string, instruccion: string): boolean {
 export function presentar(v: Visita, punto: PuntoPlan, desde: string | null): string {
   const recinto = v.planta.recintos.find((r) => r.id === punto.recinto);
   const cambio = desde !== null && desde !== punto.recinto ? `Siguiente recinto: ${recinto?.nombre.toLowerCase()}. ` : '';
-  return `${cambio}${nombrePunto(v, punto)}. ${v.base.get(punto.punto)?.instruccion ?? ''}`.trim();
+  return `${cambio}${nombrePunto(v, punto)}. ${indicacionEn(v, punto).instruccion}`.trim();
 }

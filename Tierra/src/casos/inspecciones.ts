@@ -1,10 +1,13 @@
 import { alAzar, type Firmado, firmar } from '../acceso/firmas.ts';
+import { visitaQueToca } from '../dominio/cierre.ts';
 import { armarPlan } from '../dominio/plan.ts';
+import { planReinspeccion } from '../dominio/reinspeccion.ts';
 import type { Antecedentes } from '../dominio/riesgo.ts';
 import type { Enlace, Inspeccion, Persona } from '../dominio/tipos.ts';
 import { Rechazo } from './errores.ts';
 import { proyectoDe } from './datos.ts';
 import type { Puertos } from './puertos.ts';
+import { situacionDe } from './unidades.ts';
 
 const HORA = 3_600_000;
 const VIGENCIA_ENLACE = 48 * HORA;
@@ -36,21 +39,22 @@ function inspectorDe(p: Puertos, datos: DatosInspeccion['inspector']): Inspeccio
   return { persona: persona.id, nombre: persona.nombre };
 }
 
-/** Deja la visita lista: con su plan armado por riesgo, aunque después falte la señal. */
+/**
+ * Deja la visita lista, con su plan, aunque después falte la señal. Qué visita es lo dice la regla: la
+ * primera recorre todo por riesgo; si hay reparaciones avisadas, se vuelve a comprobarlas.
+ */
 export function programarInspeccion(p: Puertos, datos: DatosInspeccion, quien: string): Inspeccion {
   const unidad = p.almacen.exigir('unidades', datos.unidad);
-  if (unidad.apta) throw new Rechazo(`${unidad.nombre} ya está apta`);
-  const abierta = p.almacen.uno('inspecciones', {
-    unidad: unidad.id,
-    estado: ['programada', 'en_curso', 'cerrada'],
-  });
-  if (abierta) throw new Rechazo(`${unidad.nombre} ya tiene la inspección ${abierta.id} sin terminar`);
+  const { hallazgos, ...situacion } = situacionDe(p, unidad);
+  const toca = visitaQueToca({ ...situacion, unidad, hallazgos });
+  if (!toca.tipo) throw new Rechazo(`${unidad.nombre} ${toca.motivo}`);
+  const { tipo } = toca;
   const inspector = inspectorDe(p, datos.inspector);
   return p.almacen.transaccion(() => {
     const inspeccion: Inspeccion = {
       id: p.almacen.siguienteId('INS'),
       unidad: unidad.id,
-      tipo: 'inicial',
+      tipo,
       modo: datos.modo,
       inspector,
       estado: 'programada',
@@ -63,15 +67,35 @@ export function programarInspeccion(p: Puertos, datos: DatosInspeccion, quien: s
       resumen: null,
     };
     p.almacen.guardar('inspecciones', inspeccion, quien, 'programar');
-    const plan = armarPlan({
-      inspeccion: inspeccion.id,
-      planta: p.almacen.exigir('plantas', unidad.planta),
-      base: p.almacen.buscar('puntos'),
-      contrapartes: p.almacen.buscar('contrapartes'),
-      antecedentes: antecedentesDe(p),
-    });
+    const planta = p.almacen.exigir('plantas', unidad.planta);
+    const plan =
+      tipo === 'reinspeccion'
+        ? planReinspeccion(
+            inspeccion.id,
+            planta,
+            hallazgos.filter((h) => h.estado === 'por_verificar'),
+          )
+        : armarPlan({
+            inspeccion: inspeccion.id,
+            planta,
+            base: p.almacen.buscar('puntos'),
+            contrapartes: p.almacen.buscar('contrapartes'),
+            antecedentes: antecedentesDe(p),
+          });
     for (const punto of plan) p.almacen.guardar('plan', punto, quien, 'planificar');
     return inspeccion;
+  });
+}
+
+/** Quita una visita que todavía no empieza, con su plan. El enlace del celular deja de abrir. */
+export function cancelarInspeccion({ almacen }: Pick<Puertos, 'almacen'>, id: string, quien: string): void {
+  if (almacen.exigir('inspecciones', id).estado !== 'programada') throw new Rechazo('Esa visita ya empezó');
+  almacen.transaccion(() => {
+    for (const enlace of almacen.buscar('enlaces', { tipo: 'inspector', alcance: id, revocado: false })) {
+      almacen.guardar('enlaces', { ...enlace, revocado: true }, quien, 'revocar');
+    }
+    for (const punto of almacen.buscar('plan', { inspeccion: id })) almacen.borrar('plan', punto.id, quien, 'quitar');
+    almacen.borrar('inspecciones', id, quien, 'cancelar');
   });
 }
 

@@ -14,25 +14,51 @@ export type EstadoUnidad =
 export const bloqueos = <T extends Pick<Hallazgo, 'estado' | 'bloqueaEntrega'>>(hallazgos: T[]): T[] =>
   hallazgos.filter((h) => h.bloqueaEntrega && estaAbierto(h));
 
-/** El estado se deduce de lo que hay, así no puede quedar desfasado. */
-export function estadoUnidad(datos: {
+interface Situacion {
   unidad: Pick<Unidad, 'apta'>;
-  inspecciones: Pick<Inspeccion, 'estado'>[];
+  inspecciones: Pick<Inspeccion, 'id' | 'estado'>[];
   expedientes: Pick<Expediente, 'estado'>[];
   hallazgos: Pick<Hallazgo, 'estado' | 'bloqueaEntrega'>[];
-}): EstadoUnidad {
+}
+
+/** El estado se deduce de lo que hay, así no puede quedar desfasado. */
+export function estadoUnidad(datos: Situacion): EstadoUnidad {
   if (datos.unidad.apta) return 'apta';
   if (datos.inspecciones.some((i) => i.estado === 'en_curso')) return 'en_inspeccion';
-  if (!datos.inspecciones.some((i) => i.estado === 'cerrada' || i.estado === 'consolidada')) {
-    return 'por_inspeccionar';
+  const hechas = datos.inspecciones.filter((i) => i.estado !== 'programada');
+  if (hechas.length === 0) return 'por_inspeccionar';
+  // Se está procesando la última visita, o encontró algo y el responsable todavía no lo aprueba.
+  if (
+    hechas.some((i) => i.estado === 'cerrada') ||
+    datos.expedientes.length === 0 ||
+    datos.expedientes.some((e) => e.estado !== 'aprobado')
+  ) {
+    return 'en_revision';
   }
-  if (!datos.expedientes.some((e) => e.estado === 'aprobado')) return 'en_revision';
   const pendientes = datos.hallazgos.filter(
     (h) => estaAbierto(h) && h.estado !== 'por_verificar' && h.estado !== 'por_confirmar',
   );
   const porVerificar = datos.hallazgos.some((h) => h.estado === 'por_verificar');
   if (pendientes.length > 0) return porVerificar ? 'por_reinspeccionar' : 'en_reparacion';
   return porVerificar ? 'por_reinspeccionar' : 'por_decidir';
+}
+
+/** Qué visita corresponde hacer ahora, o por qué todavía ninguna: el motivo sigue al nombre de la unidad. */
+export type VisitaQueToca = { tipo: Inspeccion['tipo'] } | { tipo: null; motivo: string };
+
+/**
+ * Se vuelve a la vivienda cuando alguien avisó que reparó algo. Una inspección completa se hace al
+ * principio, o de nuevo si ya no queda nada abierto.
+ */
+export function visitaQueToca({ unidad, inspecciones, expedientes, hallazgos }: Situacion): VisitaQueToca {
+  const no = (motivo: string) => ({ tipo: null, motivo });
+  if (unidad.apta) return no('ya está apta');
+  const abierta = inspecciones.find((i) => i.estado !== 'consolidada');
+  if (abierta) return no(`ya tiene la inspección ${abierta.id} sin terminar`);
+  if (expedientes.some((e) => e.estado !== 'aprobado')) return no('tiene un expediente sin aprobar');
+  if (hallazgos.some((h) => h.estado === 'por_verificar')) return { tipo: 'reinspeccion' };
+  if (hallazgos.some(estaAbierto)) return no('todavía no tiene reparaciones listas para comprobar');
+  return { tipo: 'inicial' };
 }
 
 /** Si el responsable puede darla por apta, y si no, por qué. */

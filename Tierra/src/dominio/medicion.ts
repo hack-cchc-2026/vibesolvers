@@ -1,4 +1,4 @@
-import type { ResultadoMedicion, TipoMedicion, Tolerancia, Vector3 } from './tipos.ts';
+import type { Medicion, ResultadoMedicion, TipoMedicion, Tolerancia, Vector3 } from './tipos.ts';
 
 /**
  * El celular como nivel (D8).
@@ -183,3 +183,7 @@ export function evaluarMedicion(
   }
   return { resultado: 'no_concluyente', texto: `${medido}; ${limite}: no concluyente` };
 }
+
+/** Una medición ya guardada, como se dice en la pantalla, en un correo o a un agente. */
+export const textoMedicion = (m: Pick<Medicion, 'valor' | 'margen' | 'tolerancia'>): string =>
+  evaluarMedicion(m.valor, m.margen, m.tolerancia === null ? null : { maximo: m.tolerancia }).texto;

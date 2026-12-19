@@ -104,7 +104,7 @@ export function exportarSesion(p: SoloDatos, id: string): Sesion {
   const { almacen } = p;
   const propias = { inspeccion: id };
   const nombres = new Map(
-    almacen.buscar('plan', propias).map((x) => [x.id, `${x.punto}@${x.elemento}`] as const),
+    almacen.buscar('plan', propias).map((x) => [x.id, x.reparacion ?? `${x.punto}@${x.elemento}`] as const),
   );
   for (const h of almacen.buscar('hallazgos', propias)) {
     nombres.set(h.id, (h.puntoPlan && nombres.get(h.puntoPlan)) || `@${h.elemento}`);

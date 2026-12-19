@@ -97,6 +97,12 @@ export const NOMBRE_CANAL: Record<NombreCanal, string> = { correo: 'correo', wha
 /** Para lo que se lee suelto, como un botón. */
 export const conMayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
+/** Para ponerlo dentro de otra frase: sin punto final y con minúscula, salvo una sigla. */
+export const enFrase = (texto: string) => {
+  const limpio = texto.trim().replace(/\.+$/, '');
+  return /^\p{Lu}(?!\p{Lu})/u.test(limpio) ? limpio.charAt(0).toLowerCase() + limpio.slice(1) : limpio;
+};
+
 export const NOMBRE_BLOQUE: Record<Compromiso['bloque'], string> = {
   dia: 'Todo el día',
   manana: 'En la mañana',

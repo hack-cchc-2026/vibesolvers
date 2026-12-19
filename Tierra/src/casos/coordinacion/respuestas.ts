@@ -5,6 +5,7 @@ import { compromisoDe } from '../compromisos.ts';
 import { Rechazo } from '../errores.ts';
 import { moverHallazgo, respaldar } from '../hallazgos.ts';
 import type { Puertos } from '../puertos.ts';
+import { sumarReparacion } from '../reinspeccion.ts';
 import { agendarSeguimiento, revisarAgenda, soltarSeguimiento } from './agenda.ts';
 import { casoDe, espera } from './caso.ts';
 import { esperarRespuesta } from './salida.ts';
@@ -130,6 +131,7 @@ export function informarReparacion(p: P, sobre: Sobre, evidencias: string[]): vo
     contestarPropuesta(p, sobre);
     yaNoRechaza(p, sobre, 'Avisó que lo reparó');
     for (const ref of evidencias) respaldar(p, hallazgo, { tipo: 'mensaje', ref, etapa: 'despues' }, quien);
+    sumarReparacion(p, hallazgo, quien);
   });
 }
 

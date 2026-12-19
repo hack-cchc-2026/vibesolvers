@@ -5,7 +5,7 @@ const SENALA =
   /\b(mira|mire|miren|acá|aca|aquí|aqui|esto|esta|este|estas|estos|ahí|ahi|fíjate|fijate|ves|ve|observa|muestro|mostrando|se ve|se nota|cómo lo ves|qué ves)\b/i;
 
 /** Si conviene que el agente vea el cuadro en este turno. Ver cuesta tiempo y dinero. */
-export function convieneMirar(texto: string, punto: PuntoRevision | null): boolean {
+export function convieneMirar(texto: string, punto: Pick<PuntoRevision, 'metodo'> | null): boolean {
   return SENALA.test(texto) || punto?.metodo === 'vista';
 }
 

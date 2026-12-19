@@ -1,5 +1,5 @@
 import type { Bloque, Imagen } from '../agentes/fuentes.ts';
-import { evaluarMedicion } from '../dominio/medicion.ts';
+import { textoMedicion } from '../dominio/medicion.ts';
 import { NOMBRE_MEDICION } from '../dominio/nombres.ts';
 import { minutoSegundo } from '../dominio/tiempo.ts';
 import type { Captura, Cuadro, Entrada, Hallazgo, Medicion, Turno } from '../dominio/tipos.ts';
@@ -41,7 +41,7 @@ export const fuenteHallazgo = (h: Pick<Hallazgo, 'id' | 'titulo' | 'ms'>): Entra
 
 export const bloqueMedicion = (m: Medicion): Bloque => ({
   fuente: { ref: m.id, tipo: 'medicion', detalle: `medición de ${NOMBRE_MEDICION[m.tipo].toLowerCase()}`, ms: m.ms },
-  texto: evaluarMedicion(m.valor, m.margen, m.tolerancia === null ? null : { maximo: m.tolerancia }).texto,
+  texto: textoMedicion(m),
 });
 
 export function aBase64(bytes: Uint8Array): string {

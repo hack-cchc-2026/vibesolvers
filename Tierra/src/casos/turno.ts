@@ -1,15 +1,16 @@
 import type { Accion, Cuadro, Inspeccion, LlamadaHerramienta, Turno } from '../dominio/tipos.ts';
 import type { Previo } from '../agentes/arnes.ts';
 import type { Bloque } from '../agentes/fuentes.ts';
-import { type ContextoGuia, estadoDe, GUIA, marcoDe } from '../agentes/guia.ts';
+import { type ContextoGuia, estadoDe, guiaPara, marcoDe } from '../agentes/guia.ts';
 import { filtroDeHabla } from '../agentes/habla.ts';
 import type { Almacen } from '../almacen/almacen.ts';
 import { convieneMirar } from '../dominio/muestreo.ts';
 import { recintoNombrado } from '../dominio/plan.ts';
 import { avisarFallo } from './avisos.ts';
-import { fuenteCuadro, fuenteTurno, verImagen } from './citables.ts';
+import { fuenteCaptura, fuenteCuadro, fuenteTurno, verImagen } from './citables.ts';
+import { respaldoDe } from './coordinacion/respaldo.ts';
 import type { Puertos } from './puertos.ts';
-import { enCurso, msDeSesion, type Visita, visitaDe } from './visita.ts';
+import { enCurso, indicacionEn, msDeSesion, type Visita, visitaDe } from './visita.ts';
 
 /**
  * Un turno de la conversación: llega lo que dijo el inspector, sale lo que contesta el Guía. Es el
@@ -100,7 +101,21 @@ function accionesNuevas(p: Puertos, inspeccion: string): Accion[] {
   return p.almacen.buscar('acciones', { inspeccion }).filter((a) => !contadas.has(a.id));
 }
 
-const verCuadro = (p: Puertos, cuadro: Cuadro) => verImagen(p, fuenteCuadro(cuadro), cuadro.clave);
+/** Lo que muestra la cámara. Si se comprueba una reparación, antes va cómo estaba, para compararlas. */
+async function ver(p: Puertos, inspeccion: string, cuadro: Cuadro): Promise<Bloque[]> {
+  const ahora = verImagen(p, fuenteCuadro(cuadro), cuadro.clave);
+  const { puntoActual } = p.almacen.exigir('inspecciones', inspeccion);
+  const reparacion = puntoActual && p.almacen.exigir('plan', puntoActual).reparacion;
+  const [foto] = reparacion ? respaldoDe(p, reparacion).fotos : [];
+  if (!foto) return [await ahora];
+  const fuente = foto.de === 'captura' ? fuenteCaptura(foto.fila) : fuenteCuadro(foto.fila);
+  return [
+    { texto: `Así estaba ${reparacion}:` },
+    await verImagen(p, fuente, foto.fila.clave),
+    { texto: 'Así se ve ahora:' },
+    await ahora,
+  ];
+}
 
 function ultimoCuadro(p: Puertos, inspeccion: string, ms: number): Cuadro | null {
   const cuadro = p.almacen.uno('cuadros', { inspeccion }, { orden: 'ms', descendente: true });
@@ -115,7 +130,7 @@ function convieneVer(p: Puertos, v: Visita, texto: string, cuadro: Cuadro): bool
   // Si está respondiendo «sí» o «no» a un hallazgo, no está mostrando el punto.
   const responde = p.almacen.uno('hallazgos', { inspeccion, estado: 'propuesto' }) !== null;
   const punto = responde ? undefined : v.plan.find((x) => x.id === puntoActual);
-  return convieneMirar(texto, (punto && v.base.get(punto.punto)) ?? null);
+  return convieneMirar(texto, punto ? indicacionEn(v, punto) : null);
 }
 
 // ─── El turno
@@ -199,18 +214,18 @@ export function contestar(
       inspector: quien,
       hablaPersona: !esAviso,
       cuadro,
-      verCuadro: (cual) => verCuadro(p, cual),
+      ver: (cual) => ver(p, inspeccion, cual),
     };
     const nombrado = esAviso ? null : recintoNombrado(texto, v.planta);
     const habla = filtroDeHabla(alDecir);
-    const r = await p.arnes.correr(GUIA, {
+    const r = await p.arnes.correr(guiaPara(i), {
       paso: 'turno',
       caso: { unidad: i.unidad, inspeccion },
       marco: marcoDe(v),
       previos,
       bloques: [
         ...acciones.map(bloqueDeAccion),
-        ...(mira ? [await verCuadro(p, cuadro)] : []),
+        ...(mira ? await ver(p, inspeccion, cuadro) : []),
         { fuente: fuenteTurno(turno), texto },
       ],
       estado: `${estadoDe(contexto)}${nombrado ? `\nEl recinto que nombró la persona es ${nombrado}.` : ''}`,

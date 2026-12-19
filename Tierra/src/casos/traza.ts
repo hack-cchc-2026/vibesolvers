@@ -1,5 +1,5 @@
 import { enPesos, UNIDADES } from '../dominio/costos.ts';
-import { evaluarMedicion } from '../dominio/medicion.ts';
+import { textoMedicion } from '../dominio/medicion.ts';
 import { NOMBRE_AGENTE } from '../dominio/nombres.ts';
 import type {
   Decision,
@@ -153,8 +153,7 @@ function abrirFuente({ almacen }: P, e: Entrada): Pick<Fuente, 'texto' | 'clave'
     }
     case 'medicion': {
       const m = almacen.leer('mediciones', e.ref);
-      const tolerancia = m && m.tolerancia !== null ? { maximo: m.tolerancia } : null;
-      return { ...nada, texto: m && evaluarMedicion(m.valor, m.margen, tolerancia).texto };
+      return { ...nada, texto: m && textoMedicion(m) };
     }
     case 'costo': {
       const c = almacen.leer('costos', e.ref);

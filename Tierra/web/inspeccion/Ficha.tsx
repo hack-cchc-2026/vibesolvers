@@ -1,6 +1,6 @@
 import { Camera, MapPin, PenLine, StickyNote } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { evaluarMedicion } from '../../src/dominio/medicion.ts';
+import { textoMedicion } from '../../src/dominio/medicion.ts';
 import { NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import type { Captura, Hallazgo } from '../../src/dominio/tipos.ts';
 import { Foto } from '../compartido/Foto.tsx';
@@ -25,8 +25,7 @@ export function Ficha({ hallazgo: id, abrir, alCerrar, alFotografiar }: Props) {
   if (!h) return null;
   const fotos = estado.capturas.filter((c) => c.hallazgo === h.id);
   const m = estado.mediciones.findLast((x) => x.puntoPlan !== null && x.puntoPlan === h.puntoPlan);
-  const tolerancia = m && m.tolerancia !== null ? { maximo: m.tolerancia, fuente: '' } : null;
-  const medida = m && evaluarMedicion(m.valor, m.margen, tolerancia).texto;
+  const medida = m && textoMedicion(m);
   const ref = visita.referencia(h.id);
 
   async function anotar(e: FormEvent) {

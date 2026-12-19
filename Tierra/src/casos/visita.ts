@@ -2,6 +2,7 @@ import { programar } from '../almacen/tareas.ts';
 import { areaRealM2 } from '../dominio/geometria.ts';
 import { evaluarMedicion, GIRO_MINIMO, type Lectura, medirPorInversion } from '../dominio/medicion.ts';
 import { cobertura, type Cobertura, restoConforme, siguientePunto } from '../dominio/plan.ts';
+import { type Indicacion, indicacionDe, type Reparacion } from '../dominio/reinspeccion.ts';
 import type {
   Captura,
   Cuadro,
@@ -31,6 +32,8 @@ type P = SoloDatos;
 export interface Momento {
   quien: string;
   ms: number;
+  /** Con qué clave lo mandó el celular, si se hizo tocando la pantalla. */
+  clave?: string;
 }
 
 /** Todo lo que define a una visita, de una vez. */
@@ -40,19 +43,36 @@ export interface Visita {
   planta: Planta;
   base: Map<string, PuntoRevision>;
   plan: PuntoPlan[];
+  /** Las reparaciones que se comprueban, por hallazgo. Vacío si no es una reinspección. */
+  reparaciones: Map<string, Reparacion>;
+}
+
+function reparacionDe(p: P, hallazgo: string): Reparacion {
+  return {
+    hallazgo: p.almacen.exigir('hallazgos', hallazgo),
+    medicion: p.almacen.buscar('mediciones', { hallazgo }).findLast((m) => m.resultado === 'fuera') ?? null,
+  };
 }
 
 export function visitaDe(p: P, id: string): Visita {
   const inspeccion = p.almacen.exigir('inspecciones', id);
   const unidad = p.almacen.exigir('unidades', inspeccion.unidad);
+  const plan = p.almacen.buscar('plan', { inspeccion: id });
   return {
     inspeccion,
     unidad,
     planta: p.almacen.exigir('plantas', unidad.planta),
     base: new Map(p.almacen.buscar('puntos').map((x) => [x.id, x])),
-    plan: p.almacen.buscar('plan', { inspeccion: id }),
+    plan,
+    reparaciones: new Map(
+      plan.flatMap(({ reparacion }) => (reparacion ? [[reparacion, reparacionDe(p, reparacion)] as const] : [])),
+    ),
   };
 }
+
+/** Qué se hace en un punto: lo que dice la base o, si es una reparación, cómo se comprueba. */
+export const indicacionEn = (v: Visita, punto: PuntoPlan): Indicacion =>
+  indicacionDe(punto, v.base, v.reparaciones);
 
 export function enCurso(p: P, id: string): Inspeccion {
   const inspeccion = p.almacen.exigir('inspecciones', id);
@@ -67,8 +87,12 @@ export const msDeSesion = (p: P, i: Inspeccion) =>
 
 /** Cómo se nombra un punto del plan: «Cerradura, puerta del baño». */
 export function nombrePunto(v: Visita, punto: PuntoPlan): string {
-  const elemento = v.planta.elementos.find((e) => e.id === punto.elemento);
-  return `${v.base.get(punto.punto)?.titulo ?? punto.punto}, ${(elemento?.nombre ?? punto.elemento).toLowerCase()}`;
+  const { elementos, recintos } = v.planta;
+  const lugar =
+    elementos.find((e) => e.id === punto.elemento)?.nombre ??
+    recintos.find((r) => r.id === punto.recinto)?.nombre ??
+    punto.recinto;
+  return `${indicacionEn(v, punto).titulo}, ${lugar.toLowerCase()}`;
 }
 
 function puntoDe(p: P, inspeccion: string, id: string): PuntoPlan {
@@ -152,7 +176,17 @@ export type Resolucion =
   | { estado: 'conforme' }
   | { estado: 'no_revisado'; motivo: string }
   /** Se deja para después. */
-  | { estado: 'pendiente'; motivo: string | null };
+  | { estado: 'pendiente'; motivo: string | null }
+  /** La reparación no quedó bien. Un problema nuevo no va aquí: se registra como hallazgo. */
+  | { estado: 'hallazgo'; motivo: string };
+
+/** Cómo quedó una reparación, para ponerlo al lado de cómo estaba. */
+function pedirFotoDeReparacion(p: P, id: string, punto: PuntoPlan, hallazgo: string, { quien, clave }: Momento): void {
+  const hay = p.almacen.buscar('capturas', { inspeccion: id }).some((c) => c.hallazgo === hallazgo);
+  if (hay) return;
+  const { titulo } = p.almacen.exigir('hallazgos', hallazgo);
+  ordenar(p, id, { tipo: 'capturar', puntoPlan: punto.id, hallazgo, medicion: null, texto: titulo }, quien, clave);
+}
 
 /**
  * Cierra un punto con lo que dijo el inspector. Un punto que se mide no queda conforme de palabra:
@@ -163,10 +197,14 @@ export function resolverPunto(
   id: string,
   puntoPlan: string,
   resolucion: Resolucion,
-  { quien, ms }: Momento,
+  momento: Momento,
 ): PuntoPlan {
+  const { quien, ms } = momento;
   const inspeccion = enCurso(p, id);
   const punto = puntoDe(p, id, puntoPlan);
+  if (resolucion.estado === 'hallazgo' && !punto.reparacion) {
+    throw new Rechazo('Ese punto no es una reparación: un problema nuevo se registra como hallazgo');
+  }
   const registrado = p.almacen
     .buscar('hallazgos', { inspeccion: id })
     .find((h) => h.puntoPlan === puntoPlan && h.estado !== 'descartado');
@@ -177,7 +215,7 @@ export function resolverPunto(
         : `Ese punto ya tiene un hallazgo registrado: ${registrado.id}`,
     );
   }
-  if (resolucion.estado === 'conforme' && p.almacen.exigir('puntos', punto.punto).metodo === 'medicion') {
+  if (resolucion.estado === 'conforme' && indicacionEn(visitaDe(p, id), punto).metodo === 'medicion') {
     const medicion = ultimaMedicion(p, id, puntoPlan);
     if (!medicion) throw new Rechazo('Ese punto se mide. Pide la medición, o déjalo sin revisar con su motivo');
     if (medicion.resultado === 'fuera') {
@@ -199,6 +237,9 @@ export function resolverPunto(
     quien,
     resolucion.estado === 'pendiente' ? 'aplazar' : 'resolver',
   );
+  if (punto.reparacion && (listo.estado === 'conforme' || listo.estado === 'hallazgo')) {
+    pedirFotoDeReparacion(p, id, punto, punto.reparacion, momento);
+  }
   if (inspeccion.puntoActual === puntoPlan) avanzar(p, id, quien);
   return listo;
 }
@@ -264,11 +305,11 @@ export function pedirMedicion(p: P, id: string, puntoPlan: string, quien: string
   enCurso(p, id);
   const v = visitaDe(p, id);
   const punto = puntoDe(p, id, puntoPlan);
-  const revision = v.base.get(punto.punto);
-  if (!revision?.medicion) {
-    const medibles = v.plan.filter((x) => x.recinto === punto.recinto && v.base.get(x.punto)?.medicion);
+  const { titulo, instruccion, medicion } = indicacionEn(v, punto);
+  if (!medicion) {
+    const medibles = v.plan.filter((x) => x.recinto === punto.recinto && indicacionEn(v, x).medicion);
     throw new Rechazo(
-      `«${revision?.titulo}» no se mide. En este recinto se miden: ${
+      `«${titulo}» no se mide. En este recinto se miden: ${
         medibles.map((x) => `${x.id} (${nombrePunto(v, x)})`).join('; ') || 'ninguno'
       }`,
     );
@@ -286,8 +327,8 @@ export function pedirMedicion(p: P, id: string, puntoPlan: string, quien: string
       tipo: 'medir',
       puntoPlan,
       hallazgo: null,
-      medicion: revision.medicion.tipo,
-      texto: revision.instruccion,
+      medicion: medicion.tipo,
+      texto: instruccion,
     },
     quien,
     clave,
@@ -308,12 +349,13 @@ export function anotarMedicion(
   p: P,
   id: string,
   datos: { puntoPlan: string; lecturas: [Lectura, Lectura]; giro: number | null },
-  { quien, ms }: Momento,
+  momento: Momento,
 ): { medicion: Medicion; texto: string } {
+  const { quien, ms } = momento;
   const inspeccion = enCurso(p, id);
   const punto = puntoDe(p, id, datos.puntoPlan);
-  const revision = p.almacen.exigir('puntos', punto.punto);
-  if (!revision.medicion) throw new Rechazo(`«${revision.titulo}» no se mide`);
+  const { titulo, medicion: mide } = indicacionEn(visitaDe(p, id), punto);
+  if (!mide) throw new Rechazo(`«${titulo}» no se mide`);
   if (datos.giro !== null && datos.giro < GIRO_MINIMO) {
     throw new Rechazo('El celular no dio la media vuelta entre las dos lecturas. Hay que medir de nuevo');
   }
@@ -321,18 +363,18 @@ export function anotarMedicion(
   if ('error' in calculo) {
     throw new Rechazo('Las dos lecturas no calzan. Entre una y otra hay que dar media vuelta al celular');
   }
-  const { resultado, texto } = evaluarMedicion(calculo.valor, calculo.margen, revision.medicion.tolerancia);
+  const { resultado, texto } = evaluarMedicion(calculo.valor, calculo.margen, mide.tolerancia);
   const medicion = p.almacen.guardar(
     'mediciones',
     {
       id: p.almacen.siguienteId('MED'),
       inspeccion: id,
       puntoPlan: punto.id,
-      hallazgo: null,
-      tipo: revision.medicion.tipo,
+      hallazgo: punto.reparacion ?? null,
+      tipo: mide.tipo,
       ...calculo,
       giro: datos.giro === null ? null : Math.round(datos.giro),
-      tolerancia: revision.medicion.tolerancia?.maximo ?? null,
+      tolerancia: mide.tolerancia?.maximo ?? null,
       resultado,
       ms,
       cuando: p.almacen.ahora().toISOString(),
@@ -345,7 +387,7 @@ export function anotarMedicion(
     const propuesto = p.almacen
       .buscar('hallazgos', { inspeccion: id })
       .some((h) => h.puntoPlan === punto.id && h.estado !== 'descartado');
-    if (!propuesto) resolverPunto(p, id, punto.id, { estado: 'conforme' }, { quien, ms });
+    if (!propuesto) resolverPunto(p, id, punto.id, { estado: 'conforme' }, momento);
   } else if (resultado === 'no_concluyente') {
     const intentos = p.almacen
       .buscar('mediciones', { inspeccion: id })
@@ -368,27 +410,37 @@ export function anotarMedicion(
 
 // ─── Fotos y video
 
+/** De qué hallazgo es una foto: el que se indica o, si no, el de su punto. */
+function hallazgoDeFoto(p: P, id: string, punto: PuntoPlan | null, indicado: string | null): Hallazgo | null {
+  const propio = indicado ?? punto?.reparacion;
+  if (propio) {
+    const h = p.almacen.exigir('hallazgos', propio);
+    const seComprueba = () => p.almacen.buscar('plan', { inspeccion: id }).some((x) => x.reparacion === h.id);
+    if (h.inspeccion !== id && !seComprueba()) throw new Rechazo(`${h.id} es de otra visita`);
+    return h;
+  }
+  if (!punto) return null;
+  const deEste = p.almacen.buscar('hallazgos', { inspeccion: id }).filter((h) => h.puntoPlan === punto.id);
+  return deEste.findLast((h) => h.estado !== 'descartado') ?? null;
+}
+
+/** Guarda una foto. Si es de una reparación que se está comprobando, muestra cómo quedó. */
 export function anotarCaptura(
   p: P,
   id: string,
-  datos: Pick<Captura, 'clave' | 'ancho' | 'alto' | 'etapa'> & {
-    puntoPlan: string | null;
-    hallazgo: string | null;
-  },
+  datos: Pick<Captura, 'clave' | 'ancho' | 'alto'> & { puntoPlan: string | null; hallazgo: string | null },
   { quien, ms }: Momento,
 ): Captura {
-  const puntoPlan = datos.puntoPlan ? puntoDe(p, id, datos.puntoPlan).id : null;
-  const hallazgo = datos.hallazgo
-    ? p.almacen.exigir('hallazgos', datos.hallazgo)
-    : (p.almacen
-        .buscar('hallazgos', { inspeccion: id })
-        .findLast((h) => puntoPlan !== null && h.puntoPlan === puntoPlan && h.estado !== 'descartado') ?? null);
+  const punto = datos.puntoPlan ? puntoDe(p, id, datos.puntoPlan) : null;
+  const hallazgo = hallazgoDeFoto(p, id, punto, datos.hallazgo);
+  const propio = hallazgo?.inspeccion === id ? hallazgo.puntoPlan : null;
+  const etapa = hallazgo && hallazgo.inspeccion !== id ? 'despues' : 'antes';
   const captura = p.almacen.guardar(
     'capturas',
     {
       id: p.almacen.siguienteId('CAP'),
       inspeccion: id,
-      puntoPlan: puntoPlan ?? hallazgo?.puntoPlan ?? null,
+      puntoPlan: punto?.id ?? propio,
       hallazgo: hallazgo?.id ?? null,
       clave: datos.clave,
       ancho: datos.ancho,
@@ -396,7 +448,7 @@ export function anotarCaptura(
       marca: null,
       tarjeta: null,
       areaM2: null,
-      etapa: datos.etapa,
+      etapa,
       ms,
       cuando: p.almacen.ahora().toISOString(),
     },
@@ -404,7 +456,7 @@ export function anotarCaptura(
     'capturar',
   );
   if (hallazgo) {
-    respaldar(p, hallazgo.id, { tipo: 'captura', ref: captura.id, etapa: datos.etapa }, quien);
+    respaldar(p, hallazgo.id, { tipo: 'captura', ref: captura.id, etapa }, quien);
   }
   return captura;
 }
@@ -424,7 +476,7 @@ export function marcarCaptura(
   const area = marca && tarjeta ? areaRealM2(marca, tarjeta) : null;
   const areaM2 = area === null ? null : Math.round(area * 1000) / 1000;
   const marcada = p.almacen.guardar('capturas', { ...captura, marca, tarjeta, areaM2 }, quien, 'marcar');
-  if (areaM2 && captura.hallazgo) {
+  if (areaM2 && captura.hallazgo && captura.etapa === 'antes') {
     const h = p.almacen.exigir('hallazgos', captura.hallazgo);
     if (h.origenCantidad !== 'responsable') {
       p.almacen.guardar(

@@ -133,7 +133,7 @@ describe('plan', () => {
   test('«lo demás está bien» no toca lo que se mide', () => {
     const resto = restoConforme(plan(), 'estar', BASE_CONOCIMIENTO);
     expect(resto.length).toBeGreaterThan(3);
-    expect(resto.some((p) => punto(p.punto).metodo === 'medicion')).toBe(false);
+    expect(resto.some((p) => punto(p.punto!).metodo === 'medicion')).toBe(false);
   });
 });
 

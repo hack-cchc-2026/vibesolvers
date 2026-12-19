@@ -1,4 +1,4 @@
-import { evaluarMedicion } from '../../src/dominio/medicion.ts';
+import { textoMedicion } from '../../src/dominio/medicion.ts';
 import { NOMBRE_MEDICION } from '../../src/dominio/nombres.ts';
 import type { Medicion, PuntoRevision } from '../../src/dominio/tipos.ts';
 
@@ -6,8 +6,6 @@ const TONO = { dentro: 'bien', fuera: 'grave', no_concluyente: 'leve', sin_toler
 
 /** Una medición contra lo que admite la base, con su margen de error a la vista. */
 export function Medida({ medicion: m, punto }: { medicion: Medicion; punto: PuntoRevision | undefined }) {
-  const tolerancia = m.tolerancia === null ? null : { maximo: m.tolerancia };
-  const { texto } = evaluarMedicion(m.valor, m.margen, tolerancia);
   const tope = Math.max(m.valor + m.margen, (m.tolerancia ?? 0) * 2) * 1.12;
   const en = (mm: number) => `${(100 * Math.max(0, Math.min(tope, mm))) / tope}%`;
   return (
@@ -27,7 +25,7 @@ export function Medida({ medicion: m, punto }: { medicion: Medicion; punto: Punt
         </span>
       </div>
       <figcaption>
-        {texto}
+        {textoMedicion(m)}
         <small>
           {NOMBRE_MEDICION[m.tipo]}, en milímetros por metro. Dos lecturas con media vuelta, que cancelan{' '}
           {Math.abs(m.sesgo).toLocaleString('es-CL', { maximumFractionDigits: 1 })} mm/m de error propio del celular.

@@ -85,7 +85,7 @@ const identificador = (p: P, ref: string) => p.almacen.leer('acciones', ref)?.cr
 
 function hacer(p: P, id: string, op: Operacion, { clave, ms, cuando }: Sobre, quien: string): Resuelto {
   const { almacen } = p;
-  const momento: Momento = { quien, ms };
+  const momento: Momento = { quien, ms, clave };
   const v = visitaDe(p, id);
   const nombre = (puntoPlan: string) => {
     const punto = v.plan.find((x) => x.id === puntoPlan);
@@ -97,11 +97,12 @@ function hacer(p: P, id: string, op: Operacion, { clave, ms, cuando }: Sobre, qu
       return { resumen: 'empezó la visita', creado: null };
 
     case 'resultado': {
-      resolverPunto(p, id, op.puntoPlan, op.resolucion, momento);
+      const { reparacion, motivo } = resolverPunto(p, id, op.puntoPlan, op.resolucion, momento);
       const que = {
-        conforme: 'conforme',
+        conforme: reparacion ? 'quedó bien reparado' : 'conforme',
         no_revisado: 'sin revisar',
         pendiente: 'para después',
+        hallazgo: `la reparación no quedó bien: ${motivo}`,
       }[op.resolucion.estado];
       return { resumen: `marcó ${nombre(op.puntoPlan)}: ${que}`, creado: null };
     }
@@ -309,7 +310,6 @@ export function recibirFoto(p: P, inspeccion: string, sobre: Sobre, foto: FotoTo
         clave: foto.archivo,
         ancho,
         alto,
-        etapa: 'antes',
         puntoPlan,
         hallazgo: foto.hallazgo && identificador(p, foto.hallazgo),
       },

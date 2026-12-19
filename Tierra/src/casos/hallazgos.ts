@@ -76,6 +76,11 @@ export function anotarHallazgo(
   if (puntoPlan && puntoPlan.inspeccion !== inspeccion.id) {
     throw new Rechazo(`${puntoPlan.id} es de otra inspección`);
   }
+  if (puntoPlan?.reparacion) {
+    throw new Rechazo(
+      `Ahí se comprueba ${puntoPlan.reparacion}. Si no quedó bien se marca en el punto; si es otro daño, regístralo sin punto`,
+    );
+  }
   const iguales = p.almacen
     .buscar('hallazgos', { inspeccion: inspeccion.id })
     .filter((h) =>

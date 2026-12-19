@@ -31,6 +31,7 @@ import type {
   Contraparte,
   Cuadro,
   EstadoHallazgo,
+  EstadoInspeccion,
   FilaCosto,
   Partida,
   Plazos,
@@ -359,15 +360,25 @@ describe('insistencia', () => {
 describe('cierre de la unidad', () => {
   const h = (id: string, estado: EstadoHallazgo, bloqueaEntrega = false) => ({ id, titulo: id, estado, bloqueaEntrega });
   const base = { unidad: { apta: null }, inspecciones: [], expedientes: [], hallazgos: [] };
-  const aprobado = { inspecciones: [{ estado: 'consolidada' as const }], expedientes: [{ estado: 'aprobado' as const }] };
+  const visita = (estado: EstadoInspeccion) => ({ id: 'INS-0001', estado });
+  const aprobado = { inspecciones: [visita('consolidada')], expedientes: [{ estado: 'aprobado' as const }] };
 
   test('el estado sale de lo que hay', () => {
     expect(estadoUnidad(base)).toBe('por_inspeccionar');
-    expect(estadoUnidad({ ...base, inspecciones: [{ estado: 'en_curso' }] })).toBe('en_inspeccion');
-    expect(estadoUnidad({ ...base, inspecciones: [{ estado: 'cerrada' }] })).toBe('en_revision');
+    expect(estadoUnidad({ ...base, inspecciones: [visita('programada')] })).toBe('por_inspeccionar');
+    expect(estadoUnidad({ ...base, inspecciones: [visita('en_curso')] })).toBe('en_inspeccion');
+    expect(estadoUnidad({ ...base, inspecciones: [visita('cerrada')] })).toBe('en_revision');
     expect(estadoUnidad({ ...base, ...aprobado, hallazgos: [h('1', 'enviado')] })).toBe('en_reparacion');
     expect(estadoUnidad({ ...base, ...aprobado, hallazgos: [h('1', 'enviado'), h('2', 'por_verificar')] })).toBe('por_reinspeccionar');
     expect(estadoUnidad({ ...base, ...aprobado, hallazgos: [h('1', 'cerrado'), h('2', 'descartado')] })).toBe('por_decidir');
+  });
+
+  test('una visita posterior la vuelve a poner en revisión hasta que se procesa y se aprueba lo que encontró', () => {
+    const hallazgos = [h('1', 'cerrado')];
+    const otra = { ...aprobado, inspecciones: [...aprobado.inspecciones, visita('cerrada')] };
+    expect(estadoUnidad({ ...base, ...otra, hallazgos })).toBe('en_revision');
+    const conOtroExpediente = { ...aprobado, expedientes: [...aprobado.expedientes, { estado: 'en_revision' as const }] };
+    expect(estadoUnidad({ ...base, ...conOtroExpediente, hallazgos })).toBe('en_revision');
   });
 
   test('un defecto menor no detiene la entrega; uno que bloquea, sí', () => {

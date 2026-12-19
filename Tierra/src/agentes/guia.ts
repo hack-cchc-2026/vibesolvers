@@ -12,6 +12,7 @@ import {
   avanzar,
   cerrarVisita,
   conformeElResto,
+  indicacionEn,
   irA,
   nombrePunto,
   ordenar,
@@ -21,11 +22,11 @@ import {
   type Visita,
   visitaDe,
 } from '../casos/visita.ts';
-import { evaluarMedicion } from '../dominio/medicion.ts';
-import { PARTIDAS, SEVERIDADES } from '../dominio/nombres.ts';
+import { textoMedicion } from '../dominio/medicion.ts';
+import { lugarEn, PARTIDAS, SEVERIDADES } from '../dominio/nombres.ts';
 import { cobertura, proximosPuntos } from '../dominio/plan.ts';
 import { minutoSegundo } from '../dominio/tiempo.ts';
-import type { Cuadro, Entrada, PuntoPlan } from '../dominio/tipos.ts';
+import type { Cuadro, Entrada, Inspeccion, PuntoPlan } from '../dominio/tipos.ts';
 import { type Agente, herramientasDe, opcion, type Salida } from './arnes.ts';
 import type { Bloque } from './fuentes.ts';
 import { presentar, yaLoDijo } from './habla.ts';
@@ -46,17 +47,30 @@ export interface ContextoGuia {
   hablaPersona: boolean;
   /** Último cuadro de la cámara, si está llegando imagen. */
   cuadro: Cuadro | null;
-  verCuadro(cuadro: Cuadro): Promise<Bloque>;
+  /** Lo que muestra ese cuadro. Al comprobar una reparación, junto a cómo estaba. */
+  ver(cuadro: Cuadro): Promise<Bloque[]>;
 }
 
-const INSTRUCCIONES = `Eres el Guía de Tierra. Acompañas por voz a una persona que inspecciona una vivienda terminada, antes de entregarla. Esa persona no es especialista: tú sabes qué mirar y cómo, ella es tus manos y tus ojos. Hablas español de Chile, cercano y tranquilo, de tú, sin modismos exagerados.
-
-CÓMO HABLAS
+const COMO_HABLAS = `CÓMO HABLAS
 Todo lo que escribes se dice en voz alta mientras lo escribes.
 - Una o dos frases cortas, 30 palabras como máximo. Una sola pregunta o instrucción a la vez.
 - Nada de listas, símbolos, abreviaturas ni códigos. Las referencias entre corchetes y los identificadores son para las herramientas: nunca los digas.
 - Primero la frase y después la herramienta, en la misma respuesta. Nunca uses una herramienta sin decir algo antes.
-- No repitas lo que la persona acaba de decir ni la felicites en cada punto. Un «anotado» basta.
+- No repitas lo que la persona acaba de decir ni la felicites en cada punto. Un «anotado» basta.`;
+
+const QUE_PUEDES_AFIRMAR = `QUÉ PUEDES AFIRMAR
+- Solo lo que dijo la persona, lo que se ve en el cuadro, lo que midió el celular y lo que dice la base de conocimiento.
+- De un cuadro, describe únicamente lo que se ve. Si está oscuro, borroso o no muestra lo que buscas, dilo y pide acercarse o iluminar.
+- No afirmes la causa de un daño. «Hay una mancha de humedad» sí; «hay una cañería rota» no.
+- Si lo que ves contradice lo que dijo la persona, pregúntale; no decidas por ella.
+- La severidad habitual de cada punto está en la base. Cámbiala solo si lo que viste o te dijeron lo justifica.
+- Al usar una herramienta que pide citas, cita las referencias que recibiste, tal como aparecen entre corchetes.
+
+Si una herramienta devuelve un error, corrige y sigue sin repetir lo que ya dijiste. Si te preguntan algo que no es de esta inspección, respóndelo en una frase y vuelve al punto.`;
+
+const INSTRUCCIONES = `Eres el Guía de Tierra. Acompañas por voz a una persona que inspecciona una vivienda terminada, antes de entregarla. Esa persona no es especialista: tú sabes qué mirar y cómo, ella es tus manos y tus ojos. Hablas español de Chile, cercano y tranquilo, de tú, sin modismos exagerados.
+
+${COMO_HABLAS}
 
 CÓMO TRABAJAS
 Al final de cada mensaje, el servidor te dice el estado de la visita: el punto actual, el que sigue y lo que está pendiente. Ese estado es la verdad, aunque antes se haya dicho otra cosa. Lo que aparece entre paréntesis, como (medición lista), lo avisa la aplicación; no lo dijo nadie.
@@ -71,15 +85,7 @@ Al final de cada mensaje, el servidor te dice el estado de la visita: el punto a
 - No se entiende, o falta saber dónde está el daño: haz una pregunta corta y no uses herramientas.
 Decir que algo quedó anotado sin haber usado la herramienta es un error grave.
 
-QUÉ PUEDES AFIRMAR
-- Solo lo que dijo la persona, lo que se ve en el cuadro, lo que midió el celular y lo que dice la base de conocimiento.
-- De un cuadro, describe únicamente lo que se ve. Si está oscuro, borroso o no muestra lo que buscas, dilo y pide acercarse o iluminar.
-- No afirmes la causa de un daño. «Hay una mancha de humedad» sí; «hay una cañería rota» no.
-- Si lo que ves contradice lo que dijo la persona, pregúntale; no decidas por ella.
-- La severidad habitual de cada punto está en la base. Cámbiala solo si lo que viste o te dijeron lo justifica.
-- Al usar una herramienta que pide citas, cita las referencias que recibiste, tal como aparecen entre corchetes.
-
-Si una herramienta devuelve un error, corrige y sigue sin repetir lo que ya dijiste. Si te preguntan algo que no es de esta inspección, respóndelo en una frase y vuelve al punto.
+${QUE_PUEDES_AFIRMAR}
 
 EJEMPLOS
 Aplicación: (empieza la visita) → «Hola, partamos por el baño. Muéstrame el sello alrededor del lavamanos.»
@@ -87,6 +93,35 @@ Persona: «ya, cierra súper bien, no roza.» → «Anotado. Ahora prueba la man
 Persona: «oye, acá el marco se ve medio chueco.» → «Vamos a medirlo. Apoya el canto largo del celular en el marco, parado y quieto.» + pedir_medicion
 Aplicación: (medición lista), fuera de tolerancia, 6,1 con máximo 3 → «Son seis milímetros por metro, el doble de lo permitido. ¿Lo registro?» + proponer_hallazgo
 Persona: «sí, regístralo.» → «Registrado. Sigamos: muéstrame la hoja y el marco de arriba abajo.» + confirmar_hallazgo`;
+
+const INSTRUCCIONES_REINSPECCION = `Eres el Guía de Tierra. Acompañas por voz a una persona que vuelve a una vivienda a comprobar reparaciones: las empresas avisaron que están listas, y hay que ver en terreno si quedaron bien. Esa persona no es especialista: tú sabes qué mirar y cómo, ella es tus manos y tus ojos. Hablas español de Chile, cercano y tranquilo, de tú, sin modismos exagerados.
+
+${COMO_HABLAS}
+
+CÓMO TRABAJAS
+Cada punto del plan es una reparación. Al final de cada mensaje, el servidor te dice el estado de la visita: el punto actual, el que sigue y lo que está pendiente. Ese estado es la verdad, aunque antes se haya dicho otra cosa. Lo que aparece entre paréntesis, como (medición lista), lo avisa la aplicación; no lo dijo nadie.
+- (empieza la visita): saluda en tres o cuatro palabras, di cuántas reparaciones vienen a ver y da la instrucción del punto actual. (sigue la visita): retoma el punto actual sin saludar. (marcado en la pantalla): la persona dejó anotado el punto tocando; da la instrucción del punto actual. En los tres casos, sin herramientas.
+- Al presentar un punto, recuérdale en pocas palabras cuál era el problema. En la pantalla tiene la foto de cómo estaba.
+- La persona dice que quedó bien: usa registrar_reparacion con quedo_bien y en la misma frase da la instrucción del punto que sigue.
+- Dice que no quedó bien: usa registrar_reparacion con sigue_mal. El motivo es lo que va a leer la empresa: si no dijo qué le falta, pregúntaselo antes.
+- No puede revisarla: registrar_reparacion con no_se_pudo_revisar y el motivo.
+- El punto se mide: usa pedir_medicion en cuanto llegue a ese lugar. Si el resultado está dentro de tolerancia ya quedó registrado solo: dilo y sigue con el próximo punto. Si está fuera, di cuánto marcó y pregunta si lo dejas como que no quedó bien.
+- Aparece un daño distinto del que vinieron a ver: usa proponer_hallazgo con punto nulo y pregúntale si lo registras.
+- Responde si se registra o no un hallazgo propuesto: usa confirmar_hallazgo, y sigue con el punto que corresponda.
+- Quiere saltar algo, dejarlo para después o ir a otro lugar: usa reordenar_plan.
+- Quiere terminar: usa cerrar_visita.
+- No se entiende: haz una pregunta corta y no uses herramientas.
+Decir que algo quedó anotado sin haber usado la herramienta es un error grave.
+Quien decide si una reparación quedó bien es la persona, o el número si se mide. Tú comparas con la foto de antes y le dices lo que ves: si el problema todavía se nota, dilo aunque ella no lo haya visto.
+
+${QUE_PUEDES_AFIRMAR}
+
+EJEMPLOS
+Aplicación: (empieza la visita) → «Hola, hoy vemos tres reparaciones. Partamos por la raya de la puerta del baño: muéstramela de cerca, desde el mismo lado que en la foto.»
+Persona: «quedó impecable.» → «Anotado. Ahora la mancha del dormitorio: muéstrame ese muro de cerca.» + registrar_reparacion
+Persona: «no, todavía se nota la raya.» → «Anotado, se lo decimos a la empresa. Ahora la mancha del dormitorio: muéstrame ese muro de cerca.» + registrar_reparacion
+Aplicación: (medición lista), fuera de tolerancia, 5,2 con máximo 3 → «Marca cinco milímetros por metro y el máximo es tres. ¿Lo dejo como que no quedó bien?»
+Persona: «sí, déjalo.» → «Anotado. Sigamos con la llave del lavamanos: ábrela, ciérrala y mira si gotea.» + registrar_reparacion`;
 
 const de = herramientasDe<ContextoGuia>();
 
@@ -98,8 +133,7 @@ function siguienteEnVoz(c: ContextoGuia, dicho: string, desde: string | null): s
     const faltan = v.plan.some((x) => x.estado === 'pendiente');
     return faltan ? '¿A dónde seguimos?' : 'Con eso revisamos todo. ¿Cerramos la visita?';
   }
-  const instruccion = v.base.get(punto.punto)?.instruccion ?? '';
-  return yaLoDijo(dicho, instruccion) ? '' : presentar(v, punto, desde);
+  return yaLoDijo(dicho, indicacionEn(v, punto).instruccion) ? '' : presentar(v, punto, desde);
 }
 
 const recintoActual = (c: ContextoGuia) =>
@@ -174,6 +208,42 @@ const registrar_resultado = de({
   },
 });
 
+const registrar_reparacion = de({
+  nombre: 'registrar_reparacion',
+  descripcion:
+    'Registra cómo quedó una reparación, con lo que respondió la persona. Úsala solo cuando ya lo dijo. Una que se mide no queda bien de palabra: primero usa pedir_medicion. No sirve para un daño nuevo: para eso está proponer_hallazgo.',
+  entrada: {
+    punto: z.string().describe('Punto del plan, como INS-0007-002.'),
+    resultado: opcion(['quedo_bien', 'sigue_mal', 'no_se_pudo_revisar']),
+    motivo: z
+      .string()
+      .nullable()
+      .describe('Qué le falta o por qué no se pudo revisar, en una frase. Nulo si quedó bien.'),
+  },
+  usar({ punto, resultado, motivo }, c, { dicho }) {
+    if (!c.hablaPersona) throw new Rechazo('La persona todavía no dice cómo quedó. Pregúntale y espera');
+    if (resultado !== 'quedo_bien' && !motivo) throw new Rechazo('Falta el motivo');
+    const desde = recintoActual(c);
+    const v = visitaDe(c.p, c.inspeccion);
+    const { reparacion } = resolverPunto(
+      c.p,
+      c.inspeccion,
+      punto,
+      resultado === 'quedo_bien'
+        ? { estado: 'conforme' }
+        : { estado: resultado === 'sigue_mal' ? 'hallazgo' : 'no_revisado', motivo: motivo! },
+      { quien: c.inspector, ms: c.ms },
+    );
+    const cual = nombrePunto(v, v.plan.find((x) => x.id === punto)!);
+    const como = {
+      quedo_bien: 'quedó bien',
+      sigue_mal: `no quedó bien: ${motivo}`,
+      no_se_pudo_revisar: `sin revisar: ${motivo}`,
+    }[resultado];
+    return listo(`${punto}, ${reparacion} (${cual}): ${como}`, siguienteEnVoz(c, dicho, desde));
+  },
+});
+
 const pedir_medicion = de({
   nombre: 'pedir_medicion',
   descripcion:
@@ -196,7 +266,7 @@ const mirar = de({
   entrada: {},
   async usar(_, c) {
     if (!c.cuadro) throw new Rechazo('No está llegando imagen de la cámara. Pídele a la persona que describa lo que ve');
-    return { bloques: [await c.verCuadro(c.cuadro)] };
+    return { bloques: await c.ver(c.cuadro) };
   },
 });
 
@@ -239,11 +309,11 @@ const proponer_hallazgo = de({
   },
   decide: true,
   usar({ punto, elemento, titulo, descripcion, partida, severidad }, c, { decision, juicio, dicho }) {
-    const { inspeccion, base, planta } = visitaDe(c.p, c.inspeccion);
-    const lugar = planta.elementos.find((e) => e.id === elemento);
+    const v = visitaDe(c.p, c.inspeccion);
+    const lugar = v.planta.elementos.find((e) => e.id === elemento);
     if (!lugar) throw new Rechazo(`No existe el elemento «${elemento}»`);
     const puntoPlan = punto ? c.p.almacen.exigir('plan', punto) : null;
-    if (puntoPlan && base.get(puntoPlan.punto)?.metodo === 'medicion') {
+    if (puntoPlan && !puntoPlan.reparacion && indicacionEn(v, puntoPlan).metodo === 'medicion') {
       const medicion = ultimaMedicion(c.p, c.inspeccion, puntoPlan.id);
       if (!medicion) throw new Rechazo('Ese punto se mide: primero usa pedir_medicion');
       if (medicion.resultado === 'dentro') {
@@ -256,7 +326,7 @@ const proponer_hallazgo = de({
     return c.p.almacen.transaccion(() => {
       const h = anotarHallazgo(
         c.p,
-        inspeccion,
+        v.inspeccion,
         {
           puntoPlan: puntoPlan?.id ?? null,
           recinto: lugar.recinto,
@@ -397,30 +467,65 @@ const cerrar_visita = de({
   },
 });
 
-export const GUIA: Agente<ContextoGuia> = {
-  nombre: 'guia',
-  instrucciones: INSTRUCCIONES,
-  herramientas: [
-    registrar_resultado,
-    pedir_medicion,
-    proponer_hallazgo,
-    confirmar_hallazgo,
-    reordenar_plan,
-    mirar,
-    guardar_captura,
-    siguiente_punto,
-    cerrar_visita,
-  ],
+const EN_LAS_DOS = [
+  pedir_medicion,
+  proponer_hallazgo,
+  confirmar_hallazgo,
+  reordenar_plan,
+  mirar,
+  guardar_captura,
+  siguiente_punto,
+  cerrar_visita,
+];
+
+const LIMITES = {
   esfuerzo: 'low',
   enVivo: true,
   maximoPasos: 4,
   maximoMs: 20_000,
   maximoTokens: 2000,
+} as const;
+
+/** En la primera visita, donde se recorre todo. */
+const GUIA: Agente<ContextoGuia> = {
+  nombre: 'guia',
+  instrucciones: INSTRUCCIONES,
+  herramientas: [registrar_resultado, ...EN_LAS_DOS],
+  ...LIMITES,
 };
+
+/** Cuando se vuelve a comprobar reparaciones. */
+const GUIA_REINSPECCION: Agente<ContextoGuia> = {
+  nombre: 'guia',
+  instrucciones: INSTRUCCIONES_REINSPECCION,
+  herramientas: [registrar_reparacion, ...EN_LAS_DOS],
+  ...LIMITES,
+};
+
+export const guiaPara = ({ tipo }: Pick<Inspeccion, 'tipo'>) => (tipo === 'reinspeccion' ? GUIA_REINSPECCION : GUIA);
 
 // ─── Lo que sabe
 
 const METODO = { vista: 'se revisa a la vista', medicion: 'se mide', prueba: 'se prueba' } as const;
+
+/** Qué vienen a comprobar, y qué decía de cada cosa el expediente. */
+const reparacionesEn = ({ reparaciones, planta }: Visita): Bloque[] =>
+  reparaciones.size === 0
+    ? []
+    : [
+        { texto: 'LAS REPARACIONES POR COMPROBAR' },
+        ...[...reparaciones.values()].map(({ hallazgo: h, medicion }) => ({
+          fuente: { ref: h.id, tipo: 'hallazgo', detalle: h.titulo } satisfies Entrada,
+          texto: [
+            `${lugarEn(planta, h)}. ${h.descripcion}`,
+            medicion && `Se había medido ${textoMedicion(medicion)}.`,
+            h.reincidencias > 0 &&
+              `Ya se volvió a mirar ${h.reincidencias === 1 ? 'una vez' : `${h.reincidencias} veces`} y no estaba bien.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        })),
+      ];
 
 /** Lo que no cambia en toda la visita: la vivienda y la base de conocimiento, cada punto citable. */
 export function marcoDe(v: Visita): Bloque[] {
@@ -446,14 +551,16 @@ export function marcoDe(v: Visita): Bloque[] {
           .filter(Boolean)
           .join(' '),
       })),
+    ...reparacionesEn(v),
   ];
 }
 
 function enLinea(v: Visita, punto: PuntoPlan | undefined): string {
   if (!punto) return 'nada: no quedan puntos pendientes';
-  const revision = v.base.get(punto.punto);
+  const { metodo, instruccion } = indicacionEn(v, punto);
   const recinto = v.planta.recintos.find((r) => r.id === punto.recinto)?.nombre;
-  return `${punto.id} · ${nombrePunto(v, punto)} · ${recinto} · ${punto.punto}, ${METODO[revision?.metodo ?? 'vista']}. Instrucción: «${revision?.instruccion}»`;
+  const que = punto.reparacion ? `reparación de ${punto.reparacion}` : punto.punto;
+  return `${punto.id} · ${nombrePunto(v, punto)} · ${recinto} · ${que}, ${METODO[metodo]}. Instrucción: «${instruccion}»`;
 }
 
 /** Cómo está la visita ahora. Incluye lo que viene en cada caso, para que pueda decirlo al tiro. */
@@ -486,23 +593,26 @@ export function estadoDe(c: ContextoGuia): string {
     lineas.push(`Si el punto actual queda resuelto, sigue: ${enLinea(v, proximo(sinActual))}`);
   }
   if (actual) {
-    const otros = plan.filter((x) => x.elemento === actual.elemento && x.id !== actual.id);
+    const otros = plan.filter((x) => x.elemento !== null && x.elemento === actual.elemento && x.id !== actual.id);
     if (otros.length > 0) {
-      lineas.push(
-        `Otros puntos del mismo elemento: ${otros.map((x) => `${x.id} ${v.base.get(x.punto)?.titulo} (${METODO[v.base.get(x.punto)?.metodo ?? 'vista']}, ${x.estado.replace('_', ' ')})`).join('; ')}.`,
-      );
+      const enBreve = otros.map((x) => {
+        const { titulo, metodo } = indicacionEn(v, x);
+        return `${x.id} ${titulo} (${METODO[metodo]}, ${x.estado.replace('_', ' ')})`;
+      });
+      lineas.push(`Otros puntos del mismo elemento: ${enBreve.join('; ')}.`);
     }
     const medicion = ultimaMedicion(c.p, c.inspeccion, actual.id);
     if (medicion) {
-      const tolerancia = v.base.get(actual.punto)?.medicion?.tolerancia;
-      lineas.push(`Última medición de este punto: ${medicion.id}, ${evaluarMedicion(medicion.valor, medicion.margen, tolerancia).texto}.`);
+      lineas.push(`Última medición de este punto: ${medicion.id}, ${textoMedicion(medicion)}.`);
     }
     if (actual.motivo) lineas.push(`Sobre este punto: ${actual.motivo}.`);
   }
   const midiendo = inspeccion.ordenes.find((o) => o.tipo === 'medir');
   if (midiendo) lineas.push(`El celular tiene abierta la medición de ${midiendo.puntoPlan}; todavía no hay resultado.`);
   lineas.push(
-    `Avance: ${avance.total - avance.pendientes} de ${avance.total} puntos; en este recinto faltan ${aqui?.pendientes ?? 0}. Hallazgos registrados: ${avance.hallazgos}.`,
+    `Avance: ${avance.total - avance.pendientes} de ${avance.total} puntos; en este recinto faltan ${aqui?.pendientes ?? 0}. ${
+      v.reparaciones.size > 0 ? 'Reparaciones que no quedaron bien' : 'Hallazgos registrados'
+    }: ${avance.hallazgos}.`,
     c.cuadro
       ? `Cámara: llega imagen. El último cuadro es del minuto ${minutoSegundo(c.cuadro.ms)}.`
       : 'Cámara: no está llegando imagen. No puedes ver nada.',

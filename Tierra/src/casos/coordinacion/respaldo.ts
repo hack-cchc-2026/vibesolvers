@@ -1,6 +1,6 @@
 import type { AdjuntoSaliente } from '../../canales/canal.ts';
 import { enSuperficie } from '../../dominio/costos.ts';
-import { evaluarMedicion } from '../../dominio/medicion.ts';
+import { textoMedicion } from '../../dominio/medicion.ts';
 import { minutoSegundo } from '../../dominio/tiempo.ts';
 import type { Captura, Cuadro, Evidencia, Medicion } from '../../dominio/tipos.ts';
 import { proyectoDe } from '../datos.ts';
@@ -37,9 +37,6 @@ export function respaldoDe(p: P, hallazgo: string): Respaldo {
     videoMs: grabado ? tramo.desdeMs : null,
   };
 }
-
-export const textoMedicion = (m: Medicion) =>
-  evaluarMedicion(m.valor, m.margen, m.tolerancia === null ? null : { maximo: m.tolerancia }).texto;
 
 /** La medición, el tamaño y el minuto del video, escritos por la regla. */
 export function enPalabras({ fotos, mediciones, videoMs }: Respaldo): string {

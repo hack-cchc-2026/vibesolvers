@@ -6,9 +6,10 @@ import { descartarPropuesta, resolverCampo } from '../desenlaces.ts';
 import { Rechazo } from '../errores.ts';
 import { moverHallazgo } from '../hallazgos.ts';
 import type { Puertos } from '../puertos.ts';
+import { quitarReparacion } from '../reinspeccion.ts';
 import { decidirHallazgo, type DecisionHallazgo } from '../revision.ts';
 import { nombrarPuntos } from './cartas.ts';
-import { casoDe, espera, type PuntoDeCaso } from './caso.ts';
+import { casoDe, envioDe, espera, type PuntoDeCaso } from './caso.ts';
 import { comprometer, informarReparacion, ponerAlDia, rechazar, soltar } from './respuestas.ts';
 import { escribir } from './salida.ts';
 import { insistirAhora } from './seguimiento.ts';
@@ -26,10 +27,6 @@ export type DecisionEnviado =
   | { accion: 'reasignar'; contraparte: string; motivo: string }
   /** No hay nada que reparar. */
   | { accion: 'descartar'; motivo: string };
-
-export function envioDe({ almacen }: P, h: Pick<Hallazgo, 'id' | 'unidad'>): Envio | null {
-  return almacen.buscar('envios').find((e) => e.unidad === h.unidad && e.hallazgos.includes(h.id)) ?? null;
-}
 
 /** Si ya le habíamos escrito, hay que decirle que ese punto salió de su lista. */
 function avisarRetiro({ almacen }: P, envio: Envio, hallazgo: string): void {
@@ -57,8 +54,8 @@ function decidirEnviado(p: P, id: string, d: DecisionEnviado, quien: string): Ha
   if (!envio) throw new Rechazo(`${id} todavía no se ha enviado a nadie`);
   const sobre = { envio: envio.id, hallazgo: id, mensaje: null, quien };
   return almacen.transaccion(() => {
-    const cerrarAviso = (como: string) =>
-      resolverAvisosDe(p, { unidad: h.unidad, envio: envio.id, hallazgo: id }, ['rechazo'], quien, como);
+    const deEste = { unidad: h.unidad, envio: envio.id, hallazgo: id };
+    const cerrarAviso = (como: string) => resolverAvisosDe(p, deEste, ['rechazo', 'reincidencia'], quien, como);
     if (d.accion === 'insistir') {
       const vuelto = moverHallazgo(p, id, 'insistir', quien);
       cerrarAviso('Decidió mantenerlo');
@@ -75,6 +72,7 @@ function decidirEnviado(p: P, id: string, d: DecisionEnviado, quien: string): Ha
       const { motivo } = d;
       moverHallazgo(p, id, 'descartar', quien, { motivoDescarte: motivo });
       descartarPropuesta(p, { hallazgo: id }, quien, motivo);
+      quitarReparacion(p, id, quien);
       cerrarAviso('Lo descartó');
     } else {
       const nueva = almacen.exigir('contrapartes', d.contraparte);

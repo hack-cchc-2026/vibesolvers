@@ -232,9 +232,10 @@ export type EstadoPunto = 'pendiente' | 'conforme' | 'hallazgo' | 'no_revisado';
 export interface PuntoPlan {
   id: string;
   inspeccion: string;
-  punto: string;
+  /** Qué punto de la base se revisa. Nulo si se comprueba una reparación que no salió de ninguno. */
+  punto: string | null;
   recinto: string;
-  elemento: string;
+  elemento: string | null;
   x: number;
   y: number;
   orden: number;
@@ -246,8 +247,10 @@ export interface PuntoPlan {
   motivo: string | null;
   /** Segundo de la sesión en que se resolvió. */
   ms: number | null;
-  /** Hallazgo que hizo agregar esta verificación, o hallazgo que se reinspecciona. */
+  /** Hallazgo que hizo agregar esta verificación. */
   porHallazgo: string | null;
+  /** Hallazgo cuya reparación se comprueba aquí. Solo en una reinspección. */
+  reparacion: string | null;
 }
 
 export interface Vector3 {

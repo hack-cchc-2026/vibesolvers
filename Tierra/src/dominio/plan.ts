@@ -12,7 +12,7 @@ interface DatosPlan {
 }
 
 /** Número del punto dentro de su inspección: INS-0003-012 es el punto 12 de la inspección 3. */
-const codigo = (inspeccion: string, n: number) => `${inspeccion}-${String(n).padStart(3, '0')}`;
+export const codigo = (inspeccion: string, n: number) => `${inspeccion}-${String(n).padStart(3, '0')}`;
 
 /**
  * Arma el recorrido: los recintos en el orden de la planta y, dentro de cada uno, los elementos
@@ -57,6 +57,7 @@ export function armarPlan(datos: DatosPlan): PuntoPlan[] {
           motivo: null,
           ms: null,
           porHallazgo: null,
+          reparacion: null,
         });
       }
     }
@@ -154,8 +155,8 @@ export function cobertura(plan: PuntoPlan[], recorrido: string[]): Cobertura {
 }
 
 /**
- * «Lo demás está bien»: puntos del recinto que se pueden dar por conformes de una vez.
- * Los que se miden quedan fuera, porque ahí decide el número.
+ * «Lo demás está bien»: puntos del recinto que se pueden dar por conformes de una vez. Los que se
+ * miden quedan fuera, porque ahí decide el número; las reparaciones también, porque se miran una a una.
  */
 export function restoConforme(
   plan: PuntoPlan[],
@@ -164,7 +165,11 @@ export function restoConforme(
 ): PuntoPlan[] {
   const metodo = new Map(base.map((p) => [p.id, p.metodo]));
   return plan.filter(
-    (p) => p.recinto === recinto && p.estado === 'pendiente' && metodo.get(p.punto) !== 'medicion',
+    (p) =>
+      p.recinto === recinto &&
+      p.estado === 'pendiente' &&
+      !p.reparacion &&
+      metodo.get(p.punto ?? '') !== 'medicion',
   );
 }
 
@@ -227,6 +232,7 @@ export function verificacionesPorHallazgo(
           motivo: null,
           ms: null,
           porHallazgo: origen.hallazgo,
+          reparacion: null,
         });
       }
     }

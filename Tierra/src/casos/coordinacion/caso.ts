@@ -65,6 +65,10 @@ export function casoDe(p: P, id: string): CasoEnvio {
 
 export const espera = ({ envio, puntos }: CasoEnvio) => esperaRespuesta(envio, puntos);
 
+/** El caso en que se le encargó un hallazgo a quien lo repara. */
+export const envioDe = ({ almacen }: P, h: Pick<Hallazgo, 'id' | 'unidad'>): Envio | null =>
+  almacen.buscar('envios').find((e) => e.unidad === h.unidad && e.hallazgos.includes(h.id)) ?? null;
+
 /** Algunos puntos de la unidad, aunque ya no sean de este caso: al reasignar uno hay que nombrarlo. */
 export const puntosDe = (p: P, caso: CasoEnvio, hallazgos: string[]) => puntosEn(p, caso.unidad, hallazgos);
 

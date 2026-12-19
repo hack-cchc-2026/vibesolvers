@@ -31,6 +31,12 @@ const NOMBRE: Readonly<Record<TipoCrisis, string>> = {
   violencia: "arma o persona herida",
 };
 
+const MOTIVO: Readonly<Record<"repite" | "fuera_de_tema" | "abuso", string>> = {
+  repite: "se repite",
+  fuera_de_tema: "fuera del tema de postventa",
+  abuso: "abuso o troleo",
+};
+
 export class ProtocoloLlamada {
   private readonly d: DepsProtocolo;
 
@@ -65,8 +71,8 @@ export class ProtocoloLlamada {
         conversacion_id: llamada.id,
         resumen:
           d.accion === "cortar"
-            ? `Defensa contra loops: la llamada se cortó después de ${String(p.avisos_max)} avisos (${d.motivo === "repite" ? "se repite" : "fuera del tema de postventa"})`
-            : `Defensa contra loops: aviso ${String(d.aviso)} de ${String(d.max)} (${d.motivo === "repite" ? "se repite" : "fuera del tema de postventa"})`,
+            ? `Defensa contra loops: la llamada se cortó después de ${String(p.avisos_max)} avisos (${MOTIVO[d.motivo]})`
+            : `Defensa contra loops: aviso ${String(d.aviso)} de ${String(d.max)} (${MOTIVO[d.motivo]})`,
         datos: { accion: d.accion, motivo: d.motivo },
       },
       ahora,

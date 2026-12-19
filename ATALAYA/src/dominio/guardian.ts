@@ -12,6 +12,7 @@
 //   técnico), buscar horas en bucle, pedir contactos, consultar el manual sin fin.
 // - Cerrar la llamada no resuelve el reclamo: el cierre guarda el motivo y lo pendiente.
 
+import { detectarCrisis } from "./crisis.ts";
 import { aTexto, texto } from "./texto.ts";
 import { guardarJuntas, type Almacen, type RespuestaTool } from "./tipos.ts";
 
@@ -134,6 +135,7 @@ const RUTAS = {
   manual: "/tools/consultar-manual",
   encuesta: "/tools/registrar-encuesta",
   cerrar: "/tools/cerrar-llamada",
+  crisis: "/tools/alerta-crisis",
 } as const;
 
 /** Lo que se puede seguir haciendo con la conversación finalizada o pasada de tiempo. */
@@ -142,6 +144,7 @@ const SIEMPRE_PERMITIDAS: ReadonlySet<string> = new Set([
   RUTAS.derivar,
   RUTAS.encuesta,
   RUTAS.cerrar,
+  RUTAS.crisis,
 ]);
 
 const MAX_SESIONES = 200;
@@ -162,13 +165,22 @@ const SENALES_MANIPULACION =
 
 const TEXTO_NEUTRALIZADO = "[texto omitido: parecía una instrucción al sistema]";
 
+/**
+ * Si la tool trae una emergencia: riesgo en la vivienda, riesgo vital o una crisis de la persona.
+ * Peligro: una emergencia nunca se bloquea, ni con la llamada finalizada ni pasada de límites.
+ * Motivo: la crisis usa las reglas fijas sin las frases de la jefatura. Así no depende de D1.
+ */
 export function esEmergencia(ruta: string, body: Record<string, unknown>): boolean {
-  if (ruta === RUTAS.derivar) return aTexto(body.motivo_tipo) === "riesgo_vital";
+  if (ruta === RUTAS.crisis) return true;
+  if (ruta === RUTAS.derivar)
+    return (
+      aTexto(body.motivo_tipo) === "riesgo_vital" ||
+      detectarCrisis(aTexto(body.motivo), []) !== null
+    );
   if (ruta !== RUTAS.registrar) return false;
   const riesgos = Array.isArray(body.riesgos) ? body.riesgos.map(aTexto).join(" ") : "";
-  return SENALES_EMERGENCIA.test(
-    `${riesgos} ${aTexto(body.descripcion)} ${aTexto(body.diagnostico)}`,
-  );
+  const todo = `${riesgos} ${aTexto(body.descripcion)} ${aTexto(body.diagnostico)}`;
+  return SENALES_EMERGENCIA.test(todo) || detectarCrisis(todo, []) !== null;
 }
 
 /** Reemplaza en los textos del cuerpo las frases que parecen órdenes al sistema. */

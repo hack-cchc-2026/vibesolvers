@@ -396,6 +396,24 @@ const tools = [
     { pre_tool_speech: "auto", response_timeout_secs: 10 },
   ),
   webhook(
+    "alerta_crisis",
+    "Protocolo de crisis. Úsala DE INMEDIATO, antes de decir nada, si la persona habla de matarse, morir, hacerse daño o no querer seguir viviendo, " +
+      "o si hay un arma, un disparo, alguien herido, sangrando o que no respira, o una amenaza de matar o quemar. Ante la duda, úsala. " +
+      "Avisa urgente a la jefatura. Di exactamente el para_decir que devuelve y, si lo pide, termina con end_call. No sigas con el reclamo.",
+    "/tools/alerta-crisis",
+    {
+      tipo: opciones(
+        ["autolesion", "violencia"],
+        "autolesion (quiere matarse, morir o hacerse daño) o violencia (arma, disparo, persona herida o amenaza a otra persona)",
+      ),
+      frase: texto("Lo que dijo la persona, palabra por palabra, por ejemplo 'me voy a matar'"),
+      ...deLaLlamada,
+    },
+    ["tipo", "frase"],
+    // Atención: sin anunciarla y con espera corta. Motivo: en una crisis no hay que hacer esperar a la persona.
+    { pre_tool_speech: "auto", response_timeout_secs: 8 },
+  ),
+  webhook(
     "cerrar_llamada",
     "Deja en la traza por qué termina la llamada. Úsala siempre justo antes de colgar con end_call, después de despedirte. Cerrar la llamada NO cierra ni resuelve el reclamo: si quedó pendiente, sigue abierto y en revisión.",
     "/tools/cerrar-llamada",

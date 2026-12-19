@@ -1,6 +1,6 @@
 # Herramientas
 
-Proyectos de apoyo del equipo, independientes de las demos.
+Proyectos de apoyo del equipo, independientes de ATALAYA. No forman parte de la entrega.
 
 | Carpeta | Qué es |
 | --- | --- |

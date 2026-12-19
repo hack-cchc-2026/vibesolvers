@@ -52,7 +52,7 @@ En mensajes de postventa, explica el hecho confirmado y el siguiente paso. Por e
 Para insertar la portada en el README raíz:
 
 ```md
-![ATALAYA — La postventa inmobiliaria que se anticipa](ATALAYA/identidad/portada.png)
+![ATALAYA. La postventa inmobiliaria que se anticipa](ATALAYA/identidad/portada.png)
 ```
 
 Abre `index.html` para revisar la composición y un ejemplo estático de interfaz. La ilustración es una pieza generada para la marca. El caso de filtración es ilustrativo. La guía no activa funciones de postventa.

@@ -25,6 +25,8 @@ La salida controlada revalida justo antes de cada envío, en este orden:
 5. Sin proveedor para ese canal (o correo) → `cola_manual` con el motivo.
 6. Recién entonces se llama a Twilio. Si lo acepta: `enviado`, `via: "twilio"` y su `id_proveedor` (el SID `SM…`).
 
+Excepción: la alerta del protocolo de crisis va al propio equipo (`interno` y `urgente` en `src/dominio/salida.ts`). No la detiene la pausa, sale también en observación y no pasa por el filtro de edificios del piloto. Para salir de verdad necesita la telefonía verificada, el proveedor y un teléfono de destino en los protocolos de `/gobernanza`. En todos los casos queda una tarea para la jefatura y el evento en la traza.
+
 Nunca se cuenta como enviado lo que no salió: mientras se espera la respuesta, el mensaje queda en `cola_manual` con «Enviando al proveedor…». Si el Worker se cae justo ahí, queda así, a la vista de una persona.
 
 ### Si Twilio falla
@@ -41,7 +43,7 @@ Fuera de la ventana de 24 horas desde el último mensaje de la persona, WhatsApp
 - Si no, y hay plantilla para ese tipo de aviso en `TWILIO_WHATSAPP_PLANTILLAS`, sale con `ContentSid` y `ContentVariables` `{"1": "<texto del aviso>"}`. Cada plantilla tiene una sola variable `{{1}}` con el texto.
 - Si no hay plantilla, sale por SMS si hay remitente de SMS. Si tampoco, `cola_manual` con el motivo («sin plantilla aprobada de WhatsApp para …»).
 
-Los tipos de aviso que hoy existen: `visita_confirmada` (al agendar), `alerta_gas`, `contacto_preventivo` y `prueba_interna`. Un mensaje sin tipo usa `aviso_<destinatario>` (por ejemplo `aviso_cliente`).
+Los tipos de aviso que hoy existen: `visita_confirmada` (al agendar), `alerta_gas`, `alerta_crisis`, `contacto_preventivo` y `prueba_interna`. Un mensaje sin tipo usa `aviso_<destinatario>` (por ejemplo `aviso_cliente`).
 
 ## Configuración en Twilio
 

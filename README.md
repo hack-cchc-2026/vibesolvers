@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/#demo"><img src="ATALAYA/identidad/portada.png" alt="ATALAYA. La postventa inmobiliaria que se anticipa. Agentes de voz para el cuidado de la vivienda."></a>
+  <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/"><img src="ATALAYA/identidad/portada.png" alt="ATALAYA. La postventa inmobiliaria que se anticipa. Agentes de voz para el cuidado de la vivienda."></a>
 </p>
 
 # ATALAYA
@@ -7,7 +7,7 @@
 **ATALAYA atiende al propietario por teléfono, decide con reglas a quién le corresponde cada caso y coordina a la inmobiliaria, la constructora, los subcontratistas y la administración del edificio.** Cuando una filtración puede afectar al departamento de abajo, lo detecta y propone avisar antes de que llegue el reclamo. No promete nada que no esté respaldado.
 
 <p>
-  <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/#demo"><img src="ATALAYA/docs/img/boton-probar.svg" height="44" alt="Probar ATALAYA"></a>&nbsp;
+  <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/agenda"><img src="ATALAYA/docs/img/boton-probar.svg" height="44" alt="Probar ATALAYA"></a>&nbsp;
   <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba"><img src="ATALAYA/docs/img/boton-llamada.svg" height="44" alt="Ver una llamada"></a>&nbsp;
   <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/activacion"><img src="ATALAYA/docs/img/boton-implementar.svg" height="44" alt="Implementarlo"></a>&nbsp;
   <a href="#documentación"><img src="ATALAYA/docs/img/boton-documentacion.svg" height="44" alt="Documentación técnica"></a>
@@ -36,23 +36,23 @@ Equipo **VibeSolvers** · Hack CChC 2026 (18 al 20 de diciembre) · Track 3: *Ag
 <table>
   <tr><th>Lo hace solo</th><th>Pide aprobación</th><th>Nunca lo hace</th></tr>
   <tr>
-    <td valign="top"><ul><li>Contesta la llamada y diagnostica</li><li>Explica lo básico con el manual de uso de la vivienda, con su fuente</li><li>Registra el caso con los datos confirmados en voz alta</li><li>Aplica la garantía legal por reglas (art. 18 LGUC)</li><li>Filtra si el caso necesita terreno y arma la solicitud justificada para la constructora</li><li>Detecta incidentes que afectan a otras unidades</li><li>Activa el protocolo de gas</li><li>Deja trazado cada paso, con su tiempo y su costo</li></ul></td>
+    <td valign="top"><ul><li>Contesta la llamada y diagnostica</li><li>Explica lo básico con el manual de uso de la vivienda, con su fuente</li><li>Registra el caso con los datos confirmados en voz alta</li><li>Aplica la garantía legal por reglas (art. 18 LGUC)</li><li>Filtra si el caso necesita terreno y arma la solicitud justificada para la constructora</li><li>Detecta incidentes que afectan a otras unidades</li><li>Activa el protocolo de gas</li><li>Ante una crisis en la llamada (suicidio, arma o persona herida) da los números de emergencia, corta y alerta a la jefatura</li><li>Advierte dos veces y corta a la tercera una llamada de troleo, en círculos o en silencio</li><li>Deja trazado cada paso, con su tiempo y su costo</li></ul></td>
     <td valign="top"><ul><li>Avisar a un vecino: postventa aprueba el mensaje y el destinatario</li><li>Mandar técnicos de un subcontratista: la constructora acepta la solicitud</li><li>Cambiar de modo, pausar todo o publicar una regla: le corresponde a la jefatura</li></ul></td>
     <td valign="top"><ul><li>Prometer plazos o cobertura</li><li>Anunciar una visita que nadie confirmó</li><li>Ofrecer compensaciones</li><li>Decidir la garantía con IA</li></ul></td>
   </tr>
 </table>
 
-**Cómo se activa.** Una inmobiliaria carga cuatro planillas CSV, parte en **modo observación** (el agente atiende, nada sale) y habilita el piloto edificio por edificio.
+**Cómo se activa.** Una inmobiliaria carga cuatro planillas CSV, parte en **modo observación** (el agente atiende, nada sale) y habilita el piloto edificio por edificio. Observación y piloto se activan hoy por la API; la pantalla `/gobernanza` ofrece los modos Demo y Producción.
 
 ---
 
 ## Pruébalo
 
-Todo se recorre desde el navegador, sin cuenta ni instalación. [**Abre la demostración**](https://vibesolvers-postventa.vml-2e0.workers.dev/#demo), elige un escenario y avanza paso a paso. En una misma pantalla ves el caso desde cada participante y lo que va haciendo el agente.
+Todo se recorre desde el navegador, sin cuenta ni instalación. [**Abre la demostración**](https://vibesolvers-postventa.vml-2e0.workers.dev/): «Entrar a la demo» lleva a `/agenda`, y el menú lateral abre los paneles de cada rol. Todos los paneles comparten los mismos casos. Cada escenario se lanza desde el panel que lo muestra.
 
 ### Elige un escenario
 
-| Escenario | Qué pasa | En qué fijarse | Pantalla propia |
+| Escenario | Qué pasa | En qué fijarse | Dónde se lanza |
 | --- | --- | --- | --- |
 | **Filtración en el 1204** | Un aviso de agua activa abre un incidente. ATALAYA propone avisar al 1104, postventa aprueba, el 1104 llama, la constructora acepta y el técnico confirma la hora | El 1004 está en la misma columna, pero pidió no ser contactado: queda fuera. Los dos reclamos terminan en **una sola** solicitud | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) |
 | **Posible fuga de gas** | La guardia y la administración reciben la alerta de inmediato, sin cola de aprobaciones. Sin acuse en 5 minutos, se avisa al respaldo | En un edificio sin protocolo aprobado, ATALAYA se detiene y escala a una persona. No afirma un aviso que no ocurrió | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) |
@@ -90,6 +90,8 @@ Para comprender el resultado, [`/traza`](https://vibesolvers-postventa.vml-2e0.w
 
 Abre [`/llamada`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada), permite el micrófono y cuéntale al agente un problema de un departamento: una mancha de humedad, un enchufe que no funciona o una filtración en el baño. Los proyectos de prueba son Edificio Mirador Ñuñoa, Condominio Los Robles (Chicureo) y Edificio Parque Providencia.
 
+Toda llamada de voz de la demo entra por `/llamada`. La página manda cada frase al Worker, que revisa crisis, troleo, loops y silencio antes de seguir. La llamada queda con su transcripción en [`/conversaciones`](https://vibesolvers-postventa.vml-2e0.workers.dev/conversaciones), que la muestra en vivo.
+
 </details>
 
 <details>
@@ -102,6 +104,7 @@ cd ATALAYA && pnpm install && cp wrangler.example.jsonc wrangler.jsonc && cp .de
 ```
 
 ```bash
+pnpm run db:local # tablas de D1 en local
 pnpm run dev      # http://localhost:8787
 ```
 
@@ -153,7 +156,7 @@ Todas las fuentes se revisaron el 19-12-2026. Best Place to Live es una consulto
 
 ## La solución
 
-ATALAYA es un **sistema de agentes que hace el trabajo de postventa** de punta a punta, dentro de reglas que la inmobiliaria controla. La IA conversa, las reglas deciden y las personas aprueban lo que compromete a la empresa.
+ATALAYA es un **sistema de agentes que hace el trabajo de postventa**, desde la llamada hasta el cierre de la visita, dentro de reglas que la inmobiliaria controla. La IA conversa, las reglas deciden y las personas aprueban lo que compromete a la empresa.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ATALAYA/docs/img/recorrido-oscuro.svg">
@@ -226,7 +229,7 @@ Una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conve
 | --- | --- | --- |
 | Días 1–2 | Crea la instalación con `pnpm run alta -- <id> "Nombre"`: Worker, datos aislados y agente propio | Exporta cuatro planillas (proyectos, equipo, subcontratos y unidades) y entrega la lista de correos con su rol |
 | Días 3–4 | Configura el acceso con las cuentas de la empresa, junto con TI, y el agente con su nombre y su voz | Importa los CSV en `/activacion` y corrige lo que el validador marque fila por fila |
-| Día 5 | Acompaña la puesta en marcha | Desvía su número actual al agente, primero «si no contesta». La jefatura pasa a **observación** |
+| Día 5 | Acompaña la puesta en marcha | Desvía su número actual al agente, primero «si no contesta». La jefatura pasa a **observación** por la API |
 | Semanas 1–2 | Da soporte | Los ejecutivos revisan cada caso real; la jefatura ajusta las reglas |
 | Semanas 2–3 | Da soporte | Prueba los canales con un destinatario interno. La jefatura habilita el **piloto** en un edificio |
 
@@ -243,7 +246,7 @@ Una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conve
 | **¿Se integra con mi ERP o CRM?** | Hoy, con planillas CSV exportadas desde tu sistema. La sincronización automática está pendiente |
 | **¿Qué hace mi área de TI?** | Conecta el acceso con las cuentas de la empresa y ayuda con el desvío del número |
 | **¿Cómo sé que está funcionando?** | Cada etapa de `/activacion` termina con una comprobación, y muestra qué falta de 16 requisitos, con su evidencia y su responsable. En observación revisas casos reales sin que salga nada |
-| **¿Cómo lo detengo?** | La jefatura pausa todo o vuelve a observación. Desde ese momento no sale ningún mensaje |
+| **¿Cómo lo detengo?** | La jefatura pausa todo o vuelve a observación. Desde ese momento no sale ningún mensaje, salvo la alerta interna de crisis a la propia jefatura |
 
 <details>
 <summary><b>Requisitos para operar con datos reales</b></summary>
@@ -280,7 +283,7 @@ La **jefatura de postventa** de la inmobiliaria. Define los proyectos, el equipo
 
 ### 2. ¿Cuándo actúa?
 
-- En **cada llamada o chat** de un propietario.
+- En **cada llamada o chat** de un propietario. En cada frase de la llamada, el servidor revisa si hay una crisis, troleo, un loop o silencio.
 - Cuando **otro reclamo coincide** con un incidente abierto o con un foco del edificio.
 - Cuando la **constructora acepta** una solicitud: entonces llama al técnico con la hora que eligió el residente.
 - Ante una **posible emergencia de gas**, al instante.
@@ -297,13 +300,14 @@ Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabl
 | Aplicar la garantía y el filtro por reglas | Cambiar de modo, pausar todo, publicar o restaurar una regla: jefatura, con motivo |
 | Agendar al equipo propio (el técnico confirma la hora) | Pasar a piloto: requisitos listos y edificio habilitado |
 | Alertar una emergencia de gas según el protocolo aprobado | Corregir un caso o separarlo de un incidente: ejecutivo, jefatura o técnico, con motivo |
+| Ante una crisis, dar los números de emergencia, cortar y alertar a la jefatura | Ajustar los protocolos de la llamada (a quién se alerta, cuántos avisos antes de cortar): jefatura, con motivo |
 
 ### 4. ¿Cómo se corrige?
 
 - **Detenerlo:** pausa global (jefatura) o por caso (ejecutivo). También retiene los envíos programados. Volver a observación bloquea toda salida.
 - **Corregirlo:** quien fue a la visita confirma o corrige en `/cierre` la categoría, la partida y la causa. Lo corregido manda sobre lo que dijo el agente y queda auditado («valor del agente → valor corregido»). El panel mide el acierto del agente con esos cierres.
-- **Cambiar su comportamiento:** las reglas son versionadas, con autor, motivo y vigencia, y se pueden restaurar sin desplegar. Los topes de conversación son una regla más.
-- **Registro:** `/traza` muestra cada paso con su actor, la regla y su versión, qué lo disparó, la duración y el costo (medido, estimado o desconocido). Se exporta en JSON.
+- **Cambiar su comportamiento:** las reglas son versionadas, con autor, motivo y vigencia, y se pueden restaurar sin desplegar. Los topes de conversación son una regla más. La tabla de permisos por actor y los protocolos de la llamada se editan en `/gobernanza` y se guardan en D1; los protocolos se ajustan, pero no se pueden apagar.
+- **Registro:** `/traza` muestra cada paso con su actor, la regla y su versión, qué lo disparó, la duración y el costo (medido, estimado o desconocido). Se exporta en JSON. Cada llamada queda en D1 con su transcripción, su crisis y su motivo de corte, y se revisa en `/conversaciones`.
 
 ### 5. ¿Qué necesita para funcionar?
 
@@ -337,23 +341,25 @@ El detalle está en [Implementación en una inmobiliaria real](#implementación-
 | A quién avisar preventivamente | Reglas sobre conexiones validadas, y **postventa aprueba** | [`incidentes.ts`](ATALAYA/src/dominio/incidentes.ts) |
 | Si sale un mensaje | Salida controlada: modo, pausas, permisos y edificio | [`salida.ts`](ATALAYA/src/dominio/salida.ts) |
 | Si la conversación sigue, se reconduce o se deriva | Guardián con topes versionados | [`guardian.ts`](ATALAYA/src/dominio/guardian.ts) |
+| Si la llamada se corta por crisis, troleo, loop o silencio | Protocolos de la llamada, sin IA, en cada frase | [`crisis.ts`](ATALAYA/src/dominio/crisis.ts), [`control-llamada.ts`](ATALAYA/src/dominio/control-llamada.ts) |
 | La causa real y si quedó resuelto | **Quien fue a la visita**; manda sobre el agente | [`cierre.ts`](ATALAYA/src/dominio/cierre.ts) |
 
-Los dos agentes de voz, sus 8 tools, los flujos de incidentes y gas, y las decisiones técnicas están explicados en [**Arquitectura, agentes y decisiones técnicas**](ATALAYA/docs/arquitectura.md).
+Los dos agentes de voz, sus 10 tools, los flujos de incidentes y gas, y las decisiones técnicas están explicados en [**Arquitectura, agentes y decisiones técnicas**](ATALAYA/docs/arquitectura.md).
 
 ### Gobernanza
 
 | Control | Qué permite |
 | --- | --- |
-| **Tres modos** | Demo: datos ficticios. Observación: atiende y registra, pero nada sale. Piloto: solo en los edificios habilitados |
+| **Modos** | `/gobernanza` ofrece Demo (datos ficticios, nada sale) y Producción (edificios propios en D1). El servidor tiene además Observación (atiende y registra, nada sale) y Piloto (solo en los edificios habilitados), que hoy se activan por la API |
 | **Pausas** | Global, por caso y por campaña, siempre con motivo |
-| **Permisos revisados en el servidor** | 23 acciones por actor |
+| **Permisos revisados en el servidor** | 26 acciones por actor, editables en `/gobernanza` y guardadas en D1 |
+| **Protocolos de la llamada** | Crisis: números de emergencia, corte y alerta a la jefatura. Troleo, loops y silencio: dos avisos y corte a la tercera. Se ajustan con motivo; no se apagan |
 | **10 reglas versionadas** | Visibles en `/gobernanza`, con autor y restauración |
 | **16 requisitos de activación** | Con su evidencia en `/activacion` |
 
 ### Trazabilidad
 
-Cada caso deja una línea de tiempo append-only. Cada evento registra quién actuó (cliente, IA, regla, persona o sistema), con qué regla y versión, qué lo disparó, cuántos milisegundos tardó y cuánto costó. El panel muestra cada indicador con su período, numerador y denominador; sin datos, dice «sin datos». Ver [trazabilidad](ATALAYA/docs/trazabilidad.md).
+Cada caso deja una línea de tiempo append-only. Cada evento registra quién actuó (cliente, IA, regla, persona o sistema), con qué regla y versión, qué lo disparó, cuántos milisegundos tardó y cuánto costó. El panel muestra cada indicador con su período, numerador y denominador; sin datos, dice «sin datos». Cada llamada queda además en D1 con su transcripción, aunque no haya llegado a reclamo. Ver [trazabilidad](ATALAYA/docs/trazabilidad.md).
 
 ### Robustez
 
@@ -369,7 +375,7 @@ Ver [robustez](ATALAYA/docs/robustez.md).
 
 ### Calidad
 
-La lógica de negocio vive en 52 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **378 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos y que las páginas generen JavaScript válido.
+La lógica de negocio vive en 59 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **449 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
 
 ---
 
@@ -379,10 +385,10 @@ Esta es una versión de hackathon con **datos ficticios**.
 
 | Estado | Qué |
 | --- | --- |
-| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos revisadas por Claude</li><li>Cierre con auditoría; panel y retenciones</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código</li></ul> |
+| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos revisadas por Claude</li><li>Cierre con auditoría; panel y retenciones</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código</li></ul> |
 | **Simulado** | <ul><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial del panel (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
 | **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real y llamada saliente al técnico</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
-| **Futuro** | No construido todavía: <ul><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
+| **Futuro** | No construido todavía: <ul><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
 
 El detalle pieza por pieza está en [producto.md §12](ATALAYA/docs/producto.md#12-estado-qué-funciona-qué-es-simulado-qué-falta).
 
@@ -393,8 +399,8 @@ El detalle pieza por pieza está en [producto.md §12](ATALAYA/docs/producto.md#
 | Herramienta | Uso |
 | --- | --- |
 | **ElevenLabs Agents** | Voz, reconocimiento de voz y turnos de los dos agentes |
-| **Claude Sonnet 5.5** (Anthropic) | Modelo del agente de voz y revisión preliminar de fotos |
-| **Cloudflare Workers, Durable Objects (SQLite) y Workers AI** | Backend, estado por inmobiliaria, tareas programadas y ficha en vivo |
+| **Claude Sonnet 5.5** (Anthropic) | Revisión preliminar de fotos y LLM del agente de voz cuando se configura (`LLM` en `.env`; sin él, el script usa `gpt-4.1-mini`) |
+| **Cloudflare Workers, Durable Objects (SQLite), D1 y Workers AI** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas, y ficha en vivo |
 | **Cloudflare Access** | Ingreso por rol (opcional) |
 | **TypeScript, ESLint, Prettier, knip, node --test** | Calidad: tipos estrictos y pruebas sin red |
 | **Claude Code** | Asistente de programación durante el evento (declarado en los commits) |

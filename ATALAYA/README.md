@@ -4,14 +4,7 @@ Postventa inmobiliaria atendida por un agente de voz. El agente conversa y propo
 
 La arquitectura y sus decisiones están en [ARQUITECTURA.md](ARQUITECTURA.md). Las convenciones del repo, en [CLAUDE.md](CLAUDE.md).
 
-## El problema
-
-Los reclamos de postventa llegan por teléfono, correo o formulario, y se derivan a mano.
-
-- El propietario llama y nadie sabe en qué va su caso.
-- Las visitas se coordinan a mano entre inmobiliaria, constructora y subcontratistas.
-- Cuando una IA atiende, nadie puede reconstruir qué decidió, por qué y cuánto costó.
-- Cerca de la mitad de los primeros reclamos se resuelve explicando lo básico. Es el testimonio de un mentor de la CChC, no un estudio ([docs/lamina-valor.md](docs/lamina-valor.md)).
+El problema, las cifras y el estado real del producto están en el [README raíz](../README.md).
 
 ## Qué hace
 
@@ -20,42 +13,46 @@ Javi, el agente de voz (ElevenLabs), atiende al propietario y llama a las tools 
 - Registra el reclamo y aplica las reglas de garantía (partida, plazo del art. 18 de la LGUC, quién responde).
 - Responde dudas de uso con las 58 fichas del manual del propietario, cada una con su fuente.
 - Coordina la visita: llama al técnico para confirmar la hora o manda una solicitud justificada a la constructora.
+- Deja una solicitud de contacto o deriva a una persona cuando no hay hora o la piden.
+
+Un segundo agente de voz llama al técnico para confirmar la hora. Las 10 tools de los dos agentes están en [docs/arquitectura.md](docs/arquitectura.md#tools-del-agente-de-voz).
 
 ## Por qué es un harness
 
 El agente no toca datos ni escribe a nadie directo. Cada acción pasa por el Worker, que la revisa con reglas fijas. Los archivos están en `src/dominio/`.
 
-| Control              | Qué hace                                                  | Archivo              |
-| -------------------- | --------------------------------------------------------- | -------------------- |
-| Permisos por actor   | Quién puede hacer cada acción, también el agente (D1)     | `gobernanza.ts`      |
-| Guardián             | Topes de duración, acciones y gasto, sin IA               | `guardian.ts`        |
-| Salida controlada    | Revisa modo, pausas y edificio antes de cada envío        | `salida.ts`          |
-| Protocolo de crisis  | Da los números de emergencia, corta y avisa a la jefatura | `crisis.ts`          |
-| Defensa contra loops | Frase repetida o fuera de tema: avisa 3 veces y corta     | `control-llamada.ts` |
-| Traza                | Cada paso con actor, regla, disparador, duración y costo  | `trazador.ts`        |
+| Control                 | Qué hace                                                                    | Archivo              |
+| ----------------------- | --------------------------------------------------------------------------- | -------------------- |
+| Permisos por actor      | Quién puede hacer cada acción, también el agente (D1)                       | `gobernanza.ts`      |
+| Guardián                | Topes de duración, acciones y gasto, sin IA                                 | `guardian.ts`        |
+| Salida controlada       | Revisa modo, pausas y edificio antes de cada envío                          | `salida.ts`          |
+| Protocolo de crisis     | Da los números de emergencia, corta y avisa a la jefatura                   | `crisis.ts`          |
+| Troleo, loops, silencio | Insultos, frase repetida, fuera de tema o 25 s sin hablar: 2 avisos y corta | `control-llamada.ts` |
+| Traza                   | Cada paso con actor, regla, disparador, duración y costo                    | `trazador.ts`        |
 
-Los permisos y los dos protocolos (`protocolos.ts`) se configuran en `/gobernanza`. Se ajustan, no se apagan. Una emergencia nunca queda bloqueada por un tope.
+Los permisos y los dos protocolos (`protocolos.ts`) se configuran en `/gobernanza` y se guardan en D1. Se ajustan, no se apagan. Una emergencia nunca queda bloqueada por un tope. Los protocolos revisan cada frase de `/llamada`; el agente también activa la crisis con la tool `alerta_crisis`, que pasa antes que el guardián.
 
 ## Pantallas
 
 Cada pantalla es una ruta del Worker (`src/index.ts`).
 
-| Ruta              | Para qué                                                   |
-| ----------------- | ---------------------------------------------------------- |
-| `/llamada`        | Teléfono del propietario; `?prueba` sigue un guion         |
-| `/agenda`         | Llamadas en vivo, reclamos y semana de visitas             |
-| `/tecnico`        | Teléfono del técnico: suena cuando el agente pide una hora |
-| `/incidentes`     | Incidentes de edificio, contactos preventivos y gas        |
-| `/constructora`   | Solicitudes: aceptar, pedir antecedentes o declinar        |
-| `/chat`           | Chat de postventa con texto, fotos y ficha de la visita    |
-| `/cierre`         | Quien fue a la visita confirma o corrige al agente         |
-| `/proactivo`      | Avisos por clima y llamadas después de la mudanza          |
-| `/manual`         | Búsqueda en las fichas del manual del propietario          |
-| `/panel`          | Fallas por partida y subcontratista (historial ficticio)   |
-| `/traza`          | Línea de tiempo de cada caso, exportable en JSON           |
-| `/conversaciones` | Lo que el guardián reconduce, deriva o corta               |
-| `/gobernanza`     | Modo, pausas, permisos, protocolos, edificios y reglas     |
-| `/activacion`     | Requisitos e importación por CSV para una inmobiliaria     |
+| Ruta              | Para qué                                                          |
+| ----------------- | ----------------------------------------------------------------- |
+| `/`               | Inicio: entrada a la demo y a los paneles de cada rol             |
+| `/llamada`        | Teléfono del propietario; `?prueba` sigue un guion                |
+| `/agenda`         | Llamadas en vivo y anteriores, reclamos y semana de visitas       |
+| `/tecnico`        | Teléfono del técnico: suena cuando el agente pide una hora        |
+| `/incidentes`     | Incidentes de edificio, contactos preventivos y gas               |
+| `/constructora`   | Solicitudes: aceptar, pedir antecedentes o declinar               |
+| `/chat`           | Chat de postventa con texto, fotos y ficha de la visita           |
+| `/cierre`         | Quien fue a la visita confirma o corrige al agente                |
+| `/proactivo`      | Avisos por clima y llamadas después de la mudanza                 |
+| `/manual`         | Búsqueda en las fichas del manual del propietario                 |
+| `/panel`          | Fallas por partida y subcontratista (historial ficticio)          |
+| `/traza`          | Línea de tiempo de cada caso, exportable en JSON                  |
+| `/conversaciones` | Historial de llamadas con transcripción y decisiones del guardián |
+| `/gobernanza`     | Modo, pausas, permisos, protocolos, edificios y reglas            |
+| `/activacion`     | Requisitos e importación por CSV para una inmobiliaria            |
 
 ## Correrlo
 
@@ -73,6 +70,25 @@ Abre `http://localhost:8787/llamada?prueba` junto a `/agenda` y `/tecnico`. La p
 
 Antes de cada commit, `pnpm run check` corre Prettier, tsc, ESLint, knip y los tests.
 
+## Configurar
+
+El Worker se configura con `vars` en `wrangler.jsonc` (comentadas en `wrangler.example.jsonc`) y con secretos. Sin las opcionales, todo funciona como el demo.
+
+| Variable o secreto                            | Para qué                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| `NOMBRE_INMOBILIARIA`, `NOMBRE_AGENTE`        | Nombres que muestran las páginas                                                |
+| `AGENT_ID`, `TECNICO_AGENT_ID`                | Ids de los agentes de ElevenLabs (los deja `pnpm run agente` en `.agente.json`) |
+| `TOOLS_SECRET` (secreto)                      | Clave de las tools `/tools/*`; la misma va en el `.env` del script de agentes   |
+| `ELEVENLABS_WEBHOOK_SECRET` (secreto)         | Firma del webhook post-llamada ([docs/trazabilidad.md](docs/trazabilidad.md))   |
+| `PRECIOS`                                     | Precios de la traza de costos, en JSON                                          |
+| `ACCESO_EQUIPO`, `ACCESO_AUD`, `ACCESO_ROLES` | Cloudflare Access por rol ([docs/acceso.md](docs/acceso.md))                    |
+| `ENLACES_SECRET` (secreto)                    | Firma de los enlaces para quien no tiene cuenta                                 |
+| `ANTHROPIC_API_KEY` (secreto)                 | Revisión de fotos con Claude; sin ella, la foto queda «sin validar»             |
+| `TWILIO_*` y `TWILIO_AUTH_TOKEN` (secreto)    | SMS y WhatsApp ([docs/mensajeria.md](docs/mensajeria.md))                       |
+| `OCUPADOS_DE_ANTES`                           | `"true"` para que la agenda del demo parta con horas tomadas                    |
+
+El script `scripts/crear-agente.mjs` lee `.env` (ver `.env.example`): la clave y la voz de ElevenLabs, `TOOLS_URL`, el LLM (`LLM`, por defecto `gpt-4.1-mini`; con `ANTHROPIC_API_KEY` y `LLM=claude-…`, Claude) y los cortes por duración y silencio (`LIMITE_LLAMADA_S`, `LIMITE_SILENCIO_S`).
+
 ## Desplegar
 
 Se despliega en tu cuenta de Cloudflare, con su propia base D1.
@@ -84,7 +100,9 @@ pnpm exec wrangler secret put TOOLS_SECRET
 pnpm run deploy
 ```
 
-Después, `pnpm run agente` crea o actualiza los agentes de ElevenLabs. Eso, el deploy y cualquier llamada real gastan plata: hazlo solo cuando lo decidas.
+Después, `pnpm run agente` crea o actualiza los agentes de ElevenLabs. Sus ids van en `AGENT_ID` y `TECNICO_AGENT_ID`, y se despliega otra vez. Eso, el deploy y cualquier llamada real gastan plata: hazlo solo cuando lo decidas.
+
+Una inmobiliaria nueva es una instalación propia con el mismo código: `pnpm run alta -- <id> "Nombre"` ([docs/producto.md](docs/producto.md), sección 9).
 
 ## Límites conocidos
 
@@ -93,6 +111,9 @@ Lo que hay que saber antes de usarlo con una inmobiliaria real.
 - Los datos del modo demo son inventados: inmobiliaria, proyectos, equipo e historial.
 - Sin Cloudflare Access, el navegador declara el actor de cada persona (`x-actor`). Ver [docs/acceso.md](docs/acceso.md).
 - No hay telefonía real: propietario y técnico llaman desde el navegador.
+- `/gobernanza` ofrece los modos Demo y Producción. Observación y piloto existen en el servidor y se activan por la API ([docs/activacion.md](docs/activacion.md)).
+- El primer mensaje del agente lo presenta como asistente virtual, pero no avisa que la llamada se graba.
+- El historial de llamadas guarda la transcripción completa en D1, sin purga automática.
 
 ## Documentación
 

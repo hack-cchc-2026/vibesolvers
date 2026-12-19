@@ -6,7 +6,7 @@ Cómo está construido ATALAYA, qué hace cada agente, qué decide la IA y qué 
 
 **La IA conversa y extrae hechos. Las reglas deciden. Las personas aprueban lo que compromete a la empresa.**
 
-- **La IA** (Claude a través de ElevenLabs) entiende lo que dice el propietario, pregunta, calma y saca tres hechos de la conversación: la partida, las señales de riesgo y si la persona reconoció un mal uso.
+- **La IA** (el LLM configurado en ElevenLabs; Claude Sonnet 5.5 en `.env.example`) entiende lo que dice el propietario, pregunta, calma y saca tres hechos de la conversación: la partida, las señales de riesgo y si la persona reconoció un mal uso.
 - **Las reglas** son código legible y probado. Deciden el plazo legal y la vigencia de la garantía, quién responde, la urgencia, si el caso necesita terreno, a quién se puede contactar y qué horas se ofrecen. Cada regla aplicada queda en texto en el caso y en la traza.
 - **Las personas** aprueban un contacto preventivo a un vecino. La constructora acepta antes de que vaya su técnico. Quien fue a la visita confirma o corrige lo que dijo el agente, y lo corregido manda.
 
@@ -91,19 +91,20 @@ ATALAYA combina dos agentes conversacionales con IA, dos usos acotados de modelo
 
 ### Tools del agente de voz
 
-Cada tool es un webhook `POST /tools/<nombre>` con un secreto compartido. Valida los datos y devuelve `para_decir`, el texto que el agente dice con sus palabras. Así el modelo no puede inventar horarios, responsables ni números de reclamo.
+El agente del propietario tiene nueve tools y el que llama al técnico, una. Además, los dos usan `end_call`, la tool de sistema de ElevenLabs para colgar. Cada tool es un webhook `POST /tools/<ruta>` con un secreto compartido (`scripts/crear-agente.mjs`). Valida los datos y devuelve `para_decir`, el texto que el agente dice con sus palabras. Así el modelo no puede inventar horarios, responsables ni números de reclamo.
 
-| Tool                    | Qué hace                                                                                                                           | Quién decide                                                                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `registrar_reclamo`     | Registra el caso con los datos confirmados. Aplica la garantía, el filtro y la detección de focos                                  | Reglas ([`tools.ts`](../src/dominio/tools.ts), [`garantias.ts`](../src/dominio/garantias.ts), [`filtro.ts`](../src/dominio/filtro.ts)) |
-| `consultar_manual`      | Busca la ficha del manual que corresponde a lo que dijo la persona                                                                 | BM25 sobre 58 fichas ([`src/conocimiento/`](../src/conocimiento/))                                                                     |
-| `buscar_disponibilidad` | Calcula las horas libres de quien responde                                                                                         | Reglas de agenda ([`agenda.ts`](../src/dominio/agenda.ts))                                                                             |
-| `agendar_visita`        | Pide la confirmación a quien va. Con un subcontratista, solo anota la preferencia hasta que la constructora acepta                 | Reglas y la persona que va                                                                                                             |
-| `derivar_a_persona`     | Deja una solicitud de contacto con responsable, sin prometer plazo                                                                 | Reglas ([`derivaciones.ts`](../src/dominio/derivaciones.ts))                                                                           |
-| `registrar_encuesta`    | Guarda la nota del 1 al 7                                                                                                          | —                                                                                                                                      |
-| `cerrar_llamada`        | Deja el motivo del fin. El reclamo sigue abierto                                                                                   | Guardián                                                                                                                               |
-| `alerta_crisis`         | Activa el protocolo de crisis. `/tools/alerta-crisis`; `crear-agente.mjs` la registra y llega al agente real con `pnpm run agente` | Protocolo de crisis ([`protocolo-llamada.ts`](../src/transporte/protocolo-llamada.ts))                                                 |
-| `responder_consulta`    | La respuesta del técnico a la hora propuesta (tool del agente del técnico)                                                         | El técnico                                                                                                                             |
+| Tool                         | Qué hace                                                                                                                                                               | Quién decide                                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `registrar_reclamo`          | Registra el caso con los datos confirmados. Aplica la garantía, el filtro y la detección de focos                                                                      | Reglas ([`tools.ts`](../src/dominio/tools.ts), [`garantias.ts`](../src/dominio/garantias.ts), [`filtro.ts`](../src/dominio/filtro.ts)) |
+| `consultar_manual`           | Busca la ficha del manual que corresponde a lo que dijo la persona                                                                                                     | BM25 sobre 58 fichas ([`src/conocimiento/`](../src/conocimiento/))                                                                     |
+| `buscar_disponibilidad`      | Calcula las horas libres de quien responde                                                                                                                             | Reglas de agenda ([`agenda.ts`](../src/dominio/agenda.ts))                                                                             |
+| `agendar_visita`             | Pide la confirmación a quien va. Con un subcontratista, solo anota la preferencia hasta que la constructora acepta                                                     | Reglas y la persona que va                                                                                                             |
+| `solicitar_contacto_tecnico` | Deja una solicitud para que un técnico de la especialidad llame a la persona, cuando ninguna hora le sirve. Si nadie del equipo confirmó, queda asignada a la jefatura | Reglas ([`tools.ts`](../src/dominio/tools.ts))                                                                                         |
+| `derivar_a_persona`          | Deja una solicitud de contacto con responsable, sin prometer plazo                                                                                                     | Reglas ([`derivaciones.ts`](../src/dominio/derivaciones.ts))                                                                           |
+| `registrar_encuesta`         | Guarda la nota del 1 al 7                                                                                                                                              | —                                                                                                                                      |
+| `cerrar_llamada`             | Deja el motivo del fin. El reclamo sigue abierto                                                                                                                       | Guardián                                                                                                                               |
+| `alerta_crisis`              | Activa el protocolo de crisis. `/tools/alerta-crisis`; `crear-agente.mjs` la registra y llega al agente real con `pnpm run agente`                                     | Protocolo de crisis ([`protocolo-llamada.ts`](../src/transporte/protocolo-llamada.ts))                                                 |
+| `responder_consulta`         | La respuesta del técnico a la hora propuesta (tool del agente del técnico)                                                                                             | El técnico                                                                                                                             |
 
 ## 4. El recorrido de un caso
 
@@ -231,7 +232,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 | **Workers AI**                        | Ficha en vivo                                                 | En la misma red, barato, y no es crítico si falla                                                                                                                                    | —                                                                                            |
 | **Cloudflare Access**                 | Ingreso por rol con las cuentas de la empresa                 | Gratis hasta 50 usuarios, se conecta a Google Workspace o Microsoft 365 y no exige programar usuarios                                                                                | Autenticación propia                                                                         |
 | **BM25 propio**                       | Búsqueda en el manual                                         | Rápida, explicable, sin embeddings ni otro servicio; `/manual` muestra qué recibe el agente                                                                                          | Base vectorial: más costo y menos explicable para 58 fichas                                  |
-| **TypeScript estricto + node --test** | Calidad                                                       | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 434 pruebas en segundos sin red                                                                       | —                                                                                            |
+| **TypeScript estricto + node --test** | Calidad                                                       | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 449 pruebas en segundos sin red                                                                       | —                                                                                            |
 | **Twilio** (opcional, apagado)        | SMS y WhatsApp reales                                         | Adaptador listo detrás de la salida controlada; sin variables no hay proveedor                                                                                                       | ElevenLabs WhatsApp, por evaluar                                                             |
 
 ## 10. Decisiones técnicas
@@ -247,7 +248,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 
 ## 11. Calidad del código
 
-- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **434 pruebas** en 63 archivos, en verde (19-12-2026).
+- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **449 pruebas** en 64 archivos, en verde (19-12-2026).
 - Ningún archivo pasa de 750 líneas sin contar las vacías ni los comentarios (ESLint `max-lines`).
 - Las pruebas cubren, entre otras cosas:
   - reglas de garantía y sus bordes;
@@ -259,6 +260,8 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
   - idempotencia de las tools y del webhook;
   - indicadores con denominador cero;
   - el acceso con JWT y los enlaces firmados;
+  - las frases de crisis, con sus falsos positivos de postventa, y la defensa contra troleo, loops y silencio;
+  - el historial de llamadas en D1;
   - el catálogo importado;
   - que las páginas generen JavaScript válido.
 - `/llamada?prueba` reproduce una conversación completa sin ElevenLabs y ejecuta en el Worker las mismas tools que la llamada real.

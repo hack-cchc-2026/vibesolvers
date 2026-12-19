@@ -1,2 +1,4 @@
 # Copia a .dev.vars para `pnpm run dev`. No se sube a git.
 TOOLS_SECRET=secreto-local-de-prueba
+# Para probar el webhook post-llamada en local (firma con este secreto de prueba).
+ELEVENLABS_WEBHOOK_SECRET=wsec-local-de-prueba

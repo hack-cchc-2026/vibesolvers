@@ -94,6 +94,7 @@ export class AgendaDO extends DurableObject<Env> {
       const { visitas } = await agenda.estado(ahora);
       const visita = visitas.find((v) => v.reclamo_id === reclamo.id) ?? null;
       const cierre = await this.cierres().registrar(reclamo, visita, body, ahora, PARTIDAS);
+      await this.trazador().cierre(cierre, ahora);
       return { ok: true as const, cierre };
     } catch (e) {
       if (e instanceof ErrorDeDatos) return { ok: false as const, error: e.message };
@@ -211,7 +212,9 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** /tools/derivar-persona: una persona de postventa devuelve la llamada dentro de 72 h. */
   async derivar(body: Record<string, unknown>): Promise<RespuestaTool> {
-    return derivarAPersona(new Derivaciones(this.almacen()), body, new Date());
+    const r = await derivarAPersona(new Derivaciones(this.almacen()), body, new Date());
+    await this.trazador().tool("/tools/derivar-persona", body, r, new Date());
+    return r;
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {

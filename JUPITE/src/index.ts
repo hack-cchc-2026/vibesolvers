@@ -198,7 +198,7 @@ export default {
           tool: ruta,
           ok: respuesta.ok === true,
           reclamo_id: respuesta.reclamo_id ?? body.reclamo_id ?? null,
-          conversacion_id: body.conversacion_id ?? null,
+          conversacion_id: body.conversation_id ?? null,
           error: respuesta.ok === true ? null : (respuesta.error ?? null),
         }),
       );

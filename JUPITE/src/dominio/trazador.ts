@@ -3,6 +3,7 @@
 // disparó) y los costos. Si anotar falla, el reclamo sigue igual: la falla queda guardada y
 // /traza la muestra, pero nunca corta la conversación con el cliente.
 
+import type { Cierre } from "./cierre.ts";
 import { type Consulta } from "./consultas.ts";
 import {
   costoLlm,
@@ -21,6 +22,7 @@ import { texto } from "./texto.ts";
 import { type Evento, type NuevoEvento, Traza } from "./traza.ts";
 import {
   eventoRespuestaTecnico,
+  eventosDeCierre,
   eventosDeConsulta,
   eventosDeRespuesta,
   eventosDeTool,
@@ -75,9 +77,12 @@ export class Trazador {
     return (await this.almacen.get<{ hora: string; error: string }>(CLAVE_FALLA)) ?? null;
   }
 
-  /** La conversación del cliente: la que trae la tool (si ElevenLabs la manda) o la que está en curso. */
+  /**
+   * La conversación del cliente: la que trae la tool (ElevenLabs llena `conversation_id` con
+   * system__conversation_id) o la que está en curso en /llamada.
+   */
   private async conversacion(body: Record<string, unknown>): Promise<string | null> {
-    const propia = texto(body.conversacion_id, 80);
+    const propia = texto(body.conversation_id, 80) || texto(body.conversacion_id, 80);
     if (propia) return propia;
     const llamada = await new LlamadaEnVivo(this.almacen).actual();
     return llamada && llamada.estado !== "terminada" ? llamada.id : null;
@@ -93,10 +98,13 @@ export class Trazador {
     let causa = opciones.causa ?? null;
     if (!causa && conversacion) {
       // Sin otra causa conocida, lo que pasa en una llamada lo disparó esa llamada.
+      const propia = await this.traza.propia(conversacion);
       causa =
         (
           await this.traza.ultimo(
-            (e) => e.conversacion_id === conversacion && e.tipo === "llamada_iniciada",
+            (e) =>
+              e.tipo === "llamada_iniciada" &&
+              (e.conversacion_id === conversacion || e.conversacion_id === propia),
           )
         )?.id ?? null;
     }
@@ -156,9 +164,24 @@ export class Trazador {
   async respuestaTecnico(c: Consulta | null, body: Record<string, unknown>, ahora: Date) {
     await this.seguro(async () => {
       await this.anotar([eventoRespuestaTecnico(c, body)], ahora, {
-        conversacion: texto(body.conversacion_id, 80) || null,
+        conversacion: texto(body.conversation_id, 80) || null,
         causa: c ? await this.llamadaAlTecnico(c.id) : null,
       });
+    }, ahora);
+  }
+
+  /** Un evento suelto desde otro módulo (garantías, panel, etc.), con la misma protección. */
+  async evento(nuevo: NuevoEvento, ahora: Date) {
+    await this.seguro(() => this.anotar([nuevo], ahora), ahora);
+  }
+
+  /** El cierre de una visita: confirma o corrige lo que dijo el agente. */
+  async cierre(c: Cierre, ahora: Date) {
+    await this.seguro(async () => {
+      const visita = await this.traza.ultimo(
+        (e) => e.reclamo_id === c.reclamo_id && e.tipo === "visita_agendada",
+      );
+      await this.anotar(eventosDeCierre(c), ahora, { causa: visita?.id ?? null });
     }, ahora);
   }
 

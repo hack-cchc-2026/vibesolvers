@@ -31,7 +31,8 @@ function iguales(a: string, b: string): boolean {
 
 /**
  * Verifica la cabecera `ElevenLabs-Signature: t=<unix>,v0=<hex>`: v0 es el HMAC-SHA256 de
- * `${t}.${cuerpo}` con el secreto del webhook. Devuelve el motivo si no vale.
+ * `${t}.${cuerpo}` con el secreto del webhook. Puede traer varios v0 (rotación del secreto) y
+ * espacios después de las comas, como en el SDK oficial. Devuelve el motivo si no vale.
  */
 export async function verificarFirma(
   cabecera: string | null,
@@ -41,19 +42,19 @@ export async function verificarFirma(
 ): Promise<{ ok: true } | { ok: false; motivo: string }> {
   if (!secreto) return { ok: false, motivo: "Falta ELEVENLABS_WEBHOOK_SECRET" };
   if (!cabecera) return { ok: false, motivo: "Falta la firma" };
-  const partes = new Map(
-    cabecera.split(",").map((p) => {
-      const i = p.indexOf("=");
-      return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
-    }),
-  );
-  const t = partes.get("t") ?? "";
-  const v0 = partes.get("v0") ?? "";
-  if (!/^\d+$/.test(t) || !v0) return { ok: false, motivo: "Firma mal formada" };
+  const partes = cabecera.split(",").map((p) => {
+    const i = p.indexOf("=");
+    return [p.slice(0, i).trim(), p.slice(i + 1).trim()] as const;
+  });
+  const t = partes.find(([k]) => k === "t")?.[1] ?? "";
+  const firmas = partes.filter(([k, v]) => k === "v0" && v).map(([, v]) => v);
+  if (!/^\d+$/.test(t) || !firmas.length) return { ok: false, motivo: "Firma mal formada" };
   if (Math.abs(ahora.getTime() / 1000 - Number(t)) > TOLERANCIA_S)
     return { ok: false, motivo: "Firma vencida" };
   const esperada = await hmacHex(secreto, `${t}.${cuerpo}`);
-  return iguales(esperada, v0) ? { ok: true } : { ok: false, motivo: "Firma inválida" };
+  return firmas.some((v0) => iguales(esperada, v0))
+    ? { ok: true }
+    : { ok: false, motivo: "Firma inválida" };
 }
 
 export interface PostLlamada {
@@ -78,13 +79,18 @@ const numero = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
 /**
- * Suma los tokens de `llm_usage.model_usage` ({modelo: {input: {tokens}, output_total:
- * {tokens}}}), donde sea que ElevenLabs lo ponga en la metadata. null si no viene.
+ * Suma los tokens de `charging.llm_usage.initiated_generation.model_usage` ({modelo: {input:
+ * {tokens}, output_total: {tokens}}}; también se acepta sin `initiated_generation`). null si no
+ * viene o viene en cero (con un custom LLM, ElevenLabs puede no medirlo).
  */
 function usoLlm(metadata: Record<string, unknown>): { entrada: number; salida: number } | null {
-  const candidatos = [metadata.llm_usage, objeto(metadata.charging).llm_usage];
+  const usos = [objeto(metadata.charging).llm_usage, metadata.llm_usage].map(objeto);
+  const candidatos = usos.flatMap((u) => [
+    objeto(u.initiated_generation).model_usage,
+    u.model_usage,
+  ]);
   for (const c of candidatos) {
-    const modelos = objeto(objeto(c).model_usage);
+    const modelos = objeto(c);
     let entrada = 0;
     let salida = 0;
     for (const uso of Object.values(modelos)) {

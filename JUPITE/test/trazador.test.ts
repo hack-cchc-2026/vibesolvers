@@ -11,7 +11,13 @@ import { LlamadaEnVivo } from "../src/dominio/llamada.ts";
 import { leerPostLlamada } from "../src/dominio/postllamada.ts";
 import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "../src/dominio/tools.ts";
 import { Trazador } from "../src/dominio/trazador.ts";
-import { eventosDeRespuesta, eventosDeTool, REGLAS } from "../src/dominio/trazar.ts";
+import {
+  eventoDeDecision,
+  eventosDeCierre,
+  eventosDeRespuesta,
+  eventosDeTool,
+  REGLAS,
+} from "../src/dominio/trazar.ts";
 import { paginaTraza } from "../src/paginas/traza.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
 
@@ -176,9 +182,9 @@ test("el flujo completo deja una cadena que se puede seguir hacia atrás, con co
     "cliente:llamada_iniciada",
   ]);
 
-  // Costos: voz (2 min × 0,10), LLM estimado y Workers AI; el reclamo está resuelto.
+  // Costos: voz (2 min × 0,08), LLM estimado y Workers AI; el reclamo está resuelto.
   const costos = v.costos_reclamo;
-  assert.equal(costos.por_concepto.voz, 0.2);
+  assert.equal(costos.por_concepto.voz, 0.16);
   assert.ok(costos.por_concepto.llm > 0);
   assert.ok(costos.por_concepto.workers_ai > 0);
   assert.equal(costos.reclamos_resueltos, 1);
@@ -204,4 +210,127 @@ test("si anotar falla, el flujo sigue y la falla queda a la vista", async () => 
   const t = new Trazador(roto, PRECIOS_POR_DEFECTO);
   await t.tool("/tools/registrar-reclamo", {}, { ok: false, error: "x" }, AHORA);
   assert.deepEqual(await t.ultimaFalla(), { hora: AHORA.toISOString(), error: "disco lleno" });
+});
+
+test("la garantía, el manual, la derivación y el escalamiento quedan con su actor y su regla", () => {
+  const decision = {
+    partida: { id: "instalaciones_sanitarias", nombre: "Instalaciones sanitarias" },
+    tipo: "instalaciones" as const,
+    plazoAnios: 5,
+    entrega: "2024-03-01",
+    vence: "2029-03-01",
+    vigente: true,
+    responsable: { tipo: "subcontratista" as const, nombre: "Gasfitería Andes" },
+    urgencia: "alta" as const,
+    malUso: [],
+    consejo: null,
+    reglas: ["Instalaciones: 5 años desde la entrega (art. 18 LGUC)."],
+  };
+  const g = eventoDeDecision(decision);
+  assert.equal(g.actor, "regla");
+  assert.equal(g.tipo, "decision_garantia");
+  assert.match(g.resumen, /vigente.*responde Gasfitería Andes/);
+  assert.equal(g.regla?.texto, decision.reglas[0]);
+  // Si registrar_reclamo trae la decisión en la respuesta, se traza sola.
+  const conDecision = eventosDeTool(
+    "/tools/registrar-reclamo",
+    { urgencia: "alta", categoria: "gasfiteria" },
+    { ok: true, reclamo_id: "REC-1", categoria: "gasfiteria", urgencia: "alta", decision },
+  );
+  assert.ok(conDecision.some((e) => e.tipo === "decision_garantia"));
+
+  const manual = eventosDeTool(
+    "/tools/consultar-manual",
+    { pregunta: "vidrios mojados" },
+    {
+      ok: true,
+      encontradas: 1,
+      fichas: [{ id: "condensacion", titulo: "Condensación", tipo_tipico: "uso" }],
+    },
+  );
+  assert.deepEqual(
+    manual.map((e) => [e.actor, e.tipo]),
+    [
+      ["agente_ia", "tool_llamada"],
+      ["agente_ia", "dato_extraido"],
+    ],
+  );
+  const derivar = eventosDeTool(
+    "/tools/derivar-persona",
+    { reclamo_id: "REC-1", motivo: "pide hablar con la supervisora", telefono: "+56 9 1234 5678" },
+    { ok: true, derivacion_id: "DER-1", plazo: "lunes" },
+  );
+  assert.equal(derivar[1]?.tipo, "contacto_solicitado");
+  assert.equal(derivar[1].reclamo_id, "REC-1");
+  assert.ok(!JSON.stringify(derivar).includes("1234"), "sin el teléfono");
+
+  const c = {
+    id: "TEL-2",
+    tecnico_id: "t",
+    tecnico: "Ana Pérez",
+    reclamo_id: "REC-1",
+    inicio: AHORA.toISOString(),
+    estado: "sin_respuesta" as const,
+    simulada: false,
+    creado: AHORA.toISOString(),
+    contestada: null,
+    resuelta: null,
+    pregunta: "",
+    detalle: "",
+    respuesta: null,
+    dialogo: [],
+  };
+  const escalada = eventosDeRespuesta(c, { ok: false, escalada: true, contacto_id: "CON-1" });
+  assert.equal(escalada.at(-1)?.regla, REGLAS.escalar);
+  const otro = eventosDeRespuesta(c, {
+    ok: false,
+    alternativa: { tecnico: "Jorge Pérez", tecnico_id: "jorge" },
+  });
+  assert.equal(otro.at(-1)?.regla, REGLAS.alternativa);
+});
+
+test("el cierre deja quién cerró y cada corrección a lo que dijo el agente", () => {
+  const eventos = eventosDeCierre({
+    id: "CIE-1",
+    reclamo_id: "REC-1",
+    visita_id: "VIS-1",
+    por: { tipo: "subcontratista", nombre: "Pedro Soto" },
+    creado: AHORA.toISOString(),
+    categoria: "filtracion",
+    partida: null,
+    causa: "mal_uso",
+    resuelto: true,
+    comentario: "",
+    correcciones: [{ campo: "causa", agente: "falla de construcción", corregido: "mal uso" }],
+    acierto: false,
+    estado: "cerrado",
+  });
+  assert.deepEqual(
+    eventos.map((e) => [e.actor, e.tipo]),
+    [
+      ["subcontratista", "cierre"],
+      ["subcontratista", "correccion"],
+    ],
+  );
+  assert.match(eventos[1]?.resumen ?? "", /«falla de construcción» → «mal uso»/);
+});
+
+test("las tools con el id de ElevenLabs se unen a la llamada de /llamada por el alias", async () => {
+  const almacen = almacenEnMemoria();
+  const llamada = new LlamadaEnVivo(almacen);
+  const t = new Trazador(almacen, PRECIOS_POR_DEFECTO);
+  await llamada.evento({ llamada_id: "uuid-9", tipo: "inicio" }, AHORA);
+  await t.llamada({ llamada_id: "uuid-9", tipo: "inicio" }, AHORA);
+  await t.llamada({ llamada_id: "uuid-9", tipo: "conversacion", conversacion_id: "conv_9" }, AHORA);
+  await t.tool(
+    "/tools/buscar-disponibilidad",
+    { reclamo_id: "1001", conversation_id: "conv_9" },
+    { ok: true, reclamo_id: "REC-1001", opciones: [] },
+    mas(5),
+  );
+  const v = await t.vista("REC-1001");
+  const [inicio, tool] = v.eventos;
+  assert.ok(inicio && tool);
+  assert.equal(inicio.tipo, "llamada_iniciada");
+  assert.equal(tool.disparado_por, inicio.id);
 });

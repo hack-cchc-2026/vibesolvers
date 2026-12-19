@@ -154,8 +154,10 @@ export class Traza {
   async vincular(conversacionId: string, reclamoId: string): Promise<void> {
     if (!conversacionId || !reclamoId) return;
     const v = await this.vinculos();
-    if (v.reclamo[conversacionId] === reclamoId) return;
+    const propia = v.alias[conversacionId] ?? conversacionId;
+    if (v.reclamo[conversacionId] === reclamoId && v.reclamo[propia] === reclamoId) return;
     v.reclamo[conversacionId] = reclamoId;
+    v.reclamo[propia] = reclamoId;
     await this.almacen.put(CLAVE_VINCULOS, v);
   }
 
@@ -164,6 +166,8 @@ export class Traza {
     if (!otroId || !conversacionId || otroId === conversacionId) return;
     const v = await this.vinculos();
     v.alias[otroId] = conversacionId;
+    const reclamo = v.reclamo[otroId];
+    if (reclamo) v.reclamo[conversacionId] = reclamo;
     await this.almacen.put(CLAVE_VINCULOS, v);
   }
 

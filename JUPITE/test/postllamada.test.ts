@@ -27,6 +27,14 @@ test("la firma de ElevenLabs vale solo con el secreto, el cuerpo exacto y a tiem
   assert.equal((await verificarFirma(firmar(cuerpo), cuerpo, "", AHORA)).ok, false);
 });
 
+test("con el secreto rotado llegan dos v0 (y espacios): basta que uno calce", async () => {
+  const cuerpo = "{}";
+  const buena = firmar(cuerpo).split(",")[1] ?? "";
+  const vieja = firmar(cuerpo, T, "secreto_viejo").split(",")[1] ?? "";
+  const cabecera = `t=${String(T)}, ${vieja}, ${buena}`;
+  assert.deepEqual(await verificarFirma(cabecera, cuerpo, SECRETO, AHORA), { ok: true });
+});
+
 const PAYLOAD = {
   type: "post_call_transcription",
   event_timestamp: T,
@@ -89,4 +97,20 @@ test("otros tipos de webhook, o sin conversación, no se leen", () => {
     data: { ...PAYLOAD.data, metadata: { call_duration_secs: 10 } },
   });
   assert.equal(sinUso?.llm, null);
+  const anidado = leerPostLlamada({
+    ...PAYLOAD,
+    data: {
+      ...PAYLOAD.data,
+      metadata: {
+        charging: {
+          llm_usage: {
+            initiated_generation: {
+              model_usage: { m: { input: { tokens: 7 }, output_total: { tokens: 3 } } },
+            },
+          },
+        },
+      },
+    },
+  });
+  assert.deepEqual(anidado?.llm, { entrada: 7, salida: 3 });
 });

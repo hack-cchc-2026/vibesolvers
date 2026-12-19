@@ -4,7 +4,9 @@
 // la IA (clasificó, propuso), una regla (en código, con su texto) o una persona.
 
 import { HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import type { Cierre } from "./cierre.ts";
 import { type Consulta, primerNombre } from "./consultas.ts";
+import type { DecisionGarantia } from "./garantias.ts";
 import { aTexto, esVerdadero } from "./texto.ts";
 import type { NuevoEvento, Regla } from "./traza.ts";
 import type { RespuestaTool } from "./tipos.ts";
@@ -38,6 +40,14 @@ export const REGLAS = {
     id: "R-HORA-BLOQUEADA",
     texto: "Si el técnico dice que no puede, esa hora no se vuelve a ofrecer.",
   },
+  alternativa: {
+    id: "R-OTRO-TECNICO",
+    texto: "Si el técnico no puede, se ofrece primero a otro técnico libre a esa misma hora.",
+  },
+  escalar: {
+    id: "R-ESCALAR",
+    texto: `Tras dos llamadas al equipo sin confirmar hora, el caso pasa a la jefatura, que llama al cliente dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+  },
   contacto: {
     id: "R-CONTACTO-72H",
     texto: `Si ninguna hora sirve, un técnico de la especialidad llama al cliente dentro de ${HORAS_PARA_CONTACTAR} horas.`,
@@ -50,6 +60,8 @@ const NOMBRES_TOOL: Record<string, string> = {
   "/tools/agendar-visita": "agendar_visita",
   "/tools/solicitar-contacto": "solicitar_contacto_tecnico",
   "/tools/responder-consulta": "responder_consulta",
+  "/tools/consultar-manual": "consultar_manual",
+  "/tools/derivar-persona": "derivar_a_persona",
 };
 
 function nombreTool(ruta: string): string {
@@ -139,6 +151,8 @@ export function eventosDeTool(
         resuelto_en_llamada: r.resuelto_en_llamada,
       },
     });
+    const decision = leerDecision(r.decision);
+    if (decision) eventos.push(eventoDeDecision(decision));
     if (r.resuelto_en_llamada === true)
       eventos.push({
         actor: "agente_ia",
@@ -192,7 +206,74 @@ export function eventosDeTool(
     return eventos.map(conReclamo);
   }
 
+  if (ruta === "/tools/consultar-manual") {
+    const [ficha] = Array.isArray(r.fichas) ? (r.fichas as Record<string, unknown>[]) : [];
+    const eventos: NuevoEvento[] = [llamadaTool(ruta, r, { encontradas: r.encontradas })];
+    if (ficha)
+      eventos.push({
+        actor: "agente_ia",
+        tipo: "dato_extraido",
+        resumen: `El manual del propietario sugiere: «${aTexto(ficha.titulo)}» (${aTexto(ficha.tipo_tipico)})`,
+        datos: {
+          ficha: ficha.id,
+          tipo_tipico: ficha.tipo_tipico,
+          urgente: ficha.urgente,
+          partida: ficha.partida,
+          plazo_legal: ficha.plazo_legal,
+        },
+      });
+    return eventos.map(conReclamo);
+  }
+
+  if (ruta === "/tools/derivar-persona") {
+    const eventos: NuevoEvento[] = [
+      llamadaTool(ruta, r),
+      {
+        actor: "agente_ia",
+        tipo: "contacto_solicitado",
+        resumen: `Derivado a una persona de postventa, que llama dentro de ${HORAS_PARA_CONTACTAR} horas`,
+        datos: {
+          motivo: aTexto(body.motivo) || null,
+          plazo: r.plazo,
+          derivacion_id: r.derivacion_id,
+        },
+      },
+    ];
+    return eventos.map((e) => ({ reclamo_id: aTexto(body.reclamo_id) || null, ...e }));
+  }
+
   return [llamadaTool(ruta, r)].map(conReclamo);
+}
+
+/** La decisión de garantía si viene en la respuesta (src/dominio/garantias.ts); si no, null. */
+function leerDecision(valor: unknown): DecisionGarantia | null {
+  if (typeof valor !== "object" || valor === null) return null;
+  const d = valor as Partial<DecisionGarantia>;
+  return d.partida && Array.isArray(d.reglas) && d.responsable ? (d as DecisionGarantia) : null;
+}
+
+/** La garantía la decide una regla en código (art. 18 LGUC), no la IA: queda con su texto. */
+export function eventoDeDecision(d: DecisionGarantia): NuevoEvento {
+  return {
+    actor: "regla",
+    tipo: "decision_garantia",
+    resumen:
+      `Garantía ${d.vigente ? "vigente" : "vencida"}: ${d.partida.nombre}, ${d.plazoAnios} años (vence ${d.vence}); ` +
+      `responde ${d.responsable.tipo === "propietario" ? "el propietario" : d.responsable.nombre}`,
+    regla: {
+      id: `R-GARANTIA-${d.tipo.toUpperCase()}`,
+      texto: d.reglas.join(" · ") || "Plazos de garantía del art. 18 de la LGUC.",
+    },
+    datos: {
+      partida: d.partida.id,
+      tipo: d.tipo,
+      vigente: d.vigente,
+      vence: d.vence,
+      responsable: d.responsable.tipo,
+      urgencia: d.urgencia,
+      mal_uso: d.malUso.join(",") || null,
+    },
+  };
 }
 
 /** agendar_visita, primer paso: el cliente aceptó una hora y el agente llama al técnico. */
@@ -277,7 +358,59 @@ export function eventosDeRespuesta(c: Consulta, r: RespuestaTool): NuevoEvento[]
       regla: REGLAS.horaBloqueada,
       resumen: "Esa hora queda bloqueada para este técnico",
     });
+  const alternativa = r.alternativa as { tecnico?: string; tecnico_id?: string } | null | undefined;
+  if (r.escalada === true)
+    eventos.push({
+      reclamo_id,
+      actor: "regla",
+      tipo: "regla_aplicada",
+      regla: REGLAS.escalar,
+      resumen: r.contacto_id
+        ? "Caso escalado: la jefatura llama al cliente para coordinar"
+        : "Caso escalado: falta el teléfono del cliente para que lo llamen",
+      datos: { contacto_id: r.contacto_id ?? null },
+    });
+  else if (alternativa?.tecnico)
+    eventos.push({
+      reclamo_id,
+      actor: "regla",
+      tipo: "regla_aplicada",
+      regla: REGLAS.alternativa,
+      resumen: `Se ofrece a ${primerNombre(alternativa.tecnico)} a esa misma hora`,
+      datos: { tecnico_id: alternativa.tecnico_id ?? null },
+    });
   return eventos;
+}
+
+/** El cierre de la visita: quien fue confirma o corrige lo que dijo el agente (src/dominio/cierre.ts). */
+export function eventosDeCierre(c: Cierre): NuevoEvento[] {
+  const actor = c.por.tipo;
+  const quien = primerNombre(c.por.nombre);
+  return [
+    {
+      reclamo_id: c.reclamo_id,
+      actor,
+      tipo: "cierre",
+      resumen:
+        `${quien} cerró la visita: ${c.resuelto ? "resuelto" : "no quedó resuelto, se reabre"}` +
+        (c.acierto ? "; el agente acertó" : `; corrigió ${String(c.correcciones.length)} dato(s)`),
+      datos: {
+        cierre_id: c.id,
+        resuelto: c.resuelto,
+        acierto: c.acierto,
+        causa: c.causa,
+        categoria: c.categoria,
+        partida: c.partida?.nombre ?? null,
+      },
+    },
+    ...c.correcciones.map((k): NuevoEvento => ({
+      reclamo_id: c.reclamo_id,
+      actor,
+      tipo: "correccion",
+      resumen: `${quien} corrigió ${k.campo}: «${k.agente ?? "—"}» → «${k.corregido}»`,
+      datos: { campo: k.campo, agente: k.agente, corregido: k.corregido },
+    })),
+  ];
 }
 
 /** /tools/responder-consulta: el agente del técnico registra lo que entendió de su respuesta. */

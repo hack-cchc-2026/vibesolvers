@@ -26,7 +26,8 @@ export interface Precios {
  * sin tocar el código con la variable PRECIOS (JSON con los campos a reemplazar).
  */
 export const PRECIOS_POR_DEFECTO: Precios = {
-  voz_usd_por_minuto: 0.1,
+  // ElevenLabs Agents: minuto adicional, igual en todos los planes (el LLM se cobra aparte).
+  voz_usd_por_minuto: 0.08,
   // Claude Sonnet 5.5.
   llm_usd_por_millon_entrada: 2,
   llm_usd_por_millon_salida: 10,

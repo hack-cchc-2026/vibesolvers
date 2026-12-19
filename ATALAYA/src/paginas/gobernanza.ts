@@ -35,6 +35,7 @@ export interface DatosGobernanza {
 
 const API = "/api/gobernanza";
 const API_EDIFICIOS = "/api/edificios";
+const API_PERMISOS = "/api/permisos";
 const MOTIVO = `<input name="motivo" aria-label="Motivo (obligatorio)" placeholder="Motivo (obligatorio)" size="26">`;
 
 const ESTILOS_GOBERNANZA = `
@@ -69,7 +70,13 @@ const ESTILOS_GOBERNANZA = `
   .parametros label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
   .parametros input { width: 6rem; flex: none; }
   .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; }
-  .permisos .si { color: var(--ok); font-weight: 600; }
+  .permisos th[scope="row"] { font-weight: 400; text-align: left; }
+  .permisos th:last-child, .permisos td:last-child { border-left: 1px solid var(--linea); }
+  .permisos input { width: 1.0625rem; height: 1.0625rem; accent-color: var(--acento); cursor: pointer; margin: 0; }
+  .permisos input:disabled { cursor: not-allowed; opacity: .55; }
+  .permisos tr:has(input:hover) { background: var(--tablero); }
+  .permisos-form { display: block; }
+  .guardar-permisos { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
   .salidas { min-width: 44rem; }
   .cambios { min-width: 40rem; }
 `;
@@ -237,15 +244,32 @@ function regla({ vigente: r, versiones }: DatosGobernanza["reglas"][number]): st
     <div class="tabla"><table><tr><th>Versión</th><th>Autor</th><th>Vigente desde</th><th>Motivo</th><th></th></tr>${historial}</table></div></div></details>`;
 }
 
+/** La celda que nadie puede quitar: sin ella, nadie podría volver a cambiar los permisos. */
+const CANDADO = { accion: "editar_permisos", actor: "jefatura" };
+
+/** La tabla editable: cada casilla es un permiso; se guarda entera, con motivo (solo jefatura). */
 function tablaPermisos(permisos: DatosGobernanza["permisos"]): string {
   const cab = ACTORES.map((a) => `<th scope="col">${escapar(NOMBRE_ACTOR[a])}</th>`).join("");
   const filas = Object.entries(permisos)
-    .map(
-      ([accion, p]) =>
-        `<tr><td title="${accion}">${escapar(nombreParametro(accion))}${p.motivo ? ' <span class="gris">(con motivo)</span>' : ""}</td>${ACTORES.map((a) => `<td>${p.actores.includes(a) ? '<span class="si" role="img" aria-label="Puede">✓</span>' : ""}</td>`).join("")}</tr>`,
-    )
+    .map(([accion, p]) => {
+      const nombre = escapar(nombreParametro(accion));
+      const fija = accion === CANDADO.accion;
+      const celdas = ACTORES.map((a) => {
+        const candado = fija && a === CANDADO.actor;
+        return `<td><input type="checkbox" name="puede" value="${escapar(`${accion}:${a}`)}" aria-label="${escapar(NOMBRE_ACTOR[a])}: ${nombre}"${p.actores.includes(a) ? " checked" : ""}${candado ? ' disabled title="La jefatura siempre puede editar permisos"' : ""}></td>`;
+      }).join("");
+      const motivo = `<td><input type="checkbox" name="con_motivo" value="${escapar(accion)}" aria-label="${nombre} pide motivo"${p.motivo ? " checked" : ""}${fija ? ' disabled title="Cambiar permisos siempre pide motivo"' : ""}></td>`;
+      return `<tr><th scope="row" title="${escapar(accion)}">${nombre}</th>${celdas}${motivo}</tr>`;
+    })
     .join("");
-  return `<div class="recuadro"><table class="permisos"><tr><th scope="col">Acción</th>${cab}</tr>${filas}</table></div>`;
+  return formulario(
+    API_PERMISOS,
+    "editar_permisos",
+    `<div class="recuadro"><table class="permisos"><tr><th scope="col">Acción</th>${cab}<th scope="col">Pide motivo</th></tr>${filas}</table></div>
+    <div class="guardar-permisos">${MOTIVO}<button type="submit" class="primario">Guardar permisos</button></div>`,
+    {},
+    "permisos-form",
+  );
 }
 
 function tablaBandeja(bandeja: readonly Enviado[]): string {
@@ -324,7 +348,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     ${resumen}
     ${seccion("modo", "Modo de operación", "", modo(g))}
     ${seccion("edificios", "Edificios y departamentos", "", g.modo === "demo" ? edificiosDemo() : edificiosPropios(d.edificios ?? []))}
-    ${seccion("permisos", "Permisos por actor", "El servidor los revisa en cada acción.", tablaPermisos(d.permisos))}
+    ${seccion("permisos", "Permisos por actor", "El servidor revisa cada acción contra esta tabla, guardada en D1. Solo la jefatura la cambia, con motivo, y queda en el registro.", tablaPermisos(d.permisos))}
     ${seccion("pausas", "Pausas", "Detienen también lo programado, que queda retenido hasta que la jefatura reanude.", pausas(g))}
     ${seccion("reglas", "Reglas versionadas", "Solo la jefatura publica. Cada versión guarda autor, fecha y motivo, y la anterior se puede restaurar.", d.reglas.map(regla).join(""))}
     ${seccion("salida", "Bandeja de salida", "Cada aviso se revisa otra vez justo antes de salir: modo, pausa, edificio y telefonía.", tablaBandeja(d.bandeja))}

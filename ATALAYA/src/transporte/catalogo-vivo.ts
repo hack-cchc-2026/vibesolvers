@@ -36,6 +36,8 @@ export class CatalogoVivo {
 
   async refrescar(almacen: Almacen): Promise<void> {
     const modo = (await new Gobernanza(almacen).estado()).modo;
+    // Se lee siempre, también en demo: de paso carga la tabla de permisos (src/transporte/d1.ts).
+    const propios = await this.edificiosPropios();
     const importado = armarCatalogo(
       (await importacionesDe(almacen).estado()).vigentes,
       DATOS_GARANTIA,
@@ -43,9 +45,7 @@ export class CatalogoVivo {
     this.origen = importado;
     // Fuera del demo nunca se cae en los datos ficticios: sin nada cargado, el catálogo está vacío.
     this.actual =
-      modo === "demo"
-        ? CATALOGO
-        : catalogoDeEdificios(await this.edificiosPropios(), importado.catalogo ?? null);
+      modo === "demo" ? CATALOGO : catalogoDeEdificios(propios, importado.catalogo ?? null);
   }
 
   /** De dónde sale el catálogo vigente: para /activacion, /salud y las páginas. */

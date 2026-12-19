@@ -1,7 +1,5 @@
 // Los edificios y departamentos de producción en D1 (binding DB, tablas en migraciones/).
 
-import { accionEdificios } from "../dominio/edificios.ts";
-import { conPermisos, type ResultadoAccion } from "./operacion.ts";
 import type { Departamento, Edificio, RepositorioEdificios } from "../dominio/edificios.ts";
 
 interface FilaEdificio {
@@ -58,16 +56,4 @@ export class EdificiosD1 implements RepositorioEdificios {
   async borrarDepartamento(id: number): Promise<void> {
     await this.db.prepare("DELETE FROM departamentos WHERE id = ?").bind(id).run();
   }
-}
-
-/** POST /api/edificios: aplica la acción del mantenedor sobre D1 (solo la jefatura). */
-export function accionEnD1(
-  db: D1Database,
-  actor: string,
-  body: Record<string, unknown>,
-  ahora: Date,
-): Promise<ResultadoAccion> {
-  return conPermisos(() =>
-    accionEdificios(new EdificiosD1(db), actor, body, ahora).then(() => ({})),
-  );
 }

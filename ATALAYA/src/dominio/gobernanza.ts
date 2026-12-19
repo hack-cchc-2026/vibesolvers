@@ -57,6 +57,7 @@ export const PERMISOS = {
   asignar_turnos: { actores: ["jefatura"], motivo: false },
   importar_datos: { actores: ["jefatura", "ejecutivo"], motivo: false },
   editar_edificios: { actores: ["jefatura"], motivo: false },
+  editar_permisos: { actores: ["jefatura"], motivo: true },
   exportar_respaldo: { actores: ["jefatura"], motivo: false },
   confirmar_antecedentes: { actores: ["administracion"], motivo: false },
   acusar_alerta: { actores: ["administracion", "jefatura", "ejecutivo"], motivo: false },
@@ -65,6 +66,26 @@ export const PERMISOS = {
   cerrar_visita: { actores: ["tecnico", "ejecutivo"], motivo: false },
 } as const satisfies Record<string, { actores: readonly ActorGobernanza[]; motivo: boolean }>;
 export type Accion = keyof typeof PERMISOS;
+
+/** Quién puede hacer cada acción y si exige motivo: la tabla editable de /gobernanza. */
+export type MatrizPermisos = Readonly<
+  Record<Accion, { readonly actores: readonly ActorGobernanza[]; readonly motivo: boolean }>
+>;
+
+/**
+ * La matriz con que el servidor revisa cada acción. Parte en PERMISOS (el código) y la reemplaza
+ * la que la jefatura guarda en D1 (src/dominio/permisos.ts), que el Durable Object carga al
+ * despertar y después de cada cambio.
+ */
+let vigente: MatrizPermisos = PERMISOS;
+
+export function permisosVigentes(): MatrizPermisos {
+  return vigente;
+}
+
+export function fijarPermisos(matriz: MatrizPermisos): void {
+  vigente = matriz;
+}
 
 /** Una acción sin permiso: el servidor responde 403 y no hace nada. */
 export class ErrorDePermiso extends Error {}
@@ -83,7 +104,7 @@ export function exigirPermiso(
   motivo?: unknown,
 ): { actor: ActorGobernanza; motivo: string } {
   if (!esActor(actor)) throw new ErrorDePermiso("Falta identificar al actor (x-actor).");
-  const regla = PERMISOS[accion];
+  const regla = vigente[accion];
   if (!(regla.actores as readonly string[]).includes(actor))
     throw new ErrorDePermiso(`${NOMBRE_ACTOR[actor]} no puede ${accion.replaceAll("_", " ")}.`);
   const porque = texto(motivo, 300);

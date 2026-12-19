@@ -271,16 +271,15 @@ export const ESCENARIOS_DEMO: EscenarioDemo[] = [
       {
         titulo: "Pedro llama a postventa",
         relato:
-          "Toca el botón de llamar en la pantalla del residente. El asistente se presenta, pregunta por el problema y revisa con Pedro qué está pasando.",
+          "Toca «Empezar la prueba» en la pantalla del residente. El asistente se presenta, pregunta por el problema y revisa con Pedro qué está pasando.",
         observa: [
           "Se identifica como asistente virtual desde el principio.",
           "No promete plazos ni cobertura, y lo dice cuando algo depende de otra persona.",
         ],
         perspectiva: "llamada",
         segunda: "agenda",
-        listo: "reclamo_registrado",
-        espera:
-          "Toca llamar y deja correr la conversación. El caso se registra durante la llamada.",
+        listo: "hora_preferida",
+        espera: "Deja correr la conversación, cerca de un minuto, hasta que Pedro elija la hora.",
       },
       {
         titulo: "La constructora recibe la solicitud",

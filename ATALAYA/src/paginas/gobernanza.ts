@@ -222,10 +222,23 @@ function tablaCambios(g: EstadoGobernanza): string {
   return `<div class="recuadro"><table class="cambios"><tr><th>Cuándo</th><th>Quién</th><th>Qué cambió</th><th>Motivo</th></tr>${filas}</table></div>`;
 }
 
+/** Cuántos avisos salieron de verdad, cuántos quedaron en el demo y cuántos siguen sin salir. */
+function resumenBandeja(bandeja: readonly Enviado[]): string {
+  const contar = (estado: string) => bandeja.filter((m) => m.estado === estado).length;
+  const enviados = contar("enviado");
+  const demo = contar("enviado_demo");
+  const resto = bandeja.length - enviados - demo;
+  const partes = [
+    enviados ? `${String(enviados)} con envío` : "",
+    demo ? `${String(demo)} del demo, sin envío` : "",
+    resto ? `${String(resto)} sin salir` : "",
+  ].filter(Boolean);
+  return partes.join(", ") || "Todavía no hay avisos";
+}
+
 export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): string {
   const g = d.estado;
   const global = g.pausas.some((p) => p.alcance === "global");
-  const salieron = d.bandeja.filter((m) => cuentaComoEnviado(m.estado)).length;
   const resumen = estadoGeneral([
     [
       "Modo de operación",
@@ -246,11 +259,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
       g.telefonia_verificada ? "Verificada" : "Sin verificar",
       d.proveedor ? `Proveedor: ${escapar(d.proveedor.nombre)}` : "Sin proveedor configurado",
     ],
-    [
-      "Avisos en la bandeja",
-      String(d.bandeja.length),
-      `${String(salieron)} ${g.modo === "demo" ? "quedaron en el demo" : "salieron"}, ${String(d.bandeja.length - salieron)} retenidos o por gestionar`,
-    ],
+    ["Avisos en la bandeja", String(d.bandeja.length), resumenBandeja(d.bandeja)],
   ]);
   return documento(
     "Gobernanza",

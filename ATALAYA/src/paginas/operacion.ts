@@ -59,6 +59,9 @@ const ESTILOS_OPERACION = `
   .prueba-demo { margin-top: 2.75rem; border-top: 1px solid var(--linea); padding-top: 1.25rem; }
   .prueba-demo > summary { font: 700 1.0625rem/1.3 var(--display); }
   .incrustada .prueba-demo { display: none; }
+  .incrustada .cabeza { margin-bottom: 1rem; }
+  .incrustada .cabeza .sub { display: none; }
+  .incrustada .control { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; }
   @media (max-width: 700px) {
     .control { justify-items: start; }
     .seccion { margin-top: 2.25rem; }
@@ -85,6 +88,11 @@ export function fechaCorta(iso: string | null | undefined): string {
   });
 }
 
+const ROTULO_MODO = {
+  demo: "Modo demo",
+  observacion: "Modo observación",
+  piloto: "Modo piloto",
+} as const;
 const CHIP_MODO = { demo: "curso", observacion: "alerta", piloto: "ok" } as const;
 
 /**
@@ -104,7 +112,7 @@ export function cabecera(
       `<option value="${a}"${a === actorPorDefecto ? " selected" : ""}>${escapar(NOMBRE_ACTOR[a])}</option>`,
   ).join("");
   const lado = `<div class="control">
-    <span class="modo" title="${escapar(NOMBRE_MODO[g.modo])}"><span class="chip ${CHIP_MODO[g.modo]}">Modo ${escapar(g.modo)}</span>${g.modo === "demo" ? "Datos ficticios" : g.modo === "observacion" ? "Nada sale a terceros" : "Salidas con límites por edificio"}</span>
+    <span class="modo" title="${escapar(NOMBRE_MODO[g.modo])}"><span class="chip ${CHIP_MODO[g.modo]}">${ROTULO_MODO[g.modo]}</span>${g.modo === "demo" ? "Datos ficticios" : g.modo === "observacion" ? "Nada sale a terceros" : "Salidas con límites por edificio"}</span>
     <label id="actuar-como">Actuar como
       <select id="actor" data-pagina="${escapar(pagina)}">${opciones}</select></label>
   </div>`;

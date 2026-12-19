@@ -113,7 +113,8 @@ const LISTO = {
   gas_alertado: () => incidentes("gas", "Mirador").length > 0,
   gas_con_acuse: () => incidentes("gas", "Mirador").some((i) => i.alertas.some((a) => a.acuse)),
   gas_bloqueado: () => incidentes("gas", "Parque").length > 0,
-  reclamo_registrado: () => estado.agenda.reclamos.length > 0,
+  // Si la pantalla cambia antes, la llamada se corta: se espera a que diga qué hora prefiere.
+  hora_preferida: () => !!solicitudActual() && (!!solicitudActual().preferencia || solicitudActual().estado !== "enviada"),
   tareas_clima: () => estado.inc.tareas.some((t) => t.tipo === "preventiva_clima"),
   manipulacion_frenada: () => !!sesionDe("manipulacion"),
   emergencia_pasa: () => !!sesionDe("emergencia"),
@@ -438,7 +439,7 @@ function avisoPrevio() {
   if (previo === "modo")
     return [
       crear("h2", {}, "La demostración está deshabilitada"),
-      crear("p", { class: "relato" }, "Este sistema está en modo " + estado.inc.gobernanza.modo + ". Los escenarios solo corren en modo demo, para no mezclar casos inventados con datos reales."),
+      crear("p", { class: "relato" }, "Este sistema está en modo " + (estado.inc.gobernanza.modo === "observacion" ? "observación" : estado.inc.gobernanza.modo) + ". Los escenarios solo corren en modo demo, para no mezclar casos inventados con datos reales."),
       crear("a", { class: "boton", href: "/gobernanza" }, "Revisar el modo"),
     ];
   const seguir = boton("Seguir con lo que hay", "", () => { previo = ""; irA(0); });

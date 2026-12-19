@@ -271,7 +271,7 @@ function resumenFinal(esc, estado, reclamo) {
     const acusadas = alertas.filter((a) => a.acuse);
     datos.push(["Alertas de emergencia", plural(alertas.length, "enviada", "enviadas") + ", " + (acusadas.length ? "con acuse de " + acusadas.map((a) => a.nombre).join(" y ") : "sin acuse todavía")]);
   }
-  datos.push(["Decisiones de personas", personas.length ? plural(personas.length, "decisión", "decisiones") + ": " + [...new Set(personas.map((e) => quien(e.actor)[1]))].join(", ") : "Ninguna registrada"]);
+  if (personas.length) datos.push(["Decisiones de personas", plural(personas.length, "decisión", "decisiones") + ": " + [...new Set(personas.map((e) => quien(e.actor)[1]))].join(", ")]);
   datos.push(["Reglas aplicadas", plural(reglas.size, "regla distinta", "reglas distintas") + ", cada una con su fundamento"]);
   if (usos.length) datos.push(["Herramientas usadas", plural(usos.length, "vez", "veces") + ", " + usos.reduce((s, e) => s + (e.intento.duracion_ms || 0), 0).toLocaleString("es-CL") + " ms en total"]);
   const usd = estado.costo.total_usd;

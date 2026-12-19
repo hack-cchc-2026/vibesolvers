@@ -240,11 +240,14 @@ export const ESTILOS_SALA = `
     .sala-vistas button[aria-pressed="true"] { background: var(--acento-suave); color: var(--enlace); border-color: var(--acento); }
     .sala-vistas .solo-movil { display: none; }
   }
-  @media (max-width: 760px) {
-    .sala-barra { grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; }
-    .sala-pasos { grid-column: 1 / -1; }
+  @media (max-width: 1060px) {
+    .sala-barra { grid-template-columns: auto minmax(0, 1fr) auto; gap: .625rem 1rem; }
+    .sala-pasos { grid-column: 1 / -1; grid-row: 2; }
     .sala-pasos li { flex: 1; }
     .sala-pasos button { width: 100%; }
+  }
+  @media (max-width: 760px) {
+    .sala-barra { grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; }
     .sala-controles { grid-column: 1 / -1; justify-content: flex-start; }
     #sala-dos, #sala-pantalla { display: none; }
     .sala-cuerpo, .sala[data-escenario="uso"] .sala-cuerpo, .sala.dos .sala-cuerpo { grid-template-columns: minmax(0, 1fr); }

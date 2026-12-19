@@ -218,6 +218,20 @@ export function filtrar(
       motivo: "Faltan datos de garantía del proyecto",
       preguntas: ["¿El proyecto tiene sus datos de garantía cargados?"],
     };
+  // Contradicción: la persona reconoce uso o mantención (lo que el manual orienta), pero cuenta
+  // que la falla sigue o avanza pese a eso. No se decide sola: revisión con una pregunta concreta.
+  const persiste = indicios.some((i) => i !== "presencia de hongos");
+  if (!correspondeVisita(d) && d.vigente && d.malUso.length && persiste)
+    return {
+      ...base,
+      ruta: "revision",
+      motivo:
+        "Contradicción: la persona reconoce uso o mantención, pero la falla sigue o avanza después de la orientación",
+      preguntas: [
+        ...preguntas,
+        `¿La falla en ${d.partida.nombre.toLowerCase()} sigue aunque se aplicó lo que indica el manual, o corresponde a la mantención reconocida?`,
+      ],
+    };
   if (!correspondeVisita(d))
     return { ...base, ruta: "orientacion", motivo: `Sin derivación: ${cobertura}`, preguntas };
   if (!presencia.requiere)

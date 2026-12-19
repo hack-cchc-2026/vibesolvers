@@ -10,6 +10,7 @@ import {
   motivoSinAutorizacion,
   Solicitudes,
 } from "../src/dominio/constructora.ts";
+import { horaTrasAceptar } from "../src/dominio/coordinacion.ts";
 import { filtrar } from "../src/dominio/filtro.ts";
 import { ErrorDePermiso } from "../src/dominio/gobernanza.ts";
 import { ejecutarTool } from "../src/dominio/tools.ts";
@@ -215,4 +216,49 @@ test("si la constructora no responde, alerta interna una sola vez (sin cerrar el
   const s = (await solicitudes.lista())[0];
   assert.equal(s?.estado, "enviada");
   assert.equal(s.responsable_postventa, "ejecutivo");
+});
+
+test("manual contradictorio: reconoce mantención pero la falla sigue después de la orientación, va a revisión con una pregunta", async () => {
+  const datos = {
+    ...RECLAMO_PRUEBA,
+    categoria: "humedad",
+    partida: "pinturas_revestimientos",
+    descripcion: "Mancha de humedad en el muro del dormitorio",
+    diagnostico: "Reconoce que no ventilaba; ahora ventila a diario y la mancha sigue igual",
+    mal_uso: "no_ventila",
+  };
+  const { reclamo } = await registrado(datos);
+  const f = filtrar(reclamo, datos, EQUIPO);
+  assert.equal(f.ruta, "revision");
+  assert.match(f.motivo, /Contradicción/);
+  assert.match(f.preguntas.at(-1) ?? "", /sigue aunque se aplicó lo que indica el manual/);
+  // Sin la persistencia, el mismo reconocimiento queda en orientación, como antes.
+  const solo = { ...datos, diagnostico: "Reconoce que no ventilaba" };
+  const r2 = await registrado(solo);
+  assert.equal(filtrar(r2.reclamo, solo, EQUIPO).ruta, "orientacion");
+});
+
+test("la constructora acepta pero su técnico no tiene horas: seguimiento del ejecutivo, sin visita ni promesa", async () => {
+  const { almacen, agenda, reclamo } = await registrado(RECLAMO_PRUEBA);
+  const f = filtrar(reclamo, RECLAMO_PRUEBA, EQUIPO);
+  const solicitudes = new Solicitudes(almacen);
+  const contenido = contenidoDeSolicitud(reclamo, f, "derivacion_constructora@v1");
+  // La solicitud quedó para un técnico que no atiende esa especialidad: no aparece en la agenda.
+  const { solicitud } = await solicitudes.crear(
+    { clave: reclamo.id, reclamo, tecnico: tecnico("daniela"), contenido },
+    AHORA,
+  );
+  await solicitudes.anotarPreferencia(
+    reclamo.id,
+    { fecha: "miércoles", preferencia: "manana", hora: 11 },
+    AHORA,
+  );
+  await solicitudes.responder("constructora", { id: solicitud.id, respuesta: "aceptar" }, AHORA);
+  const aceptada = await solicitudes.deReclamo(reclamo.id);
+  assert.equal(aceptada?.estado, "aceptada");
+  assert.ok(aceptada);
+  const tras = await horaTrasAceptar(agenda, aceptada, AHORA);
+  assert.equal(tras.ok, false);
+  assert.match(tras.ok ? "" : tras.motivo, /no tiene horas disponibles: seguimiento del ejecutivo/);
+  assert.equal((await agenda.estado(AHORA)).visitas.length, 0);
 });

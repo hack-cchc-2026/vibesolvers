@@ -9,3 +9,4 @@ Cada demo del equipo vive en su propia carpeta:
 | Carpeta | Qué es |
 | --- | --- |
 | [`JUPITE/`](JUPITE/) | Agente de voz de postventa inmobiliaria |
+| [`Kepler/`](Kepler/) | Holgura: agente que reprograma la obra cuando se atrasa un material crítico |

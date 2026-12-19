@@ -280,9 +280,9 @@ Es el único módulo que llama al modelo. Recibe un agente, una entrada y las re
   | Agente | Modelo | Por qué |
   |---|---|---|
   | Revisor, Redactor, Coordinador | `claude-opus-5-5`, esfuerzo alto | Nadie está esperando la respuesta y pesa la calidad del juicio |
-  | Guía | Se decide con la medición de la primera hora. Propuesta: `claude-haiku-5-5`; alternativa: `claude-sonnet-5-5` | Es el único agente con una persona esperando. Un turno con herramienta son dos llamadas seguidas, y el modelo más capaz siempre razona antes de responder |
+  | Guía | `claude-haiku-5-5`; si en la prueba de la primera hora su juicio no alcanza, `claude-sonnet-5-5` | Es el único agente con una persona esperando. Un turno con herramienta son dos llamadas seguidas, y el modelo más capaz siempre razona antes de responder |
 
-  Cambiar el modelo del Guía baja el costo y la espera a cambio de juicio. Como sus decisiones las confirma el inspector y los números los pone una regla, es donde menos se arriesga. La decisión es del equipo.
+  Cambiar el modelo del Guía baja el costo y la espera a cambio de juicio. Como sus decisiones las confirma el inspector y los números los pone una regla, es donde menos se arriesga. El equipo delegó la decisión; quedó registrada como X1 en `FALTA.md`.
 - **Salidas con esquema.** Los pasos usan salida estructurada, y las herramientas se declaran estrictas para que sus argumentos siempre calcen con el esquema.
 - **Negativas del modelo.** Se revisa el motivo de término de cada respuesta. En los modelos que lo admiten se activa el respaldo del lado del servidor; en los demás, una negativa se trata como un fallo del turno.
 - **Caché de instrucciones.** Las instrucciones y la lista de herramientas van primero y no cambian durante la sesión; el estado del plan y el cuadro van al final. Así los turnos del Guía reutilizan el prefijo.
@@ -413,7 +413,7 @@ Cada punto es una prueba corta con un resultado que cambia una decisión.
 | Prueba | Qué se mide | Qué decide |
 |---|---|---|
 | Voz con modelo propio | Que el servicio de voz llama a nuestro Worker, entrega el código de la inspección y acepta la respuesta transmitida | Si no funciona: se usa el modelo del servicio de voz con una sola herramienta de servidor que entrega el turno al arnés. Cambia el transporte, no el diseño |
-| Espera por turno | Tiempo hasta la primera palabra con cada modelo candidato, con y sin cuadro, con y sin herramienta | El modelo del Guía |
+| Espera por turno | Tiempo hasta la primera palabra con cada modelo candidato, con y sin cuadro, con y sin herramienta | Si el Guía se queda en el modelo elegido o sube al siguiente |
 | Cámara, voz y grabación a la vez | Que en un iPhone y en un Android conviven la conversación de voz, la cámara y la grabación sin audio | Si no conviven: se graban solo cuadros, sin video continuo |
 | Medición por inversión | Dispersión de las lecturas en los celulares del equipo contra un nivel real | El margen con que la regla declara «no concluyente» |
 | Correo | Envío a una dirección externa y recepción de una respuesta con adjunto | Si no está habilitado: el adaptador de respaldo |

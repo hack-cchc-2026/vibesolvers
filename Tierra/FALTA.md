@@ -1,6 +1,6 @@
 # Lo que falta de parte del equipo
 
-Lista de accesos, datos y decisiones que el desarrollo no puede resolver solo. Cada punto dice para qué sirve y qué pasa mientras no esté. El desarrollo sigue con lo demás y esta lista se actualiza a medida que aparecen topes.
+Lista de accesos y datos que el desarrollo no puede resolver solo, y de las decisiones ya tomadas. Cada punto dice para qué sirve y qué pasa mientras no esté. El desarrollo sigue con lo demás y esta lista se actualiza a medida que aparecen topes.
 
 **Las claves nunca van en el chat ni en el repositorio**, que es público. Cada una se guarda como secreto del Worker con `wrangler secret put NOMBRE`, y la escribe quien la tiene.
 
@@ -23,18 +23,23 @@ Lista de accesos, datos y decisiones que el desarrollo no puede resolver solo. C
 |---|---|---|
 | D1 | Los correos de las personas del equipo y su rol (administrador, responsable, inspector, auditor) | El inicio de sesión por enlace al correo |
 | D2 | Correo y número de WhatsApp de cada subcontratista de la demo (personas del equipo) | Las contrapartes |
-| D3 | El lugar donde se grabará el recorrido completo | La planta de la casa se dibuja sobre ese lugar, para que los pines calcen con el video |
-| D4 | La base de conocimiento de la demo: puntos de revisión con su método y su tolerancia. Si no la entregan, se escribe una de ejemplo marcada como ilustrativa | El plan de inspección |
-| D5 | La base de costos de la demo: reparaciones con su unidad y su costo. Puede partir de los precios que ya reúne el [scraper de costos](scraper/README.md) (tablas DS 27 del MINVU, que son costo directo: sin gastos generales, utilidad ni IVA). Falta confirmar si esa es la base que usaría la constructora de la demo | La estimación de costos |
+| D3 | Quién graba el recorrido completo en el recinto del evento, y cuándo (decisión X5) | La planta de la casa se dibuja sobre ese lugar, para que los pines calcen con el video |
 
-## Decisiones
+## Decisiones ya tomadas
 
-| # | Qué hay que decidir | Propuesta |
+El 19 de diciembre de 2026 el equipo delegó las decisiones que quedaban abiertas. Cada una dice qué la haría cambiar.
+
+| # | Decisión | Qué la cambia |
 |---|---|---|
-| X1 | Modelo del agente guía | `claude-haiku-5-5`, por la espera en cada turno; los demás agentes en `claude-opus-5-5`. Se confirma con la medición de la primera hora |
-| X2 | Inicio de sesión por enlace al correo como mecanismo de la primera versión | Sí; Cloudflare Access queda como opción posterior para empresas con proveedor de identidad |
-| X3 | Celular de la demo en vivo: iOS o Android | El que pase mejor la prueba de cámara, voz y grabación a la vez |
-| X4 | Cuánto dura la demo | Define cuánto del tramo en vivo va con voz y cuánto con el modo de repetición |
+| X1 | El agente guía usa `claude-haiku-5-5`; los demás agentes, `claude-opus-5-5` | Si en la prueba de la primera hora su juicio no alcanza (confunde recintos o propone hallazgos sin base), pasa a `claude-sonnet-5-5` |
+| X2 | El inicio de sesión de la primera versión es por enlace al correo. Cloudflare Access queda como opción posterior | Nada en esta versión |
+| X3 | La demo en vivo se hace con un Android en Chrome; el iPhone se prueba igual, como segundo equipo | Si el Android del equipo falla la prueba de cámara, voz y grabación a la vez |
+| X4 | La demo se diseña para cinco minutos en total, con un tramo en vivo de noventa segundos: un recinto, una medición y dos hallazgos. El resto se muestra sobre el recorrido precargado | Si la organización informa otra duración, se ajusta el tramo en vivo, no el orden |
+| X5 | El recorrido completo se graba el sábado en el mismo recinto del evento (una sala, un baño y un pasillo con puertas), y la planta de la casa se dibuja sobre esos espacios. Así el tramo en vivo y el precargado usan la misma planta | Si alguien del equipo puede grabar en una vivienda real esa noche, se reemplaza |
+| X6 | La base de conocimiento de la demo se escribe como ejemplo, con unos veinticinco puntos y tolerancias marcadas como ilustrativas | Si el equipo o un mentor entrega una base real |
+| X7 | La base de costos de la demo sale de los precios que reúne el [scraper de costos](scraper/README.md) (tablas DS 27 del MINVU, costo directo) | Si la constructora de la demo tuviera costos propios |
+| X8 | Las contrapartes de la demo son tres subcontratistas ficticios: gasfitería, terminaciones y pintura, y carpintería de puertas y ventanas. Cada uno es una persona del equipo con su correo o su WhatsApp | Nada |
+| X9 | El adaptador de correo de respaldo se implementa contra Resend | Si el equipo ya tiene cuenta en otro proveedor |
 
 ## Equipamiento para la demo
 

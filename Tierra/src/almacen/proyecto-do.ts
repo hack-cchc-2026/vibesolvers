@@ -13,7 +13,7 @@ import { sembrar } from '../datos/semilla.ts';
 import type { Evento } from '../dominio/tipos.ts';
 import type { Entorno } from '../entorno.ts';
 import { Almacen } from './almacen.ts';
-import { archivosR2 } from './archivos.ts';
+import { archivosR2 } from './archivos-r2.ts';
 import { directorioDe } from './directorio-do.ts';
 import { sqlDurable } from './sql-durable.ts';
 import { correrTareas, proximaTarea, rescatarTareas } from './tareas.ts';

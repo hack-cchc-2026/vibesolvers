@@ -1,5 +1,4 @@
 import { FaltaAcceso, Rechazo } from '../casos/errores.ts';
-import type { Entorno } from '../entorno.ts';
 
 /**
  * El servicio de voz (ElevenLabs). Solo oye y habla: cada turno lo manda como texto a nuestro
@@ -14,13 +13,16 @@ export interface ServicioVoz {
   cuenta(conversacion: string): Promise<number>;
 }
 
+interface Claves {
+  ELEVENLABS_API_KEY?: string;
+  VOZ_AGENTE_ID: string;
+  VOZ_SECRETO?: string;
+}
+
 const API = 'https://api.elevenlabs.io/v1/convai';
 
-export function vozDe(
-  entorno: Pick<Entorno, 'ELEVENLABS_API_KEY' | 'VOZ_AGENTE_ID' | 'VOZ_SECRETO'>,
-  pedir: typeof fetch = fetch,
-): ServicioVoz {
-  const { ELEVENLABS_API_KEY: clave, VOZ_AGENTE_ID: agente, VOZ_SECRETO: secreto } = entorno;
+export function vozDe(claves: Claves, pedir: typeof fetch = fetch): ServicioVoz {
+  const { ELEVENLABS_API_KEY: clave, VOZ_AGENTE_ID: agente, VOZ_SECRETO: secreto } = claves;
   const falta = !clave
     ? new FaltaAcceso('Falta la clave del servicio de voz', 'A5')
     : !agente || !secreto

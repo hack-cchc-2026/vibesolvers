@@ -470,10 +470,6 @@ export interface Cierre {
   pendientes: PuntoPlan[];
 }
 
-/**
- * Cierra la visita. Si quedan puntos, los devuelve y no cierra, salvo que el inspector insista: ahí
- * quedan como no revisados, con el motivo a la vista del responsable.
- */
 /** Cuánto se espera a que el celular termine de subir, antes de revisar con lo que haya llegado. */
 const ESPERA_ARCHIVOS = 10 * 60_000;
 /** El último tramo de video sale del celular justo después de cerrar. */
@@ -482,10 +478,15 @@ const RESPIRO = 3000;
 /** El celular ya no tiene nada por subir: no hace falta esperar más para revisar la visita. */
 export function subidaCompleta(p: P, id: string): void {
   if (p.almacen.exigir('inspecciones', id).estado !== 'cerrada') return;
-  if (p.almacen.leer('tareas', `consolidar:${id}`)?.estado !== 'pendiente') return;
+  const tarea = p.almacen.leer('tareas', `consolidar:${id}`);
+  if (tarea?.estado !== 'pendiente' || tarea.intentos > 0) return;
   programar(p.almacen, 'consolidar', id, new Date(p.almacen.ahora().getTime() + RESPIRO));
 }
 
+/**
+ * Cierra la visita. Si quedan puntos, los devuelve y no cierra, salvo que el inspector insista: ahí
+ * quedan como no revisados, con el motivo a la vista del responsable.
+ */
 export function cerrarVisita(
   p: P,
   id: string,

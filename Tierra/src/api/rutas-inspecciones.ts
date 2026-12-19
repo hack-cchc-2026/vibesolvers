@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { alcanza } from '../acceso/permisos.ts';
+import { reconsolidar } from '../casos/consolidacion/consolidar.ts';
 import { crearEnlaceInspector, programarInspeccion, revocarEnlace } from '../casos/inspecciones.ts';
 import { dia, texto } from './formas.ts';
 import { ruta } from './ruta.ts';
@@ -22,6 +23,9 @@ export const rutasInspecciones = [
   ruta('POST', '/inspecciones/:id/enlace', { permiso: 'gestionar' }, async ({ p, de, quien }) => {
     const { enlace, url } = await crearEnlaceInspector(p, de('id'), quien.id);
     return { id: enlace.id, para: enlace.para, vence: enlace.vence, url };
+  }),
+  ruta('POST', '/inspecciones/:id/consolidar', { permiso: 'gestionar' }, ({ p, de, quien }) => {
+    reconsolidar(p, de('id'), quien.id);
   }),
   ruta('POST', '/enlaces/:id/revocar', { permiso: 'gestionar' }, ({ p, de, quien }) => {
     revocarEnlace(p, de('id'), quien.id);

@@ -33,6 +33,8 @@
   // Valores que no son secretos. Los secretos van con `wrangler secret put` (ver .dev.vars.example).
   "vars": {
     "URL_PUBLICA": "http://localhost:8787",
+    // Se cambia solo si las llamadas al modelo pasan por un intermediario, como AI Gateway.
+    "ANTHROPIC_URL": "https://api.anthropic.com",
     "MODELO_GUIA": "claude-haiku-5-5",
     "MODELO_REVISOR": "claude-opus-5-5",
     "MODELO_REDACTOR": "claude-opus-5-5",

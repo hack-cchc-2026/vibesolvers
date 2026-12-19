@@ -269,7 +269,7 @@ Cinco agentes, un solo arnés. «Agente en bucle» significa que el modelo elige
 | **Preparador** (después de la primera versión) | Paso con esquema | La organización sube sus listas, manuales o planillas | Puntos de revisión: recinto, elemento, método, instrucción, tolerancia si existe, severidad, partida | El responsable, antes de usar la base |
 | **Guía** | Agente en bucle | Cada turno de la inspección | Instrucciones al inspector, mediciones, capturas y hallazgos propuestos | El inspector, hallazgo por hallazgo |
 | **Revisor** | Paso con esquema, por lotes | Cierre de la sesión | Candidatos que nadie registró, cada uno con sus cuadros, su tramo de video y el punto de la base con que se comparó. No revisa todos los cuadros: uno cada pocos segundos, más los que rodean un cambio de escena o una frase del inspector | El responsable; quedan «por confirmar» |
-| **Redactor** | Paso con esquema | Fin de la revisión | Por hallazgo: descripción, justificación, reparación equivalente de la base de costos y cantidad; por expediente: el texto del informe | El responsable, al aprobar |
+| **Redactor** | Paso con esquema | Cierre de la sesión, y de nuevo para lo que encuentre el Revisor | Por hallazgo: descripción, justificación, reparación equivalente de la base de costos y cantidad; por expediente: el resumen. Ve las reparaciones sin sus precios: la cuenta la hace la regla | El responsable, al aprobar |
 | **Coordinador** | Agente en bucle | Aprobación del expediente, cada mensaje entrante, cada plazo vencido | Mensajes a las contrapartes, lectura de sus respuestas, propuestas de fecha, pedidos de aclaración, escalamientos | Reglas en cada herramienta; el responsable en rechazos y ambigüedades |
 
 Herramientas del Coordinador: `leer_caso`, `enviar_mensaje` (solo a contrapartes de un expediente aprobado, por su canal registrado), `registrar_respuesta` (por hallazgo: acepta con fecha, pide información, rechaza; solo sobre hallazgos asignados a quien escribió), `consultar_calendario`, `proponer_fecha`, `revisar_evidencia`, `pedir_aclaracion`, `escalar`. El Coordinador no puede descartar un hallazgo, cambiar un responsable ni dar una unidad por apta: esas herramientas no existen para él. Tampoco arma lo que se envía: la lista de hallazgos y el adjunto de cada contraparte los genera el servidor, ya filtrados. El agente escribe solo el saludo y el resumen, y una regla revisa que ese texto no lleve montos si el responsable no los habilitó.
@@ -291,6 +291,18 @@ Es el único módulo que llama al modelo. Recibe un agente, una entrada y las re
 - **Negativas del modelo.** Se revisa el motivo de término de cada respuesta. En los modelos que lo admiten se activa el respaldo del lado del servidor; en los demás, una negativa se trata como un fallo del turno.
 - **Caché de instrucciones.** Las instrucciones y la lista de herramientas van primero y no cambian durante la sesión; el estado del plan y el cuadro van al final. Así los turnos del Guía reutilizan el prefijo.
 - **Límites.** Cada agente tiene un máximo de pasos y de tiempo. Si se pasa, el caso queda en revisión humana con lo que alcanzó a hacer.
+
+### Cómo se arma el expediente
+
+Al cerrar la visita se programa una tarea. Espera a que el celular termine de subir sus archivos, con un máximo de diez minutos, y entonces:
+
+1. El Revisor mira los cuadros muestreados en tramos de 20 y el Redactor escribe las fichas de lo que el inspector ya confirmó. Van a la vez.
+2. El Redactor escribe las fichas de lo que encontró el Revisor.
+3. El Redactor escribe el resumen, y el expediente queda por revisar.
+
+Lo que se comprueba por regla: un candidato parecido a algo que el inspector descartó no vuelve a aparecer; uno parecido a un hallazgo que ya existe le suma respaldo en vez de duplicarlo; una cantidad que no cabe en el recinto se rechaza; un resumen con montos se reemplaza por la plantilla. El texto que corrigió el responsable no lo pisa ningún agente, aunque el expediente se vuelva a armar.
+
+Cada tramo y cada ficha se guardan apenas terminan. Si algo falla se reintenta tres veces, y solo lo que faltaba. Si al final sigue faltando, el expediente sale igual y dice qué le falta, en vez de no salir.
 
 ## 7. Reglas
 
@@ -336,6 +348,7 @@ erDiagram
 - **Tablas SQLite en el Durable Object** para todo lo anterior. Las claves son legibles (`HAL-0012`, `INS-0003`) para que aparezcan tal cual en los documentos y en los mensajes.
 - **R2** para los binarios, con la clave guardada en la fila correspondiente.
 - **Eventos**: además de las tablas, un registro que solo crece con cada cambio de estado (quién, cuándo, antes y después). Las tablas se pueden reconstruir desde ahí.
+- **Quién escribió cada cosa**: el texto de un hallazgo guarda quién fue el último en redactarlo, y su cantidad, si la puso el agente, la marca en la foto, el responsable o es la habitual de la base. De ahí sale lo que el panel marca como «para revisar».
 - **Datos de la demo** en `src/datos/`: una casa ficticia, su planta, la base de conocimiento, la base de costos y los subcontratistas. La lógica no nombra a nadie.
 
 ## 9. Trazabilidad
@@ -358,7 +371,7 @@ Cada encargo a un agente (un turno de la inspección, un lote de cuadros, un men
 
 Una llamada puede decidir varias cosas a la vez: partida, tipo, severidad, cantidad, fila de costos. Por eso el desenlace se guarda **por campo**, en `desenlaces`: valor propuesto, valor final, quién lo cambió y por qué. La fila nace pendiente junto con la propuesta y la cierra la persona que la acepta, la corrige o la descarta. Con eso se sabe qué tipo de decisión se corrige más, y no solo qué hallazgos se tocaron.
 
-Los costos de la voz llegan al terminar la llamada, por el aviso que manda el servicio; ahí se reparten entre los turnos de la sesión.
+El servicio de voz manda su propio identificador de conversación en cada turno. Un minuto después de cerrar la visita se le pregunta cuánto costó cada conversación, y ese monto se reparte entre sus turnos.
 
 El visor de trazabilidad (sección 4.5) muestra todo esto por hallazgo y por mensaje, y el resumen por agente y por tipo de decisión.
 
@@ -406,7 +419,8 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 | Hay demasiado ruido para la voz | Mantener para hablar es el modo normal; si aun así falla, modo de lista |
 | El modelo tarda o falla en un turno | Nuestro servidor responde «se me cortó, repite por favor» y lo registra; al segundo fallo, el punto queda para marcar a mano |
 | Una lectura del sensor no se estabiliza, o las dos lecturas difieren mucho | Resultado no concluyente: se repite; a la tercera queda como punto pendiente y se pide un nivel |
-| La segunda pasada se interrumpe | Avanza por lotes con una alarma; retoma desde el último lote guardado |
+| La segunda pasada o una ficha se interrumpe | Se reintenta tres veces, solo lo que faltaba. Si no se puede, el expediente sale igual y anota qué le falta |
+| No hay clave del modelo, o se acabó el saldo | El expediente se arma con las reglas y la reparación habitual de la base, y lo dice. Al volver la clave se puede volver a armar sin perder lo corregido |
 | No hay fila de costos comparable | El hallazgo queda «sin precio» |
 | Un mensaje entrante no se entiende | Una aclaración; después pasa al responsable con el original |
 | Un canal rechaza el envío | Se intenta el otro canal; si ninguno funciona, se escala |
@@ -435,6 +449,7 @@ Tierra/
     api/                rutas, formas de entrada y puerta del servicio de voz
     acceso/             identidad, roles y enlaces firmados
     casos/              lo que se puede hacer: visita, hallazgos, revisión, envíos. La visita también corre en el celular
+      consolidacion/    cómo se arma el expediente: segunda pasada, fichas y resumen
     dominio/            reglas puras (sección 7) y tipos
     agentes/            arnés, instrucciones y herramientas de cada agente
     canales/            correo y WhatsApp tras la interfaz Canal

@@ -6,6 +6,7 @@ import { oyente, type ProyectoRemoto, servirProyecto } from '../api/proyecto.ts'
 import { fallo } from '../api/ruta.ts';
 import { vozDe } from '../canales/voz.ts';
 import type { Puertos } from '../casos/puertos.ts';
+import { alFallar, manejadores } from '../casos/tareas.ts';
 import type { Dicho } from '../casos/turno.ts';
 import { PROYECTO_DEMO } from '../datos/proyecto.ts';
 import { sembrar } from '../datos/semilla.ts';
@@ -39,6 +40,7 @@ export class ProyectoDO extends DurableObject<Entorno> {
       arnes: crearArnes({
         almacen,
         clave: entorno.ANTHROPIC_API_KEY,
+        url: entorno.ANTHROPIC_URL,
         modelos: {
           guia: entorno.MODELO_GUIA,
           revisor: entorno.MODELO_REVISOR,
@@ -141,7 +143,7 @@ export class ProyectoDO extends DurableObject<Entorno> {
   }
 
   override async alarm() {
-    await correrTareas(this.#p.almacen, {}, () => {});
+    await correrTareas(this.#p.almacen, manejadores(this.#p), alFallar(this.#p));
     await this.#ponerAlarma();
   }
 }

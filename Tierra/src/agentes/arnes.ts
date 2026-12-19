@@ -162,6 +162,7 @@ export interface Arnes {
 export function crearArnes(de: {
   almacen: Almacen;
   clave: string | undefined;
+  url?: string;
   modelos: Record<NombreAgente, string>;
   /** Solo en las pruebas. */
   fetch?: typeof fetch;
@@ -171,7 +172,7 @@ export function crearArnes(de: {
         apiKey: de.clave,
         authToken: null,
         // Explícita: en un computador de desarrollo puede haber otra en el ambiente.
-        baseURL: 'https://api.anthropic.com',
+        baseURL: de.url ?? 'https://api.anthropic.com',
         fetch: de.fetch,
       })
     : null;

@@ -1,11 +1,13 @@
 import { crearArnes } from '../../src/agentes/arnes.ts';
 import { Almacen } from '../../src/almacen/almacen.ts';
+import { correrTareas } from '../../src/almacen/tareas.ts';
 import { Directorio, type DirectorioRemoto } from '../../src/almacen/directorio.ts';
 import { servirProyecto } from '../../src/api/proyecto.ts';
 import { atenderApi, type Mundo } from '../../src/api/puerta.ts';
 import type { CorreoSaliente } from '../../src/canales/correo.ts';
 import { vozDe } from '../../src/canales/voz.ts';
 import type { Puertos } from '../../src/casos/puertos.ts';
+import { alFallar, manejadores } from '../../src/casos/tareas.ts';
 import { PROYECTO_DEMO } from '../../src/datos/proyecto.ts';
 import { sembrar } from '../../src/datos/semilla.ts';
 import type { Persona } from '../../src/dominio/tipos.ts';
@@ -137,5 +139,11 @@ export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
     return n;
   }
 
-  return { tiempo, almacen, archivos, directorio, puertos, proyecto, mundo, correos, navegador, persona, entrar };
+  /** Deja pasar el tiempo y hace sonar la alarma, como el Durable Object. */
+  async function esperar(ms: number): Promise<number> {
+    tiempo.avanzar(ms);
+    return correrTareas(almacen, manejadores(puertos), alFallar(puertos));
+  }
+
+  return { tiempo, almacen, archivos, directorio, puertos, proyecto, mundo, correos, navegador, persona, entrar, esperar };
 }

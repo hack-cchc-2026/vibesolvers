@@ -155,6 +155,18 @@ describe('la puerta del servicio de voz', () => {
     expect(permiso.conversacion.length).toBeGreaterThan(10);
   });
 
+  test('el turno guarda el identificador del servicio, para pedirle después lo que costó', async () => {
+    const v = await visitaDePrueba(modeloDePrueba({ texto: 'Hola.' }, { texto: 'Te oigo.' }));
+    await v.operar({ tipo: 'iniciar' });
+    const { mandar, permiso } = await v.conversar();
+    const hola = [{ role: 'user', content: 'hola' }];
+    await oir(await mandar(hola, {}, undefined, { 'x-tierra-conversacion': 'conv_01abc' }));
+    const otra = [...hola, { role: 'assistant', content: 'Hola.' }, { role: 'user', content: '¿me oyes?' }];
+    await oir(await mandar(otra, {}, undefined, { 'x-tierra-conversacion': '{{sin_reemplazar}}' }));
+    const turnos = v.almacen.buscar('turnos', { quien: 'inspector' }, { orden: 'ms' });
+    expect(turnos.map((t) => t.conversacion)).toEqual(['conv_01abc', permiso.conversacion]);
+  });
+
   test('si nadie habló, se queda en silencio sin gastar modelo', async () => {
     const modelo = modeloDePrueba();
     const v = await visitaDePrueba(modelo);

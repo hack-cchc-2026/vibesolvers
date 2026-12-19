@@ -75,6 +75,10 @@ const configuracion = {
           model_id: 'tierra-guia',
           api_key: { secret_id: guardado.secret_id ?? previo.secret_id },
           api_type: 'chat_completions',
+          // Para pedirle después cuánto costó cada conversación.
+          request_headers: {
+            'x-tierra-conversacion': { variable_name: 'system__conversation_id' },
+          },
         },
         temperature: null,
         // Si nuestro servidor falla, contesta nuestro servidor. Ningún turno ocurre fuera del arnés.

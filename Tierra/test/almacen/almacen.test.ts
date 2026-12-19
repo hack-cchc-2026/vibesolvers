@@ -193,6 +193,43 @@ describe('tareas programadas', () => {
     expect(almacen.leer('tareas', 'revisar:INS-0001')?.estado).toBe('hecha');
   });
 
+  test('lo que vence mientras corre un trabajo largo no espera a que termine', async () => {
+    const { almacen, tiempo } = nuevo();
+    const orden: string[] = [];
+    const manejadores = {
+      revisar: async () => {
+        orden.push('empieza el video');
+        programar(almacen, 'leer', 'M', almacen.ahora());
+        await vi.waitFor(() => expect(orden).toContain('lee la respuesta'), { timeout: 5000 });
+        orden.push('termina el video');
+      },
+      leer: () => void orden.push('lee la respuesta'),
+    };
+    programar(almacen, 'revisar', 'INS-0001', tiempo.reloj());
+    expect(await correrTareas(almacen, manejadores, () => {})).toBe(2);
+    expect(orden).toEqual(['empieza el video', 'lee la respuesta', 'termina el video']);
+  });
+
+  test('el avance que guarda una tarea sobrevive a su fallo', async () => {
+    const { almacen, tiempo } = nuevo();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const recibidos: unknown[] = [];
+    const manejadores = {
+      revisar: (datos: Record<string, unknown>) => {
+        recibidos.push(datos);
+        almacen.cambiar('tareas', 'revisar:INS-0001', { datos: { revisados: [0] } }, 'x', 'x');
+        if (recibidos.length === 1) throw new Error('se cortó');
+      },
+    };
+    programar(almacen, 'revisar', 'INS-0001', almacen.ahora());
+    await correrTareas(almacen, manejadores, () => {});
+    tiempo.avanzar(10_000);
+    await correrTareas(almacen, manejadores, () => {});
+    expect(recibidos).toEqual([{}, { revisados: [0] }]);
+    expect(almacen.leer('tareas', 'revisar:INS-0001')).toMatchObject({ estado: 'hecha', datos: { revisados: [0] } });
+    vi.restoreAllMocks();
+  });
+
   test('lo que quedó a medias por un reinicio se retoma', async () => {
     const { almacen } = nuevo();
     programar(almacen, 'leer', 'M', almacen.ahora());

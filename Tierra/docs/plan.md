@@ -76,4 +76,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 | M4 Arnés | Listo. Falta una llamada real (A4) |
 | M5 Guía y voz | Listo. Una visita escrita corre completa por la puerta del servicio de voz, en pruebas y en el Worker local. Falta oírla: medir la espera (A4) y crear el agente de voz (A5) |
 | M6 Aplicación del celular | Lista. Una unidad completa recorrida en Chrome con tamaño de celular, con y sin red, recargando sin señal. Falta probarla en los celulares del equipo: sensores, linterna y voz |
-| M7 a M11 | Por hacer |
+| M7 Consolidación y expediente | Listo. Corre completo con un modelo de mentira, en pruebas y en el Worker local. Falta verlo con el modelo real (A4) |
+| M8 a M11 | Por hacer |

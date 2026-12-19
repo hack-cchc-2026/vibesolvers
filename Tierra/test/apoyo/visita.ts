@@ -72,11 +72,16 @@ export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>,
     const r = await celular.enProyecto('POST', `${aqui}/voz`);
     const permiso = (await r.json()) as { permiso: string; codigo: string; conversacion: string };
     const mensajes: { role: string; content: string }[] = [];
-    const mandar = (lista: { role: string; content: string }[], cambios: Record<string, unknown> = {}, secreto = SECRETO_VOZ) =>
+    const mandar = (
+      lista: { role: string; content: string }[],
+      cambios: Record<string, unknown> = {},
+      secreto = SECRETO_VOZ,
+      cabeceras: Record<string, string> = {},
+    ) =>
       atenderVoz(
         new Request(`${URL_PRUEBA}/voz/v1/chat/completions`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${secreto}`, 'content-type': 'application/json' },
+          headers: { authorization: `Bearer ${secreto}`, 'content-type': 'application/json', ...cabeceras },
           body: JSON.stringify({
             model: 'tierra-guia',
             stream: true,

@@ -1,4 +1,4 @@
-import type { LlamadaHerramienta, Accion, Cuadro, Entrada, Inspeccion, Turno } from '../dominio/tipos.ts';
+import type { Accion, Cuadro, Inspeccion, LlamadaHerramienta, Turno } from '../dominio/tipos.ts';
 import type { Previo } from '../agentes/arnes.ts';
 import type { Bloque } from '../agentes/fuentes.ts';
 import { type ContextoGuia, estadoDe, GUIA, marcoDe } from '../agentes/guia.ts';
@@ -6,8 +6,8 @@ import { filtroDeHabla } from '../agentes/habla.ts';
 import type { Almacen } from '../almacen/almacen.ts';
 import { convieneMirar } from '../dominio/muestreo.ts';
 import { recintoNombrado } from '../dominio/plan.ts';
-import { minutoSegundo } from '../dominio/tiempo.ts';
 import { avisarFallo } from './avisos.ts';
+import { fuenteCuadro, fuenteTurno, verImagen } from './citables.ts';
 import type { Puertos } from './puertos.ts';
 import { enCurso, msDeSesion, type Visita, visitaDe } from './visita.ts';
 
@@ -65,20 +65,6 @@ async function enFila<R>(almacen: Almacen, visita: string, f: () => Promise<R>):
 
 // ─── La conversación, como la lee el modelo
 
-const fuenteDe = (t: Turno): Entrada => ({
-  ref: t.id,
-  tipo: 'turno',
-  detalle: t.quien === 'sistema' ? 'avisa la aplicación' : 'dice la persona',
-  ms: t.ms,
-});
-
-const fuenteCuadro = (c: Pick<Cuadro, 'id' | 'ms'>): Entrada => ({
-  ref: c.id,
-  tipo: 'cuadro',
-  detalle: `cuadro de la cámara, minuto ${minutoSegundo(c.ms)}`,
-  ms: c.ms,
-});
-
 const bloqueDeAccion = (a: Accion): Bloque =>
   a.fuente ? { fuente: a.fuente, texto: a.resumen } : { texto: `(En la pantalla: ${a.resumen})` };
 
@@ -102,7 +88,7 @@ function previosDe(p: Puertos, inspeccion: string): Previo[] {
           fuente: fuenteCuadro(almacen.exigir('cuadros', id)),
           texto: '(ya visto)',
         })),
-        { fuente: fuenteDe(t), texto: t.texto },
+        { fuente: fuenteTurno(t), texto: t.texto },
       ],
     };
   });
@@ -114,22 +100,7 @@ function accionesNuevas(p: Puertos, inspeccion: string): Accion[] {
   return p.almacen.buscar('acciones', { inspeccion }).filter((a) => !contadas.has(a.id));
 }
 
-function aBase64(bytes: Uint8Array): string {
-  let binario = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binario);
-}
-
-async function verCuadro(p: Puertos, cuadro: Cuadro): Promise<Bloque> {
-  const archivo = await p.archivos.leer(cuadro.clave);
-  if (!archivo) return { fuente: fuenteCuadro(cuadro), texto: 'La imagen no se pudo abrir.' };
-  return {
-    fuente: fuenteCuadro(cuadro),
-    imagen: { tipo: 'image/jpeg', datos: aBase64(archivo.bytes) },
-  };
-}
+const verCuadro = (p: Puertos, cuadro: Cuadro) => verImagen(p, fuenteCuadro(cuadro), cuadro.clave);
 
 function ultimoCuadro(p: Puertos, inspeccion: string, ms: number): Cuadro | null {
   const cuadro = p.almacen.uno('cuadros', { inspeccion }, { orden: 'ms', descendente: true });
@@ -240,7 +211,7 @@ export function contestar(
       bloques: [
         ...acciones.map(bloqueDeAccion),
         ...(mira ? [await verCuadro(p, cuadro)] : []),
-        { fuente: fuenteDe(turno), texto },
+        { fuente: fuenteTurno(turno), texto },
       ],
       estado: `${estadoDe(contexto)}${nombrado ? `\nEl recinto que nombró la persona es ${nombrado}.` : ''}`,
       contexto,

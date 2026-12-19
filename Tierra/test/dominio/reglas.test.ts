@@ -9,8 +9,9 @@ import {
   normalizarCorreo,
   normalizarTelefono,
 } from '../../src/dominio/contrapartes.ts';
-import { estimar, llevaMontos, unitarioVigente } from '../../src/dominio/costos.ts';
-import { cambiarEstado, motivosDeRevision, ordenarHallazgos } from '../../src/dominio/hallazgos.ts';
+import { cantidadAReparar, cantidadPosible, estimar, llevaMontos, unitarioVigente } from '../../src/dominio/costos.ts';
+import { cambiarEstado, motivosDeRevision, ordenarHallazgos, pareceElMismo } from '../../src/dominio/hallazgos.ts';
+import { resumirPorRegla } from '../../src/dominio/informe.ts';
 import { siguienteInsistencia, vence } from '../../src/dominio/insistencia.ts';
 import { convieneMirar, enLotes, MUESTREO, muestrearCuadros } from '../../src/dominio/muestreo.ts';
 import { bloquea, plazoObjetivo } from '../../src/dominio/prioridad.ts';
@@ -78,7 +79,7 @@ describe('estados de un hallazgo', () => {
 
   test('marca lo que el responsable tiene que mirar', () => {
     const limpio = {
-      hallazgo: { contraparte: 'CON-01', cantidad: 1, origen: 'guia', origenCantidad: 'medicion' },
+      hallazgo: { contraparte: 'CON-01', cantidad: 1, origen: 'guia', origenCantidad: 'marca' },
       evidencias: 1,
       ubicado: true,
       confianza: 'alta',
@@ -175,6 +176,28 @@ describe('costos', () => {
     expect(estimar(paga, { cantidad: 2 }, null)).toMatchObject({ estado: 'sin_precio', total: null });
     expect(estimar(paga, { cantidad: 0 }, fila)).toMatchObject({ estado: 'sin_precio', total: null });
     expect(estimar({ pagaReparaciones: false }, { cantidad: 2 }, fila)).toMatchObject({ estado: 'no_corresponde', total: null });
+  });
+
+  test('cuánto se repara: manda lo decidido, después la marca si pasa de lo habitual', () => {
+    const sin = { cantidad: null, unidadCantidad: null, origenCantidad: null };
+    const tipica = { cantidad: 3, unidadCantidad: 'm2', origenCantidad: 'tipica' };
+    expect(cantidadAReparar(sin, null, fila)).toEqual(tipica);
+    expect(cantidadAReparar(sin, 0.2, fila)).toEqual(tipica);
+    expect(cantidadAReparar(sin, 4.5, fila)).toEqual({ cantidad: 4.5, unidadCantidad: 'm2', origenCantidad: 'marca' });
+    const decidida = { cantidad: 6, unidadCantidad: 'm2', origenCantidad: 'responsable' } as const;
+    expect(cantidadAReparar(decidida, 4.5, fila)).toEqual(decidida);
+    // Si cambia la reparación y con ella la unidad, los metros cuadrados de antes ya no sirven.
+    expect(cantidadAReparar(decidida, 4.5, { ...fila, unidad: 'u', cantidadTipica: 1 })).toMatchObject({ cantidad: 1, origenCantidad: 'tipica' });
+    // Una cantidad habitual que quedó de antes no le gana a la marca.
+    expect(cantidadAReparar({ ...decidida, origenCantidad: 'tipica' }, 4.5, fila)).toMatchObject({ cantidad: 4.5 });
+  });
+
+  test('una cantidad que no cabe en el recinto no se multiplica', () => {
+    // Un baño de 2 × 1,5 m: 7 m de muros, 16,45 m² de muros y 6 m² entre piso y cielo.
+    const bano = { alturaMm: 2350, poligono: [[0, 0], [2000, 0], [2000, 1500], [0, 1500]].map(([x, y]) => ({ x: x!, y: y! })) };
+    expect([22, 23, 0, -1, Number.NaN].map((n) => cantidadPosible(n, 'm2', bano))).toEqual([true, false, false, false, false]);
+    expect([14, 15].map((n) => cantidadPosible(n, 'm', bano))).toEqual([true, false]);
+    expect([1, 10, 11, 1.5].map((n) => cantidadPosible(n, 'u', bano))).toEqual([true, true, false, false]);
   });
 
   test('lo que de verdad costó corrige la base', () => {
@@ -391,5 +414,44 @@ describe('cuándo mirar y qué cuadros revisar', () => {
   test('parte en lotes sin perder el último', () => {
     expect(enLotes([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(enLotes([], 2)).toEqual([]);
+  });
+});
+
+describe('el mismo daño dos veces', () => {
+  const a = { puntoPlan: 'INS-0001-004', elemento: 'muros-bano', partida: 'pintura' } as const;
+  test.each([
+    ['el mismo punto, aunque cambie la especialidad', { ...a, partida: 'gasfiteria' }, true],
+    ['el mismo elemento y especialidad, en otro punto', { ...a, puntoPlan: 'INS-0001-005' }, true],
+    ['el mismo elemento y otra especialidad, sin punto', { ...a, puntoPlan: null, partida: 'gasfiteria' }, false],
+    ['otro lugar', { puntoPlan: null, elemento: 'puerta-bano', partida: 'pintura' }, false],
+    ['sin ubicar ninguno de los dos', { puntoPlan: null, elemento: null, partida: 'pintura' }, false],
+  ] as const)('%s', (_, b, esperado) => {
+    expect(pareceElMismo(a, b)).toBe(esperado);
+    expect(pareceElMismo(b, a)).toBe(esperado);
+  });
+
+  test('dos sin ubicar no son el mismo', () => {
+    const suelto = { puntoPlan: null, elemento: null, partida: 'pintura' } as const;
+    expect(pareceElMismo(suelto, suelto)).toBe(false);
+  });
+});
+
+describe('el resumen que escribe la regla', () => {
+  const h = (titulo: string, severidad: 'grave' | 'media' | 'leve', cambios = {}) =>
+    ({ titulo, severidad, bloqueaEntrega: severidad === 'grave', estado: 'confirmado', ...cambios }) as const;
+
+  test('cuenta lo que hay, en singular y en plural', () => {
+    expect(
+      resumirPorRegla({
+        unidad: 'Casa 12',
+        cobertura: { total: 40, noRevisados: 2, pendientes: 1 },
+        hallazgos: [h('Fuga en el lavamanos', 'grave'), h('Puerta rayada', 'leve'), h('Muro manchado', 'leve', { estado: 'por_confirmar' })],
+      }),
+    ).toBe(
+      'Se revisaron 37 de los 40 puntos de Casa 12. Quedaron 3 hallazgos: 1 de severidad grave y 2 de severidad leve. Bloquea la entrega: fuga en el lavamanos. 1 está por confirmar. Quedaron 3 puntos sin revisar.',
+    );
+    expect(
+      resumirPorRegla({ unidad: 'Casa 12', cobertura: { total: 40, noRevisados: 0, pendientes: 0 }, hallazgos: [] }),
+    ).toBe('Se revisaron 40 de los 40 puntos de Casa 12. No quedaron hallazgos.');
   });
 });

@@ -170,7 +170,7 @@ const decimal = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 export function evaluarMedicion(
   valor: number,
   margen: number,
-  tolerancia: Tolerancia | null | undefined,
+  tolerancia: Pick<Tolerancia, 'maximo'> | null | undefined,
 ): Evaluacion {
   const medido = `${decimal(valor)} mm por metro (± ${decimal(margen)})`;
   if (!tolerancia) return { resultado: 'sin_tolerancia', texto: `${medido}, sin tolerancia definida` };

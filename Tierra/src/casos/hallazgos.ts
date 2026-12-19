@@ -115,6 +115,7 @@ export function anotarHallazgo(
     unidadCantidad: null,
     origenCantidad: null,
     origen: de.origen,
+    redactadoPor: de.origen === 'segunda_pasada' ? 'revisor' : de.origen,
     estado: de.estado,
     revisar: [],
     motivoDescarte: null,
@@ -141,6 +142,14 @@ export function moverHallazgo(
   }
   const actualizado = p.almacen.ahora().toISOString();
   return p.almacen.guardar('hallazgos', { ...h, ...cambios, estado, actualizado }, quien, accion);
+}
+
+/** Le deja al responsable por qué tiene que mirar este hallazgo con cuidado. */
+export function marcarParaRevisar(p: P, id: string, motivos: string[], quien: string): void {
+  const h = p.almacen.exigir('hallazgos', id);
+  const nuevos = motivos.filter((m) => !h.revisar.includes(m));
+  if (nuevos.length === 0) return;
+  p.almacen.guardar('hallazgos', { ...h, revisar: [...h.revisar, ...nuevos] }, quien, 'marcar para revisar');
 }
 
 /** Suma un respaldo a un hallazgo. Repetirlo no lo duplica. */

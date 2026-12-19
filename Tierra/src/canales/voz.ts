@@ -10,6 +10,8 @@ export interface ServicioVoz {
   /** Por qué no está disponible. `null` si está todo. */
   readonly falta: FaltaAcceso | null;
   permiso(): Promise<string>;
+  /** Lo que costó una conversación ya terminada, en dólares. */
+  cuenta(conversacion: string): Promise<number>;
 }
 
 const API = 'https://api.elevenlabs.io/v1/convai';
@@ -24,25 +26,42 @@ export function vozDe(
     : !agente || !secreto
       ? new FaltaAcceso('Falta crear el agente de voz con «npm run voz:crear»', 'A5')
       : null;
+
+  async function consultar<T>(camino: string): Promise<T> {
+    if (falta) throw falta;
+    const r = await pedir(`${API}${camino}`, {
+      headers: { 'xi-api-key': clave! },
+      signal: AbortSignal.timeout(8000),
+    }).catch((e) => {
+      console.error('voz:', e);
+      throw new Rechazo('El servicio de voz no responde', 502);
+    });
+    if (r.status === 401 || r.status === 403) {
+      throw new FaltaAcceso('El servicio de voz no aceptó la clave', 'A5');
+    }
+    if (!r.ok) {
+      console.error('voz:', r.status, (await r.text()).slice(0, 300));
+      throw new Rechazo(`El servicio de voz respondió ${r.status}`, 502);
+    }
+    return r.json();
+  }
+
   return {
     falta,
     async permiso() {
-      if (falta) throw falta;
-      const r = await pedir(`${API}/conversation/token?agent_id=${encodeURIComponent(agente)}`, {
-        headers: { 'xi-api-key': clave! },
-        signal: AbortSignal.timeout(8000),
-      }).catch((e) => {
-        console.error('voz:', e);
-        throw new Rechazo('El servicio de voz no responde', 502);
-      });
-      if (r.status === 401 || r.status === 403) {
-        throw new FaltaAcceso('El servicio de voz no aceptó la clave', 'A5');
+      const camino = `/conversation/token?agent_id=${encodeURIComponent(agente)}`;
+      return (await consultar<{ token: string }>(camino)).token;
+    },
+    async cuenta(conversacion) {
+      const { status, metadata } = await consultar<{
+        status: string;
+        metadata: { cost_fiat?: number | null };
+      }>(`/conversations/${encodeURIComponent(conversacion)}`);
+      const lista = status === 'done' || status === 'failed';
+      if (!lista || typeof metadata.cost_fiat !== 'number') {
+        throw new Rechazo('El servicio de voz todavía no tiene la cuenta de la conversación', 502);
       }
-      if (!r.ok) {
-        console.error('voz:', r.status, (await r.text()).slice(0, 300));
-        throw new Rechazo(`El servicio de voz respondió ${r.status}`, 502);
-      }
-      return ((await r.json()) as { token: string }).token;
+      return metadata.cost_fiat;
     },
   };
 }

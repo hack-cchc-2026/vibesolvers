@@ -306,7 +306,7 @@ interface PropsResultado {
 
 function Resultado({ medicion: m, tolerancia, alRepetir, alSeguir, alRegistrar }: PropsResultado) {
   const { vozVista } = useVisita();
-  const { texto } = evaluarMedicion(m.valor, m.margen, tolerancia === null ? null : { maximo: tolerancia, fuente: '' });
+  const { texto } = evaluarMedicion(m.valor, m.margen, tolerancia === null ? null : { maximo: tolerancia });
   const tono = m.resultado === 'dentro' ? 'bien' : m.resultado === 'fuera' ? 'grave' : 'media';
   // La escala llega bastante más allá del límite, para que se vea cuánto se pasa.
   const tope = Math.max(tolerancia ? tolerancia * 2.5 : 0, m.valor + m.margen, 5) * 1.05;

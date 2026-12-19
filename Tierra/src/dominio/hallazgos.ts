@@ -77,6 +77,13 @@ export function ordenarHallazgos<T extends Pick<Hallazgo, 'bloqueaEntrega' | 'se
   );
 }
 
+type Ubicado = Pick<Hallazgo, 'puntoPlan' | 'elemento' | 'partida'>;
+
+/** Si dos hallazgos hablan seguramente del mismo daño: el mismo punto, o el mismo elemento y especialidad. */
+export const pareceElMismo = (a: Ubicado, b: Ubicado): boolean =>
+  (a.puntoPlan !== null && a.puntoPlan === b.puntoPlan) ||
+  (a.elemento !== null && a.elemento === b.elemento && a.partida === b.partida);
+
 /** Por qué el responsable debería mirar con cuidado este hallazgo antes de aprobar. */
 export function motivosDeRevision(datos: {
   hallazgo: Pick<Hallazgo, 'contraparte' | 'cantidad' | 'origen' | 'origenCantidad'>;

@@ -11,6 +11,7 @@ export interface Entorno {
   NAVEGADOR?: Fetcher;
 
   URL_PUBLICA: string;
+  ANTHROPIC_URL: string;
   MODELO_GUIA: string;
   MODELO_REVISOR: string;
   MODELO_REDACTOR: string;

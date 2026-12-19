@@ -39,6 +39,13 @@ export function puntoEnPoligono(p: Punto2D, poligono: Punto2D[]): boolean {
   return dentro;
 }
 
+/** Largo de cada muro de un recinto, en milímetros. */
+export const murosDe = (r: Pick<Recinto, 'poligono'>): number[] =>
+  r.poligono.map((a, i) => {
+    const b = r.poligono[(i + 1) % r.poligono.length]!;
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
+
 /** Recinto en que cae un punto de la planta. */
 export function recintoEn(planta: Planta, p: Punto2D): Recinto | null {
   return planta.recintos.find((r) => puntoEnPoligono(p, r.poligono)) ?? null;

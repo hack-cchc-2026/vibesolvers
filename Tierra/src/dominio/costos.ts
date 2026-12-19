@@ -1,4 +1,5 @@
-import type { FilaCosto, Hallazgo, Proyecto } from './tipos.ts';
+import { areaPoligono, murosDe } from './geometria.ts';
+import type { FilaCosto, Hallazgo, Proyecto, Recinto } from './tipos.ts';
 
 export interface Calculo {
   estado: 'calculada' | 'sin_precio' | 'no_corresponde';
@@ -62,6 +63,40 @@ export function unitarioVigente(fila: FilaCosto): {
     maximo: Math.max(fila.maximo, ...reales),
     segun: 'base',
   };
+}
+
+export type Cantidad = Pick<Hallazgo, 'cantidad' | 'unidadCantidad' | 'origenCantidad'>;
+
+/**
+ * Cuánto hay que intervenir para esa reparación. Manda lo que se calculó o se corrigió mirando el
+ * caso. Si no, lo marcado en la foto, pero solo si supera lo que se interviene siempre: por una
+ * mancha chica se pinta el paño completo.
+ */
+export function cantidadAReparar(h: Cantidad, marcadoM2: number | null, fila: FilaCosto): Cantidad {
+  const { cantidad, unidadCantidad, origenCantidad } = h;
+  const decidida = origenCantidad === 'agente' || origenCantidad === 'responsable';
+  if (decidida && cantidad !== null && cantidad > 0 && unidadCantidad === fila.unidad) {
+    return { cantidad, unidadCantidad, origenCantidad };
+  }
+  if (fila.unidad === 'm2' && marcadoM2 !== null && marcadoM2 > fila.cantidadTipica) {
+    return { cantidad: marcadoM2, unidadCantidad: 'm2', origenCantidad: 'marca' };
+  }
+  return { cantidad: fila.cantidadTipica, unidadCantidad: fila.unidad, origenCantidad: 'tipica' };
+}
+
+const MAXIMO_UNIDADES = 10;
+
+/** Si esa cantidad cabe en el recinto. Lo que propone un agente se comprueba antes de multiplicarlo. */
+export function cantidadPosible(
+  cantidad: number,
+  unidad: FilaCosto['unidad'],
+  recinto: Pick<Recinto, 'poligono' | 'alturaMm'>,
+): boolean {
+  if (!(cantidad > 0)) return false;
+  if (unidad === 'u') return Number.isInteger(cantidad) && cantidad <= MAXIMO_UNIDADES;
+  const perimetro = murosDe(recinto).reduce((a, b) => a + b, 0) / 1000;
+  if (unidad === 'm') return cantidad <= 2 * perimetro;
+  return cantidad <= (perimetro * recinto.alturaMm) / 1000 + (2 * areaPoligono(recinto.poligono)) / 1e6;
 }
 
 /** Cantidad × costo unitario. El modelo propone la fila y la cantidad; la cuenta la hace esta regla. */

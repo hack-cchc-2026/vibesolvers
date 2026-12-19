@@ -55,6 +55,9 @@ function callar(puedeOmitir: boolean, ahora: Date): Response {
   });
 }
 
+/** Cabecera en que el servicio manda su identificador. La configura `npm run voz:crear`. */
+const CONVERSACION = 'x-tierra-conversacion';
+
 export async function atenderVoz(peticion: Request, m: Mundo): Promise<Response> {
   try {
     if (peticion.method !== 'POST') return fallo(405, 'Se esperaba POST');
@@ -70,9 +73,11 @@ export async function atenderVoz(peticion: Request, m: Mundo): Promise<Response>
       return callar(tools?.some((t) => t.function?.name === 'skip_turn') ?? false, m.ahora());
     }
     const n = messages.filter((x) => x.role === 'user').length;
+    // Con el identificador del servicio se le puede pedir después lo que costó.
+    const suya = peticion.headers.get(CONVERSACION) ?? '';
     return await m.proyecto(visita.proyecto).conversar(visita, {
       texto: ultimo.content.slice(0, 4000),
-      conversacion: nuestro.conversacion,
+      conversacion: /^conv_\w{1,80}$/.test(suya) ? suya : nuestro.conversacion,
       clave: `${nuestro.conversacion}:${n}:${ultimo.content.slice(0, 120)}`,
     });
   } catch (e) {

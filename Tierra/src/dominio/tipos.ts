@@ -393,8 +393,10 @@ export interface Hallazgo {
   plazoObjetivo: string | null;
   cantidad: number | null;
   unidadCantidad: 'm2' | 'm' | 'u' | null;
-  origenCantidad: 'medicion' | 'marca' | 'tipica' | 'agente' | 'responsable' | null;
+  origenCantidad: 'marca' | 'tipica' | 'agente' | 'responsable' | null;
   origen: OrigenHallazgo;
+  /** De quién es el texto vigente. Lo que escribió el responsable no lo toca ningún agente. */
+  redactadoPor: 'guia' | 'inspector' | 'revisor' | 'redactor' | 'responsable';
   estado: EstadoHallazgo;
   /** Por qué el responsable tiene que mirarlo con cuidado. Vacío si nada. */
   revisar: string[];
@@ -427,6 +429,8 @@ export interface Estimacion {
   total: number | null;
   minimo: number | null;
   maximo: number | null;
+  /** La cuenta escrita, o por qué no hay costo. */
+  detalle: string;
   /** Quién eligió la fila. */
   elegidaPor: 'agente' | 'base' | 'responsable' | null;
   costoReal: number | null;
@@ -442,6 +446,8 @@ export interface Expediente {
   resumen: string;
   /** Quién escribió el resumen: el agente, o la plantilla si el agente no estaba disponible. */
   redactadoPor: 'agente' | 'plantilla';
+  /** Lo que no se pudo hacer al armarlo, por ejemplo una parte del video que nadie revisó. */
+  observaciones: string[];
   incluirCostos: boolean;
   aprobado: { por: string; cuando: string } | null;
   creado: string;

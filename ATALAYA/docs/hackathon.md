@@ -10,12 +10,12 @@ Resumen de la hackathon de la Cámara Chilena de la Construcción (CChC), organi
 
 Sede de la CChC, Apoquindo 6750, Las Condes, Santiago. Presencial.
 
-| Cuándo | Qué |
-| --- | --- |
+| Cuándo          | Qué                                                                             |
+| --------------- | ------------------------------------------------------------------------------- |
 | Viernes 18 dic. | Check-in, inauguración y comienzo del trabajo (desde las 16:00 según las bases) |
-| Sábado 19 dic. | Desarrollo, mentorías y control de avance al cierre |
-| Domingo 20 dic. | Entrega, demos por track, anuncio de 10 finalistas, final y premiación |
-| 13 ene. 2027 | Los 10 mejores equipos presentan en Tenemos que Innovar 2027 |
+| Sábado 19 dic.  | Desarrollo, mentorías y control de avance al cierre                             |
+| Domingo 20 dic. | Entrega, demos por track, anuncio de 10 finalistas, final y premiación          |
+| 13 ene. 2027    | Los 10 mejores equipos presentan en Tenemos que Innovar 2027                    |
 
 ## Qué se espera de la solución
 
@@ -33,11 +33,11 @@ ATALAYA las responde en el [README principal](../../README.md#las-cinco-pregunta
 
 ### Tracks
 
-| Track | Ámbito | Quién lo vive |
-| --- | --- | --- |
-| 1. Desarrollo del proyecto | Diseño y definición del proyecto | Mandantes, inmobiliarias, arquitectura, cálculo, especialistas |
-| 2. Obra | Planificación, avance, cuadrillas, seguridad, calidad y bodega | Jefaturas de obra, oficina técnica, capataces, prevención, subcontratistas |
-| **3. Cadena de valor** | **Relación entre los actores de un proyecto** | **Inmobiliarias, mandantes, constructoras, subcontratistas, proveedores, actores financieros** |
+| Track                      | Ámbito                                                         | Quién lo vive                                                                                  |
+| -------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1. Desarrollo del proyecto | Diseño y definición del proyecto                               | Mandantes, inmobiliarias, arquitectura, cálculo, especialistas                                 |
+| 2. Obra                    | Planificación, avance, cuadrillas, seguridad, calidad y bodega | Jefaturas de obra, oficina técnica, capataces, prevención, subcontratistas                     |
+| **3. Cadena de valor**     | **Relación entre los actores de un proyecto**                  | **Inmobiliarias, mandantes, constructoras, subcontratistas, proveedores, actores financieros** |
 
 ATALAYA compite en el **track 3**. La postventa es la etapa en que la inmobiliaria, la constructora, los subcontratistas de cada partida, la administración del edificio y el propietario tienen que coordinarse.
 
@@ -47,21 +47,21 @@ Notas de 1 a 7, con un decimal.
 
 **Preselección.** Pasan 10 equipos, y cada entrega la evalúan al menos tres jurados.
 
-| Criterio | Peso | Dónde lo muestra ATALAYA |
-| --- | --- | --- |
-| Avance construido durante la hackathon | 30 % | [Declaración de estado inicial](declaracion-estado-inicial.md) e historial de git; 378 pruebas; demo desplegada |
-| Pertinencia frente al desafío | 25 % | [El problema](../../README.md#el-problema) con fuentes públicas; track 3 |
-| Calidad y adecuación de las decisiones técnicas | 25 % | [Arquitectura y decisiones](arquitectura.md); [robustez](robustez.md); [trazabilidad](trazabilidad.md) |
+| Criterio                                                 | Peso | Dónde lo muestra ATALAYA                                                                                               |
+| -------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| Avance construido durante la hackathon                   | 30 % | [Declaración de estado inicial](declaracion-estado-inicial.md) e historial de git; 378 pruebas; demo desplegada        |
+| Pertinencia frente al desafío                            | 25 % | [El problema](../../README.md#el-problema) con fuentes públicas; track 3                                               |
+| Calidad y adecuación de las decisiones técnicas          | 25 % | [Arquitectura y decisiones](arquitectura.md); [robustez](robustez.md); [trazabilidad](trazabilidad.md)                 |
 | Valor de uso y experiencia (incluye las cinco preguntas) | 20 % | [Las cinco preguntas](../../README.md#las-cinco-preguntas); [producto](producto.md); [guion de la demo](guion-demo.md) |
 
 **Final.** De aquí salen los tres premiados.
 
-| Criterio | Peso | Dónde lo muestra ATALAYA |
-| --- | --- | --- |
-| Demostración funcional | 30 % | [Guion de la demo](guion-demo.md): `/llamada?prueba`, `/incidentes`, `/constructora`, `/traza`, `/gobernanza` |
-| Pertinencia y potencial de impacto | 25 % | [El problema](../../README.md#el-problema) e [impacto potencial](../../README.md#beneficios-e-impacto-potencial) |
-| Calidad y adecuación de las decisiones técnicas | 25 % | [Arquitectura y decisiones](arquitectura.md) |
-| Claridad de la presentación y del uso previsto | 20 % | [README](../../README.md), [lámina de valor](lamina-valor.md) |
+| Criterio                                        | Peso | Dónde lo muestra ATALAYA                                                                                         |
+| ----------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
+| Demostración funcional                          | 30 % | [Guion de la demo](guion-demo.md): `/llamada?prueba`, `/incidentes`, `/constructora`, `/traza`, `/gobernanza`    |
+| Pertinencia y potencial de impacto              | 25 % | [El problema](../../README.md#el-problema) e [impacto potencial](../../README.md#beneficios-e-impacto-potencial) |
+| Calidad y adecuación de las decisiones técnicas | 25 % | [Arquitectura y decisiones](arquitectura.md)                                                                     |
+| Claridad de la presentación y del uso previsto  | 20 % | [README](../../README.md), [lámina de valor](lamina-valor.md)                                                    |
 
 **Desempate:** primero el avance construido (preselección) o la demostración funcional (final); luego la pertinencia; luego una votación del jurado.
 
@@ -87,10 +87,10 @@ Los tres equipos premiados entran a la Comunidad Construir Innovando.
 
 Durante el evento, el equipo exploró en paralelo otras dos ideas en el mismo repositorio. Las dos se descartaron para concentrar el trabajo en ATALAYA y se eliminaron de `main`. Siguen en la historia de git: el último commit de `main` que las contiene es `0bb32e3`, y `Tierra` además tiene su propia rama, `origin/Tierra`.
 
-| Carpeta | Idea | Qué se aprovechó en ATALAYA |
-| --- | --- | --- |
-| `Kepler/` (Holgura) | Un agente que reprograma la obra cuando un proveedor avisa que se atrasa un material crítico: consulta a los subcontratistas y deja una propuesta para que el administrador de obra la apruebe | El resumen de las bases de este documento. También el principio de que el modelo no calcula ni decide lo que tiene consecuencias de costo: lo hace un motor determinista, y la persona aprueba antes de comunicar |
-| `Tierra/` | Agentes que acompañan la inspección de una vivienda terminada desde el celular (voz, cámara y medición) y coordinan la reparación con cada contraparte | La idea de registrar cada falla con evidencia y con la partida responsable. La revisión de fotos con Claude, con un resultado inferido para revisión humana. La búsqueda de cifras públicas de postventa (SERNAC, MINVU, fallos judiciales) que respalda el problema |
+| Carpeta             | Idea                                                                                                                                                                                           | Qué se aprovechó en ATALAYA                                                                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Kepler/` (Holgura) | Un agente que reprograma la obra cuando un proveedor avisa que se atrasa un material crítico: consulta a los subcontratistas y deja una propuesta para que el administrador de obra la apruebe | El resumen de las bases de este documento. También el principio de que el modelo no calcula ni decide lo que tiene consecuencias de costo: lo hace un motor determinista, y la persona aprueba antes de comunicar                                                    |
+| `Tierra/`           | Agentes que acompañan la inspección de una vivienda terminada desde el celular (voz, cámara y medición) y coordinan la reparación con cada contraparte                                         | La idea de registrar cada falla con evidencia y con la partida responsable. La revisión de fotos con Claude, con un resultado inferido para revisión humana. La búsqueda de cifras públicas de postventa (SERNAC, MINVU, fallos judiciales) que respalda el problema |
 
 Para ver cualquiera de las dos:
 

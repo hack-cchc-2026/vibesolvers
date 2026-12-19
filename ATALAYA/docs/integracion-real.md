@@ -6,16 +6,16 @@ Leyenda: ✅ implementado y probado · 🔌 interfaz lista, falta el adaptador r
 
 ## Resumen
 
-| Pieza | En el demo | En producción | Estado |
-| --- | --- | --- | --- |
-| Clientes, unidades, entregas, subcontratistas por partida | `src/datos/demo.ts` y `src/datos/garantias.ts` (inventados) | Sincronización nocturna desde el CRM/ERP de postventa o la planilla de entrega | 🔌 `Catalogo` y `DatosGarantia` |
-| Agenda de técnicos | Calendario en el Durable Object | Google Calendar / Microsoft 365, o `.ics` por correo para quien no tenga integración | ✅ `.ics` · 📄 API de calendario |
-| Llamada del cliente | Navegador (`/llamada`) con ElevenLabs | Número real (Twilio o troncal SIP) conectado a ElevenLabs | 📄 |
-| Llamada al subcontratista | Página `/tecnico` | Llamada saliente de ElevenLabs por Twilio, con SMS/WhatsApp de respaldo | 📄 |
-| Avisos a cada actor | Bandeja de salida (`/api/bandeja`): no se envía nada | SMS/WhatsApp (Twilio, WhatsApp Business) y correo | ✅ mensajes · 🔌 `CanalSalida` |
-| Orden de trabajo | `/orden/VIS-…` (imprimible/PDF) y `.json` | Igual, adjunta en el correo al subcontratista | ✅ |
-| Reporte a la constructora | `/api/reporte.csv` | Igual, más envío semanal programado | ✅ CSV · 📄 envío |
-| Acceso | Todo público sin configuración (datos inventados) | Cloudflare Access por rol; enlaces firmados para subcontratistas y clientes ([acceso.md](acceso.md)) | ✅ con `ACCESO_*` y `ENLACES_SECRET` |
+| Pieza                                                     | En el demo                                                  | En producción                                                                                        | Estado                                          |
+| --------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Clientes, unidades, entregas, subcontratistas por partida | `src/datos/demo.ts` y `src/datos/garantias.ts` (inventados) | Sincronización nocturna desde el CRM/ERP de postventa o la planilla de entrega                       | 🔌 `Catalogo` y `DatosGarantia`                 |
+| Agenda de técnicos                                        | Calendario en el Durable Object                             | Google Calendar / Microsoft 365, o `.ics` por correo para quien no tenga integración                 | ✅ `.ics` · 📄 API de calendario                |
+| Llamada del cliente                                       | Navegador (`/llamada`) con ElevenLabs                       | Número real (Twilio o troncal SIP) conectado a ElevenLabs                                            | 📄                                              |
+| Llamada al subcontratista                                 | Página `/tecnico`                                           | Llamada saliente de ElevenLabs por Twilio, con SMS/WhatsApp de respaldo                              | 📄                                              |
+| Avisos a cada actor                                       | Bandeja de salida (`/api/bandeja`): no se envía nada        | SMS/WhatsApp (Twilio, WhatsApp Business) y correo                                                    | ✅ SMS/WhatsApp (`ProveedorSalida`) · 📄 correo |
+| Orden de trabajo                                          | `/orden/VIS-…` (imprimible/PDF) y `.json`                   | Igual, adjunta en el correo al subcontratista                                                        | ✅                                              |
+| Reporte a la constructora                                 | `/api/reporte.csv`                                          | Igual, más envío semanal programado                                                                  | ✅ CSV · 📄 envío                               |
+| Acceso                                                    | Todo público sin configuración (datos inventados)           | Cloudflare Access por rol; enlaces firmados para subcontratistas y clientes ([acceso.md](acceso.md)) | ✅ con `ACCESO_*` y `ENLACES_SECRET`            |
 
 ## 1. Datos maestros: clientes, unidades, entregas y subcontratistas
 
@@ -55,32 +55,32 @@ Tres niveles, según lo que tenga cada empresa:
 
 **Agente → subcontratista.** En vez de la página `/tecnico`, el Worker pide a ElevenLabs una **llamada saliente** (por Twilio) con el agente del técnico y las mismas variables que hoy (`pregunta`, `detalle`, `consulta_id`); el técnico contesta en su celular y la tool `responder_consulta` registra lo que dijo. Si no contesta en el plazo, el flujo ya implementado sigue igual: se ofrece a otro del equipo a la misma hora y, tras dos intentos, se escala a la jefatura (`docs/robustez.md`). Como respaldo para quien no puede hablar en el momento, un SMS/WhatsApp con dos respuestas («1 = voy», «2 = no puedo») que llegan a un webhook del Worker.
 
-**Si ElevenLabs no responde**, el número de Twilio tiene una *fallback URL* con un TwiML que dice un mensaje corto, graba nombre y teléfono, y el Worker los deja como solicitud de devolución de llamada registrada, con un vencimiento de seguimiento interno y sin plazo prometido a la persona (`derivar_a_persona` ya existe para eso).
+**Si ElevenLabs no responde**, el número de Twilio tiene una _fallback URL_ con un TwiML que dice un mensaje corto, graba nombre y teléfono, y el Worker los deja como solicitud de devolución de llamada registrada, con un vencimiento de seguimiento interno y sin plazo prometido a la persona (`derivar_a_persona` ya existe para eso).
 
 ## 4. Qué documento recibe cada actor
 
-| Actor | Cuándo | Qué recibe | Formato y canal | Estado |
-| --- | --- | --- | --- | --- |
-| **Cliente** | Al agendar | Número de reclamo, fecha y ventana de la visita, quién va | SMS (o WhatsApp con plantilla aprobada), máx. 2 SMS | ✅ texto (`avisosDeRespuesta`) · 🔌 envío |
-| **Cliente** | Al quedar «por contactar» o derivado | Quién lo llama y hasta cuándo | SMS | 📄 |
-| **Subcontratista / técnico** | Al agendar | Orden de trabajo con ficha, dirección, garantía y contacto del cliente + invitación al calendario | Correo con `VIS-….ics` y `VIS-….json` adjuntos y enlace a la versión imprimible (`/orden/VIS-…`, guardable como PDF desde el navegador) | ✅ documentos · 🔌 envío |
-| **Jefatura de postventa** | Al escalar un caso | Caso, motivo, teléfono del cliente y vencimiento del seguimiento interno | Correo o WhatsApp; además el panel `/panel` y «Por contactar» en `/agenda` | ✅ texto · 🔌 envío |
-| **Constructora** | Semanal (o a pedido) | Reclamos por partida y responsable, estado y fechas | `/api/reporte.csv` (separado por «;» y con BOM para Excel con configuración chilena), **sin nombres ni teléfonos**; celdas con fórmulas neutralizadas | ✅ CSV · 📄 envío programado |
+| Actor                        | Cuándo                               | Qué recibe                                                                                        | Formato y canal                                                                                                                                       | Estado                                    |
+| ---------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| **Cliente**                  | Al agendar                           | Número de reclamo, fecha y ventana de la visita, quién va                                         | SMS (o WhatsApp con plantilla aprobada), máx. 2 SMS                                                                                                   | ✅ texto (`avisosDeRespuesta`) · 🔌 envío |
+| **Cliente**                  | Al quedar «por contactar» o derivado | Quién lo llama y hasta cuándo                                                                     | SMS                                                                                                                                                   | 📄                                        |
+| **Subcontratista / técnico** | Al agendar                           | Orden de trabajo con ficha, dirección, garantía y contacto del cliente + invitación al calendario | Correo con `VIS-….ics` y `VIS-….json` adjuntos y enlace a la versión imprimible (`/orden/VIS-…`, guardable como PDF desde el navegador)               | ✅ documentos · 🔌 envío                  |
+| **Jefatura de postventa**    | Al escalar un caso                   | Caso, motivo, teléfono del cliente y vencimiento del seguimiento interno                          | Correo o WhatsApp; además el panel `/panel` y «Por contactar» en `/agenda`                                                                            | ✅ texto · 🔌 envío                       |
+| **Constructora**             | Semanal (o a pedido)                 | Reclamos por partida y responsable, estado y fechas                                               | `/api/reporte.csv` (separado por «;» y con BOM para Excel con configuración chilena), **sin nombres ni teléfonos**; celdas con fórmulas neutralizadas | ✅ CSV · 📄 envío programado              |
 
-**Cómo se ve en el demo.** Cada vez que una visita queda agendada o un caso se escala, los mensajes se generan de verdad y pasan por la interfaz `CanalSalida` (`src/dominio/salida.ts`). El adaptador del demo, `BandejaDemo`, **no envía nada**: los guarda para verlos en `/api/bandeja` (sin el contenido de los adjuntos, que se regeneran desde `/api/orden/…`). Los correos del equipo son de un dominio reservado (`.example`).
+**Cómo se ve en el demo.** Cada vez que una visita queda agendada o un caso se escala, los mensajes se generan de verdad y pasan por `SalidaControlada` (`src/dominio/salida.ts`). En modo demo **no sale nada**: quedan como `enviado_demo` en `/api/bandeja` (sin el contenido de los adjuntos, que se regeneran desde `/api/orden/…`). Los correos del equipo son de un dominio reservado (`.example`).
 
 **Para producción**, SMS y WhatsApp ya tienen adaptador: Twilio por REST detrás de `SalidaControlada` (`src/transporte/twilio.ts`), que solo envía en piloto, con el edificio habilitado, sin pausa y con la telefonía verificada; una falla reintentable se reintenta hasta 2 veces como pendiente y si no, queda en la cola manual con el error. Los SMS y WhatsApp entrantes llegan por `/webhooks/twilio` (firma verificada) al chat del reclamo. Configuración, prueba con un destinatario interno y estado en `docs/mensajeria.md`. Falta el correo (Cloudflare Email Service o el proveedor que ya use la empresa): hoy va a la cola manual. Si un envío falla, la visita ya está guardada; la respuesta de la tool lo marca (`avisos_pendientes: true`).
 
 ## 5. Autenticación y permisos por actor
 
-| Actor | Qué ve | Cómo entra (producción) |
-| --- | --- | --- |
-| Agente de ElevenLabs | Solo las rutas `/tools/*` | Hoy, secreto compartido en el header `x-tools-secret` (comparación en tiempo constante). El *post-call webhook* verifica la firma HMAC de ElevenLabs. |
-| Equipo de postventa | `/agenda`, `/cierre` | Cloudflare Access (Zero Trust) con el SSO de la empresa (Google o Microsoft), grupo «postventa». |
-| Jefatura | Lo anterior + `/panel`, `/traza`, escalados | Access, grupo «jefatura». |
-| Subcontratista | Solo **su** orden (`/orden/VIS-…`) | Enlace firmado (HMAC con fecha de expiración) en el correo, sin cuenta: no ve otras órdenes ni la agenda. |
-| Constructora | `/panel` y el CSV, sin datos personales | Access, grupo «constructora». |
-| Cliente | Nada en la web | Solo recibe SMS/WhatsApp; para cambiar algo vuelve a llamar con su número de reclamo. |
+| Actor                | Qué ve                                      | Cómo entra (producción)                                                                                                                               |
+| -------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agente de ElevenLabs | Solo las rutas `/tools/*`                   | Hoy, secreto compartido en el header `x-tools-secret` (comparación en tiempo constante). El _post-call webhook_ verifica la firma HMAC de ElevenLabs. |
+| Equipo de postventa  | `/agenda`, `/cierre`                        | Cloudflare Access (Zero Trust) con el SSO de la empresa (Google o Microsoft), grupo «postventa».                                                      |
+| Jefatura             | Lo anterior + `/panel`, `/traza`, escalados | Access, grupo «jefatura».                                                                                                                             |
+| Subcontratista       | Solo **su** orden (`/orden/VIS-…`)          | Enlace firmado (HMAC con fecha de expiración) en el correo, sin cuenta: no ve otras órdenes ni la agenda.                                             |
+| Constructora         | `/panel` y el CSV, sin datos personales     | Access, grupo «constructora».                                                                                                                         |
+| Cliente              | Nada en la web                              | Solo recibe SMS/WhatsApp; para cambiar algo vuelve a llamar con su número de reclamo.                                                                 |
 
 En el demo todo es público porque los datos son inventados; `/api/reiniciar` es lo primero que se cierra. Con `ACCESO_EQUIPO` y `ACCESO_AUD` el Worker exige Cloudflare Access, el actor sale del rol (`ACCESO_ROLES`) y los externos entran con enlaces firmados: ver [acceso.md](acceso.md).
 
@@ -96,9 +96,9 @@ Rige la Ley 19.628 sobre protección de la vida privada, reformada por la Ley 21
 
 ## 7. Qué falta para producción (lista corta)
 
-1. Adaptador real de `CanalSalida` (Twilio SMS/WhatsApp + correo) con cola de reintentos.
+1. Proveedor de correo. SMS y WhatsApp ya tienen adaptador con reintentos (`docs/mensajeria.md`); falta probarlos contra la cuenta real.
 2. Número real conectado a ElevenLabs y llamada saliente al subcontratista en vez de `/tecnico`.
 3. Cron de sincronización del catálogo desde el ERP/planilla, con validación y última copia buena.
-4. ~~Cloudflare Access por rol y enlaces firmados para las órdenes~~ (hecho: [acceso.md](acceso.md)); falta el aislamiento por proyecto.
+4. Aislamiento por proyecto dentro de una inmobiliaria (Access por rol y enlaces firmados ya están: [acceso.md](acceso.md)).
 5. `.ics` con `METHOD:REQUEST` y lectura de las respuestas por Email Routing (o integración con Google/Microsoft).
 6. Primer mensaje con aviso de grabación, y políticas de retención configuradas.

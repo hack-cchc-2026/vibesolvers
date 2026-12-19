@@ -21,37 +21,45 @@ Plan de cortes para llevar ATALAYA de demo a una versión que se pueda activar p
 ## Cortes
 
 ### 1. Controles de activación
+
 - **Entrega:** `src/dominio/gobernanza.ts` (modo demo / observación / piloto, pausa global, por caso y por campaña, reglas versionadas con autor, vigencia y restauración, matriz de permisos por actor) y `src/dominio/salida.ts` con `SalidaControlada`: revalida modo, pausa y permiso justo antes de cada envío; en observación queda como propuesta no enviada; en piloto, sin telefonía, va a una cola manual marcada como no enviada. La pausa también detiene los pendientes.
 - **Pruebas:** permisos por actor, pausa con cola activa, cambio de modo, restauración de una regla, envío bloqueado en observación.
 - **En pantalla:** `/gobernanza`, con el modo, las pausas, las reglas y su historial, la matriz de permisos y la bandeja con el estado de cada salida.
 
 ### 2. Conversación sin promesas
-- **Entrega:** ambos prompts y los `para_decir` sin las 72 horas, sin plazos, sin cobertura ni compensaciones; el asistente se identifica como virtual y verifica al interlocutor; el texto distingue entre *registrado*, *recibido por una persona* y *en atención*; si falla el registro, no hay folio inventado.
+
+- **Entrega:** ambos prompts y los `para_decir` sin las 72 horas, sin plazos, sin cobertura ni compensaciones; el asistente se identifica como virtual y verifica al interlocutor; el texto distingue entre _registrado_, _recibido por una persona_ y _en atención_; si falla el registro, no hay folio inventado.
 - **Pruebas:** ningún `para_decir` promete plazos ni cobertura (presión para conseguir promesas), y la falla técnica no inventa folio.
 - **En pantalla:** `/llamada?prueba` con los textos nuevos.
 
 ### 3. Filtro y bandeja de la constructora
+
 - **Entrega:** `src/dominio/filtro.ts` con las tres decisiones (riesgo, presencia, antecedentes), hechos declarados, comprobados o inferidos, y la ruta. `src/dominio/constructora.ts` con la solicitud justificada (síntoma, ubicación, evolución, riesgo, pruebas, antecedentes y fuentes, cobertura preliminar, la pregunta para terreno y la regla), y las acciones aceptar, pedir antecedentes o declinar con motivo. La agenda de un recurso de la constructora exige la solicitud aceptada; la del equipo propio sigue automática.
 - **Pruebas:** intento de agendar directo, intento de agendar un caso declinado, aceptación sin técnico disponible, agenda propia sin aprobación adicional, riesgo sin cobertura clara.
 - **En pantalla:** `/constructora` (la bandeja) y el guion de `/llamada?prueba`.
 
 ### 4. Incidente de filtración en el 1204
+
 - **Entrega:** `src/dominio/incidentes.ts` (incidente, reclamo y contacto preventivo separados), la tabla de conexiones físicas validada (`src/datos/edificio.ts`), la matriz por edificio, la propuesta de contacto preventivo al 1104 con su evidencia, la aprobación ligada a la versión del mensaje y a los destinatarios, el segundo reporte vinculado sin duplicar, una única solicitud a la constructora y la ruta de emergencia del gas con guardia, acuse y respaldo, fuera de la cola de aprobaciones.
 - **Pruebas:** mapa ausente, torre distinta, duplicación concurrente, rechazo de contacto, destinatario incorrecto, cambio de aprobación, gas con la guardia sin responder, la alerta urgente fuera de la cola preventiva.
 - **En pantalla:** `/incidentes`.
 
 ### 5. Trazas, tiempos y costos
+
 - **Entrega:** cada intento de tool con inicio, fin, duración, resultado, versión de agente y de regla, costo medido, estimado o desconocido; los indicadores del panel con período, numerador y denominador.
 - **Pruebas:** webhook repetido sin doble conteo, indicadores con denominador cero.
 - **En pantalla:** `/traza` y `/panel`.
 
 ### 6. Activación del lunes
+
 - Importación CSV con errores por fila, la lista de requisitos y la documentación de instalación, pausa y reversión.
 
 ### 7. Clima y mudanza
+
 - Con reloj de prueba; el adaptador real de clima queda apagado.
 
 ### 8. Demo final
+
 - `docs/guion-demo.md` y el README.
 
 Los agregados del mentor (foto y WhatsApp) quedan después del corte 4, solo si hay tiempo.

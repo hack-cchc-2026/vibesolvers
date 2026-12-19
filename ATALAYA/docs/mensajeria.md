@@ -4,13 +4,13 @@ Cómo se conectan los avisos a un proveedor real sin saltarse ningún control. E
 
 ## Estado
 
-| Pieza | Sin configuración | Con Twilio configurado |
-| --- | --- | --- |
-| SMS saliente | Simulado: bandeja (`enviado_demo`) o cola manual | **Operativo** en piloto, con telefonía verificada |
-| WhatsApp saliente | Simulado | **Operativo** con plantilla aprobada, dentro de la ventana de 24 h o cayendo a SMS |
-| Correo saliente | Cola manual («sin proveedor de correo») | Igual: todavía no hay proveedor de correo |
-| SMS y WhatsApp entrantes | `/webhooks/twilio` responde 403 (sin token no se verifica nada) | **Operativo**: al chat del reclamo o tarea del ejecutivo |
-| Confirmación de entrega al teléfono | — | **No**: «enviado» significa que Twilio lo aceptó |
+| Pieza                               | Sin configuración                                               | Con Twilio configurado                                                             |
+| ----------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| SMS saliente                        | Simulado: bandeja (`enviado_demo`) o cola manual                | **Operativo** en piloto o producción, con telefonía verificada                     |
+| WhatsApp saliente                   | Simulado                                                        | **Operativo** con plantilla aprobada, dentro de la ventana de 24 h o cayendo a SMS |
+| Correo saliente                     | Cola manual («sin proveedor de correo»)                         | Igual: todavía no hay proveedor de correo                                          |
+| SMS y WhatsApp entrantes            | `/webhooks/twilio` responde 403 (sin token no se verifica nada) | **Operativo**: al chat del reclamo o tarea del ejecutivo                           |
+| Confirmación de entrega al teléfono | —                                                               | **No**: «enviado» significa que Twilio lo aceptó                                   |
 
 Probado con un `fetch` simulado (`test/proveedor-salida.test.ts`) y el webhook con firmas calculadas con el token de prueba en `pnpm run dev`. **No se ha probado contra la cuenta real de Twilio**: eso es justamente la prueba con un destinatario interno de más abajo.
 
@@ -45,23 +45,23 @@ Los tipos de aviso que hoy existen: `visita_confirmada` (al agendar), `alerta_ga
 
 ## Configuración en Twilio
 
-1. **Cuenta.** En la consola de Twilio, copia el *Account SID* (`AC…`) y el *Auth Token*. El token es un secreto: firma los webhooks y autoriza los envíos.
-2. **SMS.** Compra un número con SMS habilitado para Chile, o crea un *Messaging Service* (`MG…`) con ese número en su pool. Con Messaging Service se usa `TWILIO_MESSAGING_SERVICE_SID` y se ignora `TWILIO_SMS_FROM`.
-3. **WhatsApp.** Registra un remitente de WhatsApp en Twilio (*WhatsApp Senders*), que requiere una cuenta de WhatsApp Business verificada por Meta para la empresa. Para pruebas existe el *Sandbox* de Twilio (cada destinatario debe unirse con el código del sandbox).
-4. **Plantillas.** En *Content Template Builder*, crea una plantilla por tipo de aviso con una variable `{{1}}`, mándala a aprobación de Meta y copia su `ContentSid` (`HX…`).
-5. **Webhook de entrada.** En el número (y en el remitente de WhatsApp o el Messaging Service), configura *A message comes in* → `https://<tu-worker>/webhooks/twilio`, método `POST`. La URL debe ser exactamente la pública: la firma se calcula sobre ella.
+1. **Cuenta.** En la consola de Twilio, copia el _Account SID_ (`AC…`) y el _Auth Token_. El token es un secreto: firma los webhooks y autoriza los envíos.
+2. **SMS.** Compra un número con SMS habilitado para Chile, o crea un _Messaging Service_ (`MG…`) con ese número en su pool. Con Messaging Service se usa `TWILIO_MESSAGING_SERVICE_SID` y se ignora `TWILIO_SMS_FROM`.
+3. **WhatsApp.** Registra un remitente de WhatsApp en Twilio (_WhatsApp Senders_), que requiere una cuenta de WhatsApp Business verificada por Meta para la empresa. Para pruebas existe el _Sandbox_ de Twilio (cada destinatario debe unirse con el código del sandbox).
+4. **Plantillas.** En _Content Template Builder_, crea una plantilla por tipo de aviso con una variable `{{1}}`, mándala a aprobación de Meta y copia su `ContentSid` (`HX…`).
+5. **Webhook de entrada.** En el número (y en el remitente de WhatsApp o el Messaging Service), configura _A message comes in_ → `https://<tu-worker>/webhooks/twilio`, método `POST`. La URL debe ser exactamente la pública: la firma se calcula sobre ella.
 
 ## Configuración en el Worker
 
 En `wrangler.jsonc` (`vars`, ver `wrangler.example.jsonc`):
 
-| Variable | Qué es |
-| --- | --- |
-| `TWILIO_ACCOUNT_SID` | `AC…` |
-| `TWILIO_SMS_FROM` | Número de Twilio en E.164 (`+56…`), o vacío si usas Messaging Service |
-| `TWILIO_MESSAGING_SERVICE_SID` | `MG…` (opcional; si está, manda sobre `TWILIO_SMS_FROM`) |
-| `TWILIO_WHATSAPP_FROM` | Remitente de WhatsApp en E.164 (con o sin `whatsapp:`); vacío = sin WhatsApp |
-| `TWILIO_WHATSAPP_PLANTILLAS` | JSON `{"visita_confirmada":"HX…","alerta_gas":"HX…"}` |
+| Variable                       | Qué es                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `TWILIO_ACCOUNT_SID`           | `AC…`                                                                        |
+| `TWILIO_SMS_FROM`              | Número de Twilio en E.164 (`+56…`), o vacío si usas Messaging Service        |
+| `TWILIO_MESSAGING_SERVICE_SID` | `MG…` (opcional; si está, manda sobre `TWILIO_SMS_FROM`)                     |
+| `TWILIO_WHATSAPP_FROM`         | Remitente de WhatsApp en E.164 (con o sin `whatsapp:`); vacío = sin WhatsApp |
+| `TWILIO_WHATSAPP_PLANTILLAS`   | JSON `{"visita_confirmada":"HX…","alerta_gas":"HX…"}`                        |
 
 Y el secreto:
 
@@ -76,12 +76,12 @@ Sin `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` o algún remitente **no hay provee
 Antes de marcar la telefonía como verificada:
 
 1. Configura las variables y el secreto, y despliega (lo hace quien tiene permiso: toca producción).
-2. En `/gobernanza`, como **jefatura**, cambia a **observación** (en demo la prueba no corre).
+2. Sal del modo demo, donde la prueba no corre: en `/gobernanza`, como **jefatura**, pasa a **Producción** (sin telefonía verificada nada sale: todo queda en la cola manual), o a observación con la API (`docs/activacion.md`, sección 1).
 3. En la tarjeta «Mensajería», elige el canal, escribe el celular de alguien del equipo y un motivo, y pulsa **Enviar prueba**. La prueba no mira el modo ni la telefonía, pero sí la pausa global, y no se reintenta.
    - Para WhatsApp sin plantilla `prueba_interna`, la persona de prueba debe escribir primero al número de WhatsApp (abre la ventana de 24 h).
 4. Revisa en la bandeja de `/gobernanza` que quedó `enviado` con su `SM…`, y **en el teléfono** que llegó. El registro de cambios guarda la prueba sin el número completo.
 5. Responde desde ese teléfono: el mensaje debe llegar a `/webhooks/twilio` (si el teléfono no calza con un reclamo, aparece como tarea en `/conversaciones`).
-6. Con todo eso confirmado, en la misma tarjeta, **Marcar verificada** con el motivo. Desde ahí, en piloto y en los edificios habilitados, los avisos salen de verdad. `/activacion` muestra el requisito «Proveedor de mensajería configurado y probado con un destinatario interno» cumplido (proveedor configurado y telefonía verificada).
+6. Con todo eso confirmado, en la misma tarjeta, **Marcar verificada** con el motivo. Desde ahí los avisos salen de verdad: en producción, en todos los edificios; en piloto, solo en los habilitados. `/activacion` muestra el requisito «Proveedor de mensajería configurado y probado con un destinatario interno» cumplido (proveedor configurado y telefonía verificada).
 
 Para cortar: pausa global (nada sale, lo programado queda retenido) o **Quitar la verificación** (todo vuelve a la cola manual).
 

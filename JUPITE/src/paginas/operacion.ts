@@ -1,6 +1,7 @@
 // Lo que comparten las páginas de operación: estilos, la barra con el modo y la pausa, el selector
-// del actor (en el demo no hay cuentas: el servidor revisa el permiso del actor elegido) y el
-// formato de fechas en hora de Chile.
+// del actor (en el demo no hay cuentas: el servidor revisa el permiso del actor elegido; con
+// Cloudflare Access el selector se cambia por quién entró, ver paginas/acceso.ts) y el formato de
+// fechas en hora de Chile.
 
 import {
   ACTORES,
@@ -68,7 +69,7 @@ export function cabecera(
   <div class="barra ${g.modo}">
     <strong>Modo ${escapar(g.modo)}</strong><span class="gris">${escapar(NOMBRE_MODO[g.modo])}</span>
     ${global ? `<span class="pausa">⏸ Pausa global: ${escapar(global.motivo)}</span>` : ""}
-    <label style="margin-left:auto">Actuar como
+    <label id="actuar-como" style="margin-left:auto">Actuar como
       <select id="actor" data-pagina="${escapar(pagina)}">${opciones}</select></label>
   </div>`;
 }

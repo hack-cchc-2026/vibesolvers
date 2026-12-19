@@ -3,9 +3,16 @@
 // Se arma en el servidor; el script solo vuelve a pedir la página cada 3 s para verla en vivo.
 
 import { partesLocales } from "../dominio/tiempo.ts";
-import type { Actor, Evento, TipoEvento } from "../dominio/traza.ts";
+import {
+  type Actor,
+  type Evento,
+  type Intento,
+  type TipoEvento,
+  tipoDeCosto,
+} from "../dominio/traza.ts";
 import type { VistaTraza } from "../dominio/trazador.ts";
 import { ESTILOS, escapar } from "./comun.ts";
+import { etiquetaCosto, ESTILOS_INDICADORES } from "./indicadores.ts";
 
 const ACTOR: Record<Actor, { nombre: string; color: string }> = {
   cliente: { nombre: "Cliente", color: "#2563eb" },
@@ -70,7 +77,7 @@ const ESTILOS_TRAZA = `
   .quien > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 1; font-size: 15px; }
   .quien .actor { display: inline-block; opacity: 1; }
   .conceptos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 4px; font-size: 16px; }
-  .conceptos b { font-size: 16px; text-align: right; }
+  .conceptos b { font-size: 16px; text-align: right; white-space: nowrap; }
   .linea { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--borde); }
   .ev { display: grid; grid-template-columns: 92px 128px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start;
     padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--borde); scroll-margin-top: 20px; }
@@ -86,6 +93,10 @@ const ESTILOS_TRAZA = `
   .costo small { display: block; font-weight: 400; font-size: 12.5px; opacity: .7; max-width: 260px; white-space: normal; }
   details { font-size: 13.5px; margin-top: 4px; }
   details code { display: inline-block; margin: 2px 6px 0 0; }
+  .intento { margin-top: 6px !important; font-size: 14px; color: var(--tinta-2); border-left: 3px solid var(--linea-fuerte); padding: 4px 10px; }
+  .intento b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .intento .ok { color: var(--ok); font-weight: 600; }
+  .intento .falla { color: var(--error); font-weight: 600; }
   .aviso { border: 1px solid #dc2626; background: #dc262614; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
   .vacio { opacity: .7; }
   @media (max-width: 760px) { .ev { grid-template-columns: 1fr; } .costo { text-align: left; } }
@@ -111,6 +122,30 @@ function actor(a: Actor): string {
   return `<span class="actor" style="background:${color}">${escapar(nombre)}</span>`;
 }
 
+/** Hora con milisegundos, para leer inicio y fin de un intento. */
+function horaMs(iso: string | null): string {
+  return iso ? `${hora(iso)}.${String(new Date(iso).getUTCMilliseconds()).padStart(3, "0")}` : "—";
+}
+
+const ms = (n: number | null) => (n === null ? "sin medir" : `${n.toLocaleString("es-CL")} ms`);
+
+/** El intento de la tool: inicio, fin, duración, resultado, reintentos, costo y reglas. */
+function filaIntento(i: Intento): string {
+  const espera = i.espera_humana_ms
+    ? ` (procesamiento ${ms(i.procesamiento_ms)} · espera humana ${ms(i.espera_humana_ms)})`
+    : "";
+  const costo = i.costo.usd === null ? "sin monto" : usd(i.costo.usd);
+  return `<p class="intento" data-intento="${escapar(i.tool)}">
+    Intento de <code>${escapar(i.tool)}</code>: inicio <b>${horaMs(i.inicio)}</b> · fin <b>${horaMs(i.fin)}</b> ·
+    <b>${ms(i.duracion_ms)}</b>${espera} ·
+    resultado <span class="${i.resultado === "ok" ? "ok" : "falla"}">${i.resultado}</span>${i.error ? ` (${escapar(i.error)})` : ""} ·
+    reintentos <b>${String(i.reintentos)}</b>${i.reintento_de ? ` (repite <a href="#${escapar(i.reintento_de)}">${escapar(i.reintento_de)}</a>)` : ""}<br>
+    Costo: ${etiquetaCosto(i.costo.tipo)} ${costo} <small>${escapar(i.costo.detalle)}</small><br>
+    Reglas: ${i.reglas.length ? i.reglas.map((r) => `<code>${escapar(r)}</code>`).join(" ") : "—"} ·
+    agente: ${escapar(i.version_agente)} · fuente: ${escapar(i.fuente)}
+  </p>`;
+}
+
 function filaEvento(e: Evento, porId: Map<string, Evento>): string {
   const causa = e.disparado_por ? porId.get(e.disparado_por) : undefined;
   const disparo = e.disparado_por
@@ -123,6 +158,7 @@ function filaEvento(e: Evento, porId: Map<string, Evento>): string {
     <div>
       <p class="que">${escapar(e.resumen)}</p>
       ${e.regla ? `<p class="regla"><code>${escapar(e.regla.id)}</code> ${escapar(e.regla.texto)}</p>` : ""}
+      ${e.intento ? filaIntento(e.intento) : ""}
       <p class="meta">${escapar(e.id)} · ${escapar(TIPO[e.tipo])}${disparo}</p>
       ${
         datos.length
@@ -132,7 +168,7 @@ function filaEvento(e: Evento, porId: Map<string, Evento>): string {
           : ""
       }
     </div>
-    <div class="costo">${e.costo ? `${usd(e.costo.usd)}<small>${escapar(e.costo.detalle)}</small>` : ""}</div>
+    <div class="costo">${e.costo ? `${usd(e.costo.usd)} ${etiquetaCosto(tipoDeCosto(e.costo))}<small>${escapar(e.costo.detalle)}</small>` : ""}</div>
   </li>`;
 }
 
@@ -165,7 +201,7 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapar(titulo)} · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_TRAZA}</style>
+<style>${ESTILOS}${ESTILOS_TRAZA}${ESTILOS_INDICADORES}</style>
 </head>
 <body>
 <div id="contenido">
@@ -186,6 +222,10 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
     <div class="dato"><small>Por reclamo resuelto (todos)</small>
       <b>${t.por_reclamo_resuelto_usd === null ? "—" : usd(t.por_reclamo_resuelto_usd)}</b>
       <span>${t.reclamos_resueltos} de ${t.reclamos} reclamos · total ${usd(t.total_usd)}</span></div>
+    <div class="dato"><small>Medido / estimado</small><div class="conceptos">
+      <span>${etiquetaCosto("medido")}</span><b>${usd(r.por_tipo.medido)}</b>
+      <span>${etiquetaCosto("estimado")}</span><b>${usd(r.por_tipo.estimado)}</b>
+      <span>${etiquetaCosto("desconocido")}</span><b>${String(r.intentos_sin_costo)} intentos</b></div></div>
     <div class="dato"><small>Quién actuó</small><div class="quien">${quienDecidio(v.eventos) || '<span class="vacio">—</span>'}</div></div>
   </div>
   ${
@@ -193,7 +233,7 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
       ? `<ol class="linea">${v.eventos.map((e) => filaEvento(e, porId)).join("")}</ol>`
       : `<p class="vacio">Todavía no hay eventos. Haz una llamada (o una <a href="/llamada?prueba">llamada de prueba</a>) y aparecen aquí.</p>`
   }
-  <p class="meta">Costos: voz por minuto (ElevenLabs), LLM por token (medido por ElevenLabs o estimado de la transcripción) y Workers AI por neurona (estimado). Precios en /api/traza → precios; se cambian con la variable PRECIOS.</p>
+  <p class="meta">Costos: voz por minuto (ElevenLabs), LLM por token (medido por ElevenLabs o estimado de la transcripción) y Workers AI por neurona (estimado). Cada intento de tool lleva su costo como desconocido: no se mide por intento y no suma al total. Precios en /api/traza → precios; se cambian con la variable PRECIOS.</p>
 </div>
 <script>
 // En vivo: vuelve a pedir la página y reemplaza el contenido si cambió (salvo con datos abiertos).

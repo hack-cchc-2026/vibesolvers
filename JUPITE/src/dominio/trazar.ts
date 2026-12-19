@@ -64,7 +64,7 @@ const NOMBRES_TOOL: Record<string, string> = {
   "/tools/derivar-persona": "derivar_a_persona",
 };
 
-function nombreTool(ruta: string): string {
+export function nombreTool(ruta: string): string {
   return NOMBRES_TOOL[ruta] ?? ruta.replace("/tools/", "");
 }
 

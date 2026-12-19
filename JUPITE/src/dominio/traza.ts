@@ -59,11 +59,58 @@ export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
 type ConceptoCosto = "voz" | "llm" | "workers_ai";
 
+/**
+ * Qué tan firme es un costo: medido (el consumo lo informa el proveedor, por la tarifa de lista),
+ * estimado (el consumo se calcula a ojo, p. ej. caracteres / 4) o desconocido (no hay cómo
+ * medirlo por intento). Un estimado nunca se muestra como medido.
+ */
+export type TipoCosto = "medido" | "estimado" | "desconocido";
+
 export interface Costo {
   concepto: ConceptoCosto;
   usd: number;
   /** De dónde sale el número: «medido por ElevenLabs», «estimado: 1.200 tokens»… */
   detalle: string;
+  /** Los eventos guardados antes de este campo lo deducen del detalle (ver tipoDeCosto). */
+  tipo?: "medido" | "estimado";
+}
+
+/** El tipo de un costo con monto; los eventos antiguos sin `tipo` lo deducen del detalle. */
+export function tipoDeCosto(c: Costo): "medido" | "estimado" {
+  return c.tipo ?? (/estimad/i.test(c.detalle) ? "estimado" : "medido");
+}
+
+/**
+ * Un intento de tool o servicio, con sus tiempos medidos alrededor de la ejecución: quién lo
+ * pidió, con qué versión de agente y de reglas, cuánto tardó (procesamiento, espera humana y
+ * total), cómo terminó, cuántas veces se repitió y cuánto costó (y si eso es medido o no).
+ */
+export interface Intento {
+  tool: string;
+  /** Misma conversación + misma tool + mismos datos (o mismo id de llamada): es un reintento. */
+  clave: string | null;
+  reclamo_id: string | null;
+  conversacion_id: string | null;
+  incidente_id: string | null;
+  actor: Actor;
+  version_agente: string;
+  /** Las reglas vigentes en ese intento, como «id@vN» (citaRegla). */
+  reglas: string[];
+  fuente: string;
+  /** null: el intento no se midió (p. ej. un llamado sin reloj). */
+  inicio: string | null;
+  fin: string | null;
+  duracion_ms: number | null;
+  /** Lo que se esperó a una persona (el técnico al teléfono); el resto es procesamiento. */
+  espera_humana_ms: number | null;
+  procesamiento_ms: number | null;
+  resultado: "ok" | "error";
+  error: string | null;
+  /** Cuántos intentos iguales hubo antes de este. */
+  reintentos: number;
+  /** El evento del primer intento, si este es una repetición. */
+  reintento_de: string | null;
+  costo: { tipo: TipoCosto; usd: number | null; detalle: string };
 }
 
 export interface Regla {
@@ -88,6 +135,8 @@ export interface Evento {
   disparado_por: string | null;
   datos: Record<string, Simple>;
   costo: Costo | null;
+  /** Solo en los eventos que registran un intento de tool (los antiguos no lo traen). */
+  intento?: Intento;
 }
 
 export interface NuevoEvento {
@@ -100,6 +149,7 @@ export interface NuevoEvento {
   disparado_por?: string | null;
   datos?: Record<string, unknown>;
   costo?: Costo | null;
+  intento?: Intento | null;
 }
 
 /** Campos que nunca entran a la traza aunque vengan en los datos. */
@@ -138,6 +188,42 @@ function costoValido(costo: Costo | null | undefined): Costo | null {
     concepto: costo.concepto,
     usd: Math.round(costo.usd * 1e6) / 1e6,
     detalle: texto(costo.detalle, MAX_TEXTO),
+    tipo: tipoDeCosto(costo),
+  };
+}
+
+const ms = (n: number | null) =>
+  n !== null && Number.isFinite(n) ? Math.max(0, Math.round(n)) : null;
+const idCorto = (v: string | null) => (v ? texto(v, 80) || null : null);
+
+/** El intento con textos acotados, tiempos enteros no negativos y sin campos de más. */
+function intentoValido(i: Intento | null | undefined): Intento | null {
+  if (!i) return null;
+  const usd = i.costo.usd;
+  return {
+    tool: texto(i.tool, 60),
+    clave: idCorto(i.clave),
+    reclamo_id: idCorto(i.reclamo_id),
+    conversacion_id: idCorto(i.conversacion_id),
+    incidente_id: idCorto(i.incidente_id),
+    actor: ACTORES.includes(i.actor) ? i.actor : "sistema",
+    version_agente: texto(i.version_agente, 120),
+    reglas: i.reglas.slice(0, 8).map((r) => texto(r, 80)),
+    fuente: texto(i.fuente, 40),
+    inicio: i.inicio,
+    fin: i.fin,
+    duracion_ms: ms(i.duracion_ms),
+    espera_humana_ms: ms(i.espera_humana_ms),
+    procesamiento_ms: ms(i.procesamiento_ms),
+    resultado: i.resultado === "ok" ? "ok" : "error",
+    error: i.error ? texto(i.error, MAX_TEXTO) : null,
+    reintentos: Math.max(0, Math.trunc(i.reintentos)),
+    reintento_de: idCorto(i.reintento_de),
+    costo: {
+      tipo: i.costo.tipo,
+      usd: usd !== null && Number.isFinite(usd) && usd >= 0 ? Math.round(usd * 1e6) / 1e6 : null,
+      detalle: texto(i.costo.detalle, MAX_TEXTO),
+    },
   };
 }
 
@@ -219,6 +305,8 @@ export class Traza {
       datos: datosMinimos(nuevo.datos),
       costo: costoValido(nuevo.costo),
     };
+    const intento = intentoValido(nuevo.intento);
+    if (intento) evento.intento = intento;
     const clave = `traza_${Math.floor((n - 1) / POR_BLOQUE)}`;
     const bloque = (await this.almacen.get<Evento[]>(clave)) ?? [];
     await this.almacen.put(clave, [...bloque, evento]);

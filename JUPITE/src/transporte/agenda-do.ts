@@ -35,6 +35,7 @@ import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono
 import { aTexto, texto } from "../dominio/texto.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
 import { leerPrecios } from "../dominio/costos.ts";
+import { leerIndicadores } from "../dominio/indicadores.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
 import { Trazador } from "../dominio/trazador.ts";
@@ -55,6 +56,7 @@ import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
   accionGobernanza,
+  citasDeTool,
   conPermisos,
   reglasDe,
   salidaDe,
@@ -277,7 +279,11 @@ export class AgendaDO extends DurableObject<Env> {
   /** Lo que muestra /panel: el historial del demo más los reclamos en vivo, con sus cierres. */
   async panel() {
     const { enVivo, sueltas, cierres } = await this.casosEnVivo();
+    const ahora = new Date();
+    const { reclamos } = await this.agenda().estado(ahora);
+    const eventos = await this.trazador().traza.todos();
     return {
+      indicadores: await leerIndicadores(this.almacen(), eventos, reclamos, ahora),
       panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length, sueltas),
       cierres: [...cierres].reverse().slice(0, 8),
       patrones: armarPatrones([...HISTORIAL, ...enVivo], CONFIG_PATRONES, new Date()),
@@ -315,6 +321,8 @@ export class AgendaDO extends DurableObject<Env> {
   private trazador(): Trazador {
     return new Trazador(this.almacen(), leerPrecios(this.env.PRECIOS), {
       agenteTecnico: this.env.TECNICO_AGENT_ID,
+      versionAgente: this.env.AGENT_ID ? `agente ${this.env.AGENT_ID}` : "sin AGENT_ID",
+      reglasDeTool: (ruta, ahora) => citasDeTool(this.almacen(), ruta, ahora),
     });
   }
 
@@ -580,12 +588,16 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** /tools/derivar-persona: registra una solicitud de devolución de llamada de una persona de postventa (seguimiento interno, sin plazo prometido). */
   async derivar(body: Record<string, unknown>): Promise<RespuestaTool> {
+    const inicio = new Date();
     const r = await derivarAPersona(new Derivaciones(this.almacen()), body, new Date());
-    await this.trazador().tool("/tools/derivar-persona", body, r, new Date());
+    const fin = new Date();
+    await this.trazador().tool("/tools/derivar-persona", body, r, fin, { inicio, fin });
     return r;
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
+    // Inicio y fin reales alrededor de la tool: la traza guarda la duración de cada intento.
+    const inicio = new Date();
     // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones).
     const patrones = ruta === "/tools/registrar-reclamo" ? await this.patrones() : undefined;
     // Con una solicitud a la constructora sin aceptar, buscar horas solo anota la preferencia.
@@ -594,7 +606,8 @@ export class AgendaDO extends DurableObject<Env> {
         ? await this.coordinador().preferenciaSiFalta(body, new Date())
         : null;
     if (pendiente) {
-      await this.trazador().tool(ruta, body, pendiente, new Date());
+      const fin = new Date();
+      await this.trazador().tool(ruta, body, pendiente, fin, { inicio, fin });
       return pendiente;
     }
     const ejecutada = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
@@ -603,9 +616,10 @@ export class AgendaDO extends DurableObject<Env> {
       ruta === "/tools/registrar-reclamo"
         ? await this.coordinador().despuesDeRegistrar(ejecutada, body, new Date())
         : ejecutada;
+    const fin = new Date();
     // Un incidente de gas deja el plazo de acuse: la alarma lo revisa.
     if (r.emergencia === true) await this.programarAlarma(await this.proximaTarea());
-    await this.trazador().tool(ruta, body, r, new Date());
+    await this.trazador().tool(ruta, body, r, fin, { inicio, fin });
     const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
     if (patron && typeof r.reclamo_id === "string")
       await this.trazador().evento(

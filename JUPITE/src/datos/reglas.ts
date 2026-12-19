@@ -152,3 +152,25 @@ export const REGLAS_INICIALES: readonly ContenidoRegla[] = [
     parametros: {},
   },
 ];
+
+/**
+ * Qué reglas de operación gobiernan cada tool: la traza cita su versión vigente en cada intento
+ * («id@vN»). Las tools que no están aquí quedan con los límites de la conversación.
+ */
+const REGLAS_POR_TOOL: Readonly<Record<string, readonly string[]>> = {
+  "/tools/registrar-reclamo": [
+    "conversacion_sin_promesas",
+    "derivacion_constructora",
+    "emergencia_gas",
+  ],
+  "/tools/buscar-disponibilidad": [
+    "conversacion_sin_promesas",
+    "agenda_equipo_propio",
+    "agenda_recurso_constructora",
+  ],
+  "/tools/agendar-visita": ["agenda_equipo_propio", "agenda_recurso_constructora"],
+};
+
+export function reglasDeLaTool(ruta: string): readonly string[] {
+  return REGLAS_POR_TOOL[ruta] ?? ["conversacion_sin_promesas"];
+}

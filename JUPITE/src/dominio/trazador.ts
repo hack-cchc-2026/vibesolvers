@@ -15,6 +15,7 @@ import {
   resumirCostos,
   tokensDe,
 } from "./costos.ts";
+import { armarIntento, claveIntento, type Medida } from "./intentos.ts";
 import { LlamadaEnVivo, type Notas } from "./llamada.ts";
 import { promptNotas } from "./notas-ia.ts";
 import type { PostLlamada } from "./postllamada.ts";
@@ -26,6 +27,7 @@ import {
   eventosDeConsulta,
   eventosDeRespuesta,
   eventosDeTool,
+  nombreTool,
 } from "./trazar.ts";
 import type { Almacen, RespuestaTool } from "./tipos.ts";
 
@@ -44,16 +46,28 @@ export interface VistaTraza {
 
 type Uso = Record<string, { llamadas: number; entrada: number; salida: number }>;
 
+export interface OpcionesTrazador {
+  agenteTecnico?: string;
+  /** Qué agente atiende (el id de ElevenLabs); el guion de prueba se anota aparte. */
+  versionAgente?: string;
+  /** Las reglas vigentes que gobiernan una tool, citadas «id@vN» (src/dominio/reglas.ts). */
+  reglasDeTool?: (ruta: string, ahora: Date) => Promise<string[]>;
+}
+
 export class Trazador {
   private readonly almacen: Almacen;
   private readonly precios: Precios;
   private readonly agenteTecnico: string;
+  private readonly versionAgente: string;
+  private readonly reglasDeTool: (ruta: string, ahora: Date) => Promise<string[]>;
   readonly traza: Traza;
 
-  constructor(almacen: Almacen, precios: Precios, opciones: { agenteTecnico?: string } = {}) {
+  constructor(almacen: Almacen, precios: Precios, opciones: OpcionesTrazador = {}) {
     this.almacen = almacen;
     this.precios = precios;
     this.agenteTecnico = opciones.agenteTecnico ?? "";
+    this.versionAgente = opciones.versionAgente ?? "sin id de agente";
+    this.reglasDeTool = opciones.reglasDeTool ?? (() => Promise.resolve([]));
     this.traza = new Traza(almacen);
   }
 
@@ -128,12 +142,70 @@ export class Trazador {
     );
   }
 
-  /** Una tool del agente del cliente (registrar, buscar horas, pedir contacto…). */
-  async tool(ruta: string, body: Record<string, unknown>, r: RespuestaTool, ahora: Date) {
+  /** Quién pidió la tool: ElevenLabs (con su id de agente) o el guion de /llamada?prueba. */
+  private async origen(body: Record<string, unknown>) {
+    const agente = texto(body.agent_id, 80);
+    if (texto(body.conversation_id, 80))
+      return { fuente: "elevenlabs", version: agente || this.versionAgente };
+    const llamada = await new LlamadaEnVivo(this.almacen).actual();
+    return llamada?.prueba && llamada.estado !== "terminada"
+      ? { fuente: "guion_prueba", version: "guion de prueba (sin ElevenLabs)" }
+      : { fuente: "worker", version: agente || this.versionAgente };
+  }
+
+  /**
+   * Una tool del agente del cliente (registrar, buscar horas, pedir contacto…), con el intento
+   * medido (`medida`: inicio y fin alrededor de la ejecución). Si el mismo llamado ya resultó en
+   * esta conversación, es una entrega repetida: queda el intento, sin repetir eventos ni costo.
+   */
+  async tool(
+    ruta: string,
+    body: Record<string, unknown>,
+    r: RespuestaTool,
+    ahora: Date,
+    medida: Medida | null = null,
+  ) {
     await this.seguro(async () => {
-      await this.anotar(eventosDeTool(ruta, body, r), ahora, {
-        conversacion: await this.conversacion(body),
+      const conversacion = await this.conversacion(body);
+      const clave = claveIntento(ruta, body, conversacion);
+      const previos = clave
+        ? (await this.traza.todos()).filter((e) => e.intento?.clave === clave)
+        : [];
+      const resuelto = previos.find((e) => e.intento?.resultado === "ok") ?? null;
+      const origen = await this.origen(body);
+      const intento = armarIntento(ruta, body, r, medida, {
+        conversacion_id: conversacion,
+        clave,
+        version_agente: origen.version,
+        reglas: await this.reglasDeTool(ruta, ahora),
+        fuente: origen.fuente,
+        reintentos: previos.length,
+        reintento_de: resuelto?.id ?? null,
       });
+      if (resuelto) {
+        await this.anotar(
+          [
+            {
+              reclamo_id: intento.reclamo_id,
+              actor: "sistema",
+              tipo: "reintento",
+              resumen: `${nombreTool(ruta)} llegó repetida (misma conversación y mismos datos): se anota el intento, sin repetir sus eventos ni su costo`,
+              datos: { tool: nombreTool(ruta), ok: r.ok === true },
+              intento,
+            },
+          ],
+          ahora,
+          { conversacion, causa: resuelto.id },
+        );
+        return;
+      }
+      const eventos = eventosDeTool(ruta, body, r);
+      const i = eventos.findIndex((e) => e.tipo === "tool_llamada");
+      await this.anotar(
+        eventos.map((e, n) => (n === Math.max(0, i) ? { ...e, intento } : e)),
+        ahora,
+        { conversacion },
+      );
     }, ahora);
   }
 
@@ -184,8 +256,34 @@ export class Trazador {
           e.datos.consulta_id === c.id,
       );
       if (anotada) return;
-      await this.anotar(eventosDeRespuesta(c, r), ahora, {
-        conversacion: await this.conversacion(body),
+      const conversacion = await this.conversacion(body);
+      const ruta = "/tools/agendar-visita";
+      // El intento completo de agendar_visita: desde que se llamó al técnico hasta su respuesta
+      // (o el plazo). Lo que tardó el técnico en contestar y decidir es espera humana.
+      const inicio = new Date(c.creado);
+      const respondio = c.resuelta ? Date.parse(c.resuelta) : ahora.getTime();
+      const origen = await this.origen(body);
+      const reintentos = (await this.traza.todos()).filter(
+        (e) => e.tipo === "reintento" && e.datos.consulta_id === c.id,
+      ).length;
+      const intento = armarIntento(
+        ruta,
+        { ...body, reclamo_id: c.reclamo_id },
+        r,
+        { inicio, fin: ahora, espera_humana_ms: respondio - inicio.getTime() },
+        {
+          conversacion_id: conversacion,
+          clave: claveIntento(ruta, body, conversacion),
+          version_agente: origen.version,
+          reglas: await this.reglasDeTool(ruta, ahora),
+          fuente: origen.fuente,
+          reintentos,
+          reintento_de: null,
+        },
+      );
+      const [primero, ...resto] = eventosDeRespuesta(c, r);
+      await this.anotar(primero ? [{ ...primero, intento }, ...resto] : [], ahora, {
+        conversacion,
         causa: await this.llamadaAlTecnico(c.id),
       });
     }, ahora);

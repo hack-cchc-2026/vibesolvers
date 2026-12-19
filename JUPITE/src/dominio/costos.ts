@@ -3,7 +3,7 @@
 // cada evento de la traza. Los precios son de lista y en dólares; ver docs/trazabilidad.md.
 
 import { partesLocales } from "./tiempo.ts";
-import type { Costo, Evento } from "./traza.ts";
+import { type Costo, type Evento, type TipoCosto, tipoDeCosto } from "./traza.ts";
 
 export interface Precios {
   /** ElevenLabs Agents: minuto de conversación (voz + transcripción + turnos). */
@@ -64,7 +64,8 @@ export function costoVoz(segundos: number, p: Precios, medido = "duración de El
   return {
     concepto: "voz",
     usd: minutos * p.voz_usd_por_minuto,
-    detalle: `${minutos.toFixed(1)} min × US$${p.voz_usd_por_minuto}/min (${medido})`,
+    detalle: `${minutos.toFixed(1)} min × US$${p.voz_usd_por_minuto}/min (${medido}, tarifa de lista)`,
+    tipo: "medido",
   };
 }
 
@@ -74,6 +75,7 @@ export function costoLlm(entrada: number, salida: number, p: Precios, como: stri
     usd:
       (entrada * p.llm_usd_por_millon_entrada + salida * p.llm_usd_por_millon_salida) / 1_000_000,
     detalle: `${miles(entrada)} tokens de entrada + ${miles(salida)} de salida (${como})`,
+    tipo: /estimad/i.test(como) ? "estimado" : "medido",
   };
 }
 
@@ -88,6 +90,7 @@ export function costoWorkersAi(
     concepto: "workers_ai",
     usd: (neuronas / 1000) * p.workers_ai_usd_por_mil_neuronas,
     detalle: `${uso.llamadas} fichas en vivo, ~${miles(uso.entrada + uso.salida)} tokens ≈ ${miles(neuronas)} neuronas (estimado)`,
+    tipo: "estimado",
   };
 }
 
@@ -121,7 +124,7 @@ export function estimarTokensLlm(
 /** Un reclamo está resuelto si se agendó la visita, se cerró o se arregló en la llamada. */
 const RESOLUTIVOS = new Set(["visita_agendada", "cierre"]);
 
-function resuelto(eventos: Evento[]): boolean {
+export function resuelto(eventos: readonly Evento[]): boolean {
   return eventos.some(
     (e) =>
       RESOLUTIVOS.has(e.tipo) ||
@@ -145,6 +148,18 @@ export interface ResumenCostos {
   por_dia: { dia: string; total_usd: number }[];
   /** Costos de conversaciones que no terminaron en reclamo (consultas, cortes). */
   sin_reclamo_usd: number;
+  /** Cuánto del total es medido y cuánto estimado. */
+  por_tipo: { medido: number; estimado: number };
+  /** Intentos de tools cuyo costo no se puede medir por intento (no suman al total). */
+  intentos_sin_costo: number;
+  /** El tipo del total: desconocido si no hay costos, estimado si alguna parte lo es. */
+  tipo: TipoCosto;
+}
+
+/** El tipo de una suma: basta una parte estimada para que el total sea estimado. */
+export function tipoDeSuma(porTipo: { medido: number; estimado: number }, partes: number) {
+  if (!partes) return "desconocido" as const;
+  return porTipo.estimado > 0 ? ("estimado" as const) : ("medido" as const);
 }
 
 function dia(hora: string): string {
@@ -156,12 +171,18 @@ export function resumirCostos(eventos: Evento[]): ResumenCostos {
   const porConcepto = vacio();
   const porReclamo = new Map<string, Evento[]>();
   const porDia = new Map<string, number>();
+  const porTipo = { medido: 0, estimado: 0 };
   let total = 0;
   let sinReclamo = 0;
+  let partes = 0;
+  let sinCosto = 0;
   for (const e of eventos) {
     if (e.reclamo_id) porReclamo.set(e.reclamo_id, [...(porReclamo.get(e.reclamo_id) ?? []), e]);
+    if (e.intento?.costo.usd === null) sinCosto++;
     if (!e.costo) continue;
+    partes++;
     total += e.costo.usd;
+    porTipo[tipoDeCosto(e.costo)] += e.costo.usd;
     porConcepto[e.costo.concepto] += e.costo.usd;
     porDia.set(dia(e.hora), (porDia.get(dia(e.hora)) ?? 0) + e.costo.usd);
     if (!e.reclamo_id) sinReclamo += e.costo.usd;
@@ -187,5 +208,8 @@ export function resumirCostos(eventos: Evento[]): ResumenCostos {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([d, usd]) => ({ dia: d, total_usd: redondear(usd) })),
     sin_reclamo_usd: redondear(sinReclamo),
+    por_tipo: { medido: redondear(porTipo.medido), estimado: redondear(porTipo.estimado) },
+    intentos_sin_costo: sinCosto,
+    tipo: tipoDeSuma(porTipo, partes),
   };
 }

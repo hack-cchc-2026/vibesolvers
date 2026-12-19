@@ -1,0 +1,82 @@
+[
+  {
+    "id": "raul-habitacional",
+    "empresa": "Grupo Habitacional Raulí",
+    "resumen": "Gran inmobiliaria con constructora propia que entrega unas 2.800 viviendas al año con subsidios DS 49 y DS 19 en la RM, Maule y Biobío. Tiene 25 técnicos de postventa en terreno coordinados por WhatsApp, planillas Excel y órdenes en papel, recibe miles de reclamos estacionales por humedad y terminaciones, acumula reclamos en el SERNAC y tiene una gerencia muy conservadora que desconfía de todo lo que no haya probado en obra."
+  },
+  {
+    "id": "vertice-austral",
+    "empresa": "Inmobiliaria Vértice Austral",
+    "resumen": "Empresa mediana de casas para clase media en Punta Arenas y Puerto Montt, con unas 350 unidades al año. Su postventa la llevan 3 personas con correo y HubSpot gratuito, y los problemas se concentran en calefacción, condensación y aislación térmica. Está abierta a mejorar, pero tiene presupuesto ajustado, no cuenta con área de TI y los proveedores locales escasean."
+  },
+  {
+    "id": "lumen-desarrollos",
+    "empresa": "Lumen Desarrollos",
+    "resumen": "Boutique de departamentos de lujo en Vitacura, Las Condes y Lo Barnechea, con menos de 120 entregas al año. Ofrece una postventa tipo concierge con ejecutivo asignado y gestiona los casos en Salesforce Service Cloud. Es innovadora y exige una experiencia impecable, pero es extremadamente estricta con la confidencialidad de sus clientes de alto perfil, con NDA y control de quién entra a cada unidad."
+  },
+  {
+    "id": "bahia-tranquila",
+    "empresa": "Bahía Tranquila Inmobiliaria",
+    "resumen": "Inmobiliaria pequeña-mediana de segunda vivienda en el litoral central y Pucón. Los propietarios rara vez están presentes y los reclamos se concentran en temporada alta. Terceriza toda la postventa a un contratista local que atiende solo en horario de oficina y coordina accesos con conserjes, y su gran dolor es la trazabilidad a distancia. No le interesa mucha tecnología, solo que funcione."
+  },
+  {
+    "id": "andes-corporativo",
+    "empresa": "Andes Corporativo",
+    "resumen": "Desarrollador de oficinas y proyectos mixtos en Santiago, cuyos clientes son empresas con SLA contractuales y multas. Tiene una administradora de edificios relacionada y usa un CAFM integrado con modelos BIM. Su volumen de casos es bajo pero técnicamente complejo (climatización, ascensores, fachadas) y es muy exigente en reportabilidad, auditoría y tiempos de respuesta comprometidos."
+  },
+  {
+    "id": "tamarugal-inmobiliaria",
+    "empresa": "Inmobiliaria Tamarugal",
+    "resumen": "Empresa mediana del norte (Antofagasta, Calama, Iquique) que vende viviendas de clase media y paquetes bajo convenio con mineras. Atiende a sus clientes con un call center externo en Santiago que solo registra tickets y los deriva a terreno, lo que genera duplicidad y mala percepción. Los problemas típicos son corrosión salina y fisuras, y la gerencia es escéptica porque ya pagó por una solución que no resolvió nada."
+  },
+  {
+    "id": "pehuen-sur",
+    "empresa": "Inmobiliaria Pehuén Sur",
+    "resumen": "Empresa familiar de Temuco que entrega unas 80 casas al año, donde el propio dueño y su hijo atienden la postventa por teléfono y en persona. No tiene TI ni sistemas más allá de un cuaderno y Excel. Es muy conservadora y valora la relación personal con el cliente por sobre cualquier herramienta, aunque el crecimiento ya la está desbordando."
+  },
+  {
+    "id": "integra-ciudad",
+    "empresa": "Grupo Integra Ciudad",
+    "resumen": "Inmobiliaria mediana-grande de proyectos de integración social DS 19 en la RM y Valparaíso, que usa el módulo de postventa de Planok integrado con su ERP desde hace años. Está razonablemente satisfecha y es escéptica a cambiar de herramienta, pero sufre con reportes para el SERVIU, la coordinación con subcontratistas y los reclamos de áreas comunes."
+  },
+  {
+    "id": "nexo-habitat",
+    "empresa": "Nexo Hábitat",
+    "resumen": "Inmobiliaria joven y pequeña con perfil proptech, con departamentos para profesionales jóvenes en Ñuñoa y San Miguel. Tiene una app propia para clientes y un equipo interno de 4 desarrolladores, y su postventa es 100 % digital. Es muy innovadora, exige APIs abiertas y prefiere construir antes que comprar, así que evalúa cualquier solución como posible componente de su propio stack."
+  },
+  {
+    "id": "las-tranqueras",
+    "empresa": "Inmobiliaria Las Tranqueras S.A.",
+    "resumen": "Grupo grande y regulado, con emisión de deuda pública y presencia en seis regiones con todos los segmentos. Opera con SAP y una mesa de postventa centralizada de 30 personas, y tiene un área de TI de 40 personas, un comité de seguridad de la información y exigencias de ISO 27001 y cumplimiento de la nueva ley de datos personales. Sus compras demoran entre 9 y 12 meses con licitación formal."
+  },
+  {
+    "id": "puerto-alegre",
+    "empresa": "Inmobiliaria Puerto Alegre",
+    "resumen": "Empresa mediana de edificios en altura en Viña del Mar, Valparaíso y Concón, con unas 600 unidades al año. Su principal conflicto es con administraciones y comités de copropietarios por fallas en bienes comunes versus privados, y los casos le llegan por correo y por plataformas de administración como ComunidadFeliz o Edifito. Es pragmática y abierta a integrarse si reduce disputas."
+  },
+  {
+    "id": "maiten-inmobiliaria",
+    "empresa": "Inmobiliaria Maitén",
+    "resumen": "Inmobiliaria de clase media en la RM y Rancagua que no construye y contrata constructoras externas distintas por proyecto. Tiene un equipo de postventa de 5 personas que pasa el día rebotando reclamos entre la constructora y los subcontratistas, con plazos que se vencen y discusiones sobre responsabilidades según la LGUC. Su prioridad es la evidencia y la asignación clara de culpas, más que la experiencia del cliente."
+  },
+  {
+    "id": "renta-viva",
+    "empresa": "Renta Viva",
+    "resumen": "Operador de edificios multifamily de renta residencial en Santiago y Concepción con más de 3.000 departamentos arrendados y sin venta. Su postventa es en realidad mantención continua para arrendatarios, con un volumen alto de tickets gestionados en Zendesk y técnicos propios 24/7. Es muy data-driven e innovadora, y le importa el costo por ticket y la retención de arrendatarios."
+  },
+  {
+    "id": "quebrada-verde",
+    "empresa": "Inmobiliaria Quebrada Verde",
+    "resumen": "Empresa mediana de La Serena y Coquimbo, de clase media y casas, que usa desde hace 12 años un sistema propio en .NET y Access hecho por un exempleado. Nadie se atreve a reemplazarlo porque tiene todo el historial. Tiene un solo encargado de TI, el apego cultural a lo hecho en casa es fuerte, y migrar los datos es su mayor temor."
+  },
+  {
+    "id": "faro-sur",
+    "empresa": "Grupo Faro Sur",
+    "resumen": "Inmobiliaria grande de clase media en el Biobío y Los Ríos que enfrentó una demanda colectiva del SERNAC por filtraciones masivas. Hoy su postventa está bajo supervisión de la fiscalía interna, con 15 personas y protocolos rígidos. Es exigentísima en trazabilidad, firma de actas, respaldo fotográfico y cadena de custodia de la evidencia, y cualquier solución debe pasar por el área legal."
+  },
+  {
+    "id": "rauco-viviendas",
+    "empresa": "Rauco Viviendas",
+    "resumen": "Inmobiliaria pequeña-mediana de loteos y viviendas DS 1 en zonas rurales y semiurbanas de O'Higgins y Maule, con postventa delegada en la constructora relacionada. Sus clientes son mayoritariamente adultos mayores sin correo ni smartphone, que reclaman por teléfono fijo o en la oficina de venta. Cualquier canal digital le parece inútil para su público, aunque necesita controlar mejor los plazos de garantía."
+  }
+]

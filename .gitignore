@@ -1,0 +1,14 @@
+node_modules/
+.wrangler/
+
+# Secretos y config local: nunca al repo
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Config real del Worker (cuenta e IDs de los agentes): se copia desde wrangler.example.jsonc
+wrangler.jsonc
+.agente.json

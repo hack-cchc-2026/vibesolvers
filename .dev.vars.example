@@ -1,0 +1,2 @@
+# Copia a .dev.vars para `pnpm run dev`. No se sube a git.
+TOOLS_SECRET=secreto-local-de-prueba

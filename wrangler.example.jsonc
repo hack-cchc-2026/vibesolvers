@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vibesolvers-postventa",
+  // Copia este archivo a wrangler.jsonc y, si tienes varias cuentas de Cloudflare, agrega "account_id".
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  // Un solo Durable Object guarda los reclamos y las visitas del demo.
+  "durable_objects": {
+    "bindings": [{ "name": "AGENDA", "class_name": "AgendaDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AgendaDO"] }],
+  // Workers AI saca la ficha del reclamo de la transcripción en vivo (src/notas-ia.ts).
+  "ai": { "binding": "AI", "remote": true },
+  "vars": {
+    "NOMBRE_INMOBILIARIA": "Inmobiliaria Altamira",
+    "NOMBRE_AGENTE": "Javi",
+    // Agente que llama al técnico en /tecnico (lo crea `pnpm run agente`).
+    "TECNICO_AGENT_ID": "",
+    // "true" para que el equipo tenga horas ya tomadas; por defecto la agenda parte vacía.
+    "OCUPADOS_DE_ANTES": "false",
+    // Se llena después de correr `pnpm run agente` (queda en .agente.json).
+    "AGENT_ID": ""
+  }
+  // Secretos (`pnpm exec wrangler secret put …` y, en local, .dev.vars):
+  // TOOLS_SECRET.
+}

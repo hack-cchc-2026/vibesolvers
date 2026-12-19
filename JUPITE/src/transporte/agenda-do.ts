@@ -18,6 +18,8 @@ import { Encuestas, eventoEncuesta, registrarEncuesta } from "../dominio/encuest
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { CONFIG_PATRONES } from "../datos/patrones.ts";
+import { CONFIG_RETENCIONES } from "../datos/retenciones.ts";
+import { armarRetenciones } from "../dominio/retenciones.ts";
 import { armarPatrones, type Patrones } from "../dominio/patrones.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
@@ -169,6 +171,7 @@ export class AgendaDO extends DurableObject<Env> {
       panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length, sueltas),
       cierres: [...cierres].reverse().slice(0, 8),
       patrones: armarPatrones([...HISTORIAL, ...enVivo], CONFIG_PATRONES, new Date()),
+      retenciones: armarRetenciones([...HISTORIAL, ...enVivo], CONFIG_RETENCIONES, new Date()),
     };
   }
 

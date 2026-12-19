@@ -6,8 +6,10 @@
 import type { Cierre } from "../dominio/cierre.ts";
 import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
 import type { Patrones } from "../dominio/patrones.ts";
+import type { Retenciones } from "../dominio/retenciones.ts";
 import { ESTILOS, escapar } from "./comun.ts";
 import { ESTILOS_PATRONES, seccionPatrones } from "./patrones.ts";
+import { ESTILOS_RETENCIONES, seccionRetenciones } from "./retenciones.ts";
 
 const ESTILOS_PANEL = `
   body { max-width: 1280px; font-size: 16px; }
@@ -145,7 +147,8 @@ export function paginaPanel(
     panel: p,
     cierres,
     patrones,
-  }: { panel: Panel; cierres: readonly Cierre[]; patrones?: Patrones },
+    retenciones,
+  }: { panel: Panel; cierres: readonly Cierre[]; patrones?: Patrones; retenciones?: Retenciones },
 ): string {
   const alertas = p.alertas.length
     ? p.alertas.map(alerta).join("")
@@ -175,7 +178,7 @@ export function paginaPanel(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="20">
 <title>Panel de la constructora · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_PANEL}${ESTILOS_PATRONES}</style>
+<style>${ESTILOS}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}</style>
 </head>
 <body>
   <h1>Panel de la constructora · postventa ${escapar(inmobiliaria)}</h1>
@@ -189,6 +192,8 @@ export function paginaPanel(
     <div class="cifra"><b>${nota(p.encuesta)}</b><span>nota de la llamada según los clientes (${String(p.encuesta.n)} respuestas)</span></div>
     <div class="cifra"><b>${pct(p.acierto.n, p.acierto.de)}</b><span>acierto del agente: el técnico corrigió ${p.acierto.de - p.acierto.n} de ${p.acierto.de} cierres</span></div>
   </div>
+
+  ${retenciones ? seccionRetenciones(retenciones) : ""}
 
   <h2>Decisiones sugeridas</h2>
   ${alertas}

@@ -11,13 +11,19 @@ import { paginaCierre } from "../src/paginas/cierre.ts";
 import { duracion, paginaPanel } from "../src/paginas/panel.ts";
 import { HISTORIAL } from "../src/datos/historial.ts";
 import { armarPanel } from "../src/dominio/panel.ts";
+import { CONFIG_RETENCIONES } from "../src/datos/retenciones.ts";
+import { armarRetenciones } from "../src/dominio/retenciones.ts";
 import { escapar } from "../src/paginas/comun.ts";
 import { paginaDemo } from "../src/paginas/inicio.ts";
 import { paginaLlamada } from "../src/paginas/llamada.ts";
 import { paginaTecnico } from "../src/paginas/tecnico.ts";
 
 const PAGINAS = {
-  panel: paginaPanel("Inmobiliaria <Prueba>", { panel: armarPanel(HISTORIAL), cierres: [] }),
+  panel: paginaPanel("Inmobiliaria <Prueba>", {
+    panel: armarPanel(HISTORIAL),
+    cierres: [],
+    retenciones: armarRetenciones(HISTORIAL, CONFIG_RETENCIONES, new Date("2026-12-18T18:00:00Z")),
+  }),
   inicio: paginaDemo("Inmobiliaria <Prueba>", "agent_x"),
   agenda: paginaAgenda("Inmobiliaria <Prueba>", "localhost:8787"),
   llamada: paginaLlamada("Inmobiliaria <Prueba>", "agent_x"),
@@ -139,6 +145,20 @@ test("/panel se lee sin scripts y muestra la decisión de retención del histori
   assert.ok(PAGINAS.panel.includes("Revisar antes de liquidar la retención"));
   assert.ok(PAGINAS.panel.includes('href="/cierre"'));
   assert.ok(PAGINAS.inicio.includes('href="/panel"'));
+});
+
+test("/panel muestra arriba «Retenciones y decisiones» con montos en pesos", () => {
+  const p = PAGINAS.panel;
+  const i = p.indexOf("Retenciones y decisiones");
+  assert.ok(i > 0 && i < p.indexOf("Decisiones sugeridas"), "va antes de las alertas");
+  assert.ok(p.includes("lo que dijo la IA no basta"));
+  assert.match(
+    p,
+    /Retener \$1\.295\.000 de la liquidación de Gasfitería Los Aromos: 16 reclamos de su partida, 8 confirmados como falla en \/cierre/,
+  );
+  assert.match(p, /cobrarle \$940\.000 de diferencia/);
+  assert.ok(p.includes("liberada (08-2021)"));
+  assert.ok(p.includes(">03-2027<"));
 });
 
 test("duracion dice los minutos como se hablan", () => {

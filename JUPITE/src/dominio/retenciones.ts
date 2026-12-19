@@ -9,6 +9,7 @@
 
 import { sumarAnios } from "./garantias.ts";
 import type { CasoPanel } from "./panel.ts";
+import { partesLocales } from "./tiempo.ts";
 
 /** El contrato de un subcontratista en un proyecto. Montos en pesos chilenos. */
 export interface Contrato {
@@ -288,7 +289,9 @@ export function estadoContrato(
 ): EstadoContrato {
   const retenido = Math.round(contrato.monto * contrato.retencion);
   const libera = sumarAnios(contrato.recepcion, contrato.libera_anios);
-  const liberada = ahora.toISOString().slice(0, 10) >= libera;
+  const hoy = partesLocales(ahora);
+  const fecha = [hoy.anio, hoy.mes, hoy.dia].map((x) => String(x).padStart(2, "0")).join("-");
+  const liberada = fecha >= libera;
   const disponible = liberada ? 0 : retenido;
   const n = contar(casos);
   const costo = costoImputable(casos, config);

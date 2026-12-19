@@ -72,7 +72,7 @@ for (const form of document.querySelectorAll("form[data-api]")) {
         body: JSON.stringify(leerFormulario(form)),
       });
       const datos = await r.json();
-      if (!datos.ok) throw new Error((r.status === 403 ? "Sin permiso: " : "") + (datos.error || "No se pudo"));
+      if (!datos.ok) throw new Error(datos.error || "No se pudo");
       sessionStorage.setItem("atalaya_hecho", "Registrado: " + (form.dataset.hecho || (boton ? boton.textContent.trim() : "acción aplicada")));
       location.reload();
     } catch (e) {

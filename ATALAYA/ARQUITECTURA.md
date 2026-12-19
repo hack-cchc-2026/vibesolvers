@@ -6,7 +6,7 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
 
 ## 1. Vista general
 
-```
+```text
  Propietario                    Equipo de postventa, constructora, técnico
  /llamada, /chat/cliente        /agenda, /gobernanza, /traza, /tecnico ...
       |        \                         |
@@ -32,7 +32,8 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
                           D1 (DB)        Workers AI      Twilio / Claude
                           edificios,     ficha en vivo   (opcionales, detrás
                           departamentos,                 de la salida
-                          permisos                       controlada y del chat)
+                          permisos,                      controlada y del chat)
+                          protocolos
 ```
 
 ## 2. Un Worker, sin framework ni build de frontend
@@ -46,13 +47,13 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
 
 ## 3. Capas
 
-| Carpeta           | Qué contiene                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `src/dominio/`    | Lógica pura: garantía, agenda, filtro, incidentes, gobernanza, permisos, salida controlada, guardián, traza, chat |
-| `src/transporte/` | Lo que toca la plataforma: AgendaDO, rutas, D1, Twilio, visión con Claude, acceso, reintentos                     |
-| `src/paginas/`    | HTML de cada pantalla y sus scripts del navegador                                                                 |
-| `src/datos/`      | La inmobiliaria ficticia del demo, reglas iniciales y umbrales                                                    |
-| `src/conocimiento/` | Las fichas del manual del propietario y su búsqueda BM25                                                        |
+| Carpeta             | Qué contiene                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `src/dominio/`      | Lógica pura: garantía, agenda, filtro, incidentes, gobernanza, permisos, salida controlada, guardián, traza, chat |
+| `src/transporte/`   | Lo que toca la plataforma: AgendaDO, rutas, D1, Twilio, visión con Claude, acceso, reintentos                     |
+| `src/paginas/`      | HTML de cada pantalla y sus scripts del navegador                                                                 |
+| `src/datos/`        | La inmobiliaria ficticia del demo, reglas iniciales y umbrales                                                    |
+| `src/conocimiento/` | Las fichas del manual del propietario y su búsqueda BM25                                                          |
 
 - `src/dominio/` no importa `cloudflare:*`, `src/transporte/`, `src/paginas/` ni `src/datos/`. Lo impide ESLint (`no-restricted-imports` en `eslint.config.js`).
 - El dominio recibe por parámetro el `Almacen` (el storage del DO, o un `Map` en las pruebas), el `Catalogo` (equipo, proyectos) y la hora. Así se prueba en Node con `node --test`, sin workerd ni red.
@@ -68,10 +69,10 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
 4. Resuelve la ruta: `rutasTraza`, `rutasOperacion`, `rutasChat`, `rutasMensajeria` y después las rutas propias de `index.ts` (páginas, `/api/*`, `/tools/*`).
 5. Llama por RPC a un método del DO (`agenda.estado()`, `agenda.tool(...)`, `agenda.accion(...)`).
 6. El DO es una sola instancia en un solo lugar. Su storage es SQLite local (`new_sqlite_classes` en la migración `v1`). El código lo usa con la API de clave-valor detrás de `Almacen` (`agenda-do.ts`), y `Almacen.guardar` escribe varias claves en un solo `storage.put`, de forma atómica.
-7. Al despertar, el constructor del DO corre `blockConcurrencyWhile(() => this.vivo.refrescar(...))`: arma el catálogo vigente y, de paso, carga de D1 los edificios y la tabla de permisos (`leerD1` en `src/transporte/d1.ts`). Ninguna llamada entra hasta que eso termine.
+7. Al despertar, el constructor del DO corre `blockConcurrencyWhile(() => this.vivo.refrescar(...))`: arma el catálogo vigente y, de paso, carga de D1 los edificios, la tabla de permisos y los protocolos de la llamada (`leerD1` en `src/transporte/d1.ts`). Ninguna llamada entra hasta que eso termine.
 8. El DO responde con datos JSON. El Worker arma el HTML (`src/paginas/`) o el JSON y responde.
 
-```
+```text
 Navegador / ElevenLabs      Worker (index.ts)            AgendaDO                 D1
         |                          |                          |                     |
         |--- POST /tools/x ------->|                          |                     |
@@ -82,7 +83,7 @@ Navegador / ElevenLabs      Worker (index.ts)            AgendaDO               
         |                          |                          |   blockConcurrency- |
         |                          |                          |   While -> leerD1) ->|
         |                          |                          |<---- edificios, ----|
-        |                          |                          |      permisos       |
+        |                          |                          |  permisos, protoc.  |
         |                          |                          | dominio + storage   |
         |                          |                          | + traza             |
         |                          |<-- RespuestaTool --------|                     |
@@ -93,7 +94,7 @@ Navegador / ElevenLabs      Worker (index.ts)            AgendaDO               
 
 **Alarmas.** Las tareas con plazo (vencimiento de una consulta al técnico, acuse de una alerta de gas, salidas programadas) se guardan en el storage. `programarAlarma` deja la alarma del DO en la próxima (`proximaTarea`), y `alarm()` revalida las salidas pendientes, corre las tareas de coordinación e incidentes y reprograma la siguiente. No hay cron en `wrangler.jsonc`.
 
-**D1 se consulta desde el DO**, no desde el Worker: lectura en `leerD1` al despertar y en cada `refrescar`, escritura en `accionD1` (mantenedor de edificios y tabla de permisos).
+**D1 se consulta desde el DO**, no desde el Worker: lectura en `leerD1` al despertar y en cada `refrescar`, escritura en `accionD1` (mantenedor de edificios, tabla de permisos y protocolos).
 
 **No hay ChatDO.** El chat vive en el mismo AgendaDO: `src/transporte/chat-do.ts` es un módulo que AgendaDO usa para no crecer (lo dice su cabecera), y `src/dominio/chat.ts` guarda un índice, una clave por conversación y una clave por foto. `wrangler.jsonc` declara un solo Durable Object.
 
@@ -101,10 +102,10 @@ Navegador / ElevenLabs      Worker (index.ts)            AgendaDO               
 
 ## 5. Almacenamiento
 
-| Dónde                 | Qué guarda                                                                                                   | Por qué                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| AgendaDO (SQLite)     | Estado operativo: reclamos, visitas, consultas al técnico, llamadas en vivo, chat y fotos, traza, reglas versionadas, gobernanza, bandeja de salida, tareas | Un solo dueño del estado, así nada se pisa. Lo dice el comentario de la clase desde el primer commit (`6abb97a`, `ede40e0`) y el README de ese commit menciona el «bloqueo de doble reserva» |
-| D1 (`DB`)             | `edificios`, `departamentos` (`migraciones/0001_edificios.sql`) y `permisos_acciones`, `permisos` (`0002_permisos.sql`) | Datos de configuración de producción, editables y relacionales (clave foránea, `UNIQUE`). Ver abajo      |
+| Dónde             | Qué guarda                                                                                                                                                   | Por qué                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AgendaDO (SQLite) | Estado operativo: reclamos, visitas, consultas al técnico, llamadas en vivo, chat y fotos, traza, reglas versionadas, gobernanza, bandeja de salida, tareas  | Un solo dueño del estado, así nada se pisa. Lo dice el comentario de la clase desde el primer commit (`6abb97a`, `ede40e0`) y el README de ese commit menciona el «bloqueo de doble reserva» |
+| D1 (`DB`)         | `edificios`, `departamentos` (`migraciones/0001_edificios.sql`) `permisos_acciones`, `permisos` (`0002_permisos.sql`) y `protocolos` (`0003_protocolos.sql`) | Datos de configuración de producción, editables y relacionales (clave foránea, `UNIQUE`). Ver abajo                                                                                          |
 
 El historial no explica por qué D1 y no el storage del DO para la configuración. Razones técnicas evidentes en el código:
 
@@ -120,7 +121,7 @@ No hay servidor Node/Express con Postgres, Redis, colas ni locks. Lo que haría 
 - **Llamadas simultáneas.** Dos conversaciones que piden la misma hora llegan al mismo DO y se atienden en serie. `docs/arquitectura.md` lo resume como «Dos llamadas no toman la misma hora».
 - **Colas y tareas.** `alarm()` y la lista de tareas en el storage reemplazan una cola con workers.
 - **Operación.** No hay servidores que mantener. Workers y DO escalan a cero cuando no hay tráfico, y todo sale en un `wrangler deploy`.
-- **Base relacional.** D1 cubre solo la configuración de producción (edificios, departamentos, permisos).
+- **Base relacional.** D1 cubre solo la configuración de producción (edificios, departamentos, permisos y protocolos de la llamada).
 
 **Compromisos aceptados.**
 
@@ -150,6 +151,7 @@ El agente conversa y propone. Lo que se ejecuta lo decide el servidor.
 - **Permisos por actor.** `PERMISOS` en `src/dominio/gobernanza.ts` define quién puede hacer cada acción y cuáles piden motivo. La tabla de `/gobernanza` se guarda en D1 (`src/dominio/permisos.ts`, `src/transporte/permisos-d1.ts`, `POST /api/permisos`). `exigirPermiso` revisa contra la matriz vigente (`permisosVigentes()`); sin nada guardado rige `PERMISOS`. Una acción que el código agrega después parte con sus permisos del código.
 - **Candado.** `editarPermisos` rechaza quitarle a la jefatura `editar_permisos` y `matrizDe` se lo repone siempre, con motivo obligatorio. Cada cambio queda en el registro de gobernanza con autor, motivo y la lista de diferencias.
 - **Dónde se aplica.** Cada acción de `PERMISOS` tiene su `exigirPermiso` en el servidor (`test/harness-permisos.test.ts`). Las personas: gobernanza, reglas, incidentes, constructora (`confirmar_antecedentes`), importación (`asignar_turnos` para los turnos), edificios, proactividad (`aprobar_campana` para el seguimiento tras la lluvia), cierre de visita (`cerrar_visita`), respuesta del técnico (`responder_hora`) y respaldo. El agente: `permisoDeTool` (`src/dominio/tools.ts`) revisa `registrar_caso` y `coordinar_visita` antes de cada tool; si la jefatura apaga la casilla, el agente se disculpa y ofrece que llame una persona, sin deploy.
+- **Protocolos de la llamada** (`src/dominio/protocolos.ts`). Crisis (`crisis.ts`): da los números de emergencia, corta y avisa a la jefatura por la salida controlada, también desde un edificio fuera del piloto. Loops (`control-llamada.ts`): si la persona se repite o sale de postventa, avisa hasta 3 veces y corta. `src/transporte/protocolo-llamada.ts` los aplica a cada frase de `/llamada` y a `/tools/alerta-crisis`. La jefatura los ajusta en `/gobernanza` (`editar_protocolos`, con motivo, guardados en D1); no se pueden apagar.
 - **Modos.** El dominio tiene cuatro (`MODOS`): demo, observación, piloto y producción. `/gobernanza` muestra dos (`MODOS_VISIBLES`: demo y producción). Solo la jefatura cambia el modo, con motivo.
 - **Catálogo vivo.** `CatalogoVivo` (`src/transporte/catalogo-vivo.ts`) usa el catálogo ficticio solo en demo. Fuera del demo arma el catálogo con los edificios de D1 y lo importado en `/activacion`; sin nada cargado, queda vacío. Nunca cae en los datos ficticios.
 - **Pausas** global, por caso o por campaña (`pausaQueAplica`). Alcanzan a lo pendiente.
@@ -180,18 +182,19 @@ El agente conversa y propone. Lo que se ejecuta lo decide el servidor.
 
 Los primeros commits de `main` (`7259904` a `472be4b`, 2026-12-19 00:46) publican de una vez el repositorio privado del equipo. Su historia original está en la rama `historia-repo-privado` (ver [docs/declaracion-estado-inicial.md](docs/declaracion-estado-inicial.md)); por eso algunas decisiones citan dos commits.
 
-| Decisión                              | Cuándo                                                      | Motivo                                                                                                                                                                                   |
-| ------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker + Durable Object               | 2026-12-18, `6abb97a` (privado); en `main`, `ede40e0`        | «Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa» (comentario de `AgendaDO`). El README de `6abb97a` nombra el «bloqueo de doble reserva»        |
-| ElevenLabs para la voz                | 2026-12-18, `6abb97a`; en `main`, `7d837c4`                  | README de `6abb97a`: ElevenLabs pone reconocimiento de voz, LLM a elección y voz sintética en tiempo real; la lógica queda en el Worker                                                   |
-| Páginas sin framework                 | 2026-12-18, `6abb97a` (`src/paginas.ts`)                     | Sin registro del motivo. Razón técnica evidente: un solo despliegue sin build de frontend. Mantener los scripts embebidos sí tiene motivo escrito (`b8dfe5e`, 2026-12-19, ver sección 2) |
-| Dominio puro                          | 2026-12-19, `107be1b`                                        | El dominio no nombra a nadie y recibe catálogo y almacén por parámetro; ESLint lo impide; respuestas tipadas porque por RPC el tipo quedaba en `never`                                   |
-| Traza propia                          | 2026-12-19, `8d443c5`; comparación en `caa3e77`              | Cada acción deja actor, regla, causa y costo. Las herramientas externas no ven las decisiones del negocio ni el LLM, que llama ElevenLabs (`docs/trazabilidad.md`)                      |
-| Modos, pausas, permisos y reglas      | 2026-12-19, `d4f3443`                                        | Plan de cortes (`docs/plan-implementacion.md`, corte 1): permisos revisados en el servidor y revalidación de modo y pausa justo antes de cada envío                                       |
-| Modos visibles Demo y Producción      | 2026-12-19, `416b72f`                                        | En Producción, edificios y departamentos propios sin datos ficticios; el catálogo fuera del demo «nunca cae en el demo»                                                                 |
-| D1 para edificios y departamentos     | 2026-12-19, `416b72f`                                        | El mensaje dice qué guarda, no por qué D1. Razón técnica evidente: configuración relacional que sobrevive al reinicio del demo (ver sección 5)                                           |
-| D1 para permisos                      | 2026-12-19, `b47260e`                                        | La tabla se guarda entera en D1 y el DO la carga al despertar y después de cada cambio; `src/transporte/d1.ts` junta lo que vive en D1. Sin registro de por qué D1 y no el DO            |
-| Varias llamadas simultáneas           | 2026-12-19, `9cc6be6`                                        | El servidor guarda N llamadas por id («antes una sola») y cada una trae su reclamo según la traza                                                                                         |
-| Escrituras atómicas                   | 2026-12-19, `08be5ed`                                        | Una falla entre dos escrituras gastaba un número y dejaba el estado a medias                                                                                                              |
-| Reintentos al DO                      | 2026-12-19, `a500f0c`                                        | Un deploy o reinicio del DO hacía fallar la tool con 500; reintentar es seguro porque las tools son idempotentes                                                                         |
-| Guardián de la conversación           | 2026-12-19, `273e324`                                        | Topes sin IA antes y después de cada tool                                                                                                                                                 |
+| Decisión                          | Cuándo                                                | Motivo                                                                                                                                                                                   |
+| --------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker + Durable Object           | 2026-12-18, `6abb97a` (privado); en `main`, `ede40e0` | «Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa» (comentario de `AgendaDO`). El README de `6abb97a` nombra el «bloqueo de doble reserva»         |
+| ElevenLabs para la voz            | 2026-12-18, `6abb97a`; en `main`, `7d837c4`           | README de `6abb97a`: ElevenLabs pone reconocimiento de voz, LLM a elección y voz sintética en tiempo real; la lógica queda en el Worker                                                  |
+| Páginas sin framework             | 2026-12-18, `6abb97a` (`src/paginas.ts`)              | Sin registro del motivo. Razón técnica evidente: un solo despliegue sin build de frontend. Mantener los scripts embebidos sí tiene motivo escrito (`b8dfe5e`, 2026-12-19, ver sección 2) |
+| Dominio puro                      | 2026-12-19, `107be1b`                                 | El dominio no nombra a nadie y recibe catálogo y almacén por parámetro; ESLint lo impide; respuestas tipadas porque por RPC el tipo quedaba en `never`                                   |
+| Traza propia                      | 2026-12-19, `8d443c5`; comparación en `caa3e77`       | Cada acción deja actor, regla, causa y costo. Las herramientas externas no ven las decisiones del negocio ni el LLM, que llama ElevenLabs (`docs/trazabilidad.md`)                       |
+| Modos, pausas, permisos y reglas  | 2026-12-19, `d4f3443`                                 | Plan de cortes (`docs/plan-implementacion.md`, corte 1): permisos revisados en el servidor y revalidación de modo y pausa justo antes de cada envío                                      |
+| Modos visibles Demo y Producción  | 2026-12-19, `416b72f`                                 | En Producción, edificios y departamentos propios sin datos ficticios; el catálogo fuera del demo «nunca cae en el demo»                                                                  |
+| D1 para edificios y departamentos | 2026-12-19, `416b72f`                                 | El mensaje dice qué guarda, no por qué D1. Razón técnica evidente: configuración relacional que sobrevive al reinicio del demo (ver sección 5)                                           |
+| D1 para permisos                  | 2026-12-19, `b47260e`                                 | La tabla se guarda entera en D1 y el DO la carga al despertar y después de cada cambio; `src/transporte/d1.ts` junta lo que vive en D1. Sin registro de por qué D1 y no el DO            |
+| Protocolos de la llamada en D1    | 2026-12-19, `81772c5`, `88a2e60`                      | Crisis y defensa contra loops en cada frase de `/llamada`; la jefatura los edita y `leerD1` los carga junto con los permisos. Sin registro de por qué D1 y no el DO                      |
+| Varias llamadas simultáneas       | 2026-12-19, `9cc6be6`                                 | El servidor guarda N llamadas por id («antes una sola») y cada una trae su reclamo según la traza                                                                                        |
+| Escrituras atómicas               | 2026-12-19, `08be5ed`                                 | Una falla entre dos escrituras gastaba un número y dejaba el estado a medias                                                                                                             |
+| Reintentos al DO                  | 2026-12-19, `a500f0c`                                 | Un deploy o reinicio del DO hacía fallar la tool con 500; reintentar es seguro porque las tools son idempotentes                                                                         |
+| Guardián de la conversación       | 2026-12-19, `273e324`                                 | Topes sin IA antes y después de cada tool                                                                                                                                                |

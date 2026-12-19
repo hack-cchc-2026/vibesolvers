@@ -4,16 +4,16 @@ Cómo pasar de un demo público a una inmobiliaria real con acceso por rol, sin 
 
 ## Qué hace
 
-| Situación | Qué pasa |
-| --- | --- |
-| Sin `ACCESO_EQUIPO` ni `ACCESO_AUD` | **Demo**: todo público, el actor se elige con el selector «Actuar como» (encabezado `x-actor`). Igual que antes. |
-| Con las dos variables | Cada pedido exige el JWT de Access, salvo `/tools/*`, el webhook post-llamada y los enlaces firmados. |
-| Con una sola de las dos | Falla cerrado: 500 con la página «Acceso mal configurado». |
-| JWT válido, correo con rol | Pasa. El actor de cada acción es el del rol: el servidor **ignora** el `x-actor` del navegador. Las páginas de operación muestran «Entraste como correo · rol». |
-| JWT válido, correo sin rol | 403 con una página que dice qué correo entró y a quién pedirle el rol. |
-| Rol que no ve esa página | 403 («Esta página no es para tu rol»). |
-| Sin JWT, o JWT vencido, de otra aplicación o con firma mala | 401 (página o JSON en `/api/*`). |
-| Enlace firmado válido | Pasa, acotado a su orden o a su conversación del chat. |
+| Situación                                                   | Qué pasa                                                                                                                                                        |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sin `ACCESO_EQUIPO` ni `ACCESO_AUD`                         | **Demo**: todo público, el actor se elige con el selector «Actuar como» (encabezado `x-actor`). Igual que antes.                                                |
+| Con las dos variables                                       | Cada pedido exige el JWT de Access, salvo `/tools/*`, el webhook post-llamada y los enlaces firmados.                                                           |
+| Con una sola de las dos                                     | Falla cerrado: 500 con la página «Acceso mal configurado».                                                                                                      |
+| JWT válido, correo con rol                                  | Pasa. El actor de cada acción es el del rol: el servidor **ignora** el `x-actor` del navegador. Las páginas de operación muestran «Entraste como correo · rol». |
+| JWT válido, correo sin rol                                  | 403 con una página que dice qué correo entró y a quién pedirle el rol.                                                                                          |
+| Rol que no ve esa página                                    | 403 («Esta página no es para tu rol»).                                                                                                                          |
+| Sin JWT, o JWT vencido, de otra aplicación o con firma mala | 401 (página o JSON en `/api/*`).                                                                                                                                |
+| Enlace firmado válido                                       | Pasa, acotado a su orden o a su conversación del chat.                                                                                                          |
 
 Cómo se verifica el JWT (`src/dominio/acceso.ts`, `src/transporte/acceso.ts`): RS256 con WebCrypto, con las claves de `https://<ACCESO_EQUIPO>/cdn-cgi/access/certs` guardadas en memoria una hora y vueltas a bajar si llega un `kid` desconocido (rotación de claves de Access, a lo más una vez cada 30 s). Se revisan `aud` (el AUD de la aplicación), `iss` (`https://<ACCESO_EQUIPO>`), `exp` y `nbf` con un minuto de holgura, y que traiga correo. El token se lee del encabezado `Cf-Access-Jwt-Assertion` o, en las rutas con bypass, de la cookie `CF_Authorization` que Access deja en el navegador.
 
@@ -23,28 +23,30 @@ Las acciones siguen pasando por la matriz `PERMISOS` (`src/dominio/gobernanza.ts
 
 1. En el panel de Cloudflare: **Zero Trust → Access → Applications → Add an application → Self-hosted**.
 2. **Nombre**: «ATALAYA postventa». **Dominio**: el del Worker (el dominio propio, p. ej. `postventa.altamira.cl`; si usas `*.workers.dev`, actívalo desde **Workers → el Worker → Settings → Domains & Routes → Cloudflare Access**). Ruta vacía: toda la aplicación.
-3. **Política** (acción *Allow*), según cómo entra la empresa:
-   - **Correos o dominio**: *Include → Emails* (`jefa@altamira.cl`, …) o *Emails ending in* (`@altamira.cl`, `@constructora-x.cl`).
+3. **Política** (acción _Allow_), según cómo entra la empresa:
+   - **Correos o dominio**: _Include → Emails_ (`jefa@altamira.cl`, …) o _Emails ending in_ (`@altamira.cl`, `@constructora-x.cl`).
    - **Proveedor de identidad**: en **Settings → Authentication** agrega Google (Google Workspace) o Microsoft Entra ID (Microsoft 365) y elígelo en la aplicación. Así entra con la cuenta que ya usa.
-   - **Código por correo** (*One-time PIN*): para quien no tiene Google ni Microsoft (administración del edificio, constructora). Llega un código de 6 dígitos al correo.
+   - **Código por correo** (_One-time PIN_): para quien no tiene Google ni Microsoft (administración del edificio, constructora). Llega un código de 6 dígitos al correo.
+
    Access deja pasar a quien cumpla la política; el rol en ATALAYA sale de `ACCESO_ROLES`. Las dos listas deben calzar: alguien que pasa Access pero no está en `ACCESO_ROLES` ve el 403 «Tu correo no tiene rol».
+
 4. **Duración de la sesión**: 24 horas para el equipo es razonable.
-5. Copia el **Application Audience (AUD) Tag** de la aplicación (pestaña *Overview*) → `ACCESO_AUD`.
+5. Copia el **Application Audience (AUD) Tag** de la aplicación (pestaña _Overview_) → `ACCESO_AUD`.
 6. Copia el **dominio del equipo** (**Settings → Custom Pages → Team domain**, p. ej. `altamira.cloudflareaccess.com`) → `ACCESO_EQUIPO`.
 
 ## 2. Rutas fuera de Access (bypass)
 
-Estas rutas no pueden pedir una cuenta: ElevenLabs no tiene sesión en Access, y el subcontratista o el cliente no tienen cuenta. Para cada una agrega **otra aplicación Self-hosted** en el mismo dominio con esa ruta y una política de acción **Bypass**, *Include → Everyone* (la ruta más específica gana):
+Estas rutas no pueden pedir una cuenta: ElevenLabs no tiene sesión en Access, y el subcontratista o el cliente no tienen cuenta. Para cada una agrega **otra aplicación Self-hosted** en el mismo dominio con esa ruta y una política de acción **Bypass**, _Include → Everyone_ (la ruta más específica gana):
 
-| Ruta | Por qué | Qué la protege en el Worker |
-| --- | --- | --- |
-| `/tools/*` | Las tools del agente de ElevenLabs | `TOOLS_SECRET` (encabezado `x-tools-secret`) |
-| `/webhooks/elevenlabs` | El webhook post-llamada | Firma HMAC con `ELEVENLABS_WEBHOOK_SECRET` |
-| `/webhooks/twilio` | SMS y WhatsApp entrantes (`docs/mensajeria.md`) | Firma `X-Twilio-Signature` con `TWILIO_AUTH_TOKEN` |
-| `/salud` | El monitor externo de disponibilidad (`docs/producto.md`, sección 10) | Nada que proteger: solo dice modo, catálogo, pausa global y próxima tarea, sin datos de nadie |
-| `/orden/*` y `/api/orden/*` | La orden del subcontratista | Enlace firmado de esa orden |
-| `/chat/tecnico` y `/chat/cliente` | El chat del técnico externo y del cliente | Enlace firmado de esa conversación |
-| `/api/chat/*` | La API que usan esas vistas | Enlace firmado, solo para su conversación |
+| Ruta                              | Por qué                                                               | Qué la protege en el Worker                                                                   |
+| --------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `/tools/*`                        | Las tools del agente de ElevenLabs                                    | `TOOLS_SECRET` (encabezado `x-tools-secret`)                                                  |
+| `/webhooks/elevenlabs`            | El webhook post-llamada                                               | Firma HMAC con `ELEVENLABS_WEBHOOK_SECRET`                                                    |
+| `/webhooks/twilio`                | SMS y WhatsApp entrantes (`docs/mensajeria.md`)                       | Firma `X-Twilio-Signature` con `TWILIO_AUTH_TOKEN`                                            |
+| `/salud`                          | El monitor externo de disponibilidad (`docs/producto.md`, sección 10) | Nada que proteger: solo dice modo, catálogo, pausa global y próxima tarea, sin datos de nadie |
+| `/orden/*` y `/api/orden/*`       | La orden del subcontratista                                           | Enlace firmado de esa orden                                                                   |
+| `/chat/tecnico` y `/chat/cliente` | El chat del técnico externo y del cliente                             | Enlace firmado de esa conversación                                                            |
+| `/api/chat/*`                     | La API que usan esas vistas                                           | Enlace firmado, solo para su conversación                                                     |
 
 En esas rutas el Worker sigue exigiendo identidad: el equipo entra con la cookie `CF_Authorization` de su sesión de Access (el Worker la verifica igual que el encabezado) y el resto con un enlace firmado. Después de configurar, comprueba en el navegador que `/chat` (bandeja) siga cargando las conversaciones: si la cookie no llegara en `/api/chat/*`, saca esa ruta del bypass (los enlaces del chat dejarían de servir, pero el equipo sigue entrando).
 
@@ -64,23 +66,23 @@ Es un JSON en `vars` de `wrangler.jsonc` (ver `wrangler.example.jsonc`): correo 
 
 Qué ve cada rol (`RUTAS_POR_ROL` en `src/dominio/acceso.ts`; las acciones siguen en `PERMISOS`):
 
-| Rol | Páginas |
-| --- | --- |
-| `jefatura`, `ejecutivo` | Todas |
-| `administracion` | `/`, `/manual`, `/incidentes` |
-| `constructora` | `/`, `/manual`, `/constructora`, `/chat/constructora` (solo su conversación) |
-| `tecnico` | `/`, `/manual`, `/tecnico`, `/cierre`, `/orden/…`, `/incidentes` |
-| `agente` | Ninguna |
+| Rol                     | Páginas                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `jefatura`, `ejecutivo` | Todas                                                                        |
+| `administracion`        | `/`, `/manual`, `/incidentes`                                                |
+| `constructora`          | `/`, `/manual`, `/constructora`, `/chat/constructora` (solo su conversación) |
+| `tecnico`               | `/`, `/manual`, `/tecnico`, `/cierre`, `/orden/…`, `/incidentes`             |
+| `agente`                | Ninguna                                                                      |
 
 ## 4. Enlaces firmados y `ENLACES_SECRET`
 
 Para quien no tiene cuenta. Un enlace firmado es la ruta con `?vence=<unix>&firma=<HMAC-SHA256>`, firmado con `ENLACES_SECRET` sobre el recurso (la ruta y su id) y el vencimiento (30 días). Vale solo para lo suyo:
 
-| Enlace | Qué abre |
-| --- | --- |
-| `/orden/VIS-501?vence=…&firma=…` | Esa orden en todos sus formatos (`.md`, `.ics`, `.json`). Otra orden: 401. |
-| `/chat/tecnico?id=rodrigo&vence=…` | Su chat: leer, escribir y mandar fotos como él, ver sus fotos y abrir las fichas de **sus** visitas. Nunca escribe como postventa ni manda fichas. |
-| `/chat/cliente?reclamo=REC-1001&vence=…` | El chat de ese reclamo. Sin botón de llamar (no tiene cuenta para `/llamada`): llama al número de postventa. |
+| Enlace                                   | Qué abre                                                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/orden/VIS-501?vence=…&firma=…`         | Esa orden en todos sus formatos (`.md`, `.ics`, `.json`). Otra orden: 401.                                                                         |
+| `/chat/tecnico?id=rodrigo&vence=…`       | Su chat: leer, escribir y mandar fotos como él, ver sus fotos y abrir las fichas de **sus** visitas. Nunca escribe como postventa ni manda fichas. |
+| `/chat/cliente?reclamo=REC-1001&vence=…` | El chat de ese reclamo. Sin botón de llamar (no tiene cuenta para `/llamada`): llama al número de postventa.                                       |
 
 Al abrir el enlace, el Worker deja una cookie (`atalaya_orden`, `atalaya_tecnico` o `atalaya_cliente`, HttpOnly, hasta el vencimiento) para que la API de esa vista funcione sin repetir la firma.
 
@@ -92,20 +94,20 @@ Dónde salen firmados (si hay `ENLACES_SECRET`): el correo con la orden al subco
 
 ## 5. Desde dónde entra cada actor
 
-| Actor | Dispositivo | Cómo entra |
-| --- | --- | --- |
-| Ejecutivo de postventa | Computador de la oficina | Access con Google/Microsoft 365 de la empresa: `/agenda`, `/chat`, `/panel`, `/gobernanza` |
-| Jefatura de postventa | Computador o celular | Access con la cuenta de la empresa; todo, incluidas `/gobernanza` y `/activacion` |
-| Administración del edificio | Computador o celular | Access con código por correo; `/incidentes` |
-| Constructora | Computador | Access con su dominio (código por correo o su IdP); `/constructora` y su chat |
-| Técnico interno | Celular | Access con la cuenta de la empresa; `/tecnico`, `/cierre`, sus órdenes |
-| Subcontratista o técnico externo | Celular | Enlace firmado en el correo (la orden) o por WhatsApp (su chat); sin cuenta |
-| Cliente | Celular | Enlace firmado de su reclamo por SMS o WhatsApp; la voz sigue por el número de postventa |
-| Agente de ElevenLabs | Servidor | `/tools/*` con `TOOLS_SECRET`; el webhook con su firma |
+| Actor                            | Dispositivo              | Cómo entra                                                                                 |
+| -------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| Ejecutivo de postventa           | Computador de la oficina | Access con Google/Microsoft 365 de la empresa: `/agenda`, `/chat`, `/panel`, `/gobernanza` |
+| Jefatura de postventa            | Computador o celular     | Access con la cuenta de la empresa; todo, incluidas `/gobernanza` y `/activacion`          |
+| Administración del edificio      | Computador o celular     | Access con código por correo; `/incidentes`                                                |
+| Constructora                     | Computador               | Access con su dominio (código por correo o su IdP); `/constructora` y su chat              |
+| Técnico interno                  | Celular                  | Access con la cuenta de la empresa; `/tecnico`, `/cierre`, sus órdenes                     |
+| Subcontratista o técnico externo | Celular                  | Enlace firmado en el correo (la orden) o por WhatsApp (su chat); sin cuenta                |
+| Cliente                          | Celular                  | Enlace firmado de su reclamo por SMS o WhatsApp; la voz sigue por el número de postventa   |
+| Agente de ElevenLabs             | Servidor                 | `/tools/*` con `TOOLS_SECRET`; el webhook con su firma                                     |
 
 ## 6. Requisito en `/activacion`
 
-«Acceso por rol configurado» (`src/dominio/requisitos.ts`): cumplido con Access y `ACCESO_ROLES` sin errores; pendiente en modo demo sin Access; **bloqueado** en observación o piloto sin Access (cualquiera con la URL vería los datos y elegiría su actor). Con Access, «Paneles, APIs, exportaciones y trazas protegidos» también queda cumplido. El aislamiento por proyecto sigue pendiente.
+«Acceso por rol configurado» (`src/dominio/requisitos.ts`): cumplido con Access y `ACCESO_ROLES` sin errores; pendiente en modo demo sin Access; **bloqueado** fuera del modo demo sin Access (cualquiera con la URL vería los datos y elegiría su actor). Con Access, «Paneles, APIs, exportaciones y trazas protegidos» también queda cumplido. El aislamiento por proyecto sigue pendiente.
 
 ## 7. Probar en local
 

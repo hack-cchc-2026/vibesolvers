@@ -6,19 +6,19 @@ Documentos relacionados: `docs/activacion.md` (pasos de activación, pausa y rev
 
 ## 1. La respuesta corta
 
-**Sí, el lunes se puede empezar, en modo observación.** El agente atiende y registra los casos. Nada sale a clientes, técnicos ni constructora sin que una persona lo revise. El piloto con salidas reales se habilita edificio por edificio cuando la telefonía y los canales estén probados.
+**Sí, el lunes se puede empezar, en modo observación.** El agente atiende y registra los casos. Nada sale a clientes, técnicos ni constructora sin que una persona lo revise. El piloto con salidas reales se habilita edificio por edificio cuando la telefonía y los canales estén probados. `/gobernanza` muestra los modos Demo y Producción; observación y piloto se activan con la API (`docs/activacion.md`, sección 1).
 
-| Cuándo | Quién | Qué | Resultado |
-|---|---|---|---|
-| Jueves | Nosotros | `pnpm run alta -- <id> "Nombre"` y despliegue de su Worker (sección 9) | URL propia, datos aislados |
-| Jueves | La inmobiliaria | Planillas de proyectos, equipo, subcontratos y unidades (sección 6); lista de correos y roles | Archivos CSV |
-| Viernes | Nosotros con su TI | Cloudflare Access con su Google Workspace o Microsoft 365 y los roles (`docs/acceso.md`) | Cada persona entra con su cuenta y ve lo de su rol |
-| Viernes | La inmobiliaria | Importa los CSV en `/activacion` y corrige lo que el validador marque fila por fila | Catálogo propio vigente |
-| Viernes | Nosotros | Agente de voz con su nombre, su voz y el aviso de grabación (`pnpm run agente -- --cliente <id>`) | Agente listo en `/llamada` |
-| Lunes, mañana | La inmobiliaria | Desvío de su número actual al número del agente, primero «si no contesta» (sección 5) | Las llamadas que no se atienden llegan al agente |
-| Lunes | Jefatura | Pasa a **observación** en `/gobernanza` | El agente registra; nada sale |
-| Semana 1 | Ejecutivos | Revisan cada caso en `/constructora`, `/incidentes`, `/chat` y «Por contactar» | Validación con casos reales |
-| Semana 2 o 3 | Jefatura | Prueba de canales con un destinatario interno; marca la telefonía como verificada; **piloto** con un edificio | Primeros avisos reales |
+| Cuándo        | Quién              | Qué                                                                                                           | Resultado                                          |
+| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Jueves        | Nosotros           | `pnpm run alta -- <id> "Nombre"` y despliegue de su Worker (sección 9)                                        | URL propia, datos aislados                         |
+| Jueves        | La inmobiliaria    | Planillas de proyectos, equipo, subcontratos y unidades (sección 6); lista de correos y roles                 | Archivos CSV                                       |
+| Viernes       | Nosotros con su TI | Cloudflare Access con su Google Workspace o Microsoft 365 y los roles (`docs/acceso.md`)                      | Cada persona entra con su cuenta y ve lo de su rol |
+| Viernes       | La inmobiliaria    | Importa los CSV en `/activacion` y corrige lo que el validador marque fila por fila                           | Catálogo propio vigente                            |
+| Viernes       | Nosotros           | Agente de voz con su nombre, su voz y el aviso de grabación (`pnpm run agente -- --cliente <id>`)             | Agente listo en `/llamada`                         |
+| Lunes, mañana | La inmobiliaria    | Desvío de su número actual al número del agente, primero «si no contesta» (sección 5)                         | Las llamadas que no se atienden llegan al agente   |
+| Lunes         | Jefatura           | Pasa a **observación** con la API (`docs/activacion.md`)                                                      | El agente registra; nada sale                      |
+| Semana 1      | Ejecutivos         | Revisan cada caso en `/constructora`, `/incidentes`, `/chat` y «Por contactar»                                | Validación con casos reales                        |
+| Semana 2 o 3  | Jefatura           | Prueba de canales con un destinatario interno; marca la telefonía como verificada; **piloto** con un edificio | Primeros avisos reales                             |
 
 Lo que la inmobiliaria **no** tiene que cambiar: su número de teléfono, su ERP o CRM, su planilla de entregas, su correo ni la forma en que la constructora recibe solicitudes.
 
@@ -35,7 +35,7 @@ Lo que la inmobiliaria **no** tiene que cambiar: su número de teléfono, su ERP
   - el control de las conversaciones (`/conversaciones`);
   - los controles de activación (`/gobernanza`, `/activacion`).
 - **Acceso por rol** con las cuentas que ya usan: ejecutivo, jefatura, constructora, administración y técnico. Clientes y subcontratistas no necesitan cuenta: reciben enlaces firmados que vencen.
-- **Sus datos aislados**: un Worker y un Durable Object propios por inmobiliaria. Ninguna consulta cruza datos entre clientes.
+- **Sus datos aislados**: un Worker, un Durable Object y una base D1 propios por inmobiliaria. Ninguna consulta cruza datos entre clientes.
 - **Instalación, documentación y soporte** (sección 10).
 
 ## 3. Arquitectura
@@ -52,13 +52,14 @@ flowchart LR
     N[Número actual de la inmobiliaria] -- desvío **61* / **21* --> TW[Número Twilio o troncal SIP]
   end
   subgraph ElevenLabs
-    A[Agente de voz<br/>LLM Claude Sonnet]
+    A[Agente de voz<br/>LLM configurable]
     AT[Agente que llama al técnico]
   end
   subgraph Cloudflare
     AC[Cloudflare Access<br/>SSO por rol]
     W[Worker postventa-id<br/>páginas, /tools, webhooks]
     DO[(Durable Object SQLite<br/>casos, agenda, traza, reglas)]
+    D1[(D1<br/>edificios, permisos, protocolos)]
     AI[Workers AI<br/>notas de la llamada]
   end
   AN[API de Anthropic<br/>revisión de fotos]
@@ -68,6 +69,7 @@ flowchart LR
   TW --> A
   A -- tools con secreto --> W
   W --> DO
+  DO --> D1
   W --> AI
   W -- foto --> AN
   W -- avisos --> TS --> C
@@ -81,13 +83,14 @@ flowchart LR
 
 **Dónde se guarda cada dato**
 
-| Dato | Dónde | Retención | Quién lo ve |
-|---|---|---|---|
-| Casos, visitas, incidentes, solicitudes, tareas, reglas, traza, chat y fotos | Durable Object (SQLite) de la cuenta Cloudflare de la inmobiliaria o la nuestra (decisión de contrato) | Mientras dure la garantía del caso; recuperación a un punto de los últimos 30 días | Según rol (Access) |
-| Audio y transcripción de la llamada | ElevenLabs | Configurable por agente (`retention_days`; sin confirmar en su página oficial: 2 años por defecto) | Jefatura en ElevenLabs |
-| Mensajes SMS y WhatsApp | Twilio (registro del envío) | Política de Twilio | TI |
-| Foto enviada a revisión | API de Anthropic, solo para la revisión | Política de la API de Anthropic | Nadie más |
-| Catálogo (proyectos, equipo, subcontratos, unidades) | Durable Object, versionado por importación | Hasta la próxima importación (las versiones quedan) | Jefatura y ejecutivos |
+| Dato                                                                         | Dónde                                                                                                  | Retención                                                                                          | Quién lo ve            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------- |
+| Casos, visitas, incidentes, solicitudes, tareas, reglas, traza, chat y fotos | Durable Object (SQLite) de la cuenta Cloudflare de la inmobiliaria o la nuestra (decisión de contrato) | Mientras dure la garantía del caso; recuperación a un punto de los últimos 30 días                 | Según rol (Access)     |
+| Audio y transcripción de la llamada                                          | ElevenLabs                                                                                             | Configurable por agente (`retention_days`; sin confirmar en su página oficial: 2 años por defecto) | Jefatura en ElevenLabs |
+| Mensajes SMS y WhatsApp                                                      | Twilio (registro del envío)                                                                            | Política de Twilio                                                                                 | TI                     |
+| Foto enviada a revisión                                                      | API de Anthropic, solo para la revisión                                                                | Política de la API de Anthropic                                                                    | Nadie más              |
+| Catálogo (proyectos, equipo, subcontratos, unidades)                         | Durable Object, versionado por importación                                                             | Hasta la próxima importación (las versiones quedan)                                                | Jefatura y ejecutivos  |
+| Edificios, departamentos, permisos y protocolos de la llamada                | D1 de la misma cuenta                                                                                  | Hasta que la jefatura los cambie; sobrevive al reinicio del demo                                   | Jefatura               |
 
 ElevenLabs, Twilio, Anthropic y Cloudflare procesan datos por cuenta de la inmobiliaria: hacen falta sus acuerdos de tratamiento de datos (DPA). Ver la sección 10.
 
@@ -95,30 +98,30 @@ ElevenLabs, Twilio, Anthropic y Cloudflare procesan datos por cuenta de la inmob
 
 Precios publicados, consultados en diciembre de 2026, en dólares y sin IVA. Las cifras marcadas «sin confirmar» salieron de terceros: verificarlas antes de cotizar.
 
-| Servicio | Para qué | Precio |
-|---|---|---|
-| Cloudflare Workers Paid | Worker, Durable Object (SQLite), alarmas | US$5/mes por cuenta. Incluye 10 M solicitudes y 30 M ms de CPU; DO: 1 M solicitudes, 400.000 GB-s y 5 GB de SQLite |
-| Cloudflare Access | Inicio de sesión por rol | Gratis hasta 50 usuarios; luego US$7 por usuario al mes |
-| Workers AI | Notas de la llamada en vivo | US$0,011 por 1.000 neuronas; 10.000 gratis al día |
-| ElevenLabs Agents | Voz del agente | US$0,08 por minuto. Planes: Creator US$22 (275 min), Pro US$99 (1.238 min), Scale US$299 (3.738 min) |
-| LLM del agente (Claude Sonnet) | Lo que «piensa» el agente | Aparte de los minutos. Sin confirmar: US$0,005 a 0,045 por minuto |
-| Twilio, número local chileno | Recibir llamadas | US$7/mes más US$0,0107 por minuto entrante. Exige documentos de la empresa en Chile |
-| Twilio SMS | Avisos | US$0,0797 por SMS a Chile |
-| WhatsApp vía Twilio | Avisos y conversación | US$0,005 de Twilio por mensaje, más la tarifa de Meta. Sin confirmar: utility US$0,02; service gratis dentro de la ventana de 24 h |
-| API de Anthropic (Claude Sonnet 5.5) | Revisión de fotos | US$2 por millón de tokens de entrada y US$10 por millón de salida; una foto de 1000×1000 son unos 1.300 tokens |
+| Servicio                             | Para qué                                 | Precio                                                                                                                             |
+| ------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers Paid              | Worker, Durable Object (SQLite), alarmas | US$5/mes por cuenta. Incluye 10 M solicitudes y 30 M ms de CPU; DO: 1 M solicitudes, 400.000 GB-s y 5 GB de SQLite                 |
+| Cloudflare Access                    | Inicio de sesión por rol                 | Gratis hasta 50 usuarios; luego US$7 por usuario al mes                                                                            |
+| Workers AI                           | Notas de la llamada en vivo              | US$0,011 por 1.000 neuronas; 10.000 gratis al día                                                                                  |
+| ElevenLabs Agents                    | Voz del agente                           | US$0,08 por minuto. Planes: Creator US$22 (275 min), Pro US$99 (1.238 min), Scale US$299 (3.738 min)                               |
+| LLM del agente (`LLM`)               | Lo que «piensa» el agente                | Aparte de los minutos. Sin confirmar: US$0,005 a 0,045 por minuto                                                                  |
+| Twilio, número local chileno         | Recibir llamadas                         | US$7/mes más US$0,0107 por minuto entrante. Exige documentos de la empresa en Chile                                                |
+| Twilio SMS                           | Avisos                                   | US$0,0797 por SMS a Chile                                                                                                          |
+| WhatsApp vía Twilio                  | Avisos y conversación                    | US$0,005 de Twilio por mensaje, más la tarifa de Meta. Sin confirmar: utility US$0,02; service gratis dentro de la ventana de 24 h |
+| API de Anthropic (Claude Sonnet 5.5) | Revisión de fotos                        | US$2 por millón de tokens de entrada y US$10 por millón de salida; una foto de 1000×1000 son unos 1.300 tokens                     |
 
 **Estimación para una inmobiliaria mediana** (300 llamadas de 4 minutos, 600 SMS, 400 WhatsApp, 200 fotos y 15 usuarios al mes):
 
-| Rubro | US$/mes |
-|---|---|
-| ElevenLabs Pro | 99 |
-| LLM del agente (supuesto, rango 6 a 54) | 24 |
-| Número Twilio y voz entrante | 20 |
-| SMS | 48 |
-| WhatsApp (Twilio y Meta) | 6 |
-| Fotos con Claude | 1,4 |
-| Cloudflare (Access gratis hasta 50 usuarios) | 5 |
-| **Total** | **≈ 203** (rango 180 a 250) |
+| Rubro                                        | US$/mes                     |
+| -------------------------------------------- | --------------------------- |
+| ElevenLabs Pro                               | 99                          |
+| LLM del agente (supuesto, rango 6 a 54)      | 24                          |
+| Número Twilio y voz entrante                 | 20                          |
+| SMS                                          | 48                          |
+| WhatsApp (Twilio y Meta)                     | 6                           |
+| Fotos con Claude                             | 1,4                         |
+| Cloudflare (Access gratis hasta 50 usuarios) | 5                           |
+| **Total**                                    | **≈ 203** (rango 180 a 250) |
 
 Los minutos de voz y los SMS son lo que más pesa. Pasar avisos de SMS a WhatsApp baja el costo. Una inmobiliaria más con el mismo volumen suma casi lo mismo, salvo los US$5 de Cloudflare, que son por cuenta. Cada conversación tiene un tope de gasto estimado (regla `limites_conversacion`, `costo_max_usd`) y cada caso muestra su costo en `/traza`.
 
@@ -127,10 +130,10 @@ Los minutos de voz y los SMS son lo que más pesa. Pasar avisos de SMS a WhatsAp
 **El número.** Tres caminos, de más simple a más completo:
 
 1. **Desvío desde el número actual (recomendado para el lunes).** La inmobiliaria mantiene su número. Desvía al número del agente con `**61*<número>#` (si no contesta) o `**21*<número>#` (siempre). Anula con `##61#` o `##21#`. Movistar y Claro confirman estos códigos; en una central telefónica (PBX), el desvío lo configura su proveedor. Partir con «si no contesta» deja a las personas atendiendo como siempre, y el agente toma lo que se pierde.
-2. **Número chileno de Twilio importado en ElevenLabs** (integración nativa: *Phone numbers → Import → From Twilio*). Twilio exige documentos de la empresa y domicilio en Chile, así que conviene iniciarlo días antes. El mismo número sirve para la llamada saliente al técnico.
+2. **Número chileno de Twilio importado en ElevenLabs** (integración nativa: _Phone numbers → Import → From Twilio_). Twilio exige documentos de la empresa y domicilio en Chile, así que conviene iniciarlo días antes. El mismo número sirve para la llamada saliente al técnico.
 3. **Troncal SIP** con un operador (Entel, MegaCall, Central IP) o con Telnyx, apuntada a `sip.rtc.elevenlabs.io` (TLS 5061, G.711 o G.722). Sirve a quien ya tiene contrato de troncal o central IP.
 
-**Si el agente no responde**, el desvío «si no contesta» y la *fallback URL* del número en Twilio devuelven la llamada a una persona o a un mensaje grabado (`docs/integracion-real.md`, sección 3).
+**Si el agente no responde**, el desvío «si no contesta» y la _fallback URL_ del número en Twilio devuelven la llamada a una persona o a un mensaje grabado (`docs/integracion-real.md`, sección 3).
 
 **WhatsApp y SMS.** Los avisos salen por Twilio cuando la inmobiliaria lo configura: SMS y WhatsApp con plantillas aprobadas por Meta (`docs/mensajeria.md`). Las respuestas entran al chat del caso por un webhook firmado. WhatsApp exige verificar la empresa en Meta y aprobar las plantillas, lo que toma días o semanas. Mientras tanto, los avisos van por SMS o quedan en la cola manual. ElevenLabs también ofrece WhatsApp directo para el agente (mensajes y llamadas), pero su documentación no dice si está en beta; queda como alternativa a evaluar.
 
@@ -140,18 +143,18 @@ Los minutos de voz y los SMS son lo que más pesa. Pasar avisos de SMS a WhatsAp
 
 Todo entra por `/activacion`, en CSV con coma o punto y coma (se exporta desde Excel o Google Sheets). Cada archivo se valida fila por fila y contra lo ya cargado. Si una fila falla, no se guarda nada y sigue vigente la versión anterior, y el error queda a la vista con su número de fila. Cada importación es una versión, con quién la hizo y cuándo.
 
-| Orden | Archivo | Columnas | Para qué |
-|---|---|---|---|
-| 1 | `proyectos` | proyecto, direccion, constructora, contacto_constructora, telefono_constructora, recepcion, entrega | Proyectos válidos, dirección para el técnico, plazos de garantía desde la recepción y la entrega |
-| 2 | `equipo` | id, nombre, cargo, especialidades (`humedad\|filtracion\|…`), dias (`1\|2\|3\|4\|5`), rol (`tecnico` o `jefatura`), empresa (opcional: vacía = equipo propio) | A quién se asigna cada caso; agenda propia automática |
-| 3 | `subcontratos` | proyecto, partida, empresa, contacto, telefono, tecnico_id (opcional), hasta (opcional) | Quién responde por cada partida y hasta cuándo |
-| 4 | `unidades` | proyecto, torre, unidad, entrega (opcional) | Unidades válidas; la entrega propia de cada unidad si difiere de la del proyecto |
-| 5 | `contactos` | proyecto, unidad, destino, canal, autorizado | Contactos autorizados para avisos preventivos |
-| 6 | `conexiones` | id, proyecto, torre, recinto, instalacion, unidades, validada_por, fecha | Qué departamentos comparten montante (contacto preventivo) |
-| 7 | `responsables` y `turnos` | proyecto, rol, nombre, destino / rol, nombre, destino, desde, hasta | Guardia y respaldo para emergencias de gas |
-| 8 | `preferencias` y `mudanzas` | — | Canal y horario preferido; mudanzas que mueven visitas |
+| Orden | Archivo                     | Columnas                                                                                                                                                      | Para qué                                                                                         |
+| ----- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1     | `proyectos`                 | proyecto, direccion, constructora, contacto_constructora, telefono_constructora, recepcion, entrega                                                           | Proyectos válidos, dirección para el técnico, plazos de garantía desde la recepción y la entrega |
+| 2     | `equipo`                    | id, nombre, cargo, especialidades (`humedad\|filtracion\|…`), dias (`1\|2\|3\|4\|5`), rol (`tecnico` o `jefatura`), empresa (opcional: vacía = equipo propio) | A quién se asigna cada caso; agenda propia automática                                            |
+| 3     | `subcontratos`              | proyecto, partida, empresa, contacto, telefono, tecnico_id (opcional), hasta (opcional)                                                                       | Quién responde por cada partida y hasta cuándo                                                   |
+| 4     | `unidades`                  | proyecto, torre, unidad, entrega (opcional)                                                                                                                   | Unidades válidas; la entrega propia de cada unidad si difiere de la del proyecto                 |
+| 5     | `contactos`                 | proyecto, unidad, destino, canal, autorizado                                                                                                                  | Contactos autorizados para avisos preventivos                                                    |
+| 6     | `conexiones`                | id, proyecto, torre, recinto, instalacion, unidades, validada_por, fecha                                                                                      | Qué departamentos comparten montante (contacto preventivo)                                       |
+| 7     | `responsables` y `turnos`   | proyecto, rol, nombre, destino / rol, nombre, destino, desde, hasta                                                                                           | Guardia y respaldo para emergencias de gas                                                       |
+| 8     | `preferencias` y `mudanzas` | —                                                                                                                                                             | Canal y horario preferido; mudanzas que mueven visitas                                           |
 
-Con los archivos 1 a 4 cargados y el modo en observación o piloto, el agente valida proyectos y unidades, decide la garantía por partida y elige a quién llamar con esos datos. `/activacion` dice con qué catálogo trabaja. Las **partidas y los plazos de garantía** (art. 18 de la LGUC) vienen del sistema. El **manual de uso y mantención** que consulta el agente es hoy una base genérica por tema (humedad, electricidad, instalaciones, terminaciones). El manual propio de cada proyecto queda pendiente (sección 12).
+Con los archivos 1 a 4 cargados y fuera del modo demo, el agente valida proyectos y unidades, decide la garantía por partida y elige a quién llamar con esos datos. `/activacion` dice con qué catálogo trabaja. Las **partidas y los plazos de garantía** (art. 18 de la LGUC) vienen del sistema. El **manual de uso y mantención** que consulta el agente es hoy una base genérica por tema (humedad, electricidad, instalaciones, terminaciones). El manual propio de cada proyecto queda pendiente (sección 12).
 
 **Un proyecto nuevo** es una fila más en `proyectos`, sus `unidades` y sus `subcontratos`: se vuelve a importar y queda vigente al instante, sin despliegue.
 
@@ -164,19 +167,20 @@ Con los archivos 1 a 4 cargados y el modo en observación o piloto, el agente va
 
 ## 8. Operación diaria
 
-| Quién | Dónde | Qué hace |
-|---|---|---|
-| Ejecutivo de postventa | `/agenda` («Por contactar»), `/constructora`, `/incidentes`, `/chat` | Revisa los casos nuevos y responde a quien pidió una persona. Sigue las solicitudes a la constructora y aprueba o descarta contactos preventivos. Toma el chat cuando hace falta |
-| Jefatura de postventa | `/panel`, `/conversaciones`, `/traza`, `/gobernanza` | Mira los indicadores (con numerador y denominador) y las conversaciones que el guardián cortó o derivó, con los costos. Pausa todo o un caso. Publica reglas versionadas con motivo |
-| Constructora | `/constructora` | Acepta, pide antecedentes o declina cada solicitud |
-| Técnico o subcontratista | Enlace firmado a su ficha y su chat | Ve la orden y manda fotos del informe; confirma la hora por teléfono con el agente |
-| Administración del edificio | `/incidentes` | Confirma conexiones y acusa alertas de gas |
+| Quién                       | Dónde                                                                | Qué hace                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ejecutivo de postventa      | `/agenda` («Por contactar»), `/constructora`, `/incidentes`, `/chat` | Revisa los casos nuevos y responde a quien pidió una persona. Sigue las solicitudes a la constructora y aprueba o descarta contactos preventivos. Toma el chat cuando hace falta    |
+| Jefatura de postventa       | `/panel`, `/conversaciones`, `/traza`, `/gobernanza`                 | Mira los indicadores (con numerador y denominador) y las conversaciones que el guardián cortó o derivó, con los costos. Pausa todo o un caso. Publica reglas versionadas con motivo |
+| Constructora                | `/constructora`                                                      | Acepta, pide antecedentes o declina cada solicitud                                                                                                                                  |
+| Técnico o subcontratista    | Enlace firmado a su ficha y su chat                                  | Ve la orden y manda fotos del informe; confirma la hora por teléfono con el agente                                                                                                  |
+| Administración del edificio | `/incidentes`                                                        | Confirma conexiones y acusa alertas de gas                                                                                                                                          |
 
 **Supervisar al agente.** Cada acción del agente pasa por el guardián, que aplica topes de duración, acciones, ráfagas, datos inválidos, fallas y gasto. Todo queda en `/traza` y `/conversaciones` con la regla y la versión que aplicó. Una emergencia nunca se bloquea. Cerrar la llamada no cierra el reclamo: lo pendiente queda como tarea con responsable.
 
 **Intervenir.**
+
 - La pausa global (jefatura) o por caso (ejecutivo) detiene toda salida y retiene los envíos programados.
-- Volver a observación bloquea todo lo que saldría.
+- Volver a Demo (en `/gobernanza`) o a observación (con la API) bloquea todo lo que saldría.
 - Un ejecutivo puede responder en el chat del caso en cualquier momento.
 
 **Quién administra.** La jefatura administra modo, pausas, reglas e importaciones. TI administra Access, secretos y el número, con nuestro soporte.
@@ -212,21 +216,23 @@ Con muchos clientes (unas 20 o más), conviene pasar a un solo Worker con un Dur
 **Actualizaciones.** Se prueba con `pnpm run check` y en `pnpm run dev`, y se despliega cliente por cliente con `pnpm exec wrangler deploy --config clientes/<id>/wrangler.jsonc`. Si algo sale mal, `pnpm exec wrangler rollback --config …` vuelve a la versión anterior en segundos. Los cambios de prompt se publican con `pnpm run agente -- --cliente <id>`. Las reglas de negocio (topes, plazos) no requieren despliegue: la jefatura las publica en `/gobernanza` y puede restaurar la versión anterior.
 
 **Respaldos y recuperación.**
+
 - Cloudflare guarda la recuperación a un punto en el tiempo de los últimos **30 días** para los Durable Objects con SQLite (`getBookmarkForTime` y `onNextSessionRestoreBookmark`). Hoy se ejecuta a mano con nuestro soporte; la pantalla queda pendiente.
 - La jefatura descarga además un respaldo completo en JSON con `GET /api/respaldo` (formato `atalaya-respaldo-v1`). Se recomienda guardarlo cada semana fuera de Cloudflare.
 - Los catálogos se pueden volver a importar desde sus CSV.
 
 **Disponibilidad.** `GET /salud` responde sin datos personales: modo, catálogo, pausa global y próxima tarea. Se conecta a un monitor externo (Cloudflare Health Checks, UptimeRobot o similar) que avise si deja de responder. Si cae una pieza:
 
-| Falla | Qué pasa | Qué se hace |
-|---|---|---|
-| ElevenLabs no responde | El desvío «si no contesta» o la *fallback URL* devuelve la llamada a una persona | Avisar a jefatura; revisar el estado de ElevenLabs |
+| Falla                    | Qué pasa                                                                                                                                                                        | Qué se hace                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ElevenLabs no responde   | El desvío «si no contesta» o la _fallback URL_ devuelve la llamada a una persona                                                                                                | Avisar a jefatura; revisar el estado de ElevenLabs                     |
 | El Worker falla una tool | El agente no inventa folio, ofrece una persona y tras tres fallas el guardián lo deriva. Si una tool falla en varias conversaciones, entra en modo degradado y avisa a jefatura | `/conversaciones` y `/traza`; `wrangler rollback` si fue un despliegue |
-| Twilio no envía | El aviso queda en la cola manual con el motivo; nunca cuenta como enviado | El ejecutivo lo gestiona a mano |
-| Anthropic no responde | La foto queda «sin validar» para revisión humana | Nada urgente |
-| Datos mal importados | El validador rechaza el archivo completo y sigue la versión anterior | Corregir las filas marcadas |
+| Twilio no envía          | El aviso queda en la cola manual con el motivo; nunca cuenta como enviado                                                                                                       | El ejecutivo lo gestiona a mano                                        |
+| Anthropic no responde    | La foto queda «sin validar» para revisión humana                                                                                                                                | Nada urgente                                                           |
+| Datos mal importados     | El validador rechaza el archivo completo y sigue la versión anterior                                                                                                            | Corregir las filas marcadas                                            |
 
 **Seguridad.**
+
 - Hay cuatro protecciones de acceso:
   - Access por rol para el personal.
   - Enlaces firmados que vencen para quien no tiene cuenta.
@@ -237,6 +243,7 @@ Con muchos clientes (unas 20 o más), conviene pasar a un solo Worker con un Dur
 - El guardián neutraliza las órdenes escondidas en lo que dice la persona.
 
 **Datos personales (Ley 19.628 y Ley 21.719).** Hoy rige la Ley 19.628. La Ley 21.719 iba a entrar en vigencia el 1 de diciembre de 2026, pero la Ley 21.855 (Diario Oficial, 23-11-2026) la postergó al **15 de octubre de 2027** (texto en LeyChile, consultado el 19-12-2026). Conviene operar desde ya como pide la 21.719. Antes de usar datos reales:
+
 - política aprobada de acceso y conservación;
 - aviso al inicio de la llamada (asistente virtual, grabación y finalidad);
 - contratos de encargo (DPA) con ElevenLabs, Twilio, Anthropic y Cloudflare;
@@ -245,6 +252,7 @@ Con muchos clientes (unas 20 o más), conviene pasar a un solo Worker con un Dur
 La lista de requisitos de `/activacion` lo deja como pendiente hasta que alguien lo verifique.
 
 **Soporte.**
+
 - **Nivel 1:** la jefatura de la inmobiliaria (pausas, reglas, importaciones).
 - **Nivel 2:** nosotros (configuración, número, Access, recuperación).
 - **Nivel 3:** los proveedores.
@@ -259,30 +267,30 @@ Se recomienda un canal de soporte con respuesta en horario hábil, y un contacto
 - Para avisos reales: cuenta de Twilio con número chileno o Messaging Service, y para WhatsApp, la empresa verificada en Meta con plantillas aprobadas.
 - Google Workspace o Microsoft 365 para Access (sin ellos, Access envía un código por correo).
 - Las planillas de la sección 6 y la lista de correos con su rol.
-- Una persona de jefatura que apruebe el paso a observación y a piloto.
+- Una persona de jefatura que apruebe cada cambio de modo.
 
 ## 12. Estado: qué funciona, qué es simulado, qué falta
 
-| Pieza | Estado | Detalle |
-|---|---|---|
-| Agente de voz con guardián, sin promesas, emergencias y cierre con motivo | **Operativo** | Desplegado con ElevenLabs; probado con `/llamada?prueba` y en navegador |
-| Filtro, bandeja de la constructora, incidentes, contacto preventivo, ruta de gas | **Operativo** | Con datos ficticios y con el catálogo importado |
-| Modos demo, observación y piloto; pausas; reglas versionadas; permisos en el servidor | **Operativo** | `/gobernanza` |
-| Catálogo propio por CSV (proyectos, equipo, subcontratos, unidades) | **Operativo** | Fuera del modo demo el agente trabaja con él |
-| Chat con fotos revisadas por Claude | **Operativo** | Revisión probada en el Worker desplegado; el resultado es una sugerencia para revisión humana |
-| `/salud` y respaldo JSON | **Operativo** | La recuperación a un punto en el tiempo se hace a mano con soporte |
-| Alta de una inmobiliaria nueva (`pnpm run alta`, `--cliente`) | **Operativo** | Sin cambios de código |
-| Acceso por rol con Cloudflare Access y enlaces firmados | **Requiere configuración** | Código listo y probado en local con Access activo; la firma del JWT está probada con claves propias, no con un Access real. Falta crear la aplicación de Access, sus rutas con bypass y `ACCESO_*` / `ENLACES_SECRET` (`docs/acceso.md`). Sin ellos, el rol se elige en la página, como en la demo. Falta el aislamiento por proyecto dentro de una inmobiliaria |
-| SMS y WhatsApp por Twilio, con entrada al chat | **Requiere configuración** | Adaptador y webhook `/webhooks/twilio` listos, probados con un Twilio simulado (nunca contra una cuenta real). Faltan la cuenta, el remitente, las plantillas y la prueba con un destinatario interno desde `/gobernanza` (`docs/mensajeria.md`). «Enviado» significa que Twilio lo aceptó: la confirmación de entrega (`StatusCallback`) está pendiente, y responder desde `/chat` por SMS o WhatsApp todavía no sale |
-| Número de teléfono real | **Requiere configuración** | Desvío o número importado en ElevenLabs (sección 5) |
-| Llamada saliente al técnico por teléfono | **Simulado** | Hoy suena en la página `/tecnico`. Requiere el número de Twilio en ElevenLabs y la llamada saliente por API |
-| Envíos en modo demo | **Simulado** | Quedan en la bandeja (`/api/bandeja`), con destinatarios ficticios |
-| Clima | **Simulado** | Escenarios de prueba; el adaptador real está apagado |
-| Correo saliente (órdenes, `.ics`, reportes) | **Pendiente de integración** | Elegir proveedor (Cloudflare Email Service u otro) |
-| Sincronización automática con el ERP o la planilla | **Pendiente de integración** | Hoy por CSV; el siguiente paso es un Cron Trigger diario |
-| Manual de uso propio de cada proyecto | **Pendiente de integración** | Hoy, base genérica por tema |
-| Pantalla para recuperar a un punto en el tiempo y para los derechos del titular | **Pendiente** | Hoy con soporte |
-| Un solo Worker para muchas inmobiliarias | **Pendiente** (solo con más de unos 20 clientes) | Hoy, una instalación por cliente |
+| Pieza                                                                            | Estado                                           | Detalle                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agente de voz con guardián, sin promesas, emergencias y cierre con motivo        | **Operativo**                                    | Desplegado con ElevenLabs; probado con `/llamada?prueba` y en navegador                                                                                                                                                                                                                                                                                                                                                |
+| Filtro, bandeja de la constructora, incidentes, contacto preventivo, ruta de gas | **Operativo**                                    | Con datos ficticios y con el catálogo importado                                                                                                                                                                                                                                                                                                                                                                        |
+| Modos, pausas, reglas versionadas, permisos y protocolos de la llamada           | **Operativo**                                    | `/gobernanza`                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Catálogo propio por CSV (proyectos, equipo, subcontratos, unidades)              | **Operativo**                                    | Fuera del modo demo el agente trabaja con él                                                                                                                                                                                                                                                                                                                                                                           |
+| Chat con fotos revisadas por Claude                                              | **Operativo**                                    | Revisión probada en el Worker desplegado; el resultado es una sugerencia para revisión humana                                                                                                                                                                                                                                                                                                                          |
+| `/salud` y respaldo JSON                                                         | **Operativo**                                    | La recuperación a un punto en el tiempo se hace a mano con soporte                                                                                                                                                                                                                                                                                                                                                     |
+| Alta de una inmobiliaria nueva (`pnpm run alta`, `--cliente`)                    | **Operativo**                                    | Sin cambios de código                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Acceso por rol con Cloudflare Access y enlaces firmados                          | **Requiere configuración**                       | Código listo y probado en local con Access activo; la firma del JWT está probada con claves propias, no con un Access real. Falta crear la aplicación de Access, sus rutas con bypass y `ACCESO_*` / `ENLACES_SECRET` (`docs/acceso.md`). Sin ellos, el rol se elige en la página, como en la demo. Falta el aislamiento por proyecto dentro de una inmobiliaria                                                       |
+| SMS y WhatsApp por Twilio, con entrada al chat                                   | **Requiere configuración**                       | Adaptador y webhook `/webhooks/twilio` listos, probados con un Twilio simulado (nunca contra una cuenta real). Faltan la cuenta, el remitente, las plantillas y la prueba con un destinatario interno desde `/gobernanza` (`docs/mensajeria.md`). «Enviado» significa que Twilio lo aceptó: la confirmación de entrega (`StatusCallback`) está pendiente, y responder desde `/chat` por SMS o WhatsApp todavía no sale |
+| Número de teléfono real                                                          | **Requiere configuración**                       | Desvío o número importado en ElevenLabs (sección 5)                                                                                                                                                                                                                                                                                                                                                                    |
+| Llamada saliente al técnico por teléfono                                         | **Simulado**                                     | Hoy suena en la página `/tecnico`. Requiere el número de Twilio en ElevenLabs y la llamada saliente por API                                                                                                                                                                                                                                                                                                            |
+| Envíos en modo demo                                                              | **Simulado**                                     | Quedan en la bandeja (`/api/bandeja`), con destinatarios ficticios                                                                                                                                                                                                                                                                                                                                                     |
+| Clima                                                                            | **Simulado**                                     | Escenarios de prueba; el adaptador real está apagado                                                                                                                                                                                                                                                                                                                                                                   |
+| Correo saliente (órdenes, `.ics`, reportes)                                      | **Pendiente de integración**                     | Elegir proveedor (Cloudflare Email Service u otro)                                                                                                                                                                                                                                                                                                                                                                     |
+| Sincronización automática con el ERP o la planilla                               | **Pendiente de integración**                     | Hoy por CSV; el siguiente paso es un Cron Trigger diario                                                                                                                                                                                                                                                                                                                                                               |
+| Manual de uso propio de cada proyecto                                            | **Pendiente de integración**                     | Hoy, base genérica por tema                                                                                                                                                                                                                                                                                                                                                                                            |
+| Pantalla para recuperar a un punto en el tiempo y para los derechos del titular  | **Pendiente**                                    | Hoy con soporte                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Un solo Worker para muchas inmobiliarias                                         | **Pendiente** (solo con más de unos 20 clientes) | Hoy, una instalación por cliente                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## 13. Riesgos y decisiones abiertas
 
@@ -296,9 +304,9 @@ Se recomienda un canal de soporte con respuesta en horario hábil, y un contacto
 
 Aparecieron al rediseñar las pantallas. Cambian el comportamiento del sistema, así que quedan aquí para decidirlas aparte.
 
-| Qué pasa hoy | Propuesta |
-|---|---|
-| Con `/tecnico` abierto pero sin activar, el técnico cuenta como en línea: la llamada no suena y se pierde a los 15 segundos | Contarlo en línea solo después de «Activar teléfono» |
-| La ficha en vivo de `/agenda` toma como de la llamada actual cualquier reclamo registrado después de la última llamada, aunque venga de otro canal | Unir la ficha al reclamo por la conversación |
-| El acuse de una alerta de gas queda en el incidente, pero no en la traza del reclamo | Registrarlo también como evento de la traza, con la persona que acusó |
-| El chat y la ficha de la visita muestran la categoría como se guarda, sin tildes («gasfiteria») | Traducirla a su nombre visible al armar el texto |
+| Qué pasa hoy                                                                                                                                       | Propuesta                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Con `/tecnico` abierto pero sin activar, el técnico cuenta como en línea: la llamada no suena y se pierde a los 15 segundos                        | Contarlo en línea solo después de «Activar teléfono»                  |
+| La ficha en vivo de `/agenda` toma como de la llamada actual cualquier reclamo registrado después de la última llamada, aunque venga de otro canal | Unir la ficha al reclamo por la conversación                          |
+| El acuse de una alerta de gas queda en el incidente, pero no en la traza del reclamo                                                               | Registrarlo también como evento de la traza, con la persona que acusó |
+| El chat y la ficha de la visita muestran la categoría como se guarda, sin tildes («gasfiteria»)                                                    | Traducirla a su nombre visible al armar el texto                      |

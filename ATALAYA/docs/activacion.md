@@ -4,15 +4,15 @@ Cómo pasar de la demo a un primer edificio real sin que salga nada antes de tie
 
 ## Qué funciona hoy y dónde
 
-| Pieza | Local (`pnpm run dev`) | Simulado | Probado con proveedor |
-|---|---|---|---|
-| Modos demo / observación / piloto, pausas, permisos, reglas versionadas | Sí (`/gobernanza`) | — | No aplica |
-| Filtro de tres decisiones y bandeja de la constructora | Sí (`/constructora`) | La respuesta de la constructora se da en la página | No |
-| Incidentes, contacto preventivo y ruta de gas | Sí (`/incidentes`) | Los envíos quedan en la bandeja del demo | No |
-| Importación por CSV con errores por fila | Sí (`/activacion`) | — | No aplica |
-| Llamada de voz del agente | El guion de `/llamada?prueba` | Sin ElevenLabs | Solo en el despliegue con ElevenLabs |
-| SMS y WhatsApp | Solo en piloto, con Twilio configurado y telefonía verificada (`docs/mensajeria.md`) | Bandeja del demo (`/api/bandeja`); sin Twilio, cola manual | Con `fetch` simulado; **no** contra la cuenta real |
-| Correo | No sale | Bandeja del demo; en piloto, cola manual | **No**: sin proveedor de correo |
+| Pieza                                                    | Local (`pnpm run dev`)                                                               | Simulado                                                   | Probado con proveedor                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- | -------------------------------------------------- |
+| Modos, pausas, permisos, protocolos y reglas versionadas | Sí (`/gobernanza`)                                                                   | —                                                          | No aplica                                          |
+| Filtro de tres decisiones y bandeja de la constructora   | Sí (`/constructora`)                                                                 | La respuesta de la constructora se da en la página         | No                                                 |
+| Incidentes, contacto preventivo y ruta de gas            | Sí (`/incidentes`)                                                                   | Los envíos quedan en la bandeja del demo                   | No                                                 |
+| Importación por CSV con errores por fila                 | Sí (`/activacion`)                                                                   | —                                                          | No aplica                                          |
+| Llamada de voz del agente                                | El guion de `/llamada?prueba`                                                        | Sin ElevenLabs                                             | Solo en el despliegue con ElevenLabs               |
+| SMS y WhatsApp                                           | Solo en piloto, con Twilio configurado y telefonía verificada (`docs/mensajeria.md`) | Bandeja del demo (`/api/bandeja`); sin Twilio, cola manual | Con `fetch` simulado; **no** contra la cuenta real |
+| Correo                                                   | No sale                                                                              | Bandeja del demo; en piloto, cola manual                   | **No**: sin proveedor de correo                    |
 
 Ningún canal se declara listo sin una prueba de extremo a extremo con un destinatario interno autorizado.
 
@@ -22,11 +22,22 @@ Ningún canal se declara listo sin una prueba de extremo a extremo con un destin
 pnpm install
 cp .dev.vars.example .dev.vars          # TOOLS_SECRET de prueba; nunca se sube
 cp wrangler.example.jsonc wrangler.jsonc
+pnpm run db:local                       # tablas de D1 en local
 pnpm run check                          # formato, tipos, lint, knip y pruebas
 pnpm run dev                            # http://localhost:8787
 ```
 
 Revisa que `/`, `/gobernanza`, `/activacion` y `/llamada?prueba` carguen. El modo inicial es **demo**: datos ficticios, y nada sale de la bandeja.
+
+`/gobernanza` ofrece dos modos: **Demo** y **Producción**. Observación y piloto existen en el dominio pero no tienen tarjeta. Se activan con la API, como jefatura y con motivo:
+
+```bash
+curl -X POST http://localhost:8787/api/gobernanza \
+  -H 'content-type: application/json' -H 'x-actor: jefatura' \
+  -d '{"accion":"cambiar_modo","modo":"observacion","motivo":"Partimos en observación"}'
+```
+
+Con Cloudflare Access, el actor sale de la cuenta y `x-actor` se ignora (`docs/acceso.md`).
 
 ## 2. Configuración
 
@@ -36,25 +47,25 @@ Revisa que `/`, `/gobernanza`, `/activacion` y `/llamada?prueba` carguen. El mod
 
 ## 3. Carga de datos
 
-En `/activacion`, importa en este orden: `unidades` (con su torre), `contactos` (autorizados o no), `conexiones` (validadas por administración, con fuente y fecha), `responsables`, `turnos`, `preferencias` y `mudanzas`.
+En `/activacion`, importa en este orden: `proyectos`, `equipo`, `subcontratos`, `unidades` (con su torre), `contactos` (autorizados o no), `preferencias`, `mudanzas`, `conexiones` (validadas por administración, con fuente y fecha), `responsables` y `turnos`.
 
 - Cada archivo se valida fila por fila. Si una fila falla, no se guarda nada y sigue vigente la última versión válida. Los errores quedan a la vista con su número de fila.
 - Una conexión que mezcla torres se rechaza (cruza contra `unidades`).
-- Los datos importados se usan en **observación y piloto**. En demo siguen los edificios ficticios de `src/datos/`.
+- Los datos importados se usan fuera del modo demo. En demo siguen los edificios ficticios de `src/datos/`.
 - El protocolo de emergencia de gas todavía no se importa. Sin protocolo, la ruta de gas escala a una persona y no avisa al edificio por su cuenta.
 
 ## 4. Prueba
 
-1. Cambia a **observación** en `/gobernanza` (jefatura, con motivo). El reinicio de la demo queda deshabilitado: `POST /api/reiniciar` responde 403.
+1. Cambia a **observación** con la API (sección 1). El reinicio de la demo queda deshabilitado: `POST /api/reiniciar` responde 403.
 2. Registra casos (o deja que el agente los registre). En `/incidentes`, `/constructora` y la bandeja se ven las propuestas, marcadas `bloqueado_observacion`: nada sale.
 3. Revisa con postventa que las propuestas tengan sentido: destinatarios, mensajes y que no se mezclen torres.
 4. Prueba cada canal con un destinatario interno autorizado antes de marcar la telefonía como verificada: en `/gobernanza`, tarjeta «Mensajería» («Enviar prueba» y después «Marcar verificada»). Ver `docs/mensajeria.md`.
 
 ## 5. Activación gradual
 
-1. **Piloto** con un solo edificio habilitado (casillas en `/gobernanza`). Los demás quedan `fuera_de_piloto`.
+1. **Piloto** con un solo edificio habilitado: el mismo `POST` con `"modo":"piloto"` y `"edificios":["…"]`. Los demás quedan `fuera_de_piloto`.
 2. Sin telefonía verificada, todo va a la **cola de gestión manual**, etiquetado como no enviado. Un ejecutivo lo gestiona a mano.
-3. Amplía edificio por edificio, mirando en `/panel` y `/traza` las devoluciones de la constructora, los contactos útiles y las urgencias.
+3. Amplía edificio por edificio y, al final, pasa a **Producción** en `/gobernanza` (todos los edificios), mirando en `/panel` y `/traza` las devoluciones de la constructora, los contactos útiles y las urgencias.
 
 ## 6. Pausa
 
@@ -65,7 +76,7 @@ En `/activacion`, importa en este orden: `unidades` (con su torre), `contactos` 
 ## 7. Reversión
 
 - **Reglas**: en `/gobernanza`, restaura la versión anterior. Queda una versión nueva que dice a cuál restaura.
-- **Modo**: vuelve a observación. Desde ese momento nada sale.
+- **Modo**: vuelve a Demo en `/gobernanza`, o a observación con la API. Desde ese momento nada sale.
 - **Datos**: importa de nuevo el CSV anterior (queda como una versión nueva).
 - **Código**: `pnpm exec wrangler rollback` vuelve a la versión anterior del Worker. Pide permiso antes: toca producción.
 

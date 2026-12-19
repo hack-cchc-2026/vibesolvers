@@ -6,11 +6,12 @@ La arquitectura y sus decisiones están en [ARQUITECTURA.md](ARQUITECTURA.md). L
 
 ## El problema
 
-Los reclamos de postventa llegan por teléfono, correo y mensajes, y una parte se pierde.
+Los reclamos de postventa llegan por teléfono, correo o formulario, y se derivan a mano.
 
 - El propietario llama y nadie sabe en qué va su caso.
 - Las visitas se coordinan a mano entre inmobiliaria, constructora y subcontratistas.
 - Cuando una IA atiende, nadie puede reconstruir qué decidió, por qué y cuánto costó.
+- Cerca de la mitad de los primeros reclamos se resuelve explicando lo básico. Es el testimonio de un mentor de la CChC, no un estudio ([docs/lamina-valor.md](docs/lamina-valor.md)).
 
 ## Qué hace
 
@@ -97,13 +98,15 @@ Lo que hay que saber antes de usarlo con una inmobiliaria real.
 
 El detalle de cada tema está en `docs/`.
 
-| Documento                               | Contenido                               |
-| --------------------------------------- | --------------------------------------- |
-| [ARQUITECTURA.md](ARQUITECTURA.md)      | Capas, almacenamiento, voz y decisiones |
-| [producto.md](docs/producto.md)         | Implementación y costos                 |
-| [activacion.md](docs/activacion.md)     | Carga de datos y activación por etapas  |
-| [trazabilidad.md](docs/trazabilidad.md) | Traza y costos                          |
-| [robustez.md](docs/robustez.md)         | Qué pasa cuando falla cada pieza        |
-| [acceso.md](docs/acceso.md)             | Cloudflare Access y enlaces firmados    |
-| [mensajeria.md](docs/mensajeria.md)     | SMS y WhatsApp con Twilio               |
-| [guion-demo.md](docs/guion-demo.md)     | Guion de la presentación                |
+| Documento                                       | Contenido                                    |
+| ----------------------------------------------- | -------------------------------------------- |
+| [ARQUITECTURA.md](ARQUITECTURA.md)              | Capas, almacenamiento, voz y decisiones      |
+| [arquitectura.md](docs/arquitectura.md)         | Agentes, tools y recorrido de un caso        |
+| [producto.md](docs/producto.md)                 | Implementación y costos                      |
+| [integracion-real.md](docs/integracion-real.md) | De dónde salen los datos de una empresa real |
+| [activacion.md](docs/activacion.md)             | Carga de datos y activación por etapas       |
+| [trazabilidad.md](docs/trazabilidad.md)         | Traza y costos                               |
+| [robustez.md](docs/robustez.md)                 | Qué pasa cuando falla cada pieza             |
+| [acceso.md](docs/acceso.md)                     | Cloudflare Access y enlaces firmados         |
+| [mensajeria.md](docs/mensajeria.md)             | SMS y WhatsApp con Twilio                    |
+| [guion-demo.md](docs/guion-demo.md)             | Guion de la presentación                     |

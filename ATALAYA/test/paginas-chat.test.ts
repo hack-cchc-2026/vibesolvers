@@ -50,7 +50,8 @@ const PAGINAS = {
 test("los scripts de /chat y de las vistas de celular son JS válido", () => {
   for (const [nombre, html] of Object.entries(PAGINAS)) {
     const scripts = scriptsEnLinea(html);
-    assert.equal(scripts.length, 1, nombre);
+    // La bandeja es de operación: suma la flecha del agente.
+    assert.equal(scripts.length, nombre.startsWith("bandeja") ? 2 : 1, nombre);
     for (const codigo of scripts) {
       assert.equal(errorDeSintaxis(codigo), "", nombre);
       assert.ok(!codigo.includes("${"), `${nombre}: quedó un \${ sin reemplazar`);
@@ -59,11 +60,11 @@ test("los scripts de /chat y de las vistas de celular son JS válido", () => {
 });
 
 test("un nombre con </script> no cierra el script y el nombre de la inmobiliaria se escapa", () => {
-  for (const html of Object.values(PAGINAS)) {
+  for (const [nombre, html] of Object.entries(PAGINAS)) {
     assert.ok(!html.includes("Inmobiliaria <Prueba>"));
     assert.ok(html.includes("Inmobiliaria &#60;Prueba&#62;"));
-    // Solo el <script> propio de la página.
-    assert.equal(html.split("<script>").length, 2);
+    // Solo el <script> propio de la página (y en la bandeja, la flecha del agente).
+    assert.equal(html.split("<script>").length, nombre.startsWith("bandeja") ? 3 : 2);
   }
 });
 

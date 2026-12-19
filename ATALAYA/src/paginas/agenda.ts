@@ -219,7 +219,7 @@ function persona(t: Tecnico): string {
   return `<div class="persona" data-persona="${id}" style="--color:${escapar(t.color)}" title="${escapar(cargo)}">
         <div class="datos"><b>${nombre}</b><small>${escapar(t.empresa ?? cargo)}</small></div>
         <span class="carga" data-carga="${id}"></span>
-        <a class="llamar" data-llamar="${id}" href="/tecnico?id=${id}" target="_blank" rel="noopener" title="Abrir el teléfono de ${nombre}" aria-label="Abrir el teléfono de ${nombre}">${FONO}</a>
+        <a class="llamar" data-llamar="${id}" data-agente="llamar:${id}" href="/tecnico?id=${id}" target="_blank" rel="noopener" title="Abrir el teléfono de ${nombre}" aria-label="Abrir el teléfono de ${nombre}">${FONO}</a>
       </div>`;
 }
 

@@ -327,6 +327,20 @@ export class Coordinador {
         { tecnico, reclamo, inicio: new Date(hora.opcion.inicio), agente: this.d.agente },
         ahora,
       );
+    await this.d.trazador().evento(
+      {
+        actor: "agente_ia",
+        tipo: "llamada_subcontratista",
+        reclamo_id: s.reclamo_id,
+        resumen: `Llama a ${tecnico.nombre} (${tecnico.empresa ?? "subcontratista"}) para la hora que eligió el residente`,
+        datos: {
+          empresa: tecnico.empresa ?? null,
+          tecnico_id: tecnico.id,
+          inicio: hora.opcion.inicio,
+        },
+      },
+      ahora,
+    );
     await this.solicitudes().anotar(
       s.id,
       "hora_pedida_al_tecnico",

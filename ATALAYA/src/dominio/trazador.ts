@@ -3,6 +3,7 @@
 // disparó) y los costos. Si anotar falla, el reclamo sigue igual: la falla queda guardada y
 // /traza la muestra, pero nunca corta la conversación con el cliente.
 
+import { pasosDesde } from "./pasos-agente.ts";
 import type { Cierre } from "./cierre.ts";
 import { type Consulta } from "./consultas.ts";
 import {
@@ -493,6 +494,11 @@ export class Trazador {
       inicio?.id ?? null,
     );
     return { ok: true, eventos: guardados.length };
+  }
+
+  /** /api/agente: los pasos de la flecha del agente desde un evento (ver pasos-agente.ts). */
+  async pasos(desde: string | null) {
+    return pasosDesde(await this.traza.todos(), desde);
   }
 
   /** Lo que muestra /traza y exporta /api/traza: los eventos y el resumen de costos. */

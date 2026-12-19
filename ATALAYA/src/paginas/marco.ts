@@ -1,10 +1,12 @@
 // El marco de las páginas de escritorio: el menú lateral con la firma, agrupado por lo que hace
 // cada persona del equipo que contrata el servicio (operar, supervisar, administrar). Los
-// simuladores del demo (/llamada, /tecnico) no van en el menú. En el celular pasa a un menú
+// simuladores del demo (/llamada, /tecnico) no van en el menú. Las páginas de Operación llevan la
+// flecha del agente (agente-script.ts). En el celular pasa a un menú
 // desplegable, sin script (/panel no lleva ninguno). Si una página se abre dentro de un iframe, el
 // menú se esconde (clase «incrustada», que pone src/index.ts según el encabezado Sec-Fetch-Dest).
 
 import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
+import { ESTILOS_AGENTE, scriptAgente } from "./agente-script.ts";
 import { CABEZA_MARCA, firma, LEMA } from "./marca.ts";
 
 const SECCIONES = [
@@ -17,6 +19,7 @@ const SECCIONES = [
       ["/chat", "Chat"],
       ["/cierre", "Cierre de visitas"],
       ["/proactivo", "Clima y mudanza"],
+      ["/manual", "Manual del propietario"],
     ],
   },
   {
@@ -32,10 +35,12 @@ const SECCIONES = [
     enlaces: [
       ["/gobernanza", "Gobernanza"],
       ["/activacion", "Activación"],
-      ["/manual", "Manual del propietario"],
     ],
   },
 ] as const;
+
+/** Las rutas del grupo Operación: donde trabaja el agente y se ve su flecha. */
+const OPERACION = new Set<string>(SECCIONES[0].enlaces.map(([href]) => href));
 
 const ESTILOS_MARCO = `
   .marco { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
@@ -84,7 +89,7 @@ const ESTILOS_MARCO = `
 /** El menú con la página actual marcada. */
 function menu(actual: string): string {
   const enlace = ([href, texto]: readonly [string, string]) =>
-    `<a href="${href}"${href === actual ? ' aria-current="page"' : ""}>${texto}</a>`;
+    `<a href="${href}" data-agente="menu:${href}"${href === actual ? ' aria-current="page"' : ""}>${texto}</a>`;
   const grupos = SECCIONES.map(
     (s) =>
       `<div class="menu-grupo"><span>${s.titulo}</span>${s.enlaces.map(enlace).join("")}</div>`,
@@ -123,10 +128,12 @@ export interface Marco {
 /** Una página completa con el menú lateral. */
 export function paginaConMarco(m: Marco): string {
   const navegacion = menu(m.ruta);
+  // En las páginas de operación se ve la flecha del agente (agente-script.ts).
+  const conAgente = OPERACION.has(m.ruta);
   return `<!doctype html>
 <html lang="es">
 <head>
-${cabezaHtml(`${m.titulo} · ${m.inmobiliaria}`, `${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_MARCO}${m.estilos ?? ""}`, m.cabeza)}
+${cabezaHtml(`${m.titulo} · ${m.inmobiliaria}`, `${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_MARCO}${conAgente ? ESTILOS_AGENTE : ""}${m.estilos ?? ""}`, m.cabeza)}
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -140,7 +147,7 @@ ${cabezaHtml(`${m.titulo} · ${m.inmobiliaria}`, `${ESTILOS}${ESTILOS_COMPONENTE
   <main id="contenido" class="lienzo${m.ancho ? " ancho" : ""}">
 ${m.cuerpo}
   </main>
-</div>${m.script ? `\n<script>${m.script}</script>` : ""}
+</div>${m.script ? `\n<script>${m.script}</script>` : ""}${conAgente ? `\n<script>${scriptAgente()}</script>` : ""}
 </body>
 </html>`;
 }

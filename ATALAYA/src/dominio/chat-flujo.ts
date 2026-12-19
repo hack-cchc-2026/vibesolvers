@@ -312,6 +312,7 @@ export async function anotarValidacion(
         : `Revisión preliminar de una foto del chat (${c?.actor ?? "?"}): ${v.estado}; queda para revisión de postventa`,
     datos: {
       conversacion: c?.actor ?? null,
+      chat: conversacion,
       foto_id: foto.foto?.id ?? null,
       estado: v.estado,
       inferido: true,

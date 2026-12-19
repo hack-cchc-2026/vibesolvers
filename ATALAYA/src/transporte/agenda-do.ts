@@ -4,8 +4,8 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   CORREOS_DEMO,
-  HORA_LLAMADA_DE_PRUEBA,
   ID_PRUEBA,
+  CONSULTA_PRUEBA,
   RECLAMO_PRUEBA,
   reclamoDePrueba,
 } from "../datos/demo.ts";
@@ -29,7 +29,7 @@ import {
   reporteCsv,
 } from "../dominio/documentos.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
-import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
+import { llamadaPara, vistaTelefono } from "../dominio/telefono.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
 import { leerPrecios } from "../dominio/costos.ts";
 import { leerIndicadores } from "../dominio/indicadores.ts";
@@ -39,7 +39,7 @@ import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
 import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
 import { accionEnD1, EdificiosD1 } from "./edificios-d1.ts";
-import { visitaDelGuion } from "./guion-prueba.ts";
+import { llamadaDeEjemplo, visitaDelGuion } from "./guion-prueba.ts";
 import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
@@ -652,21 +652,9 @@ export class AgendaDO extends DurableObject<Env> {
     return vistaTelefono(ahora, consulta, reclamo, this.catalogo().direcciones);
   }
 
-  /**
-   * Botón «Llamada de prueba» de /tecnico: el agente llama al técnico por una visita de ejemplo
-   * (el próximo día hábil a las 11), sin cliente en línea y sin agendar nada.
-   */
+  /** Botón «Llamada de prueba» de /tecnico (ver llamadaDeEjemplo en guion-prueba.ts). */
   async llamadaDePrueba(quien: string, agente: string) {
-    const ahora = new Date();
-    const equipo = this.catalogo().equipo;
-    const tecnico = equipo.find((t) => t.id === quien) ?? equipo[0];
-    if (!tecnico) return null;
-    const inicio = proximoDiaHabil(ahora, HORA_LLAMADA_DE_PRUEBA);
-    await this.consultas().enLinea(quien, ahora);
-    return this.consultas().crear(
-      { tecnico, reclamo: reclamoDePrueba(ahora), inicio, agente },
-      ahora,
-    );
+    return llamadaDeEjemplo(this.consultas(), this.catalogo().equipo, quien, agente, new Date());
   }
 
   /** Lo que hace el técnico con los botones de /tecnico (contestar, rechazar, puedo…). */
@@ -754,6 +742,11 @@ export class AgendaDO extends DurableObject<Env> {
     return r;
   }
 
+  /** /api/agente: lo que mueve la flecha del agente en las páginas de operación. */
+  async pasosAgente(desde: string | null) {
+    return this.trazador().pasos(desde);
+  }
+
   /** /traza y /api/traza: la línea de tiempo de un reclamo (o del último) y sus costos. */
   async traza(reclamoId: string | null) {
     return this.trazador().vista(reclamoId);
@@ -803,6 +796,8 @@ export class AgendaDO extends DurableObject<Env> {
       const actual = await this.llamada().actual();
       if (!actual?.prueba || actual.id !== body.llamada_id)
         return { ok: false, error: "Solo en llamadas de prueba" };
+      // Como el agente: antes de registrar, busca en el manual lo que contó el cliente.
+      await this.tool("/tools/consultar-manual", CONSULTA_PRUEBA);
       await this.tool("/tools/registrar-reclamo", RECLAMO_PRUEBA);
       return { ok: true, llamada: actual, extraer: false };
     }

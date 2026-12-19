@@ -113,6 +113,7 @@ function burbuja(m, conAutor) {
   if (m.foto) {
     const img = el("img");
     img.src = "/api/chat/foto/" + m.foto.id;
+    img.dataset.agente = "foto:" + m.foto.id;
     img.alt = m.texto ? "Foto: " + m.texto : "Foto enviada";
     if (m.foto.ancho && m.foto.alto) { img.width = m.foto.ancho; img.height = m.foto.alto; img.style.height = "auto"; }
     b.append(img);
@@ -121,7 +122,7 @@ function burbuja(m, conAutor) {
   if (m.documento) b.append(documento(m.documento));
   else if (m.texto) b.append(el("p", "", m.texto));
   if (m.aviso) b.append(el("span", "canal", "Aviso automático · " + (CANAL[m.aviso.canal] || m.aviso.canal)));
-  if (m.foto) b.append(revision(m.foto));
+  if (m.foto) { const rev = revision(m.foto); rev.dataset.agente = "revision:" + m.foto.id; b.append(rev); }
   b.append(el("span", "hora", hora(m.hora)));
   return b;
 }

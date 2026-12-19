@@ -79,8 +79,9 @@ test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS 
   for (const nombre of ["agenda", "llamada", "tecnico", "cierre"] as const) {
     const encontrados = scripts(PAGINAS[nombre]);
     // /agenda, /llamada y /tecnico traen además el script de conexión (reconectar, cola de envíos);
-    // /llamada suma el módulo de los puntos que reaccionan a la voz.
-    const esperados = { agenda: 2, llamada: 3, tecnico: 2, cierre: 1 }[nombre];
+    // /llamada suma el módulo de los puntos que reaccionan a la voz; /agenda y /cierre, que son de
+    // operación, la flecha del agente.
+    const esperados = { agenda: 3, llamada: 3, tecnico: 2, cierre: 2 }[nombre];
     assert.equal(encontrados.length, esperados, nombre);
     for (const { modulo, codigo } of encontrados) {
       assert.equal(revisarSintaxis(codigo, modulo), "", nombre);
@@ -91,7 +92,7 @@ test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS 
 });
 
 test("la agenda del navegador conoce los mismos estados finales que el dominio", () => {
-  const script = scripts(PAGINAS.agenda).at(-1);
+  const script = scripts(PAGINAS.agenda).find((x) => x.codigo.includes("const FINALES"));
   const m = /const FINALES = (\[[^\]]*\]);/.exec(script?.codigo ?? "");
   assert.ok(m?.[1], "falta FINALES en el script de /agenda");
   assert.deepEqual(JSON.parse(m[1]), FINALES);

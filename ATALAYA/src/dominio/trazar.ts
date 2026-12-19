@@ -235,7 +235,14 @@ export function eventosDeTool(
 
   if (ruta === "/tools/consultar-manual") {
     const [ficha] = Array.isArray(r.fichas) ? (r.fichas as Record<string, unknown>[]) : [];
-    const eventos: NuevoEvento[] = [llamadaTool(ruta, r, { encontradas: r.encontradas })];
+    // La consulta y la ficha usada mueven la flecha del agente en /manual (pasos-agente.ts).
+    const eventos: NuevoEvento[] = [
+      llamadaTool(ruta, r, {
+        encontradas: r.encontradas,
+        consulta: aTexto(body.pregunta) || null,
+        ficha: ficha?.id ?? null,
+      }),
+    ];
     if (ficha)
       eventos.push({
         actor: "agente_ia",

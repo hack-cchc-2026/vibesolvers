@@ -20,6 +20,8 @@ export async function rutasTraza(
   if (request.method === "GET" && url.pathname === "/traza") {
     return html(paginaTraza(env.NOMBRE_INMOBILIARIA, await agenda.traza(reclamo)));
   }
+  if (request.method === "GET" && url.pathname === "/api/agente")
+    return json(await agenda.pasosAgente(url.searchParams.get("desde")));
   if (request.method === "GET" && url.pathname === "/api/traza") {
     const vista = await agenda.traza(reclamo);
     const respuesta = json(vista);

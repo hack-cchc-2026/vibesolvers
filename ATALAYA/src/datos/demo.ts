@@ -165,6 +165,11 @@ export const RECLAMO_PRUEBA = {
   datos_confirmados: true,
 };
 
+/** Lo que el agente busca en el manual del propietario en la llamada de prueba. */
+export const CONSULTA_PRUEBA = {
+  pregunta: "mancha de humedad en el muro que crece y huele a hongo",
+};
+
 /** En el guion, el cliente pide «el miércoles, ojalá en la mañana» y elige las 11. */
 export const VISITA_DEL_GUION = { fecha: "miércoles", preferencia: "mañana", hora: 11 };
 

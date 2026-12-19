@@ -1,6 +1,6 @@
 // /manual: de dónde sale lo que el agente explica en la llamada. Busca en las fichas del manual
 // del propietario con la misma búsqueda que usa la tool consultar_manual y muestra cada ficha con
-// su fuente. Se arma en el servidor con un formulario GET, sin scripts.
+// su fuente. Se arma en el servidor con un formulario GET; el único script es la flecha del agente.
 
 import { FICHAS, buscarFichas } from "../conocimiento/buscar.ts";
 import { fuenteLegible, plazoLegal } from "../conocimiento/tool.ts";
@@ -74,7 +74,7 @@ function ficha(f: Ficha, puntaje?: number): string {
     ...(plazo ? [`plazo legal ${plazo}`] : []),
     ...(puntaje === undefined ? [] : [`coincidencia ${puntaje.toFixed(1).replace(".", ",")}`]),
   ];
-  return `<article class="tarjeta ficha" id="${escapar(f.id)}">
+  return `<article class="tarjeta ficha" id="${escapar(f.id)}" data-agente="ficha:${escapar(f.id)}">
     <h2>${escapar(f.titulo)}</h2>
     <div class="meta">${f.urgente ? '<span class="chip mal">Urgente</span>' : ""}<span class="chip">${TIPOS[f.tipo][0]}</span><span>${escapar(datos.join(" · "))}</span></div>
     <dl>
@@ -140,7 +140,7 @@ export function paginaManual(inmobiliaria: string, consulta: string): string {
   <div class="buscador">
     <form method="get" action="/manual" role="search">
       <label for="q">Escribe el problema como lo diría un cliente</label>
-      <input id="q" type="search" name="q" value="${escapar(q)}" placeholder="Los vidrios amanecen mojados"${q ? "" : " autofocus"}>
+      <input id="q" data-agente="busqueda" type="search" name="q" value="${escapar(q)}" placeholder="Los vidrios amanecen mojados"${q ? "" : " autofocus"}>
       <button type="submit" class="primario">Buscar</button>
     </form>
     <p class="ejemplos"><span>Ejemplos:</span>${EJEMPLOS.map((e) => `<a href="/manual?q=${encodeURIComponent(e)}">${escapar(e)}</a>`).join("")}</p>

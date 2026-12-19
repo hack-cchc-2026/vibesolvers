@@ -2,10 +2,12 @@
 // guion (VISITA_DEL_GUION). Si el caso depende de la constructora, solo queda anotada la
 // preferencia; si no, busca la hora del guion y llama al técnico para confirmarla.
 
-import { VISITA_DEL_GUION } from "../datos/demo.ts";
+import { HORA_LLAMADA_DE_PRUEBA, reclamoDePrueba, VISITA_DEL_GUION } from "../datos/demo.ts";
 import type { Agenda } from "../dominio/agenda.ts";
+import type { Consultas } from "../dominio/consultas.ts";
+import { proximoDiaHabil } from "../dominio/telefono.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
-import type { RespuestaTool } from "../dominio/tipos.ts";
+import type { RespuestaTool, Tecnico } from "../dominio/tipos.ts";
 
 interface Deps {
   agenda: Agenda;
@@ -51,4 +53,22 @@ export async function visitaDelGuion(
       confirmado_por_cliente: true,
     },
   };
+}
+
+/**
+ * Botón «Llamada de prueba» de /tecnico: el agente llama al técnico por una visita de ejemplo
+ * (el próximo día hábil a las 11), sin cliente en línea y sin agendar nada.
+ */
+export async function llamadaDeEjemplo(
+  consultas: Consultas,
+  equipo: readonly Tecnico[],
+  quien: string,
+  agente: string,
+  ahora: Date,
+) {
+  const tecnico = equipo.find((t) => t.id === quien) ?? equipo[0];
+  if (!tecnico) return null;
+  const inicio = proximoDiaHabil(ahora, HORA_LLAMADA_DE_PRUEBA);
+  await consultas.enLinea(quien, ahora);
+  return consultas.crear({ tecnico, reclamo: reclamoDePrueba(ahora), inicio, agente }, ahora);
 }

@@ -1,0 +1,322 @@
+[
+ {
+  "id": "fisura-yeso",
+  "nombre": "Fisura o mancha en muro o cielo",
+  "item_guia": "Muros y cielos",
+  "especialidad": "Pintor",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 17 80 00-90004",
+    "unidad": "m2",
+    "cantidad": 6
+   },
+   {
+    "codigo": "D 17 07 00-90001",
+    "unidad": "m2",
+    "cantidad": 6
+   }
+  ],
+  "nota": "Se empasta y pinta el paño completo para que no se note el cambio de tono."
+ },
+ {
+  "id": "yeso-carton-humedo",
+  "nombre": "Plancha de yeso cartón dañada por agua",
+  "item_guia": "Muros y cielos",
+  "especialidad": "Yesero y pintor",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "A 03 80 00-90004",
+    "unidad": "m2",
+    "cantidad": 3
+   },
+   {
+    "codigo": "D 04 06 12-90020",
+    "unidad": "m2",
+    "cantidad": 3
+   },
+   {
+    "codigo": "D 17 80 00-90004",
+    "unidad": "m2",
+    "cantidad": 6
+   },
+   {
+    "codigo": "D 17 07 00-90001",
+    "unidad": "m2",
+    "cantidad": 6
+   }
+  ],
+  "nota": "No incluye reparar el origen de la filtración."
+ },
+ {
+  "id": "ceramica-piso",
+  "nombre": "Cerámica de piso suelta o quebrada",
+  "item_guia": "Pisos",
+  "especialidad": "Ceramista",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 05 05 01-90006",
+    "unidad": "m2",
+    "cantidad": 2
+   }
+  ],
+  "nota": "Si no queda material del mismo lote, se cambia una superficie mayor."
+ },
+ {
+  "id": "ceramica-muro",
+  "nombre": "Cerámica de muro suelta en baño o cocina",
+  "item_guia": "Muros de baño y cocina",
+  "especialidad": "Ceramista",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 04 01 01-90005",
+    "unidad": "m2",
+    "cantidad": 2
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "piso-flotante",
+  "nombre": "Piso flotante levantado o hinchado",
+  "item_guia": "Pisos",
+  "especialidad": "Instalador de pisos",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 05 09 00-90001",
+    "unidad": "m2",
+    "cantidad": 10
+   },
+   {
+    "codigo": "D 12 03 80-90000",
+    "unidad": "m",
+    "cantidad": 6
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "puerta-interior",
+  "nombre": "Puerta interior dañada o que no cierra",
+  "item_guia": "Puertas",
+  "especialidad": "Carpintero",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 07 17 02-90003",
+    "unidad": "u",
+    "cantidad": 1
+   },
+   {
+    "codigo": "D 17 07 00-90000",
+    "unidad": "m2",
+    "cantidad": 3
+   }
+  ],
+  "nota": "Considera cambiar la puerta; un simple ajuste cuesta una visita."
+ },
+ {
+  "id": "cerradura",
+  "nombre": "Cerradura interior que falla",
+  "item_guia": "Chapas y manillas",
+  "especialidad": "Carpintero",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "D 07 17 01-90016",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "sello-ventana",
+  "nombre": "Filtración por sello de ventana",
+  "item_guia": "Ventanas",
+  "especialidad": "Sellador",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "D 06 80 00-90005",
+    "unidad": "m",
+    "cantidad": 6
+   }
+  ],
+  "nota": "En pisos altos puede requerir andamio o descuelgue, que no está incluido."
+ },
+ {
+  "id": "ventana-termopanel",
+  "nombre": "Ventana termopanel fallada",
+  "item_guia": "Ventanas",
+  "especialidad": "Ventanero",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "D 09 02 00-90039",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "impermeabilizacion-bano",
+  "nombre": "Filtración de ducha o baño hacia abajo",
+  "item_guia": "Baños",
+  "especialidad": "Impermeabilizador y ceramista",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "D 17 80 00-90003",
+    "unidad": "m2",
+    "cantidad": 4
+   },
+   {
+    "codigo": "D 05 05 01-90006",
+    "unidad": "m2",
+    "cantidad": 4
+   }
+  ],
+  "nota": "Incluye reponer la cerámica del piso."
+ },
+ {
+  "id": "receptaculo",
+  "nombre": "Receptáculo de ducha quebrado",
+  "item_guia": "Receptáculo o tina",
+  "especialidad": "Gásfiter",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "E 07 04 01-90000",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "griferia",
+  "nombre": "Grifería de lavamanos que gotea",
+  "item_guia": "Griferías",
+  "especialidad": "Gásfiter",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "E 07 01 03-90000",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "wc",
+  "nombre": "WC que filtra o no descarga",
+  "item_guia": "WC",
+  "especialidad": "Gásfiter",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "E 07 02 01-90000",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": "Considera el cambio completo del artefacto."
+ },
+ {
+  "id": "caneria-agua",
+  "nombre": "Filtración en cañería de agua",
+  "item_guia": "Red de agua",
+  "especialidad": "Gásfiter",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "E 01 01 01-90000",
+    "unidad": "m",
+    "cantidad": 3
+   },
+   {
+    "codigo": "E 01 03 14-90000",
+    "unidad": "u",
+    "cantidad": 1
+   },
+   {
+    "codigo": "D 04 01 01-90005",
+    "unidad": "m2",
+    "cantidad": 2
+   }
+  ],
+  "nota": "Incluye reponer 2 m² de cerámica donde se abre el muro."
+ },
+ {
+  "id": "enchufe",
+  "nombre": "Enchufe o centro eléctrico que no funciona",
+  "item_guia": "Enchufes e interruptores",
+  "especialidad": "Eléctrico",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "E 16 04 01-90000",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "extractor",
+  "nombre": "Extractor de baño que no funciona",
+  "item_guia": "Extractores",
+  "especialidad": "Eléctrico",
+  "garantia_anios": 3,
+  "partidas": [
+   {
+    "codigo": "E 10 01 02-90001",
+    "unidad": "u",
+    "cantidad": 1
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "canaleta",
+  "nombre": "Canaleta o bajada de agua suelta",
+  "item_guia": "Canaletas y bajadas",
+  "especialidad": "Hojalatero",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "C 11 07 02-90007",
+    "unidad": "m",
+    "cantidad": 4
+   },
+   {
+    "codigo": "C 11 07 01-90007",
+    "unidad": "m",
+    "cantidad": 3
+   }
+  ],
+  "nota": null
+ },
+ {
+  "id": "fachada",
+  "nombre": "Fachada que absorbe agua lluvia",
+  "item_guia": "Muros exteriores",
+  "especialidad": "Impermeabilizador",
+  "garantia_anios": 5,
+  "partidas": [
+   {
+    "codigo": "D 17 80 00-90002",
+    "unidad": "m2",
+    "cantidad": 15
+   }
+  ],
+  "nota": "No incluye andamios."
+ }
+]

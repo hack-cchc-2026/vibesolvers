@@ -7,6 +7,12 @@ import type { TipoCosto } from "../dominio/traza.ts";
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_INDICADORES = `
+  .seguimiento > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .seguimiento > summary::-webkit-details-marker { display: none; }
+  .seguimiento > summary h2 { margin: 0; }
+  .seguimiento > summary h2::after { content: " ▸"; font-size: .75em; color: var(--tinta-3); }
+  .seguimiento[open] > summary { margin-bottom: 1rem; }
+  .seguimiento[open] > summary h2::after { content: " ▾"; }
   .indicadores td { vertical-align: baseline; }
   .indicadores .resultado { font: 400 1.375rem/1.2 var(--display); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .indicadores .sin-numero .resultado { font: 600 .9375rem/1.4 var(--texto); letter-spacing: 0; color: var(--tinta-2); }
@@ -91,14 +97,15 @@ export function seccionIndicadores(ind: Indicadores): string {
         ${ind.latencias.map(filaLatencia).join("")}
       </table></div>`
     : `<p class="gris">Sin intentos medidos en el período. Haz una <a href="/llamada?prueba">llamada de prueba</a> y aparecen aquí.</p>`;
-  return `<section class="bloque" id="seguimiento">
-    <header><h2>Seguimiento: tiempos, costos y calidad</h2><span class="etiqueta-seccion">${escapar(ind.periodo.texto)}</span></header>
+  // Plegado: es para quien revisa el detalle, no para decidir de un vistazo.
+  return `<details class="bloque seguimiento" id="seguimiento">
+    <summary><h2>Seguimiento: tiempos, costos y calidad</h2><span class="etiqueta-seccion">${escapar(ind.periodo.texto)}</span></summary>
     <div class="recuadro indicadores"><table>
       <tr><th>Indicador</th><th>Resultado</th><th>Casos</th><th>Cómo se cuenta</th></tr>
       ${ind.indicadores.map(filaIndicador).join("")}
     </table></div>
     <h3>Tiempo de respuesta del agente</h3>
     ${tabla}
-    <p class="nota">La mediana y el tiempo bajo el que queda el 95 % de los intentos (p95, rango más cercano) incluyen los fallidos y los repetidos. Agendar una visita incluye la espera del técnico al teléfono, que se muestra aparte. Un intento sin consultas externas puede marcar 0 ms: en Cloudflare el reloj avanza solo con la entrada y salida de datos.</p>
-  </section>`;
+    <p class="nota">La mediana y el p95 incluyen los intentos fallidos y repetidos. Agendar incluye la espera del técnico al teléfono.</p>
+  </details>`;
 }

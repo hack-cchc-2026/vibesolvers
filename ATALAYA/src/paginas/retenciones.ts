@@ -91,8 +91,6 @@ export function seccionRetenciones(r: Retenciones): string {
   <dl class="cifras">
     <div><dt>a retener de las liquidaciones</dt><dd>${clp(t.retener)}</dd></div>
     <div><dt>a cobrar aparte (el costo supera la retención)</dt><dd>${clp(t.cobrar)}</dd></div>
-    <div><dt>costo de postventa imputable estimado</dt><dd>${clp(t.costo)}</dd></div>
-    <div><dt>retenido hoy en los contratos (de ${clp(t.retenido)} pactado)</dt><dd>${clp(t.disponible)}</dd></div>
   </dl>
   <div class="recuadro">${decisiones || `<p class="gris">Sin costos que imputar.</p>`}${liberar}</div>
 </section>`;
@@ -110,12 +108,13 @@ export function seccionContratos(r: Retenciones): string {
     tasas.length === 1
       ? ` (${String(Math.round((tasas[0] ?? 0) * 1000) / 10).replace(".", ",")} %)`
       : "";
-  return `<section class="bloque retenciones" id="contratos">
-  <header><h2>Retenciones por contrato</h2></header>
+  // El detalle por contrato va plegado: las decisiones de arriba ya dicen qué hacer con cada uno.
+  return `<details class="bloque retenciones seguimiento" id="contratos">
+  <summary><h2>Retenciones por contrato</h2></summary>
   <div class="recuadro"><table>
     <tr><th>Subcontratista</th><th>Proyecto</th><th class="n">Contrato</th><th class="n">Retención${tasa}</th><th class="n">Se libera</th><th class="n">Reclamos</th><th class="n">Fallas confirmadas</th><th class="n">Mal uso o mantención</th><th class="n">Sin cerrar</th><th class="n">Costo imputable</th><th>Decisión</th></tr>
     ${filas}
   </table></div>
   <p class="nota">Costo imputable = (visita + reparación de la partida) × reclamos confirmados como falla de construcción al cerrar la visita, con la garantía vigente. Se retiene hasta lo que queda retenido en ese proyecto y la diferencia se cobra aparte; sin fallas confirmadas, se libera en su fecha. Montos y costos ficticios.</p>
-</section>`;
+</details>`;
 }

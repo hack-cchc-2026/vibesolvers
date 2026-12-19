@@ -8,7 +8,7 @@ import { EQUIPO } from "../src/datos/demo.ts";
 import { FINALES } from "../src/dominio/consultas.ts";
 import { paginaAgenda } from "../src/paginas/agenda.ts";
 import { paginaCierre } from "../src/paginas/cierre.ts";
-import { duracion, paginaPanel } from "../src/paginas/panel.ts";
+import { paginaPanel } from "../src/paginas/panel.ts";
 import { HISTORIAL } from "../src/datos/historial.ts";
 import { armarPanel } from "../src/dominio/panel.ts";
 import { CONFIG_RETENCIONES } from "../src/datos/retenciones.ts";
@@ -163,18 +163,9 @@ test("/panel muestra arriba «Retenciones y decisiones» con montos en pesos", (
   assert.ok(p.includes(">03-2027<"));
 });
 
-test("duracion dice los minutos como se hablan", () => {
-  assert.equal(duracion(null), "—");
-  assert.equal(duracion(0), "al instante");
-  assert.equal(duracion(45), "45 min");
-  assert.equal(duracion(300), "5 h");
-  assert.equal(duracion(3600), "2,5 días");
-});
-
-test("/llamada trae los botones 1–7 de la encuesta y /panel su resumen", () => {
+test("/llamada trae los botones 1–7 de la encuesta y /panel la nota por proyecto", () => {
   for (const n of [1, 2, 3, 4, 5, 6, 7])
     assert.ok(PAGINAS.llamada.includes(`data-nota="${String(n)}"`), String(n));
   assert.ok(PAGINAS.llamada.includes("/api/encuesta"));
-  assert.ok(PAGINAS.panel.includes("Encuesta al final de la llamada"));
-  assert.ok(PAGINAS.panel.includes("Resueltos en la llamada: <b>"));
+  assert.ok(PAGINAS.panel.includes('<th class="n">Nota</th>'));
 });

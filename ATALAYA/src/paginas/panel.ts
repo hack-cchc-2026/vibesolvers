@@ -20,9 +20,6 @@ import { ESTILOS_RETENCIONES, seccionContratos, seccionRetenciones } from "./ret
 const ESTILOS_PANEL = `
   .kpis { grid-template-columns: repeat(3, 1fr); }
   @media (min-width: 1280px) { .kpis { grid-template-columns: repeat(6, 1fr); } }
-  .indice { display: flex; gap: .25rem 1.25rem; flex-wrap: wrap; font-size: .875rem; margin: 1rem 0 0; padding-bottom: .75rem; border-bottom: 1px solid var(--linea); }
-  .indice a { text-decoration: none; font-weight: 600; padding: .25rem 0; }
-  .indice a:hover { text-decoration: underline; }
   .bloque { margin-top: 2.75rem; scroll-margin-top: 4rem; }
   .bloque > header { display: flex; align-items: baseline; gap: .375rem 1rem; flex-wrap: wrap; margin-bottom: .875rem; }
   .bloque > header h2 { margin: 0; font-size: 1.5rem; }
@@ -32,7 +29,6 @@ const ESTILOS_PANEL = `
   .recuadro { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: .375rem 1.25rem; overflow-x: auto; }
   .recuadro th, .recuadro td { padding-block: .625rem; }
   .recuadro th { vertical-align: bottom; }
-  .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 0 2.5rem; }
   .decision { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: .25rem 1.25rem; padding: .9375rem 0; border-bottom: 1px solid var(--linea); }
   .decision:last-child { border-bottom: 0; }
   .decision > div:first-child { padding-top: .125rem; }
@@ -76,14 +72,6 @@ const QUE_HACER: Record<Nivel | "ninguno", string> = {
 const pct = (n: number, de: number) => (de ? `${Math.round((n * 100) / de)}%` : "—");
 
 /** Minutos como se dicen: «al instante», «5 h», «2,5 días». */
-export function duracion(min: number | null): string {
-  if (min === null) return "—";
-  if (min < 1) return "al instante";
-  if (min < 60) return `${Math.round(min)} min`;
-  if (min < 1440) return `${Math.round(min / 60)} h`;
-  return `${(Math.round((min / 1440) * 10) / 10).toLocaleString("es-CL")} días`;
-}
-
 function alerta(a: Alerta): string {
   return `<div class="decision">
     <div><span class="chip ${CHIP_NIVEL[a.nivel]}">${ETIQUETA[a.nivel]}</span></div>
@@ -125,19 +113,6 @@ function garantia(g: Panel["garantia"]): string {
 /** «5,6 / 7» o «—». */
 function nota(p: Promedio): string {
   return p.promedio === null ? "—" : `${p.promedio.toLocaleString("es-CL")}&nbsp;/&nbsp;7`;
-}
-
-function encuesta(e: Panel["encuesta"]): string {
-  return `${barras(
-    e.distribucion.map((n, i) => ({
-      rotulo: `Nota ${String(i + 1)}`,
-      n,
-      cifra: `<b>${String(n)}</b>`,
-    })),
-    Math.max(...e.distribucion),
-  )}
-  <p>Promedio: <b>${nota(e)}</b> (${String(e.n)} respuestas) · Resueltos en la llamada: <b>${nota(e.resueltosEnLlamada)}</b> (${String(e.resueltosEnLlamada.n)}) · Con visita: <b>${nota(e.conVisita)}</b> (${String(e.conVisita.n)})</p>
-`;
 }
 
 function correcciones(cierres: readonly Cierre[]): string {
@@ -193,38 +168,22 @@ export function paginaPanel(
     : `<p class="gris">Sin fallas repetidas.</p>`;
   const subs = p.subcontratistas
     .map(
-      (s) => `<tr><td><b>${escapar(s.nombre)}</b></td><td>${escapar(s.partidas.join(", "))}</td>
-        <td class="n">${s.proyectos.length}</td><td class="n">${s.casos}</td><td class="n"><b>${s.fallas}</b></td>
-        <td class="n">${s.malUsoOMantencion}</td><td class="n">${s.corregidas}</td>
+      (
+        s,
+      ) => `<tr><td><b>${escapar(s.nombre)}</b></td><td class="n">${s.casos}</td><td class="n"><b>${s.fallas}</b></td>
         <td>${QUE_HACER[s.nivel ?? "ninguno"]}</td></tr>`,
     )
     .join("");
   const proyectos = p.proyectos
     .map(
       (r) => `<tr><td><b>${escapar(r.proyecto)}</b></td><td class="n">${r.casos}</td>
-        <td class="n">${r.resueltosEnLlamada}</td><td class="n">${r.fallas}</td><td class="n">${nota(r.encuesta)}</td>
-        <td>${r.partidas
-          .slice(0, 4)
-          .map((x) => `${escapar(x.partida)} (${x.casos})`)
-          .join(", ")}</td></tr>`,
+        <td class="n">${r.resueltosEnLlamada}</td><td class="n">${r.fallas}</td><td class="n">${nota(r.encuesta)}</td></tr>`,
     )
     .join("");
   const kpi = (rotulo: string, valor: string, detalle: string) =>
     `<div class="kpi"><div class="rotulo">${rotulo}</div><div class="valor">${valor}</div><div class="detalle">${detalle}</div></div>`;
   const bloque = (id: string, titulo: string, contenido: string, etiqueta = "") =>
     `<section class="bloque" id="${id}"><header><h2>${titulo}</h2>${etiqueta ? `<span class="etiqueta-seccion">${etiqueta}</span>` : ""}</header>${contenido}</section>`;
-  const indice = [
-    retenciones ? ["retenciones", "Retenciones y decisiones"] : null,
-    ["decisiones", "Decisiones sugeridas"],
-    indicadores ? ["seguimiento", "Seguimiento"] : null,
-    ["calidad", "Garantía y encuesta"],
-    ["subcontratistas", "Subcontratistas y proyectos"],
-    retenciones ? ["contratos", "Contratos"] : null,
-    ["cierres", "Cierres"],
-    patrones ? ["patrones", "Patrones"] : null,
-  ]
-    .flatMap((x) => (x ? [`<a href="#${x[0] ?? ""}">${x[1] ?? ""}</a>`] : []))
-    .join("");
   return paginaConMarco({
     titulo: "Panel de postventa",
     inmobiliaria,
@@ -238,14 +197,11 @@ export function paginaPanel(
     )}
 
   <div class="kpis">
-    ${kpi("Reclamos", String(p.total), `${String(p.enVivo)} de la demostración en vivo`)}
-    ${kpi("Resueltos en la llamada", `${String(p.resueltosEnLlamada.n)}<small> / ${String(p.resueltosEnLlamada.deVoz)}</small>`, `${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)} de los atendidos por voz, sin visita`)}
-    ${kpi("Primera respuesta", duracion(p.primeraRespuesta.voz), `antes, por correo: ${duracion(p.primeraRespuesta.correo)}`)}
-    ${kpi("Nota de la llamada", nota(p.encuesta), `${String(p.encuesta.n)} respuestas de clientes`)}
-    ${kpi("Acierto del agente", `${String(p.acierto.n)}<small> / ${String(p.acierto.de)}</small>`, `${pct(p.acierto.n, p.acierto.de)} de los cierres sin corrección del técnico`)}
+    ${kpi("Reclamos", String(p.total), `${String(p.enVivo)} de la demostración`)}
+    ${kpi("Resueltos en la llamada", `${String(p.resueltosEnLlamada.n)}<small> / ${String(p.resueltosEnLlamada.deVoz)}</small>`, `${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)}, sin visita`)}
+    ${kpi("Acierto del agente", `${String(p.acierto.n)}<small> / ${String(p.acierto.de)}</small>`, `${pct(p.acierto.n, p.acierto.de)} sin corrección del técnico`)}
     ${indicadores ? kpiVencidos(indicadores) : ""}
   </div>
-  <nav class="indice" aria-label="Secciones del panel">${indice}</nav>
 
   ${retenciones ? seccionRetenciones(retenciones) : ""}
 
@@ -253,16 +209,13 @@ export function paginaPanel(
 
   ${indicadores ? seccionIndicadores(indicadores) : ""}
 
-  <div class="dos" id="calidad">
-    ${bloque("garantia", "Garantía vs. mal uso", garantia(p.garantia), "visitas cerradas")}
-    ${bloque("encuesta", "Encuesta al final de la llamada", encuesta(p.encuesta), "de 1 a 7")}
-  </div>
+  ${bloque("garantia", "Garantía vs. mal uso", garantia(p.garantia), "visitas cerradas")}
 
   ${bloque(
     "subcontratistas",
     "Por subcontratista",
     `<div class="recuadro"><table>
-    <tr><th>Subcontratista</th><th>Partidas</th><th class="n">Proyectos</th><th class="n">Reclamos</th><th class="n">Fallas de construcción</th><th class="n">Mal uso o mantención</th><th class="n">Corregidas</th><th>Qué hacer</th></tr>
+    <tr><th>Subcontratista</th><th class="n">Reclamos</th><th class="n">Fallas de construcción</th><th>Qué hacer</th></tr>
     ${subs}
   </table></div>`,
   )}
@@ -271,17 +224,17 @@ export function paginaPanel(
     "proyectos",
     "Por proyecto",
     `<div class="recuadro"><table>
-    <tr><th>Proyecto</th><th class="n">Reclamos</th><th class="n">Resueltos en la llamada</th><th class="n">Fallas de construcción</th><th class="n">Nota</th><th>Partidas con más reclamos</th></tr>
+    <tr><th>Proyecto</th><th class="n">Reclamos</th><th class="n">Resueltos en la llamada</th><th class="n">Fallas de construcción</th><th class="n">Nota</th></tr>
     ${proyectos}
   </table></div>`,
   )}
 
   ${retenciones ? seccionContratos(retenciones) : ""}
 
-  ${bloque("cierres", "Cierres de la demostración en vivo", correcciones(cierres), "Lo que dijo el agente y lo que corrigió el técnico")}
+  ${bloque("cierres", "Cierres", correcciones(cierres), "Lo que dijo el agente y lo que corrigió el técnico")}
 
   ${patrones ? seccionPatrones(patrones) : ""}
 
-  <p class="pie">Historial ficticio de la demostración (junio a diciembre de 2026; hasta octubre por correo, desde noviembre con el agente de voz) más los reclamos de la demostración en vivo.</p>`,
+  <p class="pie">Historial ficticio de la demostración más los reclamos que crees en ella.</p>`,
   });
 }

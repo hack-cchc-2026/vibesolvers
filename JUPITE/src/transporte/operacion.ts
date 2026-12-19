@@ -1,10 +1,10 @@
 // Las acciones de operación que pasan por el Durable Object (gobernanza, reglas, bandeja): cada
 // una revisa el permiso del actor en el servidor. AgendaDO solo delega aquí para no crecer.
 
-import { REGLAS_INICIALES } from "../datos/reglas.ts";
+import { REGLAS_INICIALES, reglasDeLaTool } from "../datos/reglas.ts";
 import { ErrorDeDatos } from "../dominio/agenda.ts";
 import { ErrorDePermiso, Gobernanza, PERMISOS } from "../dominio/gobernanza.ts";
-import { Reglas } from "../dominio/reglas.ts";
+import { citaRegla, Reglas } from "../dominio/reglas.ts";
 import { SalidaControlada } from "../dominio/salida.ts";
 import { aTexto } from "../dominio/texto.ts";
 import type { Almacen } from "../dominio/tipos.ts";
@@ -15,6 +15,14 @@ export type ResultadoAccion =
 
 export function reglasDe(almacen: Almacen): Reglas {
   return new Reglas(almacen, REGLAS_INICIALES);
+}
+
+/** Las reglas vigentes que gobiernan una tool, citadas «id@vN» para la traza de cada intento. */
+export async function citasDeTool(almacen: Almacen, ruta: string, ahora: Date): Promise<string[]> {
+  const reglas = reglasDe(almacen);
+  return Promise.all(
+    reglasDeLaTool(ruta).map(async (id) => citaRegla(await reglas.vigente(id, ahora))),
+  );
 }
 
 export function salidaDe(almacen: Almacen): SalidaControlada {

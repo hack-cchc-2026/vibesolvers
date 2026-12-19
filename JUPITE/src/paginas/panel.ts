@@ -4,10 +4,12 @@
 // sin scripts ni gráficos: HTML simple que se lee en un proyector. Se recarga solo cada 20 s.
 
 import type { Cierre } from "../dominio/cierre.ts";
+import type { Indicadores } from "../dominio/indicadores.ts";
 import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
 import type { Patrones } from "../dominio/patrones.ts";
 import type { Retenciones } from "../dominio/retenciones.ts";
 import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
+import { ESTILOS_INDICADORES, seccionIndicadores } from "./indicadores.ts";
 import { navegacion } from "./operacion.ts";
 import { ESTILOS_PATRONES, seccionPatrones } from "./patrones.ts";
 import { ESTILOS_RETENCIONES, seccionRetenciones } from "./retenciones.ts";
@@ -152,7 +154,14 @@ export function paginaPanel(
     cierres,
     patrones,
     retenciones,
-  }: { panel: Panel; cierres: readonly Cierre[]; patrones?: Patrones; retenciones?: Retenciones },
+    indicadores,
+  }: {
+    panel: Panel;
+    cierres: readonly Cierre[];
+    patrones?: Patrones;
+    retenciones?: Retenciones;
+    indicadores?: Indicadores;
+  },
 ): string {
   const alertas = p.alertas.length
     ? p.alertas.map(alerta).join("")
@@ -186,7 +195,7 @@ export function paginaPanel(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="20">
 <title>Panel de postventa · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}</style>
+<style>${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}${ESTILOS_INDICADORES}</style>
 </head>
 <body>
   ${navegacion("/panel")}
@@ -201,6 +210,8 @@ export function paginaPanel(
     ${kpi("Nota de la llamada", nota(p.encuesta), `${String(p.encuesta.n)} respuestas de clientes`)}
     ${kpi("Acierto del agente", `${String(p.acierto.n)}<small> / ${String(p.acierto.de)}</small>`, `${pct(p.acierto.n, p.acierto.de)} de los cierres sin corrección del técnico`)}
   </div>
+
+  ${indicadores ? seccionIndicadores(indicadores) : ""}
 
   ${retenciones ? seccionRetenciones(retenciones) : ""}
 

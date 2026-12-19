@@ -106,6 +106,16 @@ test("urgencia alta ofrece horas de hoy si quedan, y la preferencia de tarde se 
   assert.ok(tarde.opciones.every((o) => partesLocales(new Date(o.inicio)).hora >= 14));
 });
 
+test("la agenda parte vacía; las horas ocupadas de antes son opcionales", async () => {
+  const estados = async (agenda: Agenda) =>
+    (await agenda.estado(AHORA)).calendario.flatMap((d) => d.bloques.flatMap((b) => b.tecnicos.map((t) => t.estado)));
+  const vacia = await estados(new Agenda(almacenEnMemoria()));
+  assert.ok(!vacia.includes("ocupado"));
+  assert.ok(!vacia.includes("visita"));
+  const conOcupados = await estados(new Agenda(almacenEnMemoria(), { ocupadosDeAntes: true }));
+  assert.ok(conOcupados.includes("ocupado"));
+});
+
 test("errores de datos vuelven como ok:false para que el agente los maneje", async () => {
   const agenda = new Agenda(almacenEnMemoria());
   const sinUnidad = await ejecutarTool("/tools/registrar-reclamo", agenda, { ...RECLAMO, unidad: "" }, AHORA);

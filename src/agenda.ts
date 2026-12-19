@@ -23,6 +23,7 @@ export interface Tecnico {
   cargo: string;
   especialidades: Categoria[];
   dias: number[]; // 0 = domingo
+  color: string; // para la agenda
 }
 
 export interface Reclamo {
@@ -67,6 +68,7 @@ export const EQUIPO: Tecnico[] = [
     cargo: "supervisora de postventa",
     especialidades: ["terminaciones", "ventanas_puertas", "otro"],
     dias: [1, 2, 3, 4, 5],
+    color: "#7c3aed",
   },
   {
     id: "jorge",
@@ -74,6 +76,7 @@ export const EQUIPO: Tecnico[] = [
     cargo: "técnico de humedad y filtraciones",
     especialidades: ["humedad", "filtracion", "terminaciones"],
     dias: [1, 2, 3, 4, 5, 6],
+    color: "#2563eb",
   },
   {
     id: "felipe",
@@ -81,6 +84,7 @@ export const EQUIPO: Tecnico[] = [
     cargo: "técnico eléctrico y de gasfitería",
     especialidades: ["electrico", "gasfiteria", "filtracion"],
     dias: [1, 2, 3, 4, 5],
+    color: "#ea580c",
   },
 ];
 
@@ -107,7 +111,7 @@ function semilla(texto: string): number {
 }
 
 /**
- * Visitas que el equipo ya tenía antes del demo, para que el calendario no esté vacío.
+ * Visitas que el equipo ya tenía antes del demo (solo con OCUPADOS_DE_ANTES = "true").
  * Son fijas por técnico y fecha: la misma consulta da siempre el mismo resultado.
  */
 export function ocupadoDeAntes(tecnicoId: string, anio: number, mes: number, dia: number, hora: number): boolean {
@@ -127,9 +131,12 @@ export class ErrorDeDatos extends Error {}
 
 export class Agenda {
   private readonly almacen: Almacen;
+  /** Si es true, el equipo ya tiene horas tomadas antes del demo. Por defecto la agenda parte vacía. */
+  private readonly conOcupados: boolean;
 
-  constructor(almacen: Almacen) {
+  constructor(almacen: Almacen, opciones: { ocupadosDeAntes?: boolean } = {}) {
     this.almacen = almacen;
+    this.conOcupados = opciones.ocupadosDeAntes ?? false;
   }
 
   private async reclamos(): Promise<Reclamo[]> {
@@ -183,7 +190,7 @@ export class Agenda {
     const p = partesLocales(inicio);
     if (!tecnico.dias.includes(p.diaSemana)) return false;
     if (!bloquesDelDia(p.diaSemana).includes(p.hora) || p.minuto !== 0) return false;
-    if (ocupadoDeAntes(tecnico.id, p.anio, p.mes, p.dia, p.hora)) return false;
+    if (this.conOcupados && ocupadoDeAntes(tecnico.id, p.anio, p.mes, p.dia, p.hora)) return false;
     return !visitas.some(
       (v) => v.tecnico_id === tecnico.id && v.inicio === inicio.toISOString() && v.reclamo_id !== ignorarReclamo,
     );
@@ -277,7 +284,7 @@ export class Agenda {
             if (visita) return { tecnico_id: t.id, estado: "visita" as const, visita };
             if (!t.dias.includes(d.diaSemana)) return { tecnico_id: t.id, estado: "no_trabaja" as const };
             if (new Date(inicio).getTime() < ahora.getTime()) return { tecnico_id: t.id, estado: "pasado" as const };
-            if (ocupadoDeAntes(t.id, d.anio, d.mes, d.dia, hora)) return { tecnico_id: t.id, estado: "ocupado" as const };
+            if (this.conOcupados && ocupadoDeAntes(t.id, d.anio, d.mes, d.dia, hora)) return { tecnico_id: t.id, estado: "ocupado" as const };
             return { tecnico_id: t.id, estado: "libre" as const };
           }),
         };

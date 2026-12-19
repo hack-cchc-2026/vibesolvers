@@ -10,7 +10,7 @@ export class AgendaDO extends DurableObject<Env> {
       get: (clave) => storage.get(clave),
       put: (clave, valor) => storage.put(clave, valor),
     };
-    return new Agenda(almacen);
+    return new Agenda(almacen, { ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true" });
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {

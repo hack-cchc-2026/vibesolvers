@@ -12,7 +12,8 @@ Navegador ─────────── botón «hablar» ──────
 ```
 
 - **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz, el LLM que piensa (GPT, Claude o Gemini, a elección) y la voz sintética, en tiempo real.
-- **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, horas ya ocupadas para que el calendario se vea real, urgencias y bloqueo de doble reserva.
+- **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, urgencias y bloqueo de doble reserva.
+- **La agenda** (`/agenda`) parte vacía. Cada vez que el agente registra un reclamo o agenda una visita, sale una flecha animada desde el ícono del agente hasta donde aparece el evento, en el color del técnico. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
 - **La personalidad** está en [`agent/prompt.md`](agent/prompt.md): frases cortas, muletillas chilenas, aguanta garabatos sin ofenderse, deja desahogarse y después lleva a lo concreto.
 
 ## 1. Probar en local (sin cuentas)
@@ -31,7 +32,7 @@ curl -s -X POST localhost:8787/tools/registrar-reclamo -H "$H" -d '{"nombre_clie
 curl -s -X POST localhost:8787/tools/buscar-disponibilidad -H "$H" -d '{"reclamo_id":"1001"}'
 ```
 
-Copia un `tecnico_id` y un `inicio` de las opciones y agéndalo con `/tools/agendar-visita`. La visita aparece en la agenda en unos 3 segundos.
+Copia un `tecnico_id` y un `inicio` de las opciones y agéndalo con `/tools/agendar-visita`. En la agenda sale la flecha del agente y aparece la visita.
 
 ```bash
 pnpm run check   # tipos + pruebas
@@ -94,7 +95,8 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 | `src/agenda.ts` | Equipo, bloques, disponibilidad, agendamiento (lógica pura, probada) |
 | `src/tools.ts` | Las 3 tools que llama el agente |
 | `src/agenda-do.ts` | Durable Object donde se guardan reclamos y visitas |
-| `src/paginas.ts` | Página de demo con el botón y la agenda en vivo |
+| `src/paginas.ts` | Página de demo con el botón para hablar |
+| `src/pagina-agenda.ts` | Agenda en vivo con la flecha animada del agente |
 | `src/tiempo.ts` | Fechas en hora de Chile, dichas como se hablan |
 | `test/agenda.test.ts` | Pruebas del flujo completo |
 

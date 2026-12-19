@@ -1,4 +1,5 @@
-import { paginaAgenda, paginaDemo } from "./paginas.ts";
+import { paginaAgenda } from "./pagina-agenda.ts";
+import { paginaDemo } from "./paginas.ts";
 import { TOOLS } from "./tools.ts";
 
 export { AgendaDO } from "./agenda-do.ts";

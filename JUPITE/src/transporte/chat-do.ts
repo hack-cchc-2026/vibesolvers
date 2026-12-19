@@ -5,8 +5,11 @@ import { EQUIPO } from "../datos/demo.ts";
 import type { ContextoReclamo } from "../dominio/asistente-chat.ts";
 import { type ActorChat, Chats, type Resumen } from "../dominio/chat.ts";
 import type { EntornoChat } from "../dominio/chat-flujo.ts";
+import { LIMITES_POR_DEFECTO, type LimitesChat } from "../dominio/chat-limites.ts";
+import { citaRegla } from "../dominio/reglas.ts";
 import type { Almacen, Reclamo, Visita } from "../dominio/tipos.ts";
 import type { NuevoEvento } from "../dominio/traza.ts";
+import { reglasDe } from "./operacion.ts";
 
 interface Estado {
   reclamos: readonly Reclamo[];
@@ -20,6 +23,30 @@ export function personaDelEquipo(actor: ActorChat, ref: string): string | null {
   if (actor === "tecnico" && !t.empresa) return t.nombre;
   if (actor === "subcontratista" && t.empresa) return `${t.nombre} · ${t.empresa}`;
   return null;
+}
+
+/** Los topes del chat según la versión vigente de la regla `limites_conversacion`. */
+async function limitesDelChat(almacen: Almacen, ahora: Date): Promise<LimitesChat> {
+  const reglas = reglasDe(almacen);
+  const id = "limites_conversacion";
+  const d = LIMITES_POR_DEFECTO;
+  return {
+    mensajes_10min: await reglas.parametro(id, "chat_mensajes_10min_max", ahora, d.mensajes_10min),
+    largo_max: await reglas.parametro(id, "chat_largo_max", ahora, d.largo_max),
+    fotos_conversacion: await reglas.parametro(
+      id,
+      "chat_fotos_conversacion_max",
+      ahora,
+      d.fotos_conversacion,
+    ),
+    validaciones_dia: await reglas.parametro(
+      id,
+      "validaciones_foto_dia_max",
+      ahora,
+      d.validaciones_dia,
+    ),
+    regla: citaRegla(await reglas.vigente(id, ahora)),
+  };
 }
 
 export function entornoChat(
@@ -37,6 +64,7 @@ export function entornoChat(
     },
     persona: personaDelEquipo,
     trazar,
+    limites: (ahora) => limitesDelChat(almacen, ahora),
   };
 }
 

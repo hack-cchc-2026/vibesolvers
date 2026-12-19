@@ -6,7 +6,9 @@
 // El asistente del chat es por reglas (src/dominio/asistente-chat.ts): no genera texto con IA ni
 // promete nada; lo escrito queda para que lo lea una persona de postventa.
 
+import { type AccionControl, LARGO_TECHO } from "./chat-limites.ts";
 import { texto } from "./texto.ts";
+import { partesLocales } from "./tiempo.ts";
 import { type Almacen, guardarJuntas } from "./tipos.ts";
 import type { ValidacionFoto } from "./vision.ts";
 
@@ -27,9 +29,19 @@ type TipoFoto = (typeof TIPOS_FOTO)[number];
  * la achica con canvas (máx. 1024 px, JPEG ~0,7) antes de subirla y aquí se rechaza lo que sobre.
  */
 export const MAX_FOTO_BASE64 = 100_000;
-const MAX_TEXTO = 1000;
+/**
+ * Corte duro al guardar. El largo permitido lo fija la regla `limites_conversacion` y lo exige
+ * src/dominio/chat-flujo.ts (rechaza con aviso lo que se pase); esto solo asegura que nunca se
+ * guarde texto ilimitado aunque alguien llame a `escribir` directo.
+ */
+const MAX_TEXTO = LARGO_TECHO;
 /** Mensajes que se guardan por conversación (lo más antiguo se descarta; las fotos quedan aparte). */
 const MAX_MENSAJES = 200;
+/**
+ * La conversación entera es un valor del Durable Object (máx. 128 KiB). En caracteres de JSON,
+ * con margen para texto de dos bytes por carácter: sobre esto se descarta lo más antiguo.
+ */
+const MAX_JSON_CONVERSACION = 60_000;
 
 interface FotoAdjunta {
   id: string;
@@ -74,6 +86,10 @@ export interface Conversacion {
   mensajes: Mensaje[];
   /** Ya se le pidió una foto a la persona (para no repetirlo en cada mensaje). */
   foto_pedida: boolean;
+  /** Fotos recibidas en total (el hilo descarta mensajes antiguos; el tope cuenta todas). */
+  fotos_recibidas?: number;
+  /** Cuándo se anotó por última vez cada tope (src/dominio/chat-limites.ts), para no repetirlo. */
+  controles?: Partial<Record<AccionControl, string>>;
 }
 
 export interface Resumen {
@@ -87,10 +103,14 @@ export interface Resumen {
   mensajes: number;
 }
 
-export type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string };
+/** Un error con `status` es un tope (413 largo, 429 ráfaga o fotos); sin él, un dato inválido. */
+export type Resultado<T> =
+  { ok: true; valor: T } | { ok: false; error: string; status?: 413 | 429 };
 
 const CLAVE_INDICE = "chat:indice";
 const CLAVE_CONTADOR = "chat:contador";
+/** Las revisiones con el proveedor de visión del día (no se borra al reiniciar el demo). */
+const CLAVE_VALIDACIONES = "chat:validaciones_dia";
 const clave = (id: string) => `chat:conv:${id}`;
 const claveFoto = (id: string) => `chat:foto:${id}`;
 
@@ -231,17 +251,24 @@ export class Chats {
     const n = await this.siguiente(1);
     const fotoId = `F-${String(n)}`;
     await this.almacen.put(claveFoto(fotoId), { media_type: foto.media_type, datos: foto.datos });
-    return this.agregar(id, () => ({
-      ...this.mensaje(n, ahora, autor, "foto", texto(pie, MAX_TEXTO)),
-      foto: {
-        id: fotoId,
-        media_type: foto.media_type,
-        bytes_base64: foto.datos.length,
-        ancho: foto.ancho,
-        alto: foto.alto,
-        validacion: null,
-      },
-    }));
+    const contar = (c: Conversacion) => {
+      c.fotos_recibidas = (c.fotos_recibidas ?? c.mensajes.filter((m) => m.foto).length) + 1;
+    };
+    return this.agregar(
+      id,
+      () => ({
+        ...this.mensaje(n, ahora, autor, "foto", texto(pie, MAX_TEXTO)),
+        foto: {
+          id: fotoId,
+          media_type: foto.media_type,
+          bytes_base64: foto.datos.length,
+          ancho: foto.ancho,
+          alto: foto.alto,
+          validacion: null,
+        },
+      }),
+      contar,
+    );
   }
 
   /** Deja el resultado de la validación en el mensaje de la foto. */
@@ -259,6 +286,28 @@ export class Chats {
     if (!conversacion || conversacion.foto_pedida) return;
     conversacion.foto_pedida = true;
     await this.guardar(conversacion);
+  }
+
+  /** Anota la hora en que se aplicó un tope en la conversación (para avisarlo una vez). */
+  async marcarControl(id: string, accion: AccionControl, ahora: Date): Promise<void> {
+    const conversacion = await this.conversacion(id);
+    if (!conversacion) return;
+    conversacion.controles = { ...conversacion.controles, [accion]: ahora.toISOString() };
+    await this.guardar(conversacion);
+  }
+
+  /**
+   * Reserva una revisión con el proveedor de visión para hoy (día de Chile), si queda cupo.
+   * Se cuenta antes de llamar: una llamada que falla igual gastó su cupo.
+   */
+  async reservarValidacion(ahora: Date, max: number): Promise<{ ok: boolean; usadas: number }> {
+    const p = partesLocales(ahora);
+    const dia = `${String(p.anio)}-${String(p.mes).padStart(2, "0")}-${String(p.dia).padStart(2, "0")}`;
+    const guardado = await this.almacen.get<{ dia: string; usadas: number }>(CLAVE_VALIDACIONES);
+    const usadas = guardado?.dia === dia ? guardado.usadas : 0;
+    if (usadas >= max) return { ok: false, usadas };
+    await this.almacen.put(CLAVE_VALIDACIONES, { dia, usadas: usadas + 1 });
+    return { ok: true, usadas: usadas + 1 };
   }
 
   /** Un documento (la ficha de una visita) que postventa manda a la conversación. */
@@ -297,13 +346,24 @@ export class Chats {
     return actual + 1;
   }
 
-  private async agregar(id: string, armar: (n: number) => Mensaje): Promise<Resultado<Mensaje>> {
+  private async agregar(
+    id: string,
+    armar: (n: number) => Mensaje,
+    alAgregar?: (c: Conversacion) => void,
+  ): Promise<Resultado<Mensaje>> {
     const conversacion = await this.conversacion(id);
     if (!conversacion) return { ok: false, error: "No existe esa conversación" };
     const m = armar(await this.siguiente(1));
+    alAgregar?.(conversacion);
     conversacion.mensajes.push(m);
     if (conversacion.mensajes.length > MAX_MENSAJES)
       conversacion.mensajes = conversacion.mensajes.slice(-MAX_MENSAJES);
+    // Que la conversación siga cabiendo en un valor del Durable Object.
+    while (
+      conversacion.mensajes.length > 1 &&
+      JSON.stringify(conversacion).length > MAX_JSON_CONVERSACION
+    )
+      conversacion.mensajes.shift();
     await this.guardar(conversacion);
     return { ok: true, valor: m };
   }

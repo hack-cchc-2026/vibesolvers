@@ -5,7 +5,8 @@ import { EQUIPO } from "./datos/demo.ts";
 import { FINALES, TODOS } from "./dominio/consultas.ts";
 import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
-import { errorParaAgente, sinExcepciones, TOOLS } from "./dominio/tools.ts";
+import type { Control, Veredicto } from "./dominio/guardian.ts";
+import { errorParaAgente, FALLA_TECNICA, sinExcepciones, TOOLS } from "./dominio/tools.ts";
 import { paginaAgenda } from "./paginas/agenda.ts";
 import { paginaCierre } from "./paginas/cierre.ts";
 import { paginaManual } from "./paginas/manual.ts";
@@ -43,6 +44,38 @@ async function esperarTecnico(
     await new Promise((r) => setTimeout(r, 600));
   }
   return agenda.terminarConfirmacion(id, body, dominio);
+}
+
+/** Un llamado de tool del agente cabe holgado en esto; más grande se rechaza sin leerlo. */
+const MAX_CUERPO_TOOL = 32_768;
+
+/**
+ * El guardián antes de la tool. Si el guardián mismo falla, la tool sigue (continuidad): los
+ * límites duros de ElevenLabs (duración y silencio) siguen activos y el error queda en el log.
+ */
+async function revisarAntes(agenda: Agenda, ruta: string, body: Record<string, unknown>) {
+  try {
+    // El stub tipa `unknown` del cuerpo como no serializable: el veredicto es JSON plano.
+    return await (agenda.guardianAntes(ruta, body) as unknown as Promise<Veredicto>);
+  } catch (e) {
+    console.error(JSON.stringify({ guardian: "antes", tool: ruta, falla: String(e) }));
+    return null;
+  }
+}
+
+async function revisarDespues(
+  agenda: Agenda,
+  ruta: string,
+  body: Record<string, unknown>,
+  r: RespuestaTool,
+  previo: Control | null,
+): Promise<RespuestaTool> {
+  try {
+    return await agenda.guardianDespues(ruta, body, r, r === FALLA_TECNICA, previo);
+  } catch (e) {
+    console.error(JSON.stringify({ guardian: "despues", tool: ruta, falla: String(e) }));
+    return r;
+  }
 }
 
 /** «todos» o el id de alguien del equipo. */
@@ -212,33 +245,53 @@ export default {
       url.pathname in TOOLS ||
       url.pathname === "/tools/responder-consulta" ||
       url.pathname === "/tools/derivar-persona" ||
-      url.pathname === "/tools/registrar-encuesta"
+      url.pathname === "/tools/registrar-encuesta" ||
+      url.pathname === "/tools/cerrar-llamada"
     ) {
       if (request.method !== "POST") return json({ ok: false, error: "Usa POST" }, 405);
       const secreto = request.headers.get("x-tools-secret") ?? "";
       if (!env.TOOLS_SECRET || !mismoSecreto(secreto, env.TOOLS_SECRET)) {
         return json({ ok: false, error: "No autorizado" }, 401);
       }
-      const body = await leerObjeto(request);
-      if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
+      // Un cuerpo gigante no es un llamado legítimo del agente: se corta antes de leerlo entero.
+      const body = await leerObjeto(request, MAX_CUERPO_TOOL);
+      if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON chico" }, 400);
       const ruta = url.pathname;
-      const respuesta = await sinExcepciones(
+      if (ruta === "/tools/cerrar-llamada") return json(await agenda.cerrarLlamada(body));
+      // El guardián revisa antes (topes sin IA); el agente del técnico queda fuera.
+      const guardada = ruta !== "/tools/responder-consulta";
+      const veredicto = guardada ? await revisarAntes(agenda, ruta, body) : null;
+      if (veredicto && !veredicto.permitir && veredicto.respuesta) {
+        console.log(
+          JSON.stringify({
+            evento: "tool_bloqueada",
+            tool: ruta,
+            conversacion_id: body.conversation_id ?? null,
+          }),
+        );
+        return json(veredicto.respuesta);
+      }
+      const cuerpo = veredicto?.body ?? body;
+      const ejecutada = await sinExcepciones(
         async (): Promise<RespuestaTool> => {
           // El agente que habla con el técnico registra lo que él respondió.
-          if (ruta === "/tools/responder-consulta") return agenda.registrarRespuestaTecnico(body);
-          if (ruta === "/tools/derivar-persona") return agenda.derivar(body);
-          if (ruta === "/tools/registrar-encuesta") return agenda.registrarEncuesta(body);
-          if (ruta !== "/tools/agendar-visita") return agenda.tool(ruta, body);
+          if (ruta === "/tools/responder-consulta") return agenda.registrarRespuestaTecnico(cuerpo);
+          if (ruta === "/tools/derivar-persona") return agenda.derivar(cuerpo);
+          if (ruta === "/tools/registrar-encuesta") return agenda.registrarEncuesta(cuerpo);
+          if (ruta !== "/tools/agendar-visita") return agenda.tool(ruta, cuerpo);
           // Antes de agendar, el agente llama al técnico para confirmar la hora.
-          const inicio = await agenda.iniciarConfirmacion(body);
+          const inicio = await agenda.iniciarConfirmacion(cuerpo);
           return inicio.ok
-            ? esperarTecnico(agenda, inicio.consulta.id, body, url.host)
+            ? esperarTecnico(agenda, inicio.consulta.id, cuerpo, url.host)
             : errorParaAgente(inicio.error);
         },
         (e) => {
           console.error(JSON.stringify({ tool: ruta, falla: String(e) }));
         },
       );
+      const respuesta = guardada
+        ? await revisarDespues(agenda, ruta, cuerpo, ejecutada, veredicto?.control ?? null)
+        : ejecutada;
       // Log estructurado (Workers Observability), sin datos personales: el detalle está en /traza.
       console.log(
         JSON.stringify({

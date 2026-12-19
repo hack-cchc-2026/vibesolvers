@@ -37,6 +37,7 @@ import { partesLocales } from "../dominio/tiempo.ts";
 import { leerPrecios } from "../dominio/costos.ts";
 import { leerIndicadores } from "../dominio/indicadores.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
+import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
 import { Trazador } from "../dominio/trazador.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
@@ -59,6 +60,7 @@ import type { ValidacionFoto } from "../dominio/vision.ts";
 import { contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
 import { nombreAgente } from "./entorno.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
+import { Guardia } from "./guardia.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import { evaluarRequisitos } from "../dominio/requisitos.ts";
@@ -329,6 +331,39 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** La traza (src/dominio/traza.ts): quién decidió qué, qué regla, qué lo disparó y cuánto costó. */
+  private guardia(): Guardia {
+    return new Guardia({
+      almacen: this.almacen(),
+      trazador: () => this.trazador(),
+      precios: leerPrecios(this.env.PRECIOS),
+    });
+  }
+
+  /** El guardián de la conversación antes de cada tool del cliente (topes sin IA). */
+  async guardianAntes(ruta: string, body: Record<string, unknown>) {
+    return this.guardia().antes(ruta, body, new Date());
+  }
+
+  /** Y después: cuenta errores y avisos nuevos, y agrega la advertencia que corresponda. */
+  async guardianDespues(
+    ruta: string,
+    body: Record<string, unknown>,
+    r: RespuestaTool,
+    fallaTecnica: boolean,
+    previo: Control | null,
+  ) {
+    return this.guardia().despues(ruta, body, r, fallaTecnica, previo, new Date());
+  }
+
+  /** La tool cerrar_llamada: el motivo del fin queda en la traza; el reclamo sigue su curso. */
+  async cerrarLlamada(body: Record<string, unknown>) {
+    return this.guardia().cerrar(body, new Date());
+  }
+
+  async vistaConversaciones() {
+    return this.guardia().vista(new Date());
+  }
+
   private trazador(): Trazador {
     return new Trazador(this.almacen(), leerPrecios(this.env.PRECIOS), {
       agenteTecnico: this.env.TECNICO_AGENT_ID,
@@ -780,6 +815,7 @@ export class AgendaDO extends DurableObject<Env> {
     await this.incidencias().reiniciar();
     await new Importaciones(this.almacen()).reiniciar();
     await this.almacen().put("filtros", {});
+    await this.guardia().reiniciar(new Date());
     await reglasDe(this.almacen()).reiniciar();
   }
 }

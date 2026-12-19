@@ -23,9 +23,15 @@ export function descarga(contenido: string, tipo: string, nombre: string): Respo
 }
 
 /** El cuerpo del pedido si es un objeto JSON; null si no lo es o no se puede leer. */
-export async function leerObjeto(request: Request): Promise<Record<string, unknown> | null> {
+export async function leerObjeto(
+  request: Request,
+  maxBytes = 1_000_000,
+): Promise<Record<string, unknown> | null> {
   try {
-    const body: unknown = await request.json();
+    if (Number(request.headers.get("content-length") ?? 0) > maxBytes) return null;
+    const crudo = await request.text();
+    if (crudo.length > maxBytes) return null;
+    const body: unknown = JSON.parse(crudo);
     return typeof body === "object" && body !== null && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : null;

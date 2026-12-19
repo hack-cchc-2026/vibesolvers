@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo del proceso Tierra</title>
+<meta name="claude:search" content="Visor interactivo del flujo del proceso de Tierra, un sistema de agentes para inspeccionar viviendas terminadas y coordinar su postventa. Se recorre fase por fase en diagramas de flujo: al tocar un paso se ve quién lo hace, de dónde viene y hacia dónde sigue, y se puede filtrar por actor. Incluye las decisiones tomadas, quién decide cada cosa, la trazabilidad y el plan de la demo. Mapa de proceso, flujograma, diagrama de flujo navegable.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: herramienta de lectura. Barra lateral con las secciones, lienzo del diagrama al centro
+   y ficha del paso elegido a la derecha. Neutros fríos con un verde azulado como acento. */
+:root {
+  --fondo: #f3f6f5;
+  --superficie: #ffffff;
+  --tinta: #14211f;
+  --apagado: #586966;
+  --linea: #d3dbd9;
+  --acento: #0d6b5c;
+  --acento-suave: #dff0ec;
+  --ia: #dbeafe; --ia-b: #1d4ed8;
+  --reg: #dcfce7; --reg-b: #15803d;
+  --hum: #fde68a; --hum-b: #b45309;
+  --ext: #fce7f3; --ext-b: #be185d;
+  --dato: #f1f5f9; --dato-b: #64748b;
+  --f-titulo: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-texto: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --fondo: #0e1514; --superficie: #162120; --tinta: #e5eeec; --apagado: #9bb0ab;
+    --linea: #2b3b38; --acento: #56c7b0; --acento-suave: #173a34;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fondo: #0e1514; --superficie: #162120; --tinta: #e5eeec; --apagado: #9bb0ab;
+  --linea: #2b3b38; --acento: #56c7b0; --acento-suave: #173a34;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--fondo); color: var(--tinta);
+  font: 400 16px/1.55 var(--f-texto);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+.cabecera {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
+  padding: 18px 24px 14px; border-bottom: 1px solid var(--linea); background: var(--superficie);
+}
+.cabecera h1 { margin: 0; font: 700 22px/1.2 var(--f-titulo); letter-spacing: -0.01em; }
+.cabecera .version { color: var(--apagado); font-size: 14px; }
+
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0; align-items: start; }
+.indice {
+  position: sticky; top: 0; padding: 18px 12px 24px 16px; max-height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.indice h2 {
+  margin: 14px 8px 6px; font: 600 11px/1 var(--f-mono); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--apagado);
+}
+.indice h2:first-child { margin-top: 0; }
+.indice button {
+  display: flex; gap: 10px; align-items: baseline; text-align: left; width: 100%;
+  padding: 7px 8px; border: 0; border-radius: 6px; background: none; font-size: 14.5px; line-height: 1.3;
+}
+.indice button:hover { background: var(--acento-suave); }
+.indice button[aria-current="page"] { background: var(--acento); color: var(--superficie); font-weight: 500; }
+.indice .num { font: 500 12px/1 var(--f-mono); opacity: 0.75; min-width: 1ch; }
+
+.vista { padding: 22px 24px 48px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.vista > h2 { margin: 0; font: 700 26px/1.2 var(--f-titulo); letter-spacing: -0.015em; text-wrap: balance; }
+
+.prosa { max-width: 72ch; }
+.prosa.ancha { max-width: none; }
+.prosa > :first-child { margin-top: 0; }
+.prosa > :last-child { margin-bottom: 0; }
+.prosa p, .prosa ul, .prosa ol { margin: 0 0 12px; }
+.prosa ul, .prosa ol { padding-left: 22px; }
+.prosa li { margin-bottom: 6px; }
+.prosa h3 { margin: 22px 0 8px; font: 600 18px/1.3 var(--f-titulo); }
+.prosa blockquote { margin: 0 0 14px; padding: 12px 16px; border-left: 3px solid var(--acento); background: var(--superficie); border-radius: 0 8px 8px 0; }
+.prosa blockquote p { margin: 0; }
+.prosa a { color: var(--acento); }
+.prosa code { font: 0.9em var(--f-mono); background: var(--acento-suave); padding: 1px 5px; border-radius: 4px; }
+.tabla { overflow-x: auto; border: 1px solid var(--linea); border-radius: 8px; background: var(--superficie); margin: 0 0 14px; }
+.tabla table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.45; }
+.tabla th, .tabla td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linea); }
+.tabla th { font: 600 12px/1.3 var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--apagado); background: var(--fondo); }
+.tabla tr:last-child td { border-bottom: 0; }
+.tabla td:first-child { min-width: 9ch; }
+
+.herramientas { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.filtros, .zoom { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rotulo { font: 500 11px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--apagado); margin-right: 2px; }
+.ficha-actor, .filtros button {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 8px;
+  border: 1px solid var(--linea); border-radius: 999px; background: var(--superficie); font-size: 13.5px; line-height: 1.2;
+}
+.filtros button[aria-pressed="true"] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); font-weight: 500; }
+.punto { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; flex: none; }
+.punto.ia { background: var(--ia); border-color: var(--ia-b); }
+.punto.reg { background: var(--reg); border-color: var(--reg-b); }
+.punto.hum { background: var(--hum); border-color: var(--hum-b); }
+.punto.ext { background: var(--ext); border-color: var(--ext-b); }
+.punto.dato { background: var(--dato); border-color: var(--dato-b); }
+.punto.nada { background: var(--superficie); border-color: var(--apagado); }
+.zoom button {
+  min-width: 34px; padding: 5px 10px; border: 1px solid var(--linea); border-radius: 6px;
+  background: var(--superficie); font-size: 13.5px;
+}
+.zoom button:hover, .filtros button:hover { border-color: var(--acento); }
+
+.visor { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 14px; align-items: start; }
+.lienzo {
+  height: 640px; overflow: auto; border: 1px solid var(--linea); border-radius: 10px;
+  background: var(--superficie); cursor: grab; padding: 18px;
+}
+.lienzo.arrastrando { cursor: grabbing; user-select: none; }
+.lienzo svg { display: block; max-width: none !important; margin: 0 auto; }
+.lienzo .aviso { color: var(--apagado); padding: 12px; }
+.lienzo svg .node { cursor: pointer; transition: opacity 0.15s; }
+.lienzo svg .node.atenuado { opacity: 0.2; }
+.lienzo svg .node.elegido > :is(rect, polygon, path, circle, ellipse) { stroke: var(--acento) !important; stroke-width: 4px !important; }
+.lienzo svg .node:focus-visible { outline: none; }
+.lienzo svg .node:focus-visible > :is(rect, polygon, path, circle, ellipse) { stroke: var(--acento) !important; stroke-width: 4px !important; stroke-dasharray: 6 3; }
+.lienzo svg .flowchart-link { stroke: var(--tinta) !important; transition: stroke 0.15s; }
+.lienzo svg .flowchart-link.activa { stroke: var(--acento) !important; stroke-width: 3.5px !important; }
+.lienzo svg .arrowMarkerPath, .lienzo svg .marker { fill: var(--tinta) !important; stroke: var(--tinta) !important; }
+.lienzo svg .edgeLabel, .lienzo svg .edgeLabel p, .lienzo svg .labelBkg {
+  background: var(--superficie) !important; color: var(--tinta) !important;
+}
+.lienzo svg .edgeLabel rect { fill: var(--superficie) !important; opacity: 1 !important; }
+
+.ficha {
+  border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie);
+  padding: 16px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 14px;
+}
+.ficha .tipo { font: 500 11px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--apagado); }
+.ficha h3 { margin: 0; font: 600 18px/1.3 var(--f-titulo); text-wrap: balance; }
+.ficha .ficha-actor { align-self: flex-start; }
+.ficha h4 { margin: 4px 0 0; font: 500 11px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--apagado); }
+.ficha .lista { display: flex; flex-direction: column; gap: 6px; }
+.ficha .lista button {
+  display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px;
+  border: 1px solid var(--linea); border-radius: 8px; background: var(--fondo); font-size: 14px; line-height: 1.35;
+}
+.ficha .lista button:hover { border-color: var(--acento); background: var(--acento-suave); }
+.ficha .condicion { font: 500 12px/1.2 var(--f-mono); color: var(--acento); }
+.ficha .vacio { color: var(--apagado); font-size: 14px; margin: 0; }
+.ficha .resumen { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.ficha .ir {
+  padding: 9px 12px; border: 0; border-radius: 8px; background: var(--acento); color: var(--superficie);
+  font-weight: 500; font-size: 14.5px; text-align: left;
+}
+.estado { padding: 40px 24px; color: var(--apagado); }
+
+@media (max-width: 980px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .indice {
+    position: static; max-height: none; flex-direction: row; overflow-x: auto; padding: 10px 16px;
+    border-bottom: 1px solid var(--linea); gap: 4px; align-items: center;
+  }
+  .indice h2 { display: none; }
+  .indice button { width: auto; white-space: nowrap; flex: none; }
+  .visor { grid-template-columns: minmax(0, 1fr); }
+  .ficha { position: static; }
+  .lienzo { height: 520px; }
+  .vista { padding: 18px 16px 40px; }
+  .cabecera { padding: 14px 16px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lienzo svg .node, .lienzo svg .flowchart-link { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="cabecera">
+  <h1 id="titulo">Flujo del proceso · Tierra</h1>
+  <span class="version" id="version"></span>
+</header>
+<div class="app">
+  <nav class="indice" id="indice" aria-label="Secciones del flujo"></nav>
+  <main class="vista" id="vista"><p class="estado">Cargando el flujo…</p></main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+// El contenido sale de flujo-proceso.md, que se publica junto a esta página.
+// En el repositorio está en ../docs/, por eso se prueban las dos rutas.
+const FUENTES = ['flujo-proceso.md', '../docs/flujo-proceso.md'];
+
+const ACTORES = {
+  ia:   { nombre: 'Agente (IA)', detalle: 'Conversa, mira, interpreta y redacta.' },
+  reg:  { nombre: 'Reglas y sistema', detalle: 'Mediciones, cálculos y decisiones repetibles, sin IA.' },
+  hum:  { nombre: 'Personas de la organización', detalle: 'El inspector o el responsable que aprueba.' },
+  ext:  { nombre: 'Contrapartes', detalle: 'Quienes reparan: subcontratistas, constructora o postventa.' },
+  dato: { nombre: 'Datos y documentos', detalle: 'Información que entra o sale del paso.' }
+};
+const FORMAS = { paso: 'Paso', decision: 'Decisión', termino: 'Inicio o término', dato: 'Dato o documento', base: 'Base de datos' };
+// En la vista general, cada fase lleva al diagrama que la detalla.
+const DETALLE_DE_FASE = { 0: '1', 1: '1', 2: '2', 3: '3', 4: '4', 5: '4', 6: '5', 7: '5' };
+
+const $ = (sel, raiz = document) => raiz.querySelector(sel);
+const crear = (etiqueta, props = {}, hijos = []) => {
+  const el = Object.assign(document.createElement(etiqueta), props);
+  for (const h of [].concat(hijos)) el.append(h);
+  return el;
+};
+const sinMovimiento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const estado = { secciones: [], intro: '', actual: null, flujo: null, elegido: null, filtros: new Set(), escala: 1, natural: null, serie: 0 };
+
+function identificador(titulo) {
+  return titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/^\d+\.\s*/, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function partir(md) {
+  const lineas = md.replace(/\r/g, '').split('\n');
+  const intro = []; const secciones = []; let seccion = null; let enCodigo = false;
+  for (const linea of lineas) {
+    if (linea.startsWith('```')) enCodigo = !enCodigo;
+    if (!enCodigo && /^## /.test(linea)) { seccion = { titulo: linea.slice(3).trim(), texto: [] }; secciones.push(seccion); continue; }
+    (seccion ? seccion.texto : intro).push(linea);
+  }
+  for (const s of secciones) {
+    const texto = s.texto.join('\n');
+    const m = texto.match(/```mermaid\n([\s\S]*?)```/);
+    s.id = identificador(s.titulo);
+    s.numero = (s.titulo.match(/^(\d+)\./) || [])[1];
+    s.nombre = s.titulo.replace(/^\d+\.\s*/, '').replace(/\s*\(D\d+\)\s*$/, '');
+    if (m) { s.diagrama = m[1]; s.antes = texto.slice(0, m.index); s.despues = texto.slice(m.index + m[0].length); }
+    else { s.antes = texto; s.despues = ''; }
+  }
+  return { intro: intro.join('\n'), secciones };
+}
+
+function leerFlujo(fuente) {
+  const nodos = new Map(); const aristas = [];
+  const limpio = t => t.replace(/<br\s*\/?>/g, ' ').replace(/\s+/g, ' ').trim();
+  const formas = { '([': 'termino', '[(': 'base', '[/': 'dato', '{': 'decision', '[': 'paso' };
+  for (const cruda of fuente.split('\n')) {
+    const linea = cruda.trim();
+    if (!linea || /^(flowchart|classDef|subgraph|end|direction)\b/.test(linea)) continue;
+    const n = linea.match(/^([A-Za-z]\w*)\s*(\(\[|\[\(|\[\/|\{|\[)"(.*)"(?:\]\)|\)\]|\/\]|\}|\])(?::::(\w+))?$/);
+    if (n) { nodos.set(n[1], { id: n[1], texto: limpio(n[3]), lineas: n[3].split(/<br\s*\/?>/).map(t => t.trim()), forma: formas[n[2]], actor: n[4] || null }); continue; }
+    if (/-->|\.->/.test(linea)) {
+      const partes = linea.split(/\s*(-- "[^"]*" -->|-\. "[^"]*" \.->|-\.->|-->)\s*/);
+      for (let i = 0; i + 2 < partes.length; i += 2) {
+        const rotulo = (partes[i + 1].match(/"([^"]*)"/) || [])[1] || '';
+        aristas.push({ de: partes[i], a: partes[i + 2], rotulo, punteada: partes[i + 1].startsWith('-.') });
+      }
+    }
+  }
+  return { nodos, aristas };
+}
+
+function aHtml(md, ancha) {
+  const caja = crear('div', { className: 'prosa' + (ancha ? ' ancha' : '') });
+  caja.innerHTML = marked.parse(md);
+  for (const tabla of caja.querySelectorAll('table')) {
+    const envoltura = crear('div', { className: 'tabla' });
+    tabla.replaceWith(envoltura); envoltura.append(tabla);
+  }
+  return caja;
+}
+
+function armarIndice() {
+  const indice = $('#indice'); indice.textContent = '';
+  const conDiagrama = estado.secciones.filter(s => s.diagrama);
+  const referencia = estado.secciones.filter(s => !s.diagrama && !/^Quién hace cada paso/.test(s.titulo));
+  const grupo = (titulo, lista) => {
+    indice.append(crear('h2', { textContent: titulo }));
+    for (const s of lista) {
+      const boton = crear('button', { type: 'button' });
+      boton.dataset.id = s.id;
+      if (s.numero !== undefined) boton.append(crear('span', { className: 'num', textContent: s.numero }));
+      boton.append(crear('span', { textContent: s.nombre }));
+      boton.addEventListener('click', () => { location.hash = s.id; });
+      indice.append(boton);
+    }
+  };
+  grupo('Diagramas', conDiagrama);
+  grupo('Referencia', referencia);
+}
+
+function fichaActor(actor) {
+  const a = ACTORES[actor];
+  return crear('span', { className: 'ficha-actor' }, [
+    crear('span', { className: 'punto ' + (actor || 'nada') }),
+    a ? a.nombre : 'Enlace con otra fase'
+  ]);
+}
+
+async function mostrar(seccion) {
+  const serie = ++estado.serie;
+  estado.actual = seccion; estado.flujo = null; estado.elegido = null;
+  for (const b of document.querySelectorAll('#indice button')) {
+    if (b.dataset.id === seccion.id) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    else b.removeAttribute('aria-current');
+  }
+  const vista = $('#vista'); vista.textContent = '';
+  vista.append(crear('h2', { textContent: seccion.nombre }));
+  if (!seccion.diagrama) { vista.append(aHtml(seccion.antes, true)); return; }
+
+  const esGeneral = seccion.numero === '0';
+  const previo = (esGeneral ? estado.intro + '\n\n' : '') + seccion.antes;
+  if (previo.trim()) vista.append(aHtml(previo));
+
+  const filtros = crear('div', { className: 'filtros', role: 'group', ariaLabel: 'Resaltar por quién actúa' }, [crear('span', { className: 'rotulo', textContent: 'Resaltar' })]);
+  for (const [clave, a] of Object.entries(ACTORES)) {
+    const boton = crear('button', { type: 'button', title: a.detalle }, [crear('span', { className: 'punto ' + clave }), a.nombre]);
+    boton.setAttribute('aria-pressed', String(estado.filtros.has(clave)));
+    boton.addEventListener('click', () => {
+      estado.filtros.has(clave) ? estado.filtros.delete(clave) : estado.filtros.add(clave);
+      boton.setAttribute('aria-pressed', String(estado.filtros.has(clave)));
+      aplicarFiltros();
+    });
+    filtros.append(boton);
+  }
+  const zoom = crear('div', { className: 'zoom', role: 'group', ariaLabel: 'Tamaño del diagrama' }, [crear('span', { className: 'rotulo', textContent: 'Tamaño' })]);
+  const botonZoom = (texto, nombre, accion) => {
+    const b = crear('button', { type: 'button', textContent: texto, ariaLabel: nombre });
+    b.addEventListener('click', accion); zoom.append(b);
+  };
+  botonZoom('−', 'Alejar', () => escalar(estado.escala / 1.2));
+  botonZoom('+', 'Acercar', () => escalar(estado.escala * 1.2));
+  botonZoom('Ajustar al ancho', 'Ajustar al ancho', () => escalar(ajuste('ancho')));
+  botonZoom('Ver completo', 'Ver completo', () => escalar(ajuste('todo')));
+  vista.append(crear('div', { className: 'herramientas' }, [filtros, zoom]));
+
+  const lienzo = crear('div', { className: 'lienzo', id: 'lienzo', tabIndex: 0, ariaLabel: 'Diagrama de flujo: ' + seccion.nombre });
+  lienzo.append(crear('p', { className: 'aviso', textContent: 'Dibujando el diagrama…' }));
+  const ficha = crear('aside', { className: 'ficha', id: 'ficha', ariaLive: 'polite' });
+  vista.append(crear('div', { className: 'visor' }, [lienzo, ficha]));
+  if (seccion.despues.trim()) vista.append(aHtml(seccion.despues));
+  arrastre(lienzo);
+
+  const flujo = leerFlujo(seccion.diagrama);
+  let fuente = seccion.diagrama;
+  if (esGeneral && lienzo.clientWidth > 760) fuente = fuente.replace(/^flowchart TD/m, 'flowchart LR');
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const { svg } = await mermaid.render('diagrama' + serie, fuente);
+    if (serie !== estado.serie) return;
+    lienzo.innerHTML = svg;
+  } catch (e) {
+    lienzo.textContent = '';
+    lienzo.append(crear('p', { className: 'aviso', textContent: 'No se pudo dibujar este diagrama. Revisa el bloque mermaid de la sección en flujo-proceso.md.' }));
+    return;
+  }
+  estado.flujo = flujo;
+  const dibujo = $('svg', lienzo);
+  const caja = dibujo.viewBox.baseVal;
+  estado.natural = { ancho: caja.width, alto: caja.height };
+  dibujo.removeAttribute('width'); dibujo.removeAttribute('height'); dibujo.removeAttribute('style');
+  dibujo.setAttribute('role', 'group');
+
+  for (const g of dibujo.querySelectorAll('g.node')) {
+    const m = (g.id || '').match(/^flowchart-(.+)-\d+$/);
+    const nodo = m && flujo.nodos.get(m[1]);
+    if (!nodo) continue;
+    g.dataset.id = nodo.id; nodo.elemento = g;
+    g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', FORMAS[nodo.forma] + ': ' + nodo.texto);
+    g.addEventListener('click', () => elegir(nodo.id, false));
+    g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); elegir(nodo.id, false); } });
+  }
+  escalar(ajuste('ancho'));
+  aplicarFiltros();
+  const primero = flujo.nodos.keys().next().value;
+  if (primero) elegir(primero, false);
+}
+
+function ajuste(modo) {
+  const lienzo = $('#lienzo'); if (!lienzo || !estado.natural) return 1;
+  const ancho = (lienzo.clientWidth - 36) / estado.natural.ancho;
+  const alto = (lienzo.clientHeight - 36) / estado.natural.alto;
+  return modo === 'todo' ? Math.min(ancho, alto, 1.2) : Math.min(ancho, 1.2);
+}
+function escalar(valor) {
+  const dibujo = $('#lienzo svg'); if (!dibujo || !estado.natural) return;
+  estado.escala = Math.max(0.15, Math.min(3, valor));
+  dibujo.style.width = estado.natural.ancho * estado.escala + 'px';
+  dibujo.style.height = estado.natural.alto * estado.escala + 'px';
+}
+function aplicarFiltros() {
+  if (!estado.flujo) return;
+  for (const nodo of estado.flujo.nodos.values()) {
+    if (!nodo.elemento) continue;
+    nodo.elemento.classList.toggle('atenuado', estado.filtros.size > 0 && !estado.filtros.has(nodo.actor));
+  }
+}
+function arrastre(lienzo) {
+  let inicio = null;
+  lienzo.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('g.node')) return;
+    inicio = { x: ev.clientX, y: ev.clientY, izq: lienzo.scrollLeft, arr: lienzo.scrollTop };
+    lienzo.classList.add('arrastrando'); lienzo.setPointerCapture(ev.pointerId);
+  });
+  lienzo.addEventListener('pointermove', ev => {
+    if (!inicio) return;
+    lienzo.scrollLeft = inicio.izq - (ev.clientX - inicio.x);
+    lienzo.scrollTop = inicio.arr - (ev.clientY - inicio.y);
+  });
+  const soltar = () => { inicio = null; lienzo.classList.remove('arrastrando'); };
+  lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
+}
+
+function elegir(id, centrar) {
+  const flujo = estado.flujo; const nodo = flujo && flujo.nodos.get(id); if (!nodo) return;
+  estado.elegido = id;
+  for (const n of flujo.nodos.values()) if (n.elemento) n.elemento.classList.toggle('elegido', n.id === id);
+  for (const linea of document.querySelectorAll('#lienzo svg .flowchart-link')) {
+    const m = (linea.id || '').match(/^L[-_](.+?)[-_](.+?)[-_]\d+$/);
+    linea.classList.toggle('activa', !!m && (m[1] === id || m[2] === id));
+  }
+  if (centrar && nodo.elemento) {
+    const lienzo = $('#lienzo'); const r = nodo.elemento.getBoundingClientRect(); const l = lienzo.getBoundingClientRect();
+    lienzo.scrollTo({
+      left: lienzo.scrollLeft + r.left - l.left - (l.width - r.width) / 2,
+      top: lienzo.scrollTop + r.top - l.top - (l.height - r.height) / 2,
+      behavior: sinMovimiento() ? 'auto' : 'smooth'
+    });
+  }
+  pintarFicha(nodo);
+}
+
+function pintarFicha(nodo) {
+  const ficha = $('#ficha'); const flujo = estado.flujo; ficha.textContent = '';
+  ficha.append(crear('span', { className: 'tipo', textContent: FORMAS[nodo.forma] }));
+  // En la vista general la primera línea de cada caja es el nombre de la fase.
+  const general = estado.actual.numero === '0';
+  const nombre = n => general ? n.lineas[0] : n.texto;
+  ficha.append(crear('h3', { textContent: nombre(nodo) }));
+  if (general && nodo.lineas.length > 1) ficha.append(crear('p', { className: 'resumen', textContent: nodo.lineas.slice(1).join(' ') }));
+  ficha.append(fichaActor(nodo.actor));
+
+  const lista = (titulo, aristas, extremo, vacio) => {
+    ficha.append(crear('h4', { textContent: titulo }));
+    if (!aristas.length) { ficha.append(crear('p', { className: 'vacio', textContent: vacio })); return; }
+    const caja = crear('div', { className: 'lista' });
+    for (const a of aristas) {
+      const otro = flujo.nodos.get(a[extremo]); if (!otro) continue;
+      const boton = crear('button', { type: 'button' });
+      if (a.rotulo) boton.append(crear('span', { className: 'condicion', textContent: a.rotulo }));
+      boton.append(crear('span', { textContent: nombre(otro) }));
+      boton.addEventListener('click', () => elegir(otro.id, true));
+      caja.append(boton);
+    }
+    ficha.append(caja);
+  };
+  lista('Sigue hacia', flujo.aristas.filter(a => a.de === nodo.id), 'a', 'Aquí termina este diagrama.');
+  lista('Llega desde', flujo.aristas.filter(a => a.a === nodo.id), 'de', 'Aquí empieza este diagrama.');
+
+  if (estado.actual.numero === '0') {
+    const fase = (nodo.texto.match(/^(\d+)\s*·/) || [])[1];
+    const destino = fase !== undefined && estado.secciones.find(s => s.diagrama && s.numero === DETALLE_DE_FASE[fase]);
+    if (destino) {
+      const ir = crear('button', { type: 'button', className: 'ir', textContent: 'Ver el detalle: ' + destino.nombre });
+      ir.addEventListener('click', () => { location.hash = destino.id; });
+      ficha.append(ir);
+    }
+  }
+}
+
+function segunHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const seccion = estado.secciones.find(s => s.id === id) || estado.secciones.find(s => s.numero === '0') || estado.secciones[0];
+  if (seccion && seccion !== estado.actual) mostrar(seccion);
+}
+
+async function iniciar() {
+  let md = null;
+  for (const ruta of FUENTES) {
+    try { const r = await fetch(ruta); if (r.ok) { md = await r.text(); break; } } catch (e) { /* se prueba la siguiente */ }
+  }
+  if (!md) {
+    $('#vista').textContent = '';
+    $('#vista').append(crear('p', { className: 'estado', textContent: 'No se pudo leer flujo-proceso.md. Tiene que estar publicado junto a esta página.' }));
+    return;
+  }
+  mermaid.initialize({
+    startOnLoad: false, theme: 'base',
+    themeVariables: { fontFamily: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif', fontSize: '15px' },
+    flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 42, rankSpacing: 52, padding: 14 }
+  });
+  const { intro, secciones } = partir(md);
+  const lineasIntro = intro.split('\n');
+  const titulo = lineasIntro.find(l => /^# /.test(l));
+  if (titulo) $('#titulo').textContent = titulo.slice(2).trim();
+  const parrafos = lineasIntro.filter(l => l.trim() && !/^# /.test(l));
+  if (parrafos.length && /^\*\*Versión/.test(parrafos[0])) {
+    $('#version').textContent = parrafos.shift().replace(/\*\*/g, '').replace(/\s*Todavía.*$/, '');
+  }
+  estado.intro = parrafos.join('\n\n');
+  estado.secciones = secciones;
+  armarIndice();
+  addEventListener('hashchange', segunHash);
+  segunHash();
+}
+iniciar();
+</script>
+</body>
+</html>

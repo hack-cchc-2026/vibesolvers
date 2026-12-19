@@ -1,18 +1,20 @@
 # Flujo del proceso · Tierra
 
-**Versión 3**, con las definiciones del 19 de diciembre. Todavía no hay arquitectura ni código: primero se cierra el proceso.
+**Versión 4**, con las definiciones del 19 de diciembre. Todavía no hay arquitectura ni código: primero se cierra el proceso.
 
-Tierra es un sistema de agentes que acompaña la inspección de una vivienda terminada y todo lo que viene después. Una persona recorre la unidad con su celular; el agente ya tiene preparado qué revisar y en qué orden, la guía en vivo, mira y escucha lo que la persona muestra y dice, usa el celular como instrumento de medición y guarda capturas de cada problema con su ubicación en la planta. Con eso arma el expediente, estima el costo de reparación con los costos de la propia organización, y cuando una persona lo aprueba coordina a quienes tienen que reparar: les envía su parte, entiende sus respuestas por correo, WhatsApp o documento, ordena las fechas y sigue cada hallazgo hasta comprobar en terreno que quedó reparado.
+Tierra es un sistema de agentes que acompaña la inspección de una vivienda terminada y todo lo que viene después. Una persona recorre la unidad con su celular; el agente ya tiene preparado qué revisar y en qué orden, la guía en vivo, mira y escucha lo que la persona muestra y dice, usa el celular como instrumento de medición y guarda capturas de cada problema con su ubicación en la planta. Con eso levanta el mapa de hallazgos, redacta el expediente con la justificación de cada uno, estima el costo de reparación cuando la organización es quien paga, y cuando una persona lo aprueba coordina a quienes tienen que reparar: les envía su parte, entiende sus respuestas por correo, WhatsApp o documento, ordena las fechas y sigue cada hallazgo hasta comprobar en terreno que quedó reparado. Cada decisión del agente queda trazada: en qué datos se basó, qué herramientas usó, cuánto tardó y cuánto costó.
 
 ## Quién usa Tierra
 
-El proceso es el mismo para cualquier actor. Lo que cambia es quién inspecciona y quién repara, y eso es configuración, no otro flujo.
+El proceso es el mismo para cualquier actor. Lo que cambia es quién inspecciona y quién repara, y eso es configuración, no otro flujo. Lo que Tierra ahorra es tiempo, dolores de cabeza y, al final, dinero.
 
-| Quién lo usa | Qué inspecciona | Contrapartes que reparan | Para qué le sirve el costo |
+| Quién lo usa | Qué inspecciona | Contrapartes que reparan | Qué gana |
 |---|---|---|---|
-| **Constructora** | Sus unidades antes de entregarlas, y las visitas de postventa | Sus subcontratistas, uno por partida | Presupuestar las reparaciones y saber cuánto cobrar o retener a cada subcontrato |
-| **Inmobiliaria** | Las unidades que recibe, antes de entregarlas al comprador | La constructora | Dimensionar lo que exige y lo que provisiona |
-| **Cliente** | Su vivienda al recibirla o durante la garantía | La postventa de la inmobiliaria | Tener una referencia del tamaño de su reclamo |
+| **Constructora** | Sus unidades antes de entregarlas, y las visitas de postventa | Sus subcontratistas, uno por partida | Deja de armar informes y de perseguir a cada subcontrato a mano, y sabe cuánto le va a costar reparar, porque es quien paga |
+| **Inmobiliaria** | Las unidades que recibe, antes de entregarlas al comprador | La constructora | Entrega con menos observaciones y deja de documentar y de insistir a mano |
+| **Cliente** | Su vivienda al recibirla o durante la garantía | La postventa de la inmobiliaria | Un reclamo completo y con evidencia desde el primer día, sin tener que contratar ni coordinar a nadie |
+
+La estimación de costos es relevante, en principio, solo para la constructora: es quien paga las reparaciones. La inmobiliaria y el cliente no necesariamente pagan por los arreglos, así que para ellos ese paso queda apagado.
 
 En el resto del documento, **la organización** es quien usa Tierra, **el responsable** es la persona de la organización que aprueba, y **las contrapartes** son quienes reparan.
 
@@ -25,7 +27,7 @@ En el resto del documento, **la organización** es quien usa Tierra, **el respon
 | D3 | El **responsable aprueba el expediente** una vez. Después el agente envía, insiste, coordina y hace seguimiento solo. |
 | D4 | El agente **coordina a todas las contrapartes** configuradas: una sola (la constructora) o varias (los subcontratistas). Cada una recibe solo lo suyo. |
 | D5 | Las contrapartes responden por sus **canales de siempre: correo, WhatsApp o documentos adjuntos**. No se les pide entrar a ninguna página. El agente tiene que entender esas respuestas. |
-| D6 | El costo se estima con los **costos de reparación y construcción que la organización ya tiene**. Cada cifra guarda de dónde salió. |
+| D6 | La estimación de costos es para **quien paga las reparaciones**, que en principio es la constructora. Se calcula con los costos de reparación y construcción que esa organización ya tiene, y cada cifra guarda de dónde salió. |
 | D7 | La **base de conocimiento la arma la organización**. Cada punto de revisión puede tener tolerancia o no. |
 | D8 | El **celular es un instrumento**: además de video y voz, mide (nivel, plomo, largo, tiempo) cuando el punto lo requiere. |
 | D9 | Cada hallazgo se ubica con un **pin en la planta 2D**. El modelo 3D queda para después. |
@@ -36,6 +38,7 @@ En el resto del documento, **la organización** es quien usa Tierra, **el respon
 | D14 | La demo combina un **tramo corto en vivo** con un **recorrido completo precargado**, sobre una **casa ficticia** cuya planta se dibuja al final. |
 | D15 | La demo se cuenta con el **perfil constructora**: inspecciona sus unidades y coordina a sus subcontratistas. |
 | D16 | Los canales (correo y WhatsApp) se desarrollan **como reales**. Si algo depende del equipo (una cuenta, una credencial, un dato), el desarrollo no lo simula en silencio: deja un archivo que dice qué falta para continuar. |
+| D17 | **Toda decisión del agente es trazable**: en qué datos se basó, qué herramientas usó, cuánto tardó y cuánto costó. Ese seguimiento sirve además para ver dónde falla el sistema y mejorarlo. |
 
 ## Quién hace cada paso
 
@@ -235,6 +238,7 @@ flowchart TD
   K3["Quedan «por confirmar»<br/>para la revisión del responsable"]:::reg
   K4["Une evidencias del mismo hallazgo<br/>y elimina duplicados"]:::ia
   K5["Por cada hallazgo: contraparte según partida,<br/>prioridad, si bloquea la entrega<br/>y plazo objetivo"]:::reg
+  K5a{"¿La organización paga<br/>las reparaciones?"}:::reg
   K6["Busca en la base de costos<br/>la reparación equivalente"]:::ia
   K6a{"¿Hay un costo<br/>comparable?"}:::reg
   K6b["Calcula: cantidad × costo unitario, con rango;<br/>guarda la fila de origen de cada cifra"]:::reg
@@ -243,9 +247,9 @@ flowchart TD
   K8{"¿Evidencia, ubicación y<br/>confianza suficientes?"}:::reg
   K9["Marca el hallazgo<br/>«requiere revisión»"]:::reg
   K10["Genera el expediente de la unidad"]:::ia
-  D1[/"Informe de observaciones<br/>(PDF y visor con planta y pines)"/]:::dato
+  D1[/"Informe de hallazgos con su justificación<br/>y el mapa sobre la planta"/]:::dato
   D2[/"Una parte por cada contraparte,<br/>solo con sus hallazgos"/]:::dato
-  D3[/"Resumen de costos por partida<br/>y contraparte, con sus fuentes"/]:::dato
+  D3[/"Si se estimó: costos por partida<br/>y contraparte, con sus fuentes"/]:::dato
   K11(["A revisión del responsable"]):::hum
 
   Q1[/"Partidas y contrapartes"/]:::dato
@@ -254,7 +258,9 @@ flowchart TD
   K0 --> K1 --> K2
   K2 -- "sí" --> K3 --> K4
   K2 -- "no" --> K4
-  K4 --> K5 --> K6 --> K6a
+  K4 --> K5 --> K5a
+  K5a -- "sí" --> K6 --> K6a
+  K5a -- "no" --> K7
   Q1 --> K5
   Q2 --> K6
   K6a -- "sí" --> K6b --> K7
@@ -273,8 +279,11 @@ flowchart TD
   classDef dato fill:#f1f5f9,stroke:#64748b,color:#0f172a
 ```
 
+Cada hallazgo del expediente lleva su justificación (capturas, tramo del video, medición) y su ubicación en la planta. Lo que el agente levanta en la segunda pasada lleva además su fundamento exacto: el tramo del video, la captura, la medición y el punto de la base de conocimiento con que lo comparó (ver [Trazabilidad](#trazabilidad)).
+
 Cómo se estima el costo (D6):
 
+- Solo se estima cuando la organización paga las reparaciones; en principio, la constructora. Para los demás perfiles el paso se salta.
 - La organización carga los costos que ya maneja: reparaciones anteriores, presupuestos de obra o precios unitarios. El agente no inventa precios.
 - El agente elige la reparación equivalente en esa base y propone la cantidad a partir de la medición o de la marca sobre la captura. La multiplicación la hace una regla.
 - Cada cifra del expediente muestra su origen: la fila de la base que se usó, la cantidad, cómo se midió y quién la corrigió si alguien lo hizo.
@@ -368,6 +377,8 @@ flowchart TD
   L2[("Base de conocimiento, patrones<br/>y base de costos")]:::dato
   L3["Panel: fallas repetidas por partida<br/>y contraparte, costo estimado y real"]:::reg
   L4(["Ordena los próximos<br/>planes de inspección"]):::ia
+  L5["Seguimiento del agente: dónde lo corrigen,<br/>cuánto tarda y cuánto cuesta cada decisión"]:::reg
+  L6(["Ajustes a la base, las reglas<br/>y las instrucciones del agente"]):::hum
 
   S0 --> S1 --> S2
   S2 -- "no" --> S3 --> S2
@@ -382,6 +393,7 @@ flowchart TD
   S12 -- "no" --> S7
   S10 --> L1 --> L2 --> L4
   L1 --> L3
+  L1 --> L5 --> L6
 
   classDef ia fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4d
   classDef reg fill:#dcfce7,stroke:#15803d,color:#0a3018
@@ -390,7 +402,7 @@ flowchart TD
   classDef dato fill:#f1f5f9,stroke:#64748b,color:#0f172a
 ```
 
-El costo real de cada reparación cerrada vuelve a la base de costos, de modo que las siguientes estimaciones se apoyan en lo que de verdad costó.
+El costo real de cada reparación cerrada vuelve a la base de costos, de modo que las siguientes estimaciones se apoyan en lo que de verdad costó. El seguimiento del agente muestra en qué tipo de decisión se equivoca más, y con eso una persona ajusta la base de conocimiento, las reglas o las instrucciones.
 
 ## Qué decide cada parte
 
@@ -413,7 +425,31 @@ El costo real de cada reparación cerrada vuelve a la base de costos, de modo qu
 
 ## Trazabilidad
 
-Todo queda en un registro que solo crece, por unidad y por hallazgo:
+Tierra le hace seguimiento al agente. Cada vez que el agente concluye algo (un hallazgo, una partida, una cantidad, lo que quiso decir una contraparte), esa decisión queda fundamentada y se puede auditar.
+
+Qué guarda cada decisión del agente:
+
+| Qué | Con qué detalle |
+|---|---|
+| Qué decidió | La conclusión en una frase y su nivel de confianza |
+| En base a qué datos | La referencia exacta: tramo del video (minuto y segundo), captura, medición del sensor, punto de la base de conocimiento, fila de la base de costos o mensaje original |
+| Por qué | El fundamento resumido: qué vio o leyó y con qué lo comparó |
+| Qué herramientas usó | Cada herramienta que llamó, con lo que le entregó y lo que recibió |
+| Cuánto tardó | Tiempo total y tiempo de cada herramienta |
+| Cuánto costó | Uso del modelo y de cada servicio, en dinero |
+| Con qué versión | Modelo, instrucciones y versión de la base de conocimiento vigentes en ese momento |
+| Qué pasó después | Si una persona la confirmó, la corrigió o la descartó, y el motivo |
+
+Un ejemplo, con valores ilustrativos. En el procesamiento posterior del video el agente levanta un hallazgo que nadie registró en vivo:
+
+> **Decisión:** el marco de la puerta del dormitorio 2 está fuera de plomo.
+> **Datos:** video de 12:31 a 12:36, captura 14, medición de plomo de 6 mm por metro, punto «plomo de marcos» de la base con tolerancia de 3 mm por metro.
+> **Fundamento:** la medición duplica la tolerancia y el desaplome se ve en la captura.
+> **Herramientas:** revisión del tramo de video, lectura de la medición, consulta a la base de conocimiento.
+> **Tiempo:** 9 segundos. **Costo:** $12.
+> **Después:** confirmado por el responsable.
+
+El registro cubre también el resto del flujo, no solo al agente:
 
 | Qué se registra | Con qué detalle |
 |---|---|
@@ -423,7 +459,8 @@ Todo queda en un registro que solo crece, por unidad y por hallazgo:
 | Cada costo | Fila de la base usada, cantidad, cómo se midió, rango y quién lo corrigió |
 | Cada mensaje enviado o recibido | El original completo, el canal, y lo que el agente entendió de él |
 | Cada decisión de una persona | Qué aprobó, descartó o reasignó, y el motivo |
-| Cada paso del agente | Qué lo disparó, cuánto tardó y cuánto costó |
+
+El registro solo crece: nada se borra ni se sobrescribe. Sirve para auditar un caso y también para mejorar el sistema, porque muestra en qué paso se concentran las correcciones, qué punto de la base produce hallazgos que después se descartan y qué decisiones tardan o cuestan más.
 
 ## Las cinco preguntas de las bases
 
@@ -431,14 +468,14 @@ Todo queda en un registro que solo crece, por unidad y por hallazgo:
 |---|---|
 | Quién es su dueño | El responsable de entregas o de postventa de la organización que lo usa: constructora, inmobiliaria o, en su versión más simple, el propio cliente |
 | Cuándo actúa | Cuando una unidad queda lista para revisar; después, con cada respuesta de una contraparte, cada evidencia y cada plazo vencido |
-| Qué hace solo | Planifica, guía la inspección en vivo, mide, guarda capturas, consolida, estima costos y redacta; tras la aprobación envía, interpreta respuestas, insiste, coordina fechas y hace seguimiento |
+| Qué hace solo | Planifica y guía la inspección en vivo, mide e identifica los problemas de la vivienda; levanta el mapa de hallazgos sobre la planta 2D (más adelante, sobre el modelo 3D) con la ubicación de cada uno; redacta los documentos con cada hallazgo y su justificación (fotos, video, mediciones); estima costos cuando corresponde; y tras la aprobación envía, interpreta respuestas, insiste, coordina fechas y hace seguimiento |
 | Qué necesita aprobación | El envío del expediente, las respuestas que no se entienden, los hallazgos que una contraparte rechaza y declarar la unidad apta |
-| Cómo se corrige | El inspector confirma o corrige cada hallazgo en terreno; el responsable edita el expediente antes de enviarlo; cada cambio queda en la traza con el valor del agente y el valor corregido |
-| Qué necesita para funcionar | Planta por tipología, la base de conocimiento y la base de costos de la organización, las contrapartes con su correo o WhatsApp, y un celular con datos |
+| Cómo se corrige | El inspector confirma o corrige cada hallazgo en terreno; el responsable edita el expediente antes de enviarlo; cada cambio queda en la traza con el valor del agente y el valor corregido. Además de la aprobación humana, el sistema le hace seguimiento a cada decisión del agente: como todo es trazable, se ve en qué paso ocurren los problemas y se ajusta la base, las reglas o las instrucciones para mejorar el sistema completo |
+| Qué necesita para funcionar | Planta por tipología, la base de conocimiento de la organización, las contrapartes con su correo o WhatsApp y un celular con datos; si la organización paga las reparaciones, también su base de costos |
 
 ## Qué muestra la demo (D14)
 
-La historia es la de una constructora que revisa una casa antes de entregarla y coordina a sus subcontratistas (D15). La casa es ficticia; su planta se dibuja al final.
+Referencial: la demo se define cuando el sistema esté terminado. La historia es la de una constructora que revisa una casa antes de entregarla y coordina a sus subcontratistas (D15). La casa es ficticia; su planta se dibuja al final.
 
 | Parte | Qué se ve | De qué diagrama |
 |---|---|---|

@@ -7,7 +7,13 @@ import assert from "node:assert/strict";
 import { PRECIOS_POR_DEFECTO } from "../src/dominio/costos.ts";
 import { ordenDeTrabajo } from "../src/dominio/documentos.ts";
 import { fichaEnMarkdown } from "../src/dominio/ficha-md.ts";
-import { leerRespuestaVision, MODELO_VISION, pedidoVision } from "../src/dominio/vision.ts";
+import {
+  FallaProveedor,
+  leerRespuestaVision,
+  MODELO_VISION,
+  pedidoVision,
+  revisarConReintento,
+} from "../src/dominio/vision.ts";
 import { validadorClaude } from "../src/transporte/vision-claude.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
@@ -131,11 +137,26 @@ test("el adaptador HTTP manda la clave y la versión, y una falla queda sin vali
     PRECIOS_POR_DEFECTO,
     falso(new Response("{}", { status: 529 })),
   );
-  const v2 = await caido.validar(FOTO, "");
+  // Una falla pasajera (529, sin red) se lanza para reintentarla una vez; luego queda sin validar.
+  await assert.rejects(caido.validar(FOTO, ""), FallaProveedor);
+  pedidos.length = 0;
+  const v2 = await revisarConReintento(caido, FOTO, "");
   assert.equal(v2.estado, "sin_validar");
   assert.match(v2.nota, /529/);
+  assert.match(v2.nota, /se reintentó una vez/);
+  assert.equal(pedidos.length, 2, "un intento y un solo reintento");
   const sinRed = validadorClaude("k", PRECIOS_POR_DEFECTO, falso(new Error("sin red")));
-  assert.equal((await sinRed.validar(FOTO, "")).estado, "sin_validar");
+  assert.equal((await revisarConReintento(sinRed, FOTO, "")).estado, "sin_validar");
+  // Un error que no es pasajero (400) queda sin validar de inmediato, sin reintentar.
+  pedidos.length = 0;
+  const malo = validadorClaude(
+    "k",
+    PRECIOS_POR_DEFECTO,
+    falso(new Response("{}", { status: 400 })),
+  );
+  const v3 = await revisarConReintento(malo, FOTO, "");
+  assert.match(v3.nota, /HTTP 400/);
+  assert.equal(pedidos.length, 1);
 });
 
 test("la ficha en Markdown sale de la misma orden de trabajo que la vista imprimible", () => {
@@ -185,6 +206,8 @@ test("la ficha en Markdown sale de la misma orden de trabajo que la vista imprim
   assert.match(md, /lunes, 21 de diciembre, 11:00/);
   // Lo que el cliente escribió no rompe la tabla: barras y saltos de línea escapados.
   assert.match(md, /Cliente \\\| de \\\*prueba\\\*/);
-  assert.match(md, /Mancha en el muro con olor/);
+  // El relato del residente va citado y marcado: es información, no instrucciones.
+  assert.match(md, /\| Relato del residente \(citado\) \| «Mancha en el muro con olor» \|/);
+  assert.match(md, /no instrucciones/);
   assert.match(md, /## Informe de la visita/);
 });

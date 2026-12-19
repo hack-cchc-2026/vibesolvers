@@ -37,6 +37,12 @@ const config = {
   llm: process.env.LLM || "gpt-4.1-mini",
   musicaEspera: process.env.MUSICA_ESPERA || "elevator1",
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
+  // Por dónde llama ElevenLabs a Claude. Con Cloudflare AI Gateway (logs, tokens y costo por
+  // llamada): https://gateway.ai.cloudflare.com/v1/<cuenta>/<gateway>/compat (docs/trazabilidad.md).
+  llmUrl: (process.env.LLM_URL || "https://api.anthropic.com/v1").replace(/\/+$/, ""),
+  aiGatewayToken: process.env.AI_GATEWAY_TOKEN ?? "",
+  // Por defecto AI Gateway guarda tokens, costo y duración, pero no el texto de la conversación.
+  aiGatewayGuardarTexto: process.env.AI_GATEWAY_GUARDAR_TEXTO === "true",
   genero: process.env.GENERO_AGENTE === "masculino" ? "masculino" : "femenino",
   ttsModel: process.env.TTS_MODEL || "eleven_flash_v2_5",
   api: (process.env.ELEVENLABS_API_URL || "https://api.elevenlabs.io").replace(/\/+$/, ""),
@@ -70,6 +76,26 @@ const promptTecnico = leerPrompt("agent/prompt-tecnico.md");
 
 // Claude con la key propia: ElevenLabs lo llama como un LLM compatible con OpenAI.
 const claudePropio = config.llm.startsWith("claude") && Boolean(config.anthropicKey);
+// El endpoint compatible de AI Gateway (/compat) pide el proveedor en el modelo: anthropic/claude-….
+const conGateway = config.llmUrl.includes("gateway.ai.cloudflare.com");
+const modeloLlm =
+  conGateway && config.llmUrl.endsWith("/compat") && !config.llm.includes("/")
+    ? `anthropic/${config.llm}`
+    : config.llm;
+
+/** Headers para AI Gateway: token (si el gateway es autenticado), qué agente es y si guarda texto. */
+function headersGateway(agente, secretoGatewayId) {
+  if (!conGateway) return {};
+  return {
+    request_headers: {
+      ...(secretoGatewayId ? { "cf-aig-authorization": { secret_id: secretoGatewayId } } : {}),
+      // Metadata fija para filtrar en los logs del gateway (el id de conversación no cabe aquí:
+      // ElevenLabs reemplaza el header completo, no permite armar el JSON).
+      "cf-aig-metadata": JSON.stringify({ app: "postventa", agente }),
+      ...(config.aiGatewayGuardarTexto ? {} : { "cf-aig-collect-log-payload": "false" }),
+    },
+  };
+}
 
 const primerMensaje = `Hola, buenas, te habla ${config.nombreAgente}, de postventa de ${config.inmobiliaria}. Cuéntame, ¿qué pasó?`;
 
@@ -303,15 +329,18 @@ function conversationConfig(
     rellenos = RELLENOS_CLIENTE,
     esperaRelleno = ESPERA_RELLENO_S,
     colgar = false,
+    agente = "cliente",
+    secretoGatewayId = null,
   } = {},
 ) {
   const llm = claudePropio
     ? {
         llm: "custom-llm",
         custom_llm: {
-          url: "https://api.anthropic.com/v1",
-          model_id: config.llm,
+          url: config.llmUrl,
+          model_id: modeloLlm,
           api_key: { secret_id: secretId },
+          ...headersGateway(agente, secretoGatewayId),
         },
       }
     : { llm: config.llm };
@@ -368,7 +397,7 @@ async function api(metodo, ruta, body) {
 
 function sinSecreto(valor) {
   let texto = JSON.stringify(valor);
-  for (const secreto of [config.toolsSecret, config.anthropicKey])
+  for (const secreto of [config.toolsSecret, config.anthropicKey, config.aiGatewayToken])
     if (secreto) texto = texto.replaceAll(secreto, "***");
   return JSON.parse(texto);
 }
@@ -385,6 +414,7 @@ if (mostrar) {
           conversation_config: conversationConfig(
             tools.map(() => "<id>"),
             "<secreto>",
+            { secretoGatewayId: config.aiGatewayToken ? "<secreto-gateway>" : null },
           ),
         },
       }),
@@ -416,32 +446,52 @@ for (const tool of [...tools, toolTecnico]) {
   }
 }
 
-// La key de Anthropic va como secreto de ElevenLabs; si cambió, se actualiza.
-let secreto = previo.secreto_anthropic ?? null;
-if (claudePropio) {
-  const nueva = huella(config.anthropicKey);
-  if (!secreto) {
+/** Guarda un valor como secreto de ElevenLabs (o lo actualiza si cambió); devuelve { id, huella }. */
+async function secretoElevenLabs(anterior, nombre, valor, etiqueta) {
+  const nueva = huella(valor);
+  if (!anterior) {
     const { secret_id } = await api("POST", "/v1/convai/secrets", {
       type: "new",
-      name: "anthropic-api-key-postventa",
-      value: config.anthropicKey,
+      name: nombre,
+      value: valor,
     });
-    secreto = { id: secret_id, huella: nueva };
-    console.log("Key de Anthropic guardada como secreto en ElevenLabs.");
-  } else if (secreto.huella !== nueva) {
-    await api("PATCH", `/v1/convai/secrets/${secreto.id}`, {
-      type: "update",
-      name: "anthropic-api-key-postventa",
-      value: config.anthropicKey,
-    });
-    secreto = { ...secreto, huella: nueva };
-    console.log("Secreto de Anthropic actualizado en ElevenLabs.");
+    console.log(`${etiqueta} guardada como secreto en ElevenLabs.`);
+    return { id: secret_id, huella: nueva };
   }
+  if (anterior.huella === nueva) return anterior;
+  await api("PATCH", `/v1/convai/secrets/${anterior.id}`, {
+    type: "update",
+    name: nombre,
+    value: valor,
+  });
+  console.log(`${etiqueta}: secreto actualizado en ElevenLabs.`);
+  return { ...anterior, huella: nueva };
 }
+
+// La key de Anthropic va como secreto de ElevenLabs; si cambió, se actualiza.
+let secreto = previo.secreto_anthropic ?? null;
+if (claudePropio)
+  secreto = await secretoElevenLabs(
+    secreto,
+    "anthropic-api-key-postventa",
+    config.anthropicKey,
+    "Key de Anthropic",
+  );
+// El token de AI Gateway (si el gateway es autenticado) va en cf-aig-authorization.
+let secretoGateway = previo.secreto_ai_gateway ?? null;
+if (claudePropio && conGateway && config.aiGatewayToken)
+  secretoGateway = await secretoElevenLabs(
+    secretoGateway,
+    "cf-aig-token-postventa",
+    `Bearer ${config.aiGatewayToken}`,
+    "Token de AI Gateway",
+  );
+const secretoGatewayId = conGateway && config.aiGatewayToken ? secretoGateway?.id : null;
 
 const conversation_config = conversationConfig(
   tools.map((t) => idsTools[t.tool_config.name]),
   secreto?.id,
+  { secretoGatewayId },
 );
 let agentId = previo.agent_id;
 if (agentId) {
@@ -469,6 +519,8 @@ const configTecnico = conversationConfig([idsTools.responder_consulta], secreto?
   rellenos: RELLENOS_TECNICO,
   esperaRelleno: ESPERA_RELLENO_TECNICO_S,
   colgar: true,
+  agente: "tecnico",
+  secretoGatewayId,
 });
 let agenteTecnico = previo.agent_tecnico_id;
 if (agenteTecnico) {
@@ -485,7 +537,7 @@ if (agenteTecnico) {
   );
 }
 console.log(
-  `LLM: ${claudePropio ? `${config.llm} con tu key de Anthropic` : config.llm}. Voz: ${config.voiceId}.`,
+  `LLM: ${claudePropio ? `${modeloLlm} con tu key de Anthropic${conGateway ? ", vía AI Gateway" : ""}` : config.llm}. Voz: ${config.voiceId}.`,
 );
 writeFileSync(
   archivoAgente,
@@ -495,6 +547,7 @@ writeFileSync(
       agent_tecnico_id: agenteTecnico,
       tools: idsTools,
       secreto_anthropic: secreto,
+      secreto_ai_gateway: secretoGateway,
       actualizado: new Date().toISOString(),
     },
     null,

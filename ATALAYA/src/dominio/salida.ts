@@ -63,6 +63,11 @@ export interface ContextoSalida {
   urgente?: boolean;
   /** La aprobación que la autorizó (contacto preventivo), si la necesitó. */
   aprobacion?: string | null;
+  /**
+   * Alerta al propio equipo (protocolo de crisis): no pasa por el filtro de edificios del piloto.
+   * Motivo: una crisis no tiene edificio y la alerta no sale a residentes.
+   */
+  interno?: boolean;
 }
 
 export interface Enviado extends MensajeSaliente {
@@ -123,12 +128,17 @@ export function decidirSalida(
       motivo: "Modo observación: las salidas están bloqueadas",
     };
   // En producción salen todos los edificios. En piloto salen solo los edificios habilitados.
-  if (g.modo === "piloto" && !ctx.proyecto)
+  if (g.modo === "piloto" && !ctx.proyecto && !ctx.interno)
     return {
       estado: "fuera_de_piloto",
       motivo: "Sin edificio: en piloto solo salen los edificios habilitados",
     };
-  if (g.modo === "piloto" && ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
+  if (
+    g.modo === "piloto" &&
+    !ctx.interno &&
+    ctx.proyecto &&
+    !g.edificios_piloto.includes(ctx.proyecto)
+  )
     return { estado: "fuera_de_piloto", motivo: `${ctx.proyecto} no está habilitado en el piloto` };
   if (!g.telefonia_verificada)
     return {

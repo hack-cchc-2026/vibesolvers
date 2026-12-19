@@ -19,6 +19,22 @@ export const CONTROL_INICIAL: EstadoControl = { avisos: 0, fuera: 0 };
 
 export type MotivoControl = "repite" | "fuera_de_tema";
 
+/**
+ * Lo que el servidor le pide a /llamada después de una frase: advertir al agente, cortar, o el
+ * protocolo de crisis (cortar con los números de emergencia, src/dominio/crisis.ts).
+ */
+export type AccionLlamada =
+  | { accion: "advertir"; motivo: MotivoControl; aviso: number; max: number; decir: string }
+  | { accion: "cortar"; motivo: MotivoControl; decir: string }
+  | {
+      accion: "crisis";
+      tipo: "autolesion" | "violencia";
+      decir: string;
+      cortar: boolean;
+      titulo: string;
+      numeros: string[];
+    };
+
 export type DecisionControl =
   | { accion: "seguir" }
   | { accion: "advertir"; motivo: MotivoControl; aviso: number; max: number; decir: string }

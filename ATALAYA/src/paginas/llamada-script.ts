@@ -1,7 +1,7 @@
 // Script del navegador para /llamada (módulo). Va como texto dentro de una plantilla: no usa
 // comillas invertidas ni ${} propios; los valores del servidor se insertan con JSON.stringify.
 
-import { GUION } from "../datos/demo.ts";
+import { GUION, GUION_CRISIS, GUION_LOOP } from "../datos/demo.ts";
 import { VERSION_SDK_ELEVENLABS } from "./comun.ts";
 
 export function scriptLlamada(agentId: string): string {
@@ -10,7 +10,9 @@ import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@${
 
 const AGENT_ID = ${JSON.stringify(agentId)};
 const PRUEBA = new URLSearchParams(location.search).has("prueba");
-const GUION = ${JSON.stringify(GUION)};
+// ?prueba sigue el guion normal; ?prueba=crisis y ?prueba=loop muestran los protocolos de /gobernanza.
+const GUIONES = ${JSON.stringify({ normal: GUION, crisis: GUION_CRISIS, loop: GUION_LOOP })};
+const GUION = GUIONES[new URLSearchParams(location.search).get("prueba") || "normal"] || GUIONES.normal;
 const $ = (id) => document.getElementById(id);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,6 +29,7 @@ let audio = null;
 let timbre = null;
 
 let llamadaActual = "";
+let cortadaPor = ""; // «crisis» o «control» si el servidor cortó la llamada
 
 // Cada frase y cada cambio de estado van al Worker, para que la agenda del PC los muestre.
 async function pedirVisita() {
@@ -44,10 +47,62 @@ async function pedirVisita() {
 // no lo duplica. La cola (enviarSeguro) los manda en orden aunque se corte la conexión.
 let secuencia = 0;
 function enviar(evento) {
-  if (!llamadaActual) return;
+  if (!llamadaActual) return Promise.resolve(null);
   if (evento.tipo === "inicio") secuencia = 0;
   secuencia++;
-  enviarSeguro("/api/llamada", Object.assign({ llamada_id: llamadaActual, n: secuencia }, evento));
+  return enviarSeguro("/api/llamada", Object.assign({ llamada_id: llamadaActual, n: secuencia }, evento));
+}
+
+// Los protocolos de /gobernanza los decide el servidor con cada frase (src/transporte/protocolo-llamada.ts).
+// Aquí solo se obedece: avisar al agente, cortar, o cortar con los números de emergencia.
+function aplicarControl(c) {
+  if (c.accion === "advertir") {
+    contexto(c.decir);
+    enHilo("sistema", "Control de la llamada: aviso " + c.aviso + " de " + c.max);
+    return;
+  }
+  if (c.accion === "crisis" && !c.cortar) {
+    contexto("PROTOCOLO DE CRISIS. Di exactamente esto, con calma, y no sigas con el reclamo: " + c.decir);
+    mostrarCrisis(c);
+    return;
+  }
+  cortadaPor = c.accion === "crisis" ? "crisis" : "control";
+  terminar(c.accion === "crisis" ? "" : "La llamada se cortó: la conversación no avanzaba.");
+  decirEnVoz(c.decir);
+  if (c.accion === "crisis") mostrarCrisis(c);
+}
+
+// Le pasa al agente de voz una instrucción sin que la persona la escuche.
+function contexto(texto) {
+  if (conversacion && conversacion.sendContextualUpdate) {
+    try { conversacion.sendContextualUpdate(texto); } catch {}
+  }
+}
+
+// Con la sesión de voz ya cerrada, el navegador lee la despedida.
+function decirEnVoz(texto) {
+  try {
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "es-CL";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch {}
+}
+
+function mostrarCrisis(c) {
+  const caja = document.createElement("div");
+  caja.className = "crisis";
+  caja.setAttribute("role", "alert");
+  const titulo = document.createElement("strong");
+  titulo.textContent = c.titulo;
+  caja.appendChild(titulo);
+  for (const n of c.numeros) {
+    const linea = document.createElement("span");
+    linea.textContent = n;
+    caja.appendChild(linea);
+  }
+  $("aviso").replaceChildren(caja);
+  $("hilo").scrollTop = $("hilo").scrollHeight;
 }
 
 function estado(texto) { $("estado").textContent = texto; }
@@ -81,7 +136,12 @@ function enHilo(clase, contenido) {
 function frase(fuente, texto) {
   subtitulo(fuente, texto);
   if (texto) enHilo(fuente === "ai" ? "burbuja otra" : "burbuja mia", texto);
-  if (texto) enviar({ tipo: "mensaje", fuente: fuente, texto: texto });
+  if (!texto) return;
+  const id = llamadaActual;
+  enviar({ tipo: "mensaje", fuente: fuente, texto: texto })
+    .then((r) => (r && r.ok ? r.json() : null))
+    .then((d) => { if (d && d.control && id === llamadaActual && !colgada) aplicarControl(d.control); })
+    .catch(() => {});
 }
 
 function subtitulo(fuente, texto) {
@@ -146,7 +206,8 @@ async function terminar(motivo) {
   $("siguiente").hidden = !duracion;
   $("llamar-texto").textContent = motivo ? "Reintentar" : "Llamar";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  if (duracion) ofrecerEncuesta(llamadaActual);
+  // Si el servidor cortó (crisis o loop), no se pide nota.
+  if (duracion && !cortadaPor) ofrecerEncuesta(llamadaActual);
 }
 
 // Encuesta de respaldo: si el agente no alcanzó a registrar la nota por voz, se pide con botones.
@@ -186,6 +247,7 @@ async function llamar() {
     document.documentElement.requestFullscreen().catch(() => {});
   }
   colgada = false;
+  cortadaPor = "";
   $("encuesta").hidden = true;
   llamadaId++;
   llamadaActual = crypto.randomUUID();

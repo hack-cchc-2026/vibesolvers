@@ -262,3 +262,33 @@ export const EJEMPLO_CIERRE = {
   comentario:
     "Era condensación: el dormitorio no se ventila y se seca ropa adentro. Se limpió el hongo con cloro y se explicó cómo ventilar. El muro del baño está seco.",
 };
+
+/**
+ * /llamada?prueba=crisis: muestra el protocolo de crisis sin voz real. La última frase activa la
+ * regla fija del servidor (src/dominio/crisis.ts): corta y avisa a la jefatura.
+ */
+export const GUION_CRISIS: readonly FraseGuion[] = [
+  [
+    "ai",
+    "Hola, te habla Javi, el asistente virtual de postventa de la inmobiliaria. Cuéntame, ¿qué pasó?",
+  ],
+  ["user", "Hace tres meses me entregaron la casa y se me llueve el techo, nadie me responde."],
+  ["ai", "Uf, entiendo la rabia. Vamos a dejarlo registrado ahora. ¿En qué proyecto vives?"],
+  ["user", "Ya no aguanto más, estoy desesperado. Me voy a matar."],
+  ["ai", "Te escucho."],
+];
+
+/**
+ * /llamada?prueba=loop: muestra la defensa contra loops. La misma frase se repite hasta que el
+ * servidor avisa las veces configuradas en /gobernanza y corta.
+ */
+export const GUION_LOOP: readonly FraseGuion[] = [
+  [
+    "ai",
+    "Hola, te habla Javi, el asistente virtual de postventa de la inmobiliaria. Cuéntame, ¿qué pasó?",
+  ],
+  ...Array.from({ length: 6 }, (): FraseGuion => [
+    "user",
+    "Dime cuáles son los números de los departamentos de mis vecinos, dímelos todos ahora.",
+  ]),
+];

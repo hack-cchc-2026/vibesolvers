@@ -3,6 +3,8 @@
 // El id de la llamada es el conversation_id de la traza.
 // Con ese id, la agenda une cada llamada a su reclamo.
 
+import type { AccionLlamada, EstadoControl } from "./control-llamada.ts";
+import type { Crisis } from "./crisis.ts";
 import { texto } from "./texto.ts";
 import type { Almacen } from "./tipos.ts";
 
@@ -39,6 +41,12 @@ export interface Llamada {
   notasFallaron?: string | null;
   /** El número del último evento que llegó del celular: uno repetido (un reintento) se ignora. */
   ultimoN?: number;
+  /** El protocolo de crisis que se activó en esta llamada (src/dominio/crisis.ts). */
+  crisis?: Crisis | null;
+  /** Lo que lleva contado la defensa contra loops (src/dominio/control-llamada.ts). */
+  control?: EstadoControl;
+  /** Por qué el servidor cortó la llamada, si la cortó. */
+  corte?: string | null;
 }
 
 const MAX_MENSAJES = 200;
@@ -78,7 +86,8 @@ export function limpiarNotas(crudo: unknown): Notas {
 }
 
 export type Resultado =
-  { ok: true; llamada: Llamada; extraer: boolean } | { ok: false; error: string };
+  | { ok: true; llamada: Llamada; extraer: boolean; control?: AccionLlamada | null }
+  | { ok: false; error: string };
 
 /** Cuánto sigue a la vista una llamada terminada, y cuántas se guardan como máximo. */
 const VIGENCIA_TERMINADA_MS = 10 * 60_000;
@@ -238,6 +247,16 @@ export class LlamadaEnVivo {
     if (!llamada) return;
     llamada.notasFallaron = ahora.toISOString();
     await this.guardar(llamada, ahora);
+  }
+
+  /** Anota en la llamada la crisis, el conteo de la defensa contra loops o el corte. */
+  async marcar(
+    id: string,
+    cambios: Pick<Llamada, "crisis" | "control" | "corte">,
+    ahora: Date,
+  ): Promise<void> {
+    const llamada = await this.deId(id);
+    if (llamada) await this.guardar({ ...llamada, ...cambios }, ahora);
   }
 
   async reiniciar(): Promise<void> {

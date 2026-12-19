@@ -4,7 +4,7 @@
 
 import { HORA_LLAMADA_DE_PRUEBA, reclamoDePrueba, VISITA_DEL_GUION } from "../datos/demo.ts";
 import type { Agenda } from "../dominio/agenda.ts";
-import type { Consultas } from "../dominio/consultas.ts";
+import type { Consulta, Consultas } from "../dominio/consultas.ts";
 import { proximoDiaHabil } from "../dominio/telefono.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
 import type { RespuestaTool, Tecnico } from "../dominio/tipos.ts";
@@ -58,6 +58,35 @@ export async function visitaDelGuion(
       conversation_id: conversacionId,
     },
   };
+}
+
+interface DepsSimulacion extends Deps {
+  llamada: (id: string) => Promise<{ prueba: boolean } | null>;
+  iniciar: (
+    body: Record<string, unknown>,
+  ) => Promise<{ ok: true; consulta: Consulta } | { ok: false; error: string }>;
+}
+
+/**
+ * Modo prueba de /llamada: el cliente del guion pide la hora de VISITA_DEL_GUION y el agente llama
+ * al técnico.
+ * Motivo: usa el reclamo de esta llamada, no el último del sistema. Puede haber varias a la vez.
+ */
+export async function simularVisitaDelGuion(
+  d: DepsSimulacion,
+  llamada: { id: string; reclamo: string | null },
+  ahora: Date,
+) {
+  if (!(await d.llamada(llamada.id))?.prueba)
+    return { ok: false as const, error: "Solo en llamadas de prueba" };
+  if (!llamada.reclamo) return { ok: false as const, error: "Esta llamada no tiene reclamo" };
+  const v = await visitaDelGuion(d, llamada.reclamo, llamada.id, ahora);
+  if (v.tipo === "pendiente") return { ok: true as const, pendiente: true as const };
+  if (v.tipo === "sin_horas") return { ok: false as const, error: "Sin horas" };
+  const r = await d.iniciar(v.body);
+  return r.ok
+    ? { ok: true as const, pendiente: false as const, consulta: r.consulta, body: v.body }
+    : r;
 }
 
 /**

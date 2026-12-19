@@ -52,6 +52,9 @@ const ESTILOS_LLAMADA = `
   .despues { display: grid; gap: .75rem; justify-items: center; margin-top: .5rem; }
   body:not(.terminada) .despues { display: none; }
   .aviso { max-width: 86%; text-align: center; font-size: .875rem; color: var(--error); }
+  .aviso .crisis { display: flex; flex-direction: column; gap: .375rem; padding: .875rem 1rem; border: 1px solid var(--error); background: #fff; color: var(--tinta); text-align: left; }
+  .aviso .crisis strong { font-size: .9375rem; }
+  .aviso .crisis span { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .aviso:empty { display: none; }
   .encuesta { display: grid; gap: .5rem; justify-items: center; background: var(--superficie); border: 1px solid var(--linea); padding: .875rem 1rem; }
   .encuesta > div:first-child { font-weight: 600; }

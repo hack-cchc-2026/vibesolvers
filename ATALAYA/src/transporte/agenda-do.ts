@@ -33,7 +33,9 @@ import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
 import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
 import { accionD1, AREAS_D1, leerD1 } from "./d1.ts";
-import { llamadaDeEjemplo, visitaDelGuion } from "./guion-prueba.ts";
+import { llamadaDeEjemplo, simularVisitaDelGuion } from "./guion-prueba.ts";
+import { encuestaDePagina } from "./encuesta-pagina.ts";
+import { ProtocoloLlamada } from "./protocolo-llamada.ts";
 import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
 import { ErrorDePermiso, exigirPermiso, Gobernanza } from "../dominio/gobernanza.ts";
@@ -60,7 +62,7 @@ import { nombreAgente } from "./entorno.ts";
 import { configTwilio, proveedorTwilio } from "./twilio.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
-import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
+import { correrEscenario, listaEscenarios } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
 import { firmarAvisos, resumenAcceso } from "./acceso.ts";
@@ -284,22 +286,8 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** /llamada al colgar: si la nota no quedó por voz, la persona la marca con los botones 1–7. */
   async encuestaPagina(body: Record<string, unknown>) {
-    const ahora = new Date();
     const donde = await this.conversacionYReclamo(texto(body.llamada_id, 100));
-    if (!donde.conversacion) return { ok: false as const, error: "Falta llamada_id" };
-    const r = await this.encuestas().guardar(
-      {
-        conversacion_id: donde.conversacion,
-        reclamo_id: donde.reclamo,
-        nota: body.nota,
-        comentario: body.comentario,
-        canal: "pagina",
-      },
-      ahora,
-    );
-    if (!r) return { ok: false as const, error: "La nota debe ser un entero del 1 al 7" };
-    await this.trazador().traza.registrar(eventoEncuesta(r.encuesta), ahora);
-    return { ok: true as const, encuesta: r.encuesta };
+    return encuestaDePagina(this.encuestas(), this.trazador(), donde, body, new Date());
   }
 
   /** La encuesta de una llamada de /llamada, si ya la tiene (por voz o por la página). */
@@ -412,11 +400,7 @@ export class AgendaDO extends DurableObject<Env> {
       gobernanza: await new Gobernanza(this.almacen()).estado(),
       guardia: await this.guardia().vista(new Date()),
       tareas: await this.coordinador().tareas().lista(),
-      escenarios: Object.entries(ESCENARIOS_GUARDIAN).map(([clave, e]) => ({
-        clave,
-        nombre: e.nombre,
-        explica: e.explica,
-      })),
+      escenarios: listaEscenarios(),
     };
   }
 
@@ -502,6 +486,20 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
+  private protocolo(): ProtocoloLlamada {
+    const d = { almacen: this.almacen(), trazador: () => this.trazador() };
+    return new ProtocoloLlamada({
+      ...d,
+      salida: () => this.bandeja(),
+      llamada: () => this.llamada(),
+    });
+  }
+
+  /** /tools/alerta-crisis: el agente activa el protocolo de crisis. */
+  async alertaCrisis(body: Record<string, unknown>): Promise<RespuestaTool> {
+    return this.protocolo().alertaDelAgente(body, new Date());
+  }
+
   private bandeja() {
     return salidaDe(
       this.almacen(),
@@ -700,20 +698,19 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Modo prueba de /llamada: el cliente del guion pide un día y una hora (VISITA_DEL_GUION). */
   async simularVisita(llamadaId: string) {
-    const actual = await this.llamada().deId(llamadaId);
-    if (!actual?.prueba) return { ok: false as const, error: "Solo en llamadas de prueba" };
-    const ahora = new Date();
-    const agenda = this.agenda();
-    // El reclamo de esta llamada, no el último del sistema: puede haber varias llamadas a la vez.
-    const { reclamo } = await this.conversacionYReclamo(llamadaId);
-    if (!reclamo) return { ok: false as const, error: "Esta llamada no tiene reclamo" };
-    const deps = { agenda, tool: (r: string, b: Record<string, unknown>) => this.tool(r, b) };
-    const v = await visitaDelGuion(deps, reclamo, llamadaId, ahora);
-    if (v.tipo === "pendiente") return { ok: true as const, pendiente: true as const };
-    if (v.tipo === "sin_horas") return { ok: false as const, error: "Sin horas" };
-    const body = v.body;
-    const r = await this.iniciarConfirmacion(body);
-    return r.ok ? { ok: true as const, pendiente: false as const, consulta: r.consulta, body } : r;
+    const d = {
+      agenda: this.agenda(),
+      tool: (r: string, b: Record<string, unknown>) => this.tool(r, b),
+    };
+    return simularVisitaDelGuion(
+      {
+        ...d,
+        llamada: (id) => this.llamada().deId(id),
+        iniciar: (b) => this.iniciarConfirmacion(b),
+      },
+      { id: llamadaId, reclamo: (await this.conversacionYReclamo(llamadaId)).reclamo },
+      new Date(),
+    );
   }
 
   /** /tools/derivar-persona: registra una solicitud de devolución de llamada de una persona de postventa (seguimiento interno, sin plazo prometido). */
@@ -833,8 +830,12 @@ export class AgendaDO extends DurableObject<Env> {
       return { ok: true, llamada: actual, extraer: false };
     }
     const r = await this.llamada().evento(body, ahora);
-    if (r.ok) await this.trazador().llamada(body, ahora);
-    return r;
+    if (!r.ok) return r;
+    await this.trazador().llamada(body, ahora);
+    // Cada frase pasa por los protocolos de /gobernanza: crisis y defensa contra loops.
+    const control =
+      body.tipo === "mensaje" ? await this.protocolo().revisar(r.llamada, ahora) : null;
+    return control ? { ...r, control } : r;
   }
 
   async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {

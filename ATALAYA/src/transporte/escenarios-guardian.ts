@@ -188,3 +188,12 @@ export async function correrEscenario(
   }
   return { conversacion, pasos };
 }
+
+/** Los escenarios para /conversaciones: clave, nombre y qué muestran. */
+export function listaEscenarios() {
+  return Object.entries(ESCENARIOS_GUARDIAN).map(([clave, e]) => ({
+    clave,
+    nombre: e.nombre,
+    explica: e.explica,
+  }));
+}

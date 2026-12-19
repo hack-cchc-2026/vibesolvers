@@ -73,6 +73,7 @@ const TIPO: Record<TipoEvento, string> = {
   tarea: "tarea programada",
   validacion_foto: "foto del chat",
   control_conversacion: "control de la conversación",
+  crisis: "protocolo de crisis",
   cierre_llamada: "fin de la llamada",
 };
 

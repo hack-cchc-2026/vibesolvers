@@ -295,7 +295,8 @@ async function atender(
           }),
       );
     }
-    return json(r.ok ? { ok: true } : r, r.ok ? 200 : 409);
+    // Lo que piden los protocolos (aviso, corte o crisis) vuelve a /llamada en la respuesta.
+    return json(r.ok ? { ok: true, control: r.control ?? null } : r, r.ok ? 200 : 409);
   }
 
   if (
@@ -303,7 +304,8 @@ async function atender(
     url.pathname === "/tools/responder-consulta" ||
     url.pathname === "/tools/derivar-persona" ||
     url.pathname === "/tools/registrar-encuesta" ||
-    url.pathname === "/tools/cerrar-llamada"
+    url.pathname === "/tools/cerrar-llamada" ||
+    url.pathname === "/tools/alerta-crisis"
   ) {
     if (request.method !== "POST") return json({ ok: false, error: "Usa POST" }, 405);
     const secreto = request.headers.get("x-tools-secret") ?? "";
@@ -315,6 +317,8 @@ async function atender(
     if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON chico" }, 400);
     const ruta = url.pathname;
     if (ruta === "/tools/cerrar-llamada") return json(await agenda.cerrarLlamada(body));
+    // Peligro: la alerta de crisis va antes del guardián. Ningún tope de la conversación la frena.
+    if (ruta === "/tools/alerta-crisis") return json(await agenda.alertaCrisis(body));
     // El guardián revisa antes (topes sin IA); el agente del técnico queda fuera.
     const guardada = ruta !== "/tools/responder-consulta";
     const veredicto = guardada ? await revisarAntes(agenda, ruta, body) : null;

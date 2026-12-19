@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import { ErrorDeDatos } from "../src/dominio/agenda.ts";
+import { evaluarGarantia } from "../src/dominio/garantias.ts";
+import { casoDeReclamo } from "../src/dominio/panel.ts";
 import {
   aplicarCierre,
   armarCierre,
@@ -201,4 +204,31 @@ test("visitasParaCerrar: pendientes primero, sin los resueltos en la llamada ni 
   );
   assert.equal(filas[1]?.reclamo.cierre?.id, "CIE-701");
   assert.equal(filas.at(-1)?.historial.length, 1);
+});
+
+test("la decisión de garantía real (evaluarGarantia) sirve tal cual como reclamo.decision", () => {
+  const decision = evaluarGarantia(
+    {
+      proyecto: "Edificio Mirador Ñuñoa",
+      unidad: "depto 1204",
+      descripcion: "gotea la llave del lavamanos",
+    },
+    DATOS_GARANTIA,
+    AHORA,
+  );
+  assert.ok(decision);
+  const reclamo: ReclamoConDecision = { ...RECLAMO, proyecto: "Edificio Mirador Ñuñoa", decision };
+  const c = armarCierre(
+    reclamo,
+    VISITA,
+    { por_nombre: "X", resuelto: true, partida_id: "electrico" },
+    AHORA,
+    { id: "CIE-701", partidas: DATOS_GARANTIA.partidas },
+  );
+  assert.deepEqual(c.correcciones[0], {
+    campo: "partida",
+    agente: decision.partida.nombre,
+    corregido: "Instalación eléctrica",
+  });
+  assert.equal(casoDeReclamo(reclamo, c, DATOS_GARANTIA).subcontratista, "Electro Quillay");
 });

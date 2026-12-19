@@ -16,6 +16,7 @@ import type { Consultas } from "../dominio/consultas.ts";
 import { FINALES } from "../dominio/consultas.ts";
 import { horaTrasAceptar } from "../dominio/coordinacion.ts";
 import { filtrar, NOMBRE_RUTA, type Filtro } from "../dominio/filtro.ts";
+import type { ReclamoConGarantia } from "../dominio/garantias.ts";
 import { citaRegla } from "../dominio/reglas.ts";
 import { Tareas, type Tarea } from "../dominio/tareas.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
@@ -36,6 +37,12 @@ export interface DepsCoordinador {
     body: Record<string, unknown>,
     dominio: string,
   ) => Promise<RespuestaTool>;
+  /** Agua activa o gas: el incidente (src/transporte/incidencias.ts). Lo que agrega a la respuesta. */
+  incidente?: (
+    reclamo: ReclamoConGarantia,
+    filtro: Filtro,
+    ahora: Date,
+  ) => Promise<RespuestaTool | null>;
 }
 
 /** Cada cuánto se revisa si el técnico ya respondió, y cuánto se le espera como máximo. */
@@ -43,7 +50,7 @@ const REVISAR_MS = 2_000;
 const ESPERA_MAX_MS = 70_000;
 
 /** Las tareas que corre la alarma; los seguimientos humanos quedan a la vista del responsable. */
-export const TAREAS_AUTOMATICAS = ["confirmar_visita", "revisar_solicitud", "acuse_emergencia"];
+export const TAREAS_AUTOMATICAS = ["confirmar_visita", "revisar_solicitud"];
 
 export class Coordinador {
   private readonly d: DepsCoordinador;
@@ -100,6 +107,8 @@ export class Coordinador {
       },
       ahora,
     );
+    const incidente = this.d.incidente ? await this.d.incidente(reclamo, filtro, ahora) : null;
+    if (incidente) return { ...r, ruta: filtro.ruta, ...incidente };
     if (filtro.ruta !== "constructora" || !filtro.antecedentes.destinatario)
       return { ...r, ruta: filtro.ruta };
     const tecnico = this.d.catalogo.equipo.find(

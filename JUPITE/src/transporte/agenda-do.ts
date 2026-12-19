@@ -48,6 +48,7 @@ import {
 } from "../dominio/tools.ts";
 import { nombreAgente } from "./entorno.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
+import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import {
   accionGobernanza,
   conPermisos,
@@ -91,7 +92,42 @@ export class AgendaDO extends DurableObject<Env> {
       trazador: () => this.trazador(),
       agente: nombreAgente(this.env),
       terminar: (id, body, dominio) => this.terminarConfirmacion(id, body, dominio),
+      incidente: (reclamo, filtro, ahora) => this.incidencias().alRegistrar(reclamo, filtro, ahora),
     });
+  }
+
+  /** Incidentes de filtración y gas, contactos preventivos y alertas (src/transporte/incidencias.ts). */
+  private incidencias(): Incidencias {
+    return new Incidencias({
+      almacen: this.almacen(),
+      catalogo: CATALOGO,
+      agenda: () => this.agenda(),
+      trazador: () => this.trazador(),
+      coordinador: () => this.coordinador(),
+      registrar: (body) => this.tool("/tools/registrar-reclamo", body),
+      empresa: this.env.NOMBRE_INMOBILIARIA,
+    });
+  }
+
+  /** Lo que muestra /incidentes. */
+  async vistaIncidentes() {
+    const c = this.coordinador();
+    return {
+      gobernanza: await new Gobernanza(this.almacen()).estado(),
+      incidentes: await this.incidencias().incidentes().lista(),
+      solicitudes: await c.solicitudes().lista(),
+      tareas: await c.tareas().lista(),
+      bandeja: await this.bandeja().lista(),
+    };
+  }
+
+  /** La próxima tarea automática (coordinación o incidentes), para la alarma. */
+  private async proximaTarea(): Promise<Date | null> {
+    const fechas = [
+      await this.coordinador().tareas().proxima(TAREAS_AUTOMATICAS),
+      await this.coordinador().tareas().proxima(TAREAS_INCIDENTES),
+    ].filter((f): f is Date => f !== null);
+    return fechas.length ? new Date(Math.min(...fechas.map((f) => f.getTime()))) : null;
   }
 
   /** Deja la alarma del Durable Object en la próxima tarea automática o salida programada. */
@@ -336,7 +372,12 @@ export class AgendaDO extends DurableObject<Env> {
     if (area === "constructora") {
       const c = this.coordinador();
       const r = await conPermisos(() => c.accion(actor, body, dominio, ahora));
-      await this.programarAlarma(await c.tareas().proxima(TAREAS_AUTOMATICAS));
+      await this.programarAlarma(await this.proximaTarea());
+      return r;
+    }
+    if (area === "incidentes") {
+      const r = await conPermisos(() => this.incidencias().accion(actor, body, ahora));
+      await this.programarAlarma(await this.proximaTarea());
       return r;
     }
     return { ok: false, error: `Área desconocida: ${area}`, status: 400 };
@@ -345,7 +386,9 @@ export class AgendaDO extends DurableObject<Env> {
   /** Las salidas programadas que vencieron se revalidan (modo, pausa) y salen o siguen retenidas. */
   override async alarm(): Promise<void> {
     await this.bandeja().procesarPendientes(new Date());
-    await this.programarAlarma(await this.coordinador().correrTareas(new Date()));
+    await this.coordinador().correrTareas(new Date());
+    await this.incidencias().correrTareas(new Date());
+    await this.programarAlarma(await this.proximaTarea());
   }
 
   /** Lo que sale a cada actor tras agendar o escalar; en el demo queda en la bandeja. */
@@ -510,6 +553,8 @@ export class AgendaDO extends DurableObject<Env> {
       ruta === "/tools/registrar-reclamo"
         ? await this.coordinador().despuesDeRegistrar(ejecutada, body, new Date())
         : ejecutada;
+    // Un incidente de gas deja el plazo de acuse: la alarma lo revisa.
+    if (r.emergencia === true) await this.programarAlarma(await this.proximaTarea());
     await this.trazador().tool(ruta, body, r, new Date());
     const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
     if (patron && typeof r.reclamo_id === "string")
@@ -608,6 +653,7 @@ export class AgendaDO extends DurableObject<Env> {
     await new Gobernanza(this.almacen()).reiniciar();
     await this.coordinador().solicitudes().reiniciar();
     await this.coordinador().tareas().reiniciar();
+    await this.incidencias().reiniciar();
     await this.almacen().put("filtros", {});
     await reglasDe(this.almacen()).reiniciar();
   }

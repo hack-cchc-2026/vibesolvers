@@ -40,7 +40,7 @@ export const PERMISOS = {
   registrar_caso: { actores: ["agente", "ejecutivo"], motivo: false },
   coordinar_visita: { actores: ["agente", "ejecutivo"], motivo: false },
   corregir_caso: { actores: ["ejecutivo", "jefatura"], motivo: true },
-  agrupar_incidente: { actores: ["ejecutivo", "jefatura"], motivo: true },
+  agrupar_incidente: { actores: ["ejecutivo", "jefatura", "tecnico"], motivo: true },
   aprobar_accion: { actores: ["ejecutivo", "jefatura"], motivo: false },
   descartar_accion: { actores: ["ejecutivo", "jefatura"], motivo: true },
   registrar_respuesta_contacto: { actores: ["agente", "ejecutivo"], motivo: false },

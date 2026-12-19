@@ -71,7 +71,7 @@ export const REGLAS_INICIALES: readonly ContenidoRegla[] = [
     alternativa: "Sin mapa, pedir a administración que delimite el alcance",
     cierre:
       "Respuesta registrada (confirma daño, no observa daño) o reintentos agotados con seguimiento",
-    parametros: { reintentos_max: 2 },
+    parametros: { reintentos_max: 2, pisos_abajo: 2 },
   },
   {
     id: "aviso_administracion_alcance",

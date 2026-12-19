@@ -3,12 +3,14 @@
 
 import { paginaConstructora } from "../paginas/constructora.ts";
 import { paginaGobernanza } from "../paginas/gobernanza.ts";
+import { paginaIncidentes } from "../paginas/incidentes.ts";
+import { NOMBRE_ESCENARIO } from "./incidencias.ts";
 import type { AgendaDO } from "./agenda-do.ts";
 import type { ResultadoAccion } from "./operacion.ts";
 import { html, json, leerObjeto } from "./http.ts";
 
 /** Las áreas con acciones en POST /api/<área>. */
-const AREAS = ["gobernanza", "constructora"] as const;
+const AREAS = ["gobernanza", "constructora", "incidentes"] as const;
 type Area = (typeof AREAS)[number];
 
 function esArea(valor: string): valor is Area {
@@ -29,6 +31,11 @@ export async function rutasOperacion(
     if (url.pathname === "/constructora")
       return html(paginaConstructora(env.NOMBRE_INMOBILIARIA, await agenda.vistaConstructora()));
     if (url.pathname === "/api/constructora") return json(await agenda.vistaConstructora());
+    if (url.pathname === "/incidentes")
+      return html(
+        paginaIncidentes(env.NOMBRE_INMOBILIARIA, await agenda.vistaIncidentes(), NOMBRE_ESCENARIO),
+      );
+    if (url.pathname === "/api/incidentes") return json(await agenda.vistaIncidentes());
     return null;
   }
   const area = /^\/api\/([a-z]+)$/.exec(url.pathname)?.[1] ?? "";

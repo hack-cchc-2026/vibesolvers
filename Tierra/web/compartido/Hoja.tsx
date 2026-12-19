@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 interface Props {
   titulo: ReactNode;
@@ -13,9 +13,12 @@ interface Props {
 /** Una hoja sobre la pantalla. Se monta abierta; quien la usa la quita al cerrarse. */
 export function Hoja({ titulo, alCerrar, children, pie, ancha = false }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Lo de adentro se monta con la hoja ya abierta: mientras está cerrada, ningún campo recibe el foco.
+  const [abierta, ponerAbierta] = useState(false);
+  useLayoutEffect(() => {
     const d = dialogo.current!;
     if (!d.open) d.showModal();
+    ponerAbierta(true);
     return () => d.close();
   }, []);
   return (
@@ -36,7 +39,7 @@ export function Hoja({ titulo, alCerrar, children, pie, ancha = false }: Props) 
           <X size={22} aria-hidden />
         </button>
       </header>
-      <div className="cuerpo">{children}</div>
+      <div className="cuerpo">{abierta && children}</div>
       {pie && <footer>{pie}</footer>}
     </dialog>
   );

@@ -273,7 +273,17 @@ Cinco agentes, un solo arnés. «Agente en bucle» significa que el modelo elige
 | **Redactor** | Paso con esquema | Cierre de la sesión, y de nuevo para lo que encuentre el Revisor | Por hallazgo: descripción, justificación, reparación equivalente de la base de costos y cantidad; por expediente: el resumen. Ve las reparaciones sin sus precios: la cuenta la hace la regla | El responsable, al aprobar |
 | **Coordinador** | Agente en bucle | Aprobación del expediente, cada mensaje entrante, cada plazo vencido | Mensajes a las contrapartes, lectura de sus respuestas, propuestas de fecha, pedidos de aclaración, escalamientos | Reglas en cada herramienta; el responsable en rechazos y ambigüedades |
 
-Herramientas del Coordinador: `leer_caso`, `enviar_mensaje` (solo a contrapartes de un expediente aprobado, por su canal registrado), `registrar_respuesta` (por hallazgo: acepta con fecha, pide información, rechaza; solo sobre hallazgos asignados a quien escribió), `consultar_calendario`, `proponer_fecha`, `revisar_evidencia`, `pedir_aclaracion`, `escalar`. El Coordinador no puede descartar un hallazgo, cambiar un responsable ni dar una unidad por apta: esas herramientas no existen para él. Tampoco arma lo que se envía: la lista de hallazgos y el adjunto de cada contraparte los genera el servidor, ya filtrados. El agente escribe solo el saludo y el resumen, y una regla revisa que ese texto no lleve montos si el responsable no los habilitó.
+Herramientas del Coordinador: `leer_caso`, `enviar_mensaje` (solo a contrapartes de un expediente aprobado, por su canal registrado), `registrar_respuesta` (por hallazgo: acepta con fecha, pide información, rechaza; solo sobre hallazgos asignados a quien escribió), `consultar_calendario`, `proponer_fecha`, `revisar_evidencia`, `pedir_aclaracion`, `escalar` y `sin_novedad` (un «gracias» no cambia nada). El Coordinador no puede descartar un hallazgo, cambiar un responsable ni dar una unidad por apta: esas herramientas no existen para él. Tampoco arma lo que se envía: la lista de hallazgos y el adjunto de cada contraparte los genera el servidor, ya filtrados. El agente escribe solo el saludo y el resumen, y una regla revisa que ese texto no lleve montos si el responsable no los habilitó.
+
+### Cómo conversa el Coordinador
+
+Aprobar el expediente es la autorización para escribir: desde ahí conversa solo, siempre dentro de los puntos de ese expediente.
+
+- **Cuándo se escribe lo decide una regla.** El primer mensaje, la insistencia, el recordatorio del día hábil anterior, la pregunta cuando pasó el día, otra fecha porque la primera no calza, un punto que se mantiene, se retira o se reabre. Antes de que salga se revisa si todavía corresponde: entre medio pudo llegar una respuesta.
+- **Qué dice lo redacta el agente**, en dos a cuatro frases. La lista de puntos, sus plazos, el día propuesto, la medición, el minuto del video, el enlace y el código los agrega el servidor. Si el agente no puede escribir, o escribe algo que no puede salir (un monto, un enlace, un código interno), sale el texto de las reglas y el panel lo dice.
+- **Cada respuesta se lee una vez.** Se esperan ocho segundos por si manda varios mensajes seguidos. El agente anota punto por punto lo que entendió, cada anotación pasa por las reglas (una fecha que no sirve vuelve como error y la corrige) y contesta en un solo mensaje.
+- **Lo que no se entiende se pregunta una vez.** Si la segunda respuesta tampoco es clara, si la confianza es baja o si el agente falla, la lee una persona con el original delante, y puede anotar a mano lo que dijo.
+- **Una foto de la reparación no cierra nada.** El agente la compara con la original y el punto queda por verificar en la vivienda.
 
 ### El arnés
 
@@ -350,6 +360,8 @@ erDiagram
 - **R2** para los binarios, con la clave guardada en la fila correspondiente.
 - **Eventos**: además de las tablas, un registro que solo crece con cada cambio de estado (quién, cuándo, antes y después). Las tablas se pueden reconstruir desde ahí.
 - **El número de cada hallazgo**: mientras se revisa, el expediente se numera solo, de lo más grave a lo más leve. Al aprobarlo, ese orden queda fijo en la fila del expediente: el número que recibe una contraparte es el mismo que ve el responsable, y no se corre si después aparece o se descarta otro. Reiniciar el proyecto no reinicia los identificadores: un código que ya salió en un correo no se repite.
+- **Un envío es un caso**: uno por contraparte y expediente, con un código corto (`T-7KM4P`) que va en el asunto, en la dirección de respuesta y en el texto. Si un punto se reasigna, pasa a otro envío con el mismo número.
+- **Un mensaje se guarda antes de mandarlo y antes de leerlo.** Si el servidor se cae, no se pierde ni se escribe dos veces.
 - **Quién escribió cada cosa**: el texto de un hallazgo guarda quién fue el último en redactarlo, y su cantidad, si la puso el agente, la marca en la foto, el responsable o es la habitual de la base. De ahí sale lo que el panel marca como «para revisar».
 - **Datos de la demo** en `src/datos/`: una casa ficticia, su planta, la base de conocimiento, la base de costos y los subcontratistas. La lógica no nombra a nadie.
 
@@ -384,13 +396,15 @@ Una interfaz común, `Canal`, con dos operaciones: enviar un mensaje con adjunto
 | | Correo | WhatsApp |
 |---|---|---|
 | Envío | `env.EMAIL.send()` desde el Worker, con el PDF adjunto | API de Twilio; texto más enlace al PDF |
-| Recepción | Manejador `email()` del Worker; el mensaje se parsea con `postal-mime` | Webhook de Twilio, con verificación de firma |
-| Asociación al caso | Código del caso en el asunto y dirección de respuesta con el código | Número del remitente contra la contraparte registrada, y código en el texto |
-| Quién escribe de verdad | Se revisa el resultado de SPF y DKIM que entrega el servidor de correo; lo que no pasa va a «sin asignar» | La firma de Twilio sobre la dirección pública exacta del webhook |
-| Adjuntos | PDF e imágenes van directo al modelo; Word y Excel se guardan y se marcan para lectura manual en esta versión | Fotos y PDF que entrega Twilio |
-| Límite conocido | Requiere un dominio en Cloudflare | Fuera de la ventana de 24 horas solo se pueden enviar plantillas aprobadas |
+| Recepción | Manejador `email()` del Worker; el mensaje se parsea con `postal-mime` | Webhook de Twilio (`/webhooks/whatsapp`), con verificación de firma |
+| Asociación al caso | El correo que contesta, el código en la dirección de respuesta (`casos+T-7KM4P@…`), en el asunto o en el texto | El mensaje que contesta, el código en el texto |
+| Quién escribe de verdad | El remitente tiene que ser el de la contraparte registrada, y el correo haber pasado DMARC. Vale solo la comprobación que agrega el servidor de Cloudflare: las de más abajo las pudo escribir cualquiera | El número tiene que ser el de la contraparte registrada. La firma de Twilio se revisa sobre la dirección pública exacta del webhook; sin ella no entra nada |
+| Adjuntos | PDF e imágenes van directo al modelo; Word y Excel se guardan y se marcan para lectura manual en esta versión | Fotos y PDF, igual. Un audio se pasa a texto con el servicio de voz y se lee como lo que dijo |
+| Límite conocido | Requiere un dominio en Cloudflare | Fuera de la ventana de 24 horas solo se pueden enviar plantillas aprobadas. Twilio lo avisa después de aceptar el mensaje: entonces sale por correo |
 
-Cada mensaje entrante se guarda completo en R2 antes de interpretarlo. Si no se puede asociar a un caso, va a una bandeja de «sin asignar» para el responsable.
+Sin ninguna pista del caso, se usa quién lo mandó, si tiene un solo caso abierto. Un desconocido queda «sin asignar» aunque traiga el código: el responsable dice de qué caso es, o lo cierra. Cada mensaje entrante se guarda completo en R2 antes de interpretarlo, y se puede descargar tal como llegó.
+
+Para probar sin dominio, `wrangler dev` hace de servidor de correo en los dos sentidos: los que salen quedan en `.wrangler/tmp/email/`, y uno entrante se entrega con un `POST` a `/cdn-cgi/local/email`. WhatsApp no tiene algo equivalente.
 
 Un correo o un número de teléfono tiene que llevar a su proyecto antes de saber de qué proyecto es. Para eso hay un índice aparte, fuera de los Durable Objects de proyecto, con dos tablas: dirección o número de contraparte a proyecto, y código de caso a proyecto.
 
@@ -404,6 +418,7 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 
 - Solo datos sintéticos; las bases del concurso prohíben datos personales reales sin autorización.
 - El enlace del inspector lleva un código firmado, válido para una inspección.
+- El enlace de cada contraparte lleva un código firmado que abre su caso y nada más: sus puntos con su respaldo, sin los de otras empresas. Va después del «#», así que el navegador no lo manda al pedir la página. Vence a los treinta días y se puede anular. Cada vez que se abre queda anotado.
 - El panel y los visores entran por enlace al correo con sesión firmada y roles por proyecto (sección 4.1).
 - Los archivos nunca son públicos: los entrega el Worker tras revisar el permiso.
 - La aplicación web solo corre código propio y solo se conecta con el Worker y el servicio de voz (política de contenido en `web/public/_headers`).
@@ -425,7 +440,10 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 | No hay clave del modelo, o se acabó el saldo | El expediente se arma con las reglas y la reparación habitual de la base, y lo dice. Al volver la clave se puede volver a armar sin perder lo corregido |
 | No hay fila de costos comparable | El hallazgo queda «sin precio» |
 | Un mensaje entrante no se entiende | Una aclaración; después pasa al responsable con el original |
-| Un canal rechaza el envío | Se intenta el otro canal; si ninguno funciona, se escala |
+| Un canal rechaza el envío | Se intenta el otro canal. Una falla pasajera se reintenta tres veces; si ninguno funciona, o falta la cuenta, se avisa al responsable, que puede pedir que se mande de nuevo |
+| El Coordinador no puede redactar | Sale el texto de las reglas, con los mismos datos, y el panel dice que no lo escribió el agente |
+| El agente falla al leer una respuesta | Se reintenta tres veces; después la lee una persona |
+| No se puede traer una foto o un audio | Se reintenta tres veces; después se le pide a la empresa que lo mande de nuevo |
 | Una herramienta se llama dos veces | Las herramientas son idempotentes por clave de operación |
 
 ## 14. Lo que hay que confirmar en la primera hora
@@ -452,6 +470,7 @@ Tierra/
     acceso/             identidad, roles y enlaces firmados
     casos/              lo que se puede hacer: visita, hallazgos, revisión, envíos. La visita también corre en el celular
       consolidacion/    cómo se arma el expediente: segunda pasada, fichas y resumen
+      coordinacion/     de la aprobación a la reparación: reparto, mensajes, respuestas y calendario
     dominio/            reglas puras (sección 7) y tipos
     agentes/            arnés, instrucciones y herramientas de cada agente
     canales/            correo y WhatsApp tras la interfaz Canal
@@ -462,6 +481,7 @@ Tierra/
     entrada/            inicio de sesión y enlaces
     inspeccion/         aplicación del celular, con su cola sin conexión
     panel/              panel de trabajo, trazabilidad, gestión y ajustes
+    externo/            lo que abre cada contraparte con su enlace
     expediente/         la ficha, la planta, el video y el costo: los usan el panel, la contraparte y el PDF
     compartido/         cliente de la API, planta con pines, tipos comunes con el servidor
   test/                 pruebas de dominio y de flujo

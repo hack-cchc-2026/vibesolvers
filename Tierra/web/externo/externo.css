@@ -33,11 +33,8 @@
 .externo .tarjeta > .boton.plano {
   margin: -6px 0 10px -8px;
 }
-.externo .planta {
-  max-height: 52dvh;
-}
 .externo .planta > svg {
-  max-height: inherit;
+  max-height: 52dvh;
 }
 .externo .puntos {
   display: flex;

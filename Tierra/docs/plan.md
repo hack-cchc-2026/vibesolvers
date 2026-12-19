@@ -78,4 +78,5 @@ Se corta en este orden, de abajo hacia arriba en valor para la demo: panel de ge
 | M6 Aplicación del celular | Lista. Una unidad completa recorrida en Chrome con tamaño de celular, con y sin red, recargando sin señal. Falta probarla en los celulares del equipo: sensores, linterna y voz |
 | M7 Consolidación y expediente | Listo. Corre completo con un modelo de mentira, en pruebas y en el Worker local. Falta verlo con el modelo real (A4) |
 | M8 Panel y visores | Listo. Un hallazgo registrado en la visita aparece en el panel sin recargar, con su pin. Los datos de la pantalla de ajustes dicen qué está conectado y qué falta |
-| M9 a M11 | Por hacer |
+| M9 Canales y Coordinador | Listo. Cada caso del diagrama 4 tiene su prueba. Un expediente aprobado recorrió el ciclo en el Worker local con correos de verdad en los dos sentidos: aceptó, rechazó, preguntó, chocó una fecha y mandó la foto de la reparación. Falta con el modelo real (A4), con un dominio (A3) y con WhatsApp (A7) |
+| M10 y M11 | Por hacer |

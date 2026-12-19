@@ -10,11 +10,11 @@ Lista de accesos y datos que el desarrollo no puede resolver solo, y de las deci
 |---|---|---|---|
 | A1 | Cuenta de Cloudflare con sesión iniciada en esta máquina (`wrangler login`) | Publicar el Worker, el Durable Object y R2 | Solo se puede probar en local, sin celular |
 | A2 | Confirmar si la cuenta tiene el plan de pago de Workers | Enviar correo a cualquier destinatario y generar el PDF con el servicio de navegador | Correo por el adaptador de respaldo (A6) y PDF con `pdf-lib` |
-| A3 | Un dominio con sus DNS en Cloudflare | Recibir las respuestas por correo y enviar con dirección propia | No hay correo entrante real |
+| A3 | Un dominio con sus DNS en Cloudflare. En *Email Routing*: activar la recepción y las direcciones con «+» (*subaddressing*), y una regla que mande `casos@…` a este Worker | Recibir las respuestas por correo y enviar con dirección propia. La dirección va en `CORREO_DESDE` y la del sitio en `URL_PUBLICA`, ambas en `wrangler.jsonc` | No hay correo entrante real: lo que conteste una empresa hay que anotarlo a mano en el panel |
 | A4 | Clave de la API de Anthropic, guardada como `ANTHROPIC_API_KEY`. Los planes Max, Ultra y Team de claude.ai traen créditos de API al mes, que se reclaman en claude.ai; si no, la compra mínima es de US$ 5 | Todos los agentes. Lo primero que hay que correr con ella es `npm run medir:guia` | Ningún agente corre; solo reglas y pantallas |
-| A5 | Cuenta de ElevenLabs con créditos: clave como `ELEVENLABS_API_KEY` y el identificador de la voz a usar | La voz de la inspección. Con la clave, `npm run voz:crear -- --voces` muestra las voces y `npm run voz:crear -- --url … --voz …` deja creado el agente | Conversa con la voz del propio navegador, que suena peor y no existe en todos los celulares. Sin ella, modo de lista |
-| A6 | Clave de un proveedor de correo por API, como respaldo | Enviar correo si A2 o A3 no están | Sin correo saliente |
-| A7 | Cuenta de Twilio con el entorno de prueba de WhatsApp: `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN` | Enviar y recibir WhatsApp | Solo correo |
+| A5 | Cuenta de ElevenLabs con créditos: clave como `ELEVENLABS_API_KEY` y el identificador de la voz a usar | La voz de la inspección. Con la clave, `npm run voz:crear -- --voces` muestra las voces y `npm run voz:crear -- --url … --voz …` deja creado el agente | Conversa con la voz del propio navegador, que suena peor y no existe en todos los celulares. Sin ella, modo de lista. Un audio de WhatsApp queda para que lo escuche una persona |
+| A6 | Clave de un proveedor de correo por API, como respaldo (Resend, X9): `CORREO_API_CLAVE` | Enviar correo si A2 o A3 no están | Sin correo saliente |
+| A7 | Cuenta de Twilio con el entorno de prueba de WhatsApp: `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`. El número del entorno va en `WHATSAPP_DESDE`, en `wrangler.jsonc`. En Twilio, *When a message comes in* apunta a `<URL_PUBLICA>/webhooks/whatsapp`, con `POST` | Enviar y recibir WhatsApp | Solo correo |
 | A8 | Los celulares que harán de subcontratistas, unidos al entorno de prueba de WhatsApp | Que las contrapartes de la demo reciban y respondan | Los mensajes de WhatsApp no llegan |
 
 ## Datos

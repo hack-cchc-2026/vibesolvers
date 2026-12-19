@@ -442,11 +442,8 @@ li > .enlace {
   color: var(--apagado);
   font-size: 14.5px;
 }
-.mapa .planta {
-  max-height: calc(100dvh - 250px);
-}
 .mapa .planta > svg {
-  max-height: inherit;
+  max-height: calc(100dvh - 295px);
 }
 .mapa header .apuntando {
   display: flex;

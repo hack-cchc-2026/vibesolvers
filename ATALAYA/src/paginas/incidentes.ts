@@ -1,9 +1,10 @@
-// /incidentes: cada incidente con sus reclamos, la evidencia (la conexión validada o su falta),
-// la cola de aprobaciones de contactos preventivos (separada de las alertas de emergencia, que no
-// esperan aprobación), la solicitud única a la constructora y el historial. Arriba, los escenarios
-// del demo: pasan por registrar_reclamo como una llamada real.
+// /incidentes: lo que espera a una persona primero (alertas sin acuse y contactos preventivos por
+// aprobar) y después cada incidente con sus reclamos, la evidencia (la conexión validada o su
+// falta), las alertas de emergencia (que no esperan aprobación), los contactos preventivos, la
+// solicitud única a la constructora y el historial. Los casos de prueba van al final, solo en modo
+// demo: pasan por registrar_reclamo como una llamada real.
 
-import type { Solicitud } from "../dominio/constructora.ts";
+import { NOMBRE_ESTADO_SOLICITUD, type Solicitud } from "../dominio/constructora.ts";
 import type { EstadoGobernanza } from "../dominio/gobernanza.ts";
 import type { AlertaEmergencia, ContactoPreventivo, Incidente } from "../dominio/incidentes.ts";
 import {
@@ -14,7 +15,18 @@ import {
 } from "../dominio/salida.ts";
 import type { Tarea } from "../dominio/tareas.ts";
 import { escapar } from "./comun.ts";
-import { cabecera, documento, fechaCorta, formulario } from "./operacion.ts";
+import { sinDatos } from "./marco.ts";
+import {
+  cabecera,
+  documento,
+  fechaCorta,
+  formulario,
+  historial,
+  nombreActor,
+  pasosPendientes,
+  porAtender,
+  type Pendiente,
+} from "./operacion.ts";
 
 export interface DatosIncidentes {
   gobernanza: EstadoGobernanza;
@@ -26,52 +38,97 @@ export interface DatosIncidentes {
 
 const API = "/api/incidentes";
 
-const CLASE_CONTACTO: Readonly<Record<ContactoPreventivo["estado"], string>> = {
-  propuesto: "alerta",
-  aprobado: "curso",
-  enviado: "curso",
-  respondido: "ok",
-  desconocido: "mal",
-  descartado: "",
+const ESTILOS_INCIDENTES = `
+  .incidente.gas { border-color: color-mix(in srgb, var(--error) 50%, var(--linea)); }
+  .avisos { list-style: none; margin: 0; padding: 0; }
+  .avisos > li { border-top: 1px solid var(--linea); padding: .75rem 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .375rem 1rem; align-items: start; }
+  .avisos .quien { font-weight: 600; }
+  .avisos small { display: block; font-weight: 400; font-size: .84375rem; color: var(--tinta-2); overflow-wrap: anywhere; }
+  .avisos blockquote { grid-column: 1 / -1; margin: 0; padding: .625rem .875rem; background: var(--tablero); border-radius: var(--radio-chico); font-size: .9rem; }
+  .avisos .acciones { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: start; }
+  .avisos .acciones form { margin: 0; }
+  .avisos .acciones details { width: 100%; font-size: .875rem; }
+  .avisos .acciones textarea { width: 100%; }
+  .casos-prueba { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .casos-prueba form { margin: 0; }
+`;
+
+const ESTADO_CONTACTO: Readonly<Record<ContactoPreventivo["estado"], readonly [string, string]>> = {
+  propuesto: ["Espera aprobación", "alerta"],
+  aprobado: ["Aprobado", "curso"],
+  enviado: ["Enviado, sin respuesta", "curso"],
+  respondido: ["Respondido", "ok"],
+  desconocido: ["Sin confirmar", "mal"],
+  descartado: ["Descartado", ""],
 };
 
+const ROL_ALERTA: Readonly<Record<AlertaEmergencia["rol"], string>> = {
+  guardia: "Guardia",
+  administracion: "Administración",
+  respaldo: "Respaldo",
+  escalamiento: "Escalamiento",
+};
+
+const plural = (n: number, uno: string, varios: string) => `${String(n)} ${n === 1 ? uno : varios}`;
+
 function salida(estado: string | null): string {
-  if (!estado) return `<span class="chip">sin enviar</span>`;
+  if (!estado) return `<span class="chip">Sin enviar</span>`;
   const ok = cuentaComoEnviado(estado);
-  const texto = estado === "enviado_demo" ? "en la bandeja del demo" : estado.replaceAll("_", " ");
+  const texto = estado === "enviado_demo" ? "En la bandeja del demo" : estado.replaceAll("_", " ");
   return `<span class="chip ${ok ? "ok" : "mal"}" title="${escapar(NOMBRE_ESTADO_SALIDA[estado as EstadoSalida])}">${escapar(texto)}</span>`;
 }
 
-function filaContacto(c: ContactoPreventivo): string {
-  const acciones =
-    c.estado === "propuesto"
-      ? `${formulario(API, "aprobar_contacto", `<button type="submit" class="primario">Aprobar y enviar</button>`, { id: c.id, version: c.version })}
-         ${formulario(API, "descartar_contacto", `<input name="motivo" placeholder="Motivo" size="14"><button type="submit">Descartar</button>`, { id: c.id })}
-         <details><summary>Editar mensaje o destinatario</summary>${formulario(
-           API,
-           "editar_contacto",
-           `<textarea name="mensaje" rows="3" cols="50">${escapar(c.mensaje)}</textarea><input name="destino" value="${escapar(c.destino)}" size="16"><input name="motivo" placeholder="Motivo" size="16"><button type="submit">Guardar (anula la aprobación)</button>`,
-           { id: c.id },
-         )}</details>`
-      : c.estado === "enviado"
-        ? `${formulario(API, "responder_contacto", `<button type="submit">Confirma daño</button>`, { id: c.id, respuesta: "confirma_dano" })}
-           ${formulario(API, "responder_contacto", `<button type="submit">No observa daño</button>`, { id: c.id, respuesta: "sin_dano" })}
-           ${formulario(API, "responder_contacto", `<button type="submit">No contesta</button>`, { id: c.id, respuesta: "sin_respuesta" })}`
-        : "";
-  return `<tr>
-    <td><b>${escapar(c.id)}</b><br><span class="gris">unidad ${escapar(c.unidad)} · ${escapar(c.canal)} ${escapar(c.destino)}</span></td>
-    <td><span class="chip ${CLASE_CONTACTO[c.estado]}">${escapar(c.estado)}</span>${c.intentos ? `<br><span class="gris">${String(c.intentos)} intento${c.intentos === 1 ? "" : "s"}</span>` : ""}${c.reclamo_vinculado ? `<br>reclamo <a href="/traza?reclamo=${encodeURIComponent(c.reclamo_vinculado)}">${escapar(c.reclamo_vinculado)}</a>` : ""}${c.motivo ? `<br><span class="gris">${escapar(c.motivo)}</span>` : ""}</td>
-    <td class="mensaje">«${escapar(c.mensaje)}»<br><span class="gris">Evidencia: ${escapar(c.evidencia)} · versión ${escapar(c.version)}${c.aprobacion ? ` · aprobada por ${escapar(c.aprobacion.por)}` : ""}</span></td>
-    <td>${acciones}</td></tr>`;
+function accionesContacto(c: ContactoPreventivo): string {
+  if (c.estado === "propuesto")
+    return `<div class="acciones">
+      ${formulario(API, "aprobar_contacto", `<button type="submit" class="primario">Aprobar y enviar</button>`, { id: c.id, version: c.version })}
+      ${formulario(API, "descartar_contacto", `<input name="motivo" aria-label="Motivo para descartar" placeholder="Motivo para descartar"><button type="submit">Descartar</button>`, { id: c.id })}
+      <details><summary>Editar mensaje o destinatario</summary>${formulario(
+        API,
+        "editar_contacto",
+        `<textarea name="mensaje" rows="3" aria-label="Mensaje">${escapar(c.mensaje)}</textarea><input name="destino" aria-label="Destinatario" value="${escapar(c.destino)}" size="16"><input name="motivo" aria-label="Motivo del cambio" placeholder="Motivo del cambio" size="20"><button type="submit">Guardar y volver a aprobar</button>`,
+        { id: c.id },
+      )}</details></div>`;
+  if (c.estado === "enviado")
+    return `<div class="acciones">
+      ${formulario(API, "responder_contacto", `<button type="submit">Confirma daño</button>`, { id: c.id, respuesta: "confirma_dano" })}
+      ${formulario(API, "responder_contacto", `<button type="submit">No observa daño</button>`, { id: c.id, respuesta: "sin_dano" })}
+      ${formulario(API, "responder_contacto", `<button type="submit">No contesta</button>`, { id: c.id, respuesta: "sin_respuesta" })}</div>`;
+  return "";
 }
 
-function filaAlerta(a: AlertaEmergencia): string {
-  return `<tr><td><b>${escapar(a.nombre)}</b><br><span class="gris">${escapar(a.rol)} · ${escapar(a.destino)}</span></td>
-    <td>${salida(a.salida)}</td>
-    <td>${a.acuse ? `<span class="chip ok">acusó ${escapar(a.acuse.por)} · ${fechaCorta(a.acuse.hora)}</span>` : formulario(API, "acusar", `<button type="submit">Acusar recibo</button>`, { id: a.id })}</td></tr>`;
+function contacto(c: ContactoPreventivo): string {
+  const [nombre, clase] = ESTADO_CONTACTO[c.estado];
+  const extras = [
+    c.intentos ? plural(c.intentos, "intento", "intentos") : "",
+    c.aprobacion ? `aprobado por ${escapar(nombreActor(c.aprobacion.por))}` : "",
+    c.reclamo_vinculado
+      ? `abrió el reclamo <a href="/traza?reclamo=${encodeURIComponent(c.reclamo_vinculado)}">${escapar(c.reclamo_vinculado)}</a>`
+      : "",
+    c.motivo ? escapar(c.motivo) : "",
+  ].filter(Boolean);
+  return `<li><span class="quien">Unidad ${escapar(c.unidad)}<small>${escapar(c.canal)} a ${escapar(c.destino)}${extras.length ? `. ${extras.join(", ")}` : ""}</small></span>
+    <span class="chip ${clase}">${nombre}</span>
+    <blockquote>${escapar(c.mensaje)}<small>Evidencia: ${escapar(c.evidencia)}. Contacto ${escapar(c.id)}, versión ${escapar(c.version)}</small></blockquote>
+    ${accionesContacto(c)}</li>`;
 }
 
-function tarjeta(
+function alerta(a: AlertaEmergencia): string {
+  return `<li><span class="quien">${escapar(a.nombre)}<small>${ROL_ALERTA[a.rol]}, ${escapar(a.destino)}</small></span>
+    ${salida(a.salida)}
+    <div class="acciones">${a.acuse ? `<span class="chip ok">Acusó recibo ${escapar(nombreActor(a.acuse.por))}, ${fechaCorta(a.acuse.hora)}</span>` : formulario(API, "acusar", `<button type="submit" class="primario">Acusar recibo</button>`, { id: a.id })}</div></li>`;
+}
+
+function chipIncidente(i: Incidente): string {
+  if (i.estado === "bloqueado_sin_protocolo")
+    return `<span class="chip mal">Bloqueado: falta el protocolo</span>`;
+  if (i.estado === "cerrado") return `<span class="chip ok">Cerrado</span>`;
+  return i.tipo === "gas"
+    ? `<span class="chip mal">Emergencia</span>`
+    : `<span class="chip alerta">Abierto</span>`;
+}
+
+function incidente(
   i: Incidente,
   solicitudes: readonly Solicitud[],
   tareas: readonly Tarea[],
@@ -80,59 +137,90 @@ function tarjeta(
   const pendientes = tareas.filter(
     (t) => t.estado === "pendiente" && t.datos.incidente_id === i.id,
   );
-  const estado =
-    i.estado === "bloqueado_sin_protocolo"
-      ? `<span class="chip mal">bloqueado: sin protocolo</span>`
-      : `<span class="chip ${i.tipo === "gas" ? "mal" : "alerta"}">${i.tipo === "gas" ? "emergencia" : "abierto"}</span>`;
   const reclamos = i.reclamos
     .map((r) => `<a href="/traza?reclamo=${encodeURIComponent(r)}">${escapar(r)}</a>`)
     .join(", ");
-  return `<article class="tarjeta incidente ${i.tipo}" id="${escapar(i.id)}">
-    <header class="fila"><strong>${escapar(i.id)}</strong> ${estado}
-      <span>${i.tipo === "gas" ? "Posible fuga de gas" : "Filtración"} · ${escapar(i.proyecto)}${i.torre ? `, torre ${escapar(i.torre)}` : ""}</span>
-      <span class="gris" style="margin-left:auto">${fechaCorta(i.creado)}</span></header>
+  const unidades = escapar(i.unidades.join(", "));
+  const constructora = s
+    ? `<a href="/constructora#${encodeURIComponent(s.id)}">${escapar(s.id)}</a>, una sola solicitud para ${plural(s.reclamos.length, "reclamo", "reclamos")}. ${escapar(NOMBRE_ESTADO_SOLICITUD[s.estado])}`
+    : "Sin solicitud: no pasó el filtro o no hay destinatario";
+  return `<article class="expediente incidente ${i.tipo}" id="${escapar(i.id)}">
+    <header><h2>${i.tipo === "gas" ? "Posible fuga de gas" : "Filtración"} en ${escapar(i.proyecto)}${i.torre ? `, torre ${escapar(i.torre)}` : ""}</h2>
+      ${chipIncidente(i)}<span class="cuando">${escapar(i.id)}, ${fechaCorta(i.creado)}</span></header>
     <dl class="campos">
-      <dt>Reclamos</dt><dd>${reclamos} <span class="gris">(unidades ${escapar(i.unidades.join(", "))})</span></dd>
+      <dt>Reclamos</dt><dd>${reclamos} (${i.unidades.length === 1 ? "unidad" : "unidades"} ${unidades})</dd>
       <dt>Evidencia</dt><dd>${i.evidencia.map(escapar).join("<br>")}</dd>
-      ${i.tipo === "filtracion" ? `<dt>Constructora</dt><dd>${s ? `Una sola solicitud: <a href="/constructora#${encodeURIComponent(s.id)}">${escapar(s.id)}</a> (${escapar(s.estado.replaceAll("_", " "))}, ${String(s.reclamos.length)} reclamo${s.reclamos.length === 1 ? "" : "s"})` : "Sin solicitud (no pasó el filtro o no hay destinatario)"}</dd>` : ""}
+      ${i.tipo === "filtracion" ? `<dt>Constructora</dt><dd>${constructora}</dd>` : ""}
       ${i.separados.length ? `<dt>Separados</dt><dd>${i.separados.map((x) => `${escapar(x.reclamo_id)}: ${escapar(x.motivo)}`).join("<br>")}</dd>` : ""}
     </dl>
-    ${
-      i.alertas.length
-        ? `<h3>Alertas de emergencia <span class="gris">(protocolo del edificio, sin cola de aprobaciones)</span></h3>
-           <table><tr><th>A quién</th><th>Salida</th><th>Acuse</th></tr>${i.alertas.map(filaAlerta).join("")}</table>`
-        : ""
-    }
-    ${
-      i.contactos.length
-        ? `<h3>Contactos preventivos <span class="gris">(no identifican a quien reportó)</span></h3>
-           <table><tr><th>Contacto</th><th>Estado</th><th>Mensaje</th><th></th></tr>${i.contactos.map(filaContacto).join("")}</table>`
-        : ""
-    }
+    ${pasosPendientes(pendientes)}
+    ${i.alertas.length ? `<h3>Alertas de emergencia</h3><p class="gris">Salen según el protocolo del edificio, sin esperar aprobación.</p><ul class="avisos">${i.alertas.map(alerta).join("")}</ul>` : ""}
+    ${i.contactos.length ? `<h3>Contactos preventivos</h3><p class="gris">Unidades que comparten la instalación. El mensaje no identifica a quien reportó.</p><ul class="avisos">${i.contactos.map(contacto).join("")}</ul>` : ""}
     ${
       i.reclamos.length > 1
-        ? formulario(
+        ? `<details><summary>Separar un reclamo que no corresponde</summary>${formulario(
             API,
             "separar",
-            `<select name="reclamo_id">${i.reclamos
+            `<select name="reclamo_id" aria-label="Reclamo">${i.reclamos
               .slice(1)
               .map((r) => `<option>${escapar(r)}</option>`)
               .join(
                 "",
-              )}</select><input name="motivo" placeholder="Por qué no está relacionado" size="28"><button type="submit">Separar reclamo</button>`,
+              )}</select><input name="motivo" aria-label="Motivo" placeholder="Por qué no está relacionado" size="28"><button type="submit">Separar reclamo</button>`,
             { id: i.id },
-          )
+          )}</details>`
         : ""
     }
-    ${pendientes.length ? `<p class="gris">Pendiente: ${pendientes.map((t) => `${escapar(t.siguiente_paso)} (${escapar(t.responsable)}, vence ${fechaCorta(t.vence)})`).join("; ")}</p>` : ""}
-    <details><summary>Historial (${String(i.historial.length)})</summary><table>${[...i.historial]
-      .reverse()
-      .map(
-        (p) =>
-          `<tr><td>${fechaCorta(p.hora)}</td><td>${escapar(p.actor)}</td><td>${escapar(p.detalle)}</td></tr>`,
-      )
-      .join("")}</table></details>
+    ${historial(i.historial)}
   </article>`;
+}
+
+/** Primero las emergencias sin acuse; después, los incidentes sin protocolo y las aprobaciones. */
+function pendientes(incidentes: readonly Incidente[]): Pendiente[] {
+  const donde = (i: Incidente) =>
+    `${escapar(i.proyecto)}${i.torre ? `, torre ${escapar(i.torre)}` : ""}`;
+  const href = (i: Incidente) => `#${encodeURIComponent(i.id)}`;
+  const gas = incidentes.flatMap((i): Pendiente[] => {
+    const sin = i.alertas.filter((a) => !a.acuse).length;
+    if (sin && i.estado === "bloqueado_sin_protocolo")
+      return [
+        {
+          chip: "Sin protocolo",
+          clase: "mal",
+          texto: `${donde(i)}: posible fuga de gas en un edificio sin protocolo aprobado`,
+          detalle: "Se avisó a la jefatura de turno. Una persona tiene que avisar al edificio",
+          href: href(i),
+          enlace: "Ver el caso",
+        },
+      ];
+    return sin
+      ? [
+          {
+            chip: "Sin acuse",
+            clase: "mal",
+            texto: `${donde(i)}: ${sin === 1 ? "una alerta de emergencia espera" : `${String(sin)} alertas de emergencia esperan`} acuse de recibo`,
+            href: href(i),
+            enlace: "Acusar recibo",
+          },
+        ]
+      : [];
+  });
+  const aprobar = incidentes.flatMap((i): Pendiente[] => {
+    const cola = i.contactos.filter((c) => c.estado === "propuesto");
+    return cola.length
+      ? [
+          {
+            chip: "Por aprobar",
+            clase: "alerta",
+            texto: `${donde(i)}: ${plural(cola.length, "contacto preventivo", "contactos preventivos")}`,
+            detalle: `Unidades ${escapar(cola.map((c) => c.unidad).join(", "))}. Nada se envía sin tu aprobación`,
+            href: href(i),
+            enlace: "Revisar",
+          },
+        ]
+      : [];
+  });
+  return [...gas, ...aprobar];
 }
 
 export function paginaIncidentes(
@@ -140,31 +228,26 @@ export function paginaIncidentes(
   d: DatosIncidentes,
   escenarios: Readonly<Record<string, string>>,
 ): string {
-  const cola = d.incidentes.flatMap((i) => i.contactos.filter((c) => c.estado === "propuesto"));
-  const alertas = d.incidentes.flatMap((i) => i.alertas.filter((a) => !a.acuse));
-  const botones = Object.entries(escenarios)
+  const lista = [...d.incidentes].reverse();
+  const casos = Object.entries(escenarios)
     .map(([id, t]) =>
       formulario(API, "simular", `<button type="submit">${escapar(t)}</button>`, { escenario: id }),
     )
     .join("");
-  const lista = [...d.incidentes].reverse();
+  const prueba =
+    d.gobernanza.modo === "demo"
+      ? `<details class="prueba-demo"${lista.length ? "" : " open"}><summary>Registrar un caso de prueba</summary>
+        <p class="gris">Crea un reclamo inventado por el mismo camino que una llamada: filtro, incidente y traza. Solo está en modo demo.</p>
+        <div class="casos-prueba">${casos}</div></details>`
+      : "";
   return documento(
     "Incidentes",
     inmobiliaria,
-    `.incidente .fila { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-     .incidente.gas { border-left: 3px solid var(--error); }
-     .incidente h3 { font-size: 14px; margin: 16px 0 6px; }
-     .incidente td.mensaje { max-width: 420px; }
-     .escenarios { display: flex; gap: 8px; flex-wrap: wrap; }
-     .resumen { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }`,
-    `${cabecera("Incidentes", inmobiliaria, d.gobernanza, "incidentes", "ejecutivo")}
-    <div class="resumen">
-      <span class="chip ${cola.length ? "alerta" : ""}">Cola de aprobaciones: ${String(cola.length)} contacto${cola.length === 1 ? "" : "s"} preventivo${cola.length === 1 ? "" : "s"}</span>
-      <span class="chip ${alertas.length ? "mal" : ""}">Alertas de emergencia sin acuse: ${String(alertas.length)}</span>
-    </div>
-    <div class="tarjeta"><h2>Escenarios del demo</h2>
-      <p class="gris">Registran un reclamo inventado por el mismo camino que una llamada (filtro, incidente, traza). Solo en modo demo.</p>
-      <div class="escenarios">${botones}</div></div>
-    ${lista.length ? lista.map((i) => tarjeta(i, d.solicitudes, d.tareas)).join("") : `<div class="tarjeta gris">Sin incidentes. Un aviso de agua activa o de posible fuga de gas abre uno.</div>`}`,
+    "/incidentes",
+    ESTILOS_INCIDENTES,
+    `${cabecera("Incidentes", "Reúne los reclamos que comparten una causa. Aquí acusas las emergencias y apruebas los avisos a otras unidades.", d.gobernanza, "incidentes", "ejecutivo")}
+    ${lista.length ? porAtender(pendientes(lista), "No hay alertas sin acuse ni avisos por aprobar.") : ""}
+    ${lista.length ? lista.map((i) => incidente(i, d.solicitudes, d.tareas)).join("") : sinDatos("Sin incidentes", "Se abre uno cuando alguien reporta agua activa o una posible fuga de gas.")}
+    ${prueba}`,
   );
 }

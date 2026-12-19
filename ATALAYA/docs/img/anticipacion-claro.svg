@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 506" width="960" height="506" role="img" aria-labelledby="t d" font-family="'Instrument Sans','Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title id="t">Cómo ATALAYA se anticipa a partir de un aviso</title>
+<desc id="d">Filtración en el departamento 1204. El sistema busca la conexión validada, propone avisar al 1104, deja fuera al 1004 porque pidió no ser contactado, espera la aprobación de postventa y reúne los dos reclamos en una sola solicitud a la constructora.</desc>
+<defs><marker id="f" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a89fc0"/></marker></defs>
+<rect x="46" y="30" width="260" height="14" rx="3" fill="#e9dfd6"/>
+<text x="36" y="89" font-size="13" fill="#5b5470" text-anchor="end">13</text>
+<rect x="61" y="52" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="121" y="52" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="181" y="52" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="241" y="52" width="50" height="62" rx="3" fill="#4b3c7d"/>
+<text x="266.0" y="89" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">1304</text>
+<rect x="46" y="114" width="260" height="12" rx="2" fill="#e9dfd6"/>
+<text x="36" y="163" font-size="13" fill="#5b5470" text-anchor="end">12</text>
+<rect x="61" y="126" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="121" y="126" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="181" y="126" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="241" y="126" width="50" height="62" rx="3" fill="#ffc399"/>
+<text x="266.0" y="163" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">1204</text>
+<rect x="46" y="188" width="260" height="12" rx="2" fill="#e9dfd6"/>
+<text x="36" y="237" font-size="13" fill="#5b5470" text-anchor="end">11</text>
+<rect x="61" y="200" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="121" y="200" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="181" y="200" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="241" y="200" width="50" height="62" rx="3" fill="#5b49e4"/>
+<text x="266.0" y="237" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">1104</text>
+<rect x="46" y="262" width="260" height="12" rx="2" fill="#e9dfd6"/>
+<text x="36" y="311" font-size="13" fill="#5b5470" text-anchor="end">10</text>
+<rect x="61" y="274" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="121" y="274" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="181" y="274" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="241" y="274" width="50" height="62" rx="3" fill="none" stroke="#5b5470" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="266.0" y="311" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">1004</text>
+<rect x="46" y="336" width="260" height="12" rx="2" fill="#e9dfd6"/>
+<text x="36" y="385" font-size="13" fill="#5b5470" text-anchor="end">9</text>
+<rect x="61" y="348" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="121" y="348" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="181" y="348" width="50" height="62" rx="3" fill="#d8d0ef"/>
+<rect x="241" y="348" width="50" height="62" rx="3" fill="#4b3c7d"/>
+<text x="266.0" y="385" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">904</text>
+<rect x="46" y="410" width="260" height="12" rx="2" fill="#e9dfd6"/>
+<path d="M318 46V416" fill="none" stroke="#5b49e4" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M318 424V436" fill="none" stroke="#a89fc0" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="46" y="454" font-size="13.5" fill="#5b5470">Torre A. La línea es la montante de la columna 04,</text>
+<text x="46" y="473" font-size="13.5" fill="#5b5470">validada por la administración del edificio.</text>
+<path d="M293 157H314" fill="none" stroke="#5b49e4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="330" y="162" font-size="14" fill="#211939" font-weight="700">reporta</text>
+<path d="M293 231H314" fill="none" stroke="#5b49e4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="330" y="236" font-size="14" fill="#211939" font-weight="700">se le avisa</text>
+<path d="M293 305H314" fill="none" stroke="#5b49e4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="330" y="310" font-size="14" fill="#211939" font-weight="700">no se contacta</text>
+<path d="M494 34V428" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="494" cy="42" r="17" fill="#211939"/>
+<text x="494" y="47.5" font-size="15" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="526" y="41" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Llega un aviso</text>
+<text x="526" y="63" font-size="14.5" fill="#5b5470">Agua activa en el 1204. Se abre un incidente.</text>
+<circle cx="494" cy="118" r="17" fill="#211939"/>
+<text x="494" y="123.5" font-size="15" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="526" y="117" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Busca la conexión física</text>
+<text x="526" y="139" font-size="14.5" fill="#5b5470">En una tabla validada: no adivina por el número.</text>
+<circle cx="494" cy="194" r="17" fill="#211939"/>
+<text x="494" y="199.5" font-size="15" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="526" y="193" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Elige a quién avisar</text>
+<text x="526" y="215" font-size="14.5" fill="#5b5470">Propone al 1104. El 1004 pidió no ser contactado.</text>
+<circle cx="494" cy="270" r="17" fill="#ffc399"/>
+<text x="494" y="275.5" font-size="15" fill="#211939" font-weight="700" text-anchor="middle">4</text>
+<text x="526" y="269" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Postventa aprueba</text>
+<text x="526" y="291" font-size="14.5" fill="#5b5470">El destinatario y la versión exacta del mensaje.</text>
+<circle cx="494" cy="346" r="17" fill="#211939"/>
+<text x="494" y="351.5" font-size="15" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+<text x="526" y="345" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">El 1104 llama por su cuenta</text>
+<text x="526" y="367" font-size="14.5" fill="#5b5470">Su reclamo se une al incidente, sin duplicarlo.</text>
+<circle cx="494" cy="422" r="17" fill="#ffc399"/>
+<text x="494" y="427.5" font-size="15" fill="#211939" font-weight="700" text-anchor="middle">6</text>
+<text x="526" y="421" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">La constructora decide</text>
+<text x="526" y="443" font-size="14.5" fill="#5b5470">Recibe una sola solicitud, con los dos reclamos.</text>
+<rect x="476" y="484" width="14" height="14" rx="4" fill="#211939"/>
+<text x="497" y="496" font-size="14" fill="#5b5470">Lo hace el sistema</text>
+<rect x="641.9" y="484" width="14" height="14" rx="4" fill="#ffc399"/>
+<text x="662.9" y="496" font-size="14" fill="#5b5470">Decide una persona</text>
+</svg>

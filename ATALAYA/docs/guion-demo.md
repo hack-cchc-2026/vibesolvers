@@ -2,6 +2,16 @@
 
 Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fuente, y una filtración activa que recorre el camino completo sin una sola promesa ni una llamada indebida. Todo con datos ficticios y en modo demo: nada sale de la bandeja.
 
+## La forma más simple: la sala de demostración
+
+En el inicio, `/#demo` abre los mismos escenarios guiados en una sola pantalla: los pasos a la izquierda, la pantalla de cada participante al centro y lo que va haciendo el agente a la derecha, leído de la traza.
+
+- **Elige «Filtración en el 1204»** y avanza con «Siguiente» o con la flecha derecha. Cada paso hace la acción real y espera el resultado.
+- **Para el proyector**, usa «Pantalla completa» y «Dos pantallas», que muestra dos participantes a la vez. «Avance automático» pasa al siguiente paso cuando el anterior termina.
+- **Al terminar**, el resumen junta lo que pasó con sus números: incidentes, solicitudes, avisos y visitas.
+
+El guion de abajo recorre lo mismo con una pestaña por pantalla, para quien quiera mostrar el sistema completo.
+
 ## Antes de empezar (5 minutos antes)
 
 - **PC conectado al proyector:** `/gobernanza` en modo **demo**. Hacer `POST /api/reiniciar` (o «↺ Reiniciar demo» en `/agenda`) para partir vacío. Fuera del modo demo el reinicio responde 403.
@@ -14,14 +24,14 @@ Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fue
 | Tiempo | Qué se dice | Pantalla | Evidencia |
 | --- | --- | --- | --- |
 | 0:00 – 0:30 | «Una duda de uso: los vidrios amanecen mojados.» | `/manual?q=vidrios mojados en la mañana` | El agente responde con la ficha exacta del manual y su fuente. El caso queda resuelto en la llamada, con la confirmación del residente y sin visita. |
-| 0:30 – 1:00 | «Ahora una filtración activa en el 1204.» Tocar **«Filtración en el 1204»**. | `/incidentes` | Se abre INC-1 con la evidencia: montante de la columna 04, torre A, validada por administración con el plano IS-03. Se propone un contacto preventivo solo al 1104. El 1004 está en la misma columna, pero pidió no ser contactado: no aparece. |
-| 1:00 – 1:30 | «Nada sale sin que postventa lo apruebe.» Tocar **«Aprobar y enviar»**. | `/incidentes` | El mensaje no identifica al vecino. La aprobación queda ligada a la versión del mensaje y al destinatario: si alguien lo edita, la aprobación deja de valer. Mostrar la bandeja: sale marcado `enviado_demo`. |
+| 0:30 – 1:00 | «Ahora una filtración activa en el 1204.» En «Registrar un caso de prueba», tocar **«Filtración en el 1204»**. | `/incidentes` | Se abre INC-1 con la evidencia: montante de la columna 04, torre A, validada por administración con el plano IS-03. Se propone un contacto preventivo solo al 1104. El 1004 está en la misma columna, pero pidió no ser contactado: no aparece. |
+| 1:00 – 1:30 | «Nada sale sin que postventa lo apruebe.» Tocar **«Aprobar y enviar»**. | `/incidentes` | El mensaje no identifica al vecino. La aprobación queda ligada a la versión del mensaje y al destinatario: si alguien lo edita, la aprobación deja de valer. Mostrar la bandeja: sale marcado «en la bandeja del demo». |
 | 1:30 – 2:00 | «El 1104 llama por su cuenta.» Tocar **«Segundo reporte»**. | `/incidentes` | Queda vinculado a INC-1 sin abrir otro incidente, y sigue habiendo **una sola** solicitud a la constructora (SOL-1, con los dos reclamos). El técnico puede separarlo si descarta la relación. |
 | 2:00 – 2:40 | «La constructora decide.» Abrir SOL-1 y tocar **«Aceptar y coordinar»**, actuando como constructora. | `/constructora` | La solicitud justifica por qué no basta lo remoto, con las unidades afectadas, la cobertura preliminar y la regla que la autorizó. Al aceptar, se le pide al técnico la hora que eligió el residente (miércoles a las 11). En unos segundos: «Reserva guardada: VIS-501». Recién ahí sale la confirmación al residente. |
 | 2:40 – 3:10 | «¿Qué impidió una llamada indebida?» | `/traza` | El filtro de tres decisiones (riesgo, presencia, antecedentes), con cada hecho marcado como declarado, comprobado o inferido. Antes de que la constructora aceptara, buscar horas solo anotó la preferencia: la agenda se negó a reservar. Cada intento muestra su duración en ms y su costo (medido, estimado o desconocido). |
 | 3:10 – 3:40 | «Una posible fuga de gas no espera aprobación.» Tocar **«Posible fuga de gas en Mirador»**. | `/incidentes` | Las alertas a la guardia y a la administración salen urgentes, fuera de la cola de aprobaciones. Si nadie acusa recibo en 5 minutos, la alarma alerta al respaldo. En Parque Providencia, sin protocolo, se bloquea y se escala a una persona, sin afirmar ningún aviso. |
 | 3:40 – 4:10 | «La jefatura manda.» | `/gobernanza` y `/panel` | Pausa global con motivo: todo lo pendiente queda retenido. Reglas versionadas con restauración. Permisos revisados en el servidor: un ejecutivo no puede pausar global. En `/panel`, los indicadores con período, numerador y denominador. |
-| 4:10 – 4:40 | «¿Qué necesita una empresa para activarlo el lunes?» | `/activacion` | La lista de requisitos con estado, evidencia, responsable y bloqueo. La importación por CSV con errores por fila. La guía en `docs/activacion.md`. |
+| 4:10 – 4:40 | «¿Qué necesita una empresa para activarlo el lunes?» | `/activacion` | Seis etapas, quién hace cada una y qué falta de los requisitos. Las plantillas CSV y la importación con errores por fila. Las preguntas de un cliente, abajo. |
 
 **Para cerrar, decir:**
 - **Quién responde:** la jefatura de postventa.

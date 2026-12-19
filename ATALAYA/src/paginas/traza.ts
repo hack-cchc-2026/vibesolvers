@@ -1,30 +1,43 @@
 // /traza: la línea de tiempo de un reclamo, para mostrarla en el proyector. Cada paso dice quién
-// actuó (cliente, IA, regla, técnico…), qué regla se aplicó, qué lo disparó y cuánto costó.
-// Se arma en el servidor; el script solo vuelve a pedir la página cada 3 s para verla en vivo.
+// actuó (una persona, la IA, una regla o el sistema), qué regla se aplicó y con qué fundamento, qué
+// herramienta usó, qué lo disparó y cuánto costó. Se arma en el servidor; el script solo vuelve a
+// pedir la página cada 3 s para verla en vivo.
 
 import { partesLocales } from "../dominio/tiempo.ts";
 import {
   type Actor,
   type Evento,
   type Intento,
+  type Regla,
   type TipoEvento,
   tipoDeCosto,
 } from "../dominio/traza.ts";
 import type { VistaTraza } from "../dominio/trazador.ts";
-import { ESTILOS, escapar } from "./comun.ts";
+import { escapar } from "./comun.ts";
 import { etiquetaCosto, ESTILOS_INDICADORES } from "./indicadores.ts";
+import { encabezado, paginaConMarco, sinDatos } from "./marco.ts";
 
-const ACTOR: Record<Actor, { nombre: string; color: string }> = {
-  cliente: { nombre: "Cliente", color: "#2563eb" },
-  agente_ia: { nombre: "IA", color: "#7c3aed" },
-  regla: { nombre: "Regla", color: "#b45309" },
-  tecnico: { nombre: "Técnico", color: "#047857" },
-  subcontratista: { nombre: "Subcontratista", color: "#0f766e" },
-  supervisor: { nombre: "Supervisor", color: "#be185d" },
-  sistema: { nombre: "Sistema", color: "#4b5563" },
-  constructora: { nombre: "Constructora", color: "#9a3412" },
-  administracion: { nombre: "Administración", color: "#1d4ed8" },
-  ejecutivo: { nombre: "Ejecutivo", color: "#be185d" },
+/** Las cuatro formas de actuar: es lo que distingue el color (siempre con el nombre escrito). */
+type Familia = "ia" | "regla" | "persona" | "sistema";
+
+const FAMILIA: Record<Familia, string> = {
+  ia: "Inteligencia artificial: conversa y propone",
+  regla: "Regla: decide siempre igual",
+  persona: "Persona: confirma o resuelve",
+  sistema: "Sistema: registra",
+};
+
+const ACTOR: Record<Actor, { nombre: string; familia: Familia }> = {
+  cliente: { nombre: "Residente", familia: "persona" },
+  agente_ia: { nombre: "IA", familia: "ia" },
+  regla: { nombre: "Regla", familia: "regla" },
+  tecnico: { nombre: "Técnico", familia: "persona" },
+  subcontratista: { nombre: "Subcontratista", familia: "persona" },
+  supervisor: { nombre: "Supervisor", familia: "persona" },
+  sistema: { nombre: "Sistema", familia: "sistema" },
+  constructora: { nombre: "Constructora", familia: "persona" },
+  administracion: { nombre: "Administración", familia: "persona" },
+  ejecutivo: { nombre: "Ejecutivo", familia: "persona" },
 };
 
 const TIPO: Record<TipoEvento, string> = {
@@ -64,45 +77,64 @@ const TIPO: Record<TipoEvento, string> = {
 };
 
 const ESTILOS_TRAZA = `
-  body { font-size: 17px; max-width: 1280px; }
-  .cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; margin-bottom: 14px; }
-  .cab h1 { font-size: 28px; }
-  .cab nav { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; font-size: 15px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-  .chip { border: 1px solid var(--borde); border-radius: 999px; padding: 3px 12px; text-decoration: none; font-size: 15px; }
-  .chip.activo { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 600; }
-  .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .dato { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px; }
-  .dato small { display: block; font-size: 13px; opacity: .7; text-transform: uppercase; letter-spacing: .05em; }
-  .dato b { font-size: 26px; font-variant-numeric: tabular-nums; }
-  .dato span { display: block; font-size: 14px; opacity: .8; }
-  .quien { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 0; }
-  .quien > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 1; font-size: 15px; }
-  .quien .actor { display: inline-block; opacity: 1; }
-  .conceptos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 4px; font-size: 16px; }
-  .conceptos b { font-size: 16px; text-align: right; white-space: nowrap; }
-  .linea { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--borde); }
-  .ev { display: grid; grid-template-columns: 92px 128px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start;
-    padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--borde); scroll-margin-top: 20px; }
-  .ev:target { background: #facc1533; }
-  .ev time { font-variant-numeric: tabular-nums; opacity: .75; padding-top: 2px; }
-  .actor { display: inline-block; color: #fff; border-radius: 6px; padding: 2px 10px; font-weight: 600; font-size: 15px; text-align: center; }
+  .filtros { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.25rem; }
+  .filtros > span { font-size: .875rem; font-weight: 600; color: var(--tinta-2); margin-right: .25rem; }
+  .filtro { padding: .375rem .75rem; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-chico); font: 600 .84375rem/1.4 var(--mono); color: var(--tinta); text-decoration: none; }
+  .filtro:hover { border-color: var(--acento); }
+  .filtro[aria-current] { background: var(--accion); border-color: var(--accion); color: var(--accion-tinta); }
+  .falla-traza { border: 1px solid var(--error); color: var(--error); border-radius: var(--radio-chico); padding: .75rem 1rem; margin: 0 0 1.25rem; }
+
+  .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: 1rem 2rem; padding: 1.125rem 0 1.25rem; border-block: 1px solid var(--linea-fuerte); margin-bottom: 1.5rem; }
+  .dato small { display: block; font-size: .875rem; font-weight: 600; }
+  .dato > b { display: block; font: 700 1.75rem/1.25 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .dato > span { color: var(--tinta-2); font-size: .9rem; }
+  .conceptos { display: grid; grid-template-columns: 1fr auto; gap: .125rem 1rem; margin: .25rem 0 0; font-size: .9375rem; max-width: 18rem; }
+  .conceptos dt { margin: 0; }
+  .conceptos dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .leyenda { display: flex; flex-wrap: wrap; gap: .375rem 1.5rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: .875rem; color: var(--tinta-2); }
+  .leyenda li { display: flex; align-items: center; gap: .5rem; }
+  .leyenda b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .muestra { width: .875rem; height: .875rem; border-radius: 4px; background: var(--f); border: 1px solid var(--fb, var(--f)); flex: none; }
+  .ia { --f: var(--accion); --ft: var(--accion-tinta); }
+  .regla { --f: var(--sol); --ft: var(--noche); }
+  .persona { --f: var(--tinta); --ft: var(--fondo); }
+  .sistema { --f: var(--tablero); --ft: var(--tinta-2); --fb: var(--linea-fuerte); }
+  .actor { display: inline-block; background: var(--f); color: var(--ft); border: 1px solid var(--fb, var(--f)); border-radius: 6px; padding: .1875rem .625rem; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
+
+  .linea { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--linea); }
+  .ev { display: grid; grid-template-columns: 5rem 8.5rem minmax(0, 1fr) 11.5rem; gap: .25rem 1.125rem; align-items: start; padding: 1rem .5rem; border-bottom: 1px solid var(--linea); scroll-margin-top: 5rem; }
+  .ev:target { background: var(--acento-suave); }
+  .ev.reciente { animation: llega 4s ease-out; }
+  @keyframes llega { 0%, 40% { background: var(--acento-suave); } }
+  .ev time { font-size: .9375rem; font-variant-numeric: tabular-nums; color: var(--tinta-2); padding-top: .25rem; }
   .ev p { margin: 0; }
-  .ev .que { font-size: 18px; }
-  .regla { margin-top: 6px !important; border-left: 4px solid #b45309; background: #b4530914; padding: 6px 10px; border-radius: 0 8px 8px 0; font-size: 15.5px; }
-  .regla code { font-weight: 700; background: none; padding: 0; }
-  .meta { font-size: 14px; opacity: .75; margin-top: 4px !important; }
-  .costo { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; text-align: right; }
-  .costo small { display: block; font-weight: 400; font-size: 12.5px; opacity: .7; max-width: 260px; white-space: normal; }
-  details { font-size: 13.5px; margin-top: 4px; }
-  details code { display: inline-block; margin: 2px 6px 0 0; }
-  .intento { margin-top: 6px !important; font-size: 14px; color: var(--tinta-2); border-left: 3px solid var(--linea-fuerte); padding: 4px 10px; }
-  .intento b { color: var(--tinta); font-variant-numeric: tabular-nums; }
-  .intento .ok { color: var(--ok); font-weight: 600; }
-  .intento .falla { color: var(--error); font-weight: 600; }
-  .aviso { border: 1px solid #dc2626; background: #dc262614; border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
-  .vacio { opacity: .7; }
-  @media (max-width: 760px) { .ev { grid-template-columns: 1fr; } .costo { text-align: left; } }
+  .ev .que { font-size: 1.125rem; line-height: 1.42; font-weight: 600; }
+  .ev .paso { color: var(--tinta-2); font-size: .9rem; margin-top: .125rem; }
+  .fundamento { margin-top: .5rem; border-left: 3px solid var(--sol); padding: .125rem 0 .125rem .875rem; font-size: 1rem; max-width: 78ch; }
+  .fundamento > span { font-size: .875rem; color: var(--tinta-2); }
+  .fundamento ul { margin: .125rem 0 0; padding-left: 1.125rem; }
+  .herramienta { margin-top: .5rem !important; font-size: .9375rem; color: var(--tinta-2); }
+  .herramienta b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .herramienta .ok { color: var(--ok); font-weight: 600; }
+  .herramienta .falla { color: var(--error); font-weight: 600; }
+  .ev details { margin-top: .5rem; font-size: .875rem; }
+  .ev summary { font-weight: 500; color: var(--tinta-2); width: fit-content; }
+  .ev dl.campos { margin: .25rem 0 .5rem; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); overflow-wrap: anywhere; }
+  .costo { text-align: right; font-size: .9375rem; }
+  .costo b { display: block; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+  .costo small { display: block; font-size: .8125rem; line-height: 1.4; }
+  .pie-traza { color: var(--tinta-2); font-size: .875rem; max-width: 90ch; margin: 1.5rem 0 0; }
+  .incrustada .cabeza .sub { display: none; }
+  .incrustada .cabeza { margin-bottom: 1rem; }
+  @media (max-width: 1100px) { .ev { grid-template-columns: 4.75rem 8rem minmax(0, 1fr); } .costo { grid-column: 3; text-align: left; } .costo b, .costo small { display: inline; margin-right: .375rem; } }
+  @media (max-width: 640px) {
+    .ev { grid-template-columns: auto minmax(0, 1fr); padding: 1rem 0; }
+    .ev time { order: 1; text-align: right; }
+    .ev > :nth-child(3), .costo { order: 2; grid-column: 1 / -1; }
+    .ev .que { font-size: 1.0625rem; }
+    .ev dl.campos { grid-template-columns: 7rem minmax(0, 1fr); }
+  }
 `;
 
 function hora(iso: string): string {
@@ -116,13 +148,16 @@ function usd(n: number): string {
   return `US$ ${n.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
 }
 
+/** Sin ningún costo registrado no se muestra «US$ 0»: sería pasar un desconocido por medido. */
+const monto = (n: number, vacio = "—") => (n > 0 ? usd(n) : vacio);
+
 function clp(n: number, clpPorUsd: number): string {
   return `$${Math.round(n * clpPorUsd).toLocaleString("es-CL")} CLP`;
 }
 
 function actor(a: Actor): string {
-  const { nombre, color } = ACTOR[a];
-  return `<span class="actor" style="background:${color}">${escapar(nombre)}</span>`;
+  const { nombre, familia } = ACTOR[a];
+  return `<span class="actor ${familia}">${escapar(nombre)}</span>`;
 }
 
 /** Hora con milisegundos, para leer inicio y fin de un intento. */
@@ -132,55 +167,115 @@ function horaMs(iso: string | null): string {
 
 const ms = (n: number | null) => (n === null ? "sin medir" : `${n.toLocaleString("es-CL")} ms`);
 
-/** El intento de la tool: inicio, fin, duración, resultado, reintentos, costo y reglas. */
-function filaIntento(i: Intento): string {
-  const espera = i.espera_humana_ms
-    ? ` (procesamiento ${ms(i.procesamiento_ms)} · espera humana ${ms(i.espera_humana_ms)})`
+const campo = (rotulo: string, valorHtml: string) => `<dt>${rotulo}</dt><dd>${valorHtml}</dd>`;
+
+/** La regla que se aplicó y su fundamento: un texto con varias razones va como lista. */
+function bloqueRegla(r: Regla): string {
+  const razones = r.texto.split(" · ").map(escapar);
+  const texto =
+    razones.length > 1
+      ? `<ul>${razones.map((x) => `<li>${x}</li>`).join("")}</ul>`
+      : `<p>${razones.join("")}</p>`;
+  return `<div class="fundamento"><span>Regla <code>${escapar(r.id)}</code></span>${texto}</div>`;
+}
+
+/** La herramienta en una línea: cuál, cuánto tardó (y cuánto fue esperar a una persona) y cómo terminó. */
+function lineaHerramienta(i: Intento): string {
+  const espera = i.espera_humana_ms ? `, de ellos ${ms(i.espera_humana_ms)} de espera humana` : "";
+  return `<p class="herramienta" data-intento="${escapar(i.tool)}">Herramienta <code>${escapar(i.tool)}</code> <b>${ms(i.duracion_ms)}</b>${espera}, resultado <span class="${i.resultado === "ok" ? "ok" : "falla"}">${i.resultado}</span>${i.error ? `: ${escapar(i.error)}` : ""}</p>`;
+}
+
+/** Lo técnico del intento, para los detalles: tiempos, reintentos, versiones de reglas y de agente. */
+function camposIntento(i: Intento): string {
+  const repite = i.reintento_de
+    ? `, repite <a href="#${escapar(i.reintento_de)}">${escapar(i.reintento_de)}</a>`
     : "";
-  const costo = i.costo.usd === null ? "sin monto" : usd(i.costo.usd);
-  return `<p class="intento" data-intento="${escapar(i.tool)}">
-    Intento de <code>${escapar(i.tool)}</code>: inicio <b>${horaMs(i.inicio)}</b> · fin <b>${horaMs(i.fin)}</b> ·
-    <b>${ms(i.duracion_ms)}</b>${espera} ·
-    resultado <span class="${i.resultado === "ok" ? "ok" : "falla"}">${i.resultado}</span>${i.error ? ` (${escapar(i.error)})` : ""} ·
-    reintentos <b>${String(i.reintentos)}</b>${i.reintento_de ? ` (repite <a href="#${escapar(i.reintento_de)}">${escapar(i.reintento_de)}</a>)` : ""}<br>
-    Costo: ${etiquetaCosto(i.costo.tipo)} ${costo} <small>${escapar(i.costo.detalle)}</small><br>
-    Reglas: ${i.reglas.length ? i.reglas.map((r) => `<code>${escapar(r)}</code>`).join(" ") : "—"} ·
-    agente: ${escapar(i.version_agente)} · fuente: ${escapar(i.fuente)}
-  </p>`;
+  return [
+    campo("Inicio y fin", `${horaMs(i.inicio)} a ${horaMs(i.fin)}`),
+    campo(
+      "Tiempos",
+      `${ms(i.duracion_ms)} en total, ${ms(i.procesamiento_ms)} de procesamiento, ${ms(i.espera_humana_ms)} de espera humana`,
+    ),
+    campo("Repeticiones", `${String(i.reintentos)} reintentos${repite}`),
+    campo(
+      "Reglas vigentes",
+      i.reglas.map((r) => `<code>${escapar(r)}</code>`).join(" ") || "ninguna",
+    ),
+    campo("Agente", escapar(i.version_agente)),
+    campo("Fuente", escapar(i.fuente)),
+  ].join("");
+}
+
+function columnaCosto(e: Evento): string {
+  if (e.costo) {
+    return `<b>${usd(e.costo.usd)}</b> ${etiquetaCosto(tipoDeCosto(e.costo))}<small>${escapar(e.costo.detalle)}</small>`;
+  }
+  if (!e.intento) return "";
+  const c = e.intento.costo;
+  return `${c.usd === null ? "" : `<b>${usd(c.usd)}</b> `}<small>Costo ${etiquetaCosto(c.tipo)}</small>`;
 }
 
 function filaEvento(e: Evento, porId: Map<string, Evento>): string {
   const causa = e.disparado_por ? porId.get(e.disparado_por) : undefined;
   const disparo = e.disparado_por
-    ? ` · disparado por <a href="#${escapar(e.disparado_por)}">${escapar(e.disparado_por)}${causa ? ` (${escapar(TIPO[causa.tipo])})` : ""}</a>`
+    ? `. Causa: <a href="#${escapar(e.disparado_por)}">${escapar(causa ? TIPO[causa.tipo] : e.disparado_por)}</a>${causa ? `, ${hora(causa.hora)}` : ""}`
     : "";
-  const datos = Object.entries(e.datos).filter(([, v]) => v !== null && v !== "");
+  const tipo = TIPO[e.tipo];
+  const datos = Object.entries(e.datos)
+    .filter(([, v]) => v !== null && v !== "")
+    .map(([k, v]) => campo(escapar(k.replaceAll("_", " ")), escapar(String(v))))
+    .join("");
+  const costoIntento = e.intento ? campo("Costo", escapar(e.intento.costo.detalle)) : "";
   return `<li class="ev" id="${escapar(e.id)}">
     <time datetime="${escapar(e.hora)}">${hora(e.hora)}</time>
     <div>${actor(e.actor)}</div>
     <div>
       <p class="que">${escapar(e.resumen)}</p>
-      ${e.regla ? `<p class="regla"><code>${escapar(e.regla.id)}</code> ${escapar(e.regla.texto)}</p>` : ""}
-      ${e.intento ? filaIntento(e.intento) : ""}
-      <p class="meta">${escapar(e.id)} · ${escapar(TIPO[e.tipo])}${disparo}</p>
-      ${
-        datos.length
-          ? `<details><summary>datos</summary>${datos
-              .map(([k, v]) => `<code>${escapar(k)}: ${escapar(String(v))}</code>`)
-              .join("")}</details>`
-          : ""
-      }
+      <p class="paso">${escapar(tipo.charAt(0).toUpperCase() + tipo.slice(1))}${disparo}</p>
+      ${e.regla ? bloqueRegla(e.regla) : ""}
+      ${e.intento ? lineaHerramienta(e.intento) : ""}
+      <details data-clave="${escapar(e.id)}"><summary>Detalles técnicos</summary><dl class="campos">${campo("Evento", `<code>${escapar(e.id)}</code>`)}${e.intento ? camposIntento(e.intento) : ""}${costoIntento}${datos}</dl></details>
     </div>
-    <div class="costo">${e.costo ? `${usd(e.costo.usd)} ${etiquetaCosto(tipoDeCosto(e.costo))}<small>${escapar(e.costo.detalle)}</small>` : ""}</div>
+    <div class="costo">${columnaCosto(e)}</div>
   </li>`;
 }
 
-/** Cuántas decisiones tomó cada tipo de actor: personas, IA, reglas y sistema. */
-function quienDecidio(eventos: Evento[]): string {
-  const cuenta = new Map<Actor, number>();
-  for (const e of eventos) cuenta.set(e.actor, (cuenta.get(e.actor) ?? 0) + 1);
-  return [...cuenta].map(([a, n]) => `<span>${actor(a)} × ${n}</span>`).join("");
+/** Cuántos pasos hizo cada familia: la IA, las reglas, las personas y el sistema. */
+function leyenda(eventos: Evento[]): string {
+  const cuenta = (f: Familia) => eventos.filter((e) => ACTOR[e.actor].familia === f).length;
+  const filas = (Object.keys(FAMILIA) as Familia[]).map(
+    (f) =>
+      `<li class="${f}"><span class="muestra"></span><span>${FAMILIA[f]}</span><b>${String(cuenta(f))}</b></li>`,
+  );
+  return `<ul class="leyenda" aria-label="Pasos por quién actuó">${filas.join("")}</ul>`;
 }
+
+// En vivo: vuelve a pedir la página y cambia el contenido solo si es distinto. Conserva los
+// detalles abiertos y el foco, marca los pasos nuevos y sigue el final si ya estabas ahí.
+const SCRIPT_TRAZA = `
+const viva = document.getElementById("traza-viva");
+let ultima = viva.innerHTML;
+const ids = (raiz, filtro) => new Set([...raiz.querySelectorAll(filtro)].map((e) => e.id || e.dataset.clave));
+setInterval(async () => {
+  if (document.hidden) return;
+  try {
+    const r = await fetch(location.href, { cache: "no-store" });
+    if (!r.ok) return;
+    const nueva = new DOMParser().parseFromString(await r.text(), "text/html").getElementById("traza-viva");
+    if (!nueva || nueva.innerHTML === ultima) return;
+    ultima = nueva.innerHTML;
+    const abiertos = ids(viva, "details[open]");
+    const antes = ids(viva, ".ev");
+    const foco = document.activeElement && document.activeElement.closest("#traza-viva details");
+    for (const d of nueva.querySelectorAll("details")) d.open = abiertos.has(d.dataset.clave);
+    if (antes.size) for (const e of nueva.querySelectorAll(".ev")) e.classList.toggle("reciente", !antes.has(e.id));
+    const alFinal = scrollY > 0 && innerHeight + scrollY > document.documentElement.scrollHeight - 160;
+    viva.replaceChildren(...nueva.childNodes);
+    if (foco) { const s = viva.querySelector('[data-clave="' + foco.dataset.clave + '"] summary'); if (s) s.focus({ preventScroll: true }); }
+    if (alFinal) scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+  } catch {}
+}, 3000);
+`;
 
 export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
   const porId = new Map(v.eventos.map((e) => [e.id, e]));
@@ -189,68 +284,57 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
   const c = v.precios.clp_por_usd;
   const titulo = v.reclamo_id ? `Traza del reclamo ${v.reclamo_id}` : "Traza";
   const exportar = `/api/traza?descargar=1${v.reclamo_id ? `&reclamo=${encodeURIComponent(v.reclamo_id)}` : ""}`;
-  const chips = v.reclamos
+  const filtros = v.reclamos
     .map(
       (id) =>
-        `<a class="chip${id === v.reclamo_id ? " activo" : ""}" href="/traza?reclamo=${encodeURIComponent(id)}">${escapar(id)}</a>`,
+        `<a class="filtro" href="/traza?reclamo=${encodeURIComponent(id)}"${id === v.reclamo_id ? ' aria-current="true"' : ""}>${escapar(id)}</a>`,
     )
     .join("");
   const resuelto = v.reclamo_id
     ? (t.por_reclamo.find((f) => f.reclamo_id === v.reclamo_id)?.resuelto ?? false)
     : false;
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapar(titulo)} · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_TRAZA}${ESTILOS_INDICADORES}</style>
-</head>
-<body>
-<div id="contenido">
-  <div class="cab">
-    <h1>${escapar(titulo)}</h1>
-    <span class="sub">Quién decidió qué, con qué regla, qué lo disparó y cuánto costó</span>
-    <nav><a href="/agenda">Agenda</a><a href="${escapar(exportar)}">Exportar JSON</a></nav>
-  </div>
-  ${v.falla ? `<p class="aviso">La traza no pudo anotar un evento (${escapar(hora(v.falla.hora))}): ${escapar(v.falla.error)}. El reclamo siguió su curso.</p>` : ""}
-  ${chips ? `<p class="chips">${chips}</p>` : ""}
-  <div class="resumen">
-    <div class="dato"><small>${v.reclamo_id ? "Costo de este reclamo" : "Costo total"}</small><b>${usd(r.total_usd)}</b>
-      <span>${clp(r.total_usd, c)}${v.reclamo_id ? ` · ${resuelto ? "resuelto" : "en curso"}` : ""}</span></div>
-    <div class="dato"><small>Por concepto</small><div class="conceptos">
-      <span>Voz</span><b>${usd(r.por_concepto.voz)}</b>
-      <span>LLM</span><b>${usd(r.por_concepto.llm)}</b>
-      <span>Workers AI</span><b>${usd(r.por_concepto.workers_ai)}</b></div></div>
-    <div class="dato"><small>Por reclamo resuelto (todos)</small>
-      <b>${t.por_reclamo_resuelto_usd === null ? "—" : usd(t.por_reclamo_resuelto_usd)}</b>
-      <span>${t.reclamos_resueltos} de ${t.reclamos} reclamos · total ${usd(t.total_usd)}</span></div>
-    <div class="dato"><small>Medido / estimado</small><div class="conceptos">
-      <span>${etiquetaCosto("medido")}</span><b>${usd(r.por_tipo.medido)}</b>
-      <span>${etiquetaCosto("estimado")}</span><b>${usd(r.por_tipo.estimado)}</b>
-      <span>${etiquetaCosto("desconocido")}</span><b>${String(r.intentos_sin_costo)} intentos</b></div></div>
-    <div class="dato"><small>Quién actuó</small><div class="quien">${quienDecidio(v.eventos) || '<span class="vacio">—</span>'}</div></div>
-  </div>
+  const estado = v.reclamo_id ? (resuelto ? ", reclamo resuelto" : ", reclamo en curso") : "";
+  const cuerpo = `<div id="traza-viva">
+  ${encabezado(
+    titulo,
+    "Quién decidió cada paso, con qué regla, qué lo causó y cuánto costó. Se actualiza sola.",
+    `<a class="boton" href="${escapar(exportar)}">Exportar JSON</a>`,
+  )}
+  ${v.falla ? `<p class="falla-traza">La traza no pudo anotar un evento (${escapar(hora(v.falla.hora))}): ${escapar(v.falla.error)}. El reclamo siguió su curso.</p>` : ""}
+  ${filtros ? `<nav class="filtros" aria-label="Elegir reclamo"><span>Reclamo</span>${filtros}</nav>` : ""}
   ${
     v.eventos.length
-      ? `<ol class="linea">${v.eventos.map((e) => filaEvento(e, porId)).join("")}</ol>`
-      : `<p class="vacio">Todavía no hay eventos. Haz una llamada (o una <a href="/llamada?prueba">llamada de prueba</a>) y aparecen aquí.</p>`
+      ? `<section class="resumen" aria-label="Costos">
+    <div class="dato"><small>${v.reclamo_id ? "Costo de este reclamo" : "Costo total"}</small><b>${monto(r.total_usd, "Sin registro")}</b>
+      <span>${r.total_usd > 0 ? clp(r.total_usd, c) : "Aún no llega un costo medido ni estimado"}${estado}</span></div>
+    <div class="dato"><small>Por concepto</small><dl class="conceptos">
+      <dt>Voz</dt><dd>${monto(r.por_concepto.voz)}</dd>
+      <dt>Modelo de lenguaje</dt><dd>${monto(r.por_concepto.llm)}</dd>
+      <dt>Workers AI</dt><dd>${monto(r.por_concepto.workers_ai)}</dd></dl></div>
+    <div class="dato"><small>Según cómo se sabe</small><dl class="conceptos">
+      <dt>${etiquetaCosto("medido")}</dt><dd>${monto(r.por_tipo.medido)}</dd>
+      <dt>${etiquetaCosto("estimado")}</dt><dd>${monto(r.por_tipo.estimado)}</dd>
+      <dt>${etiquetaCosto("desconocido")}</dt><dd>${String(r.intentos_sin_costo)} ${r.intentos_sin_costo === 1 ? "intento" : "intentos"}</dd></dl></div>
+    <div class="dato"><small>Promedio por reclamo resuelto</small>
+      <b>${monto(t.por_reclamo_resuelto_usd ?? 0, "Sin registro")}</b>
+      <span>${String(t.reclamos_resueltos)} de ${String(t.reclamos)} reclamos resueltos${t.total_usd > 0 ? `, ${usd(t.total_usd)} en total` : ""}</span></div>
+  </section>
+  ${leyenda(v.eventos)}
+  <ol class="linea">${v.eventos.map((e) => filaEvento(e, porId)).join("")}</ol>
+  <p class="pie-traza">La voz se cobra por minuto (ElevenLabs), el modelo de lenguaje por token (medido por ElevenLabs o estimado de la transcripción) y Workers AI por neurona (estimado). Cada intento de herramienta lleva su costo como desconocido: no se mide por intento y no suma al total. Los precios están en /api/traza y se cambian con la variable PRECIOS.</p>`
+      : sinDatos(
+          "Todavía no hay pasos que mostrar",
+          "Haz una llamada y cada decisión aparece aquí con su regla, su causa y su costo.",
+          `<a class="boton primario" href="/llamada?prueba" target="_blank" rel="noopener">Hacer la llamada de prueba</a>`,
+        )
   }
-  <p class="meta">Costos: voz por minuto (ElevenLabs), LLM por token (medido por ElevenLabs o estimado de la transcripción) y Workers AI por neurona (estimado). Cada intento de tool lleva su costo como desconocido: no se mide por intento y no suma al total. Precios en /api/traza → precios; se cambian con la variable PRECIOS.</p>
-</div>
-<script>
-// En vivo: vuelve a pedir la página y reemplaza el contenido si cambió (salvo con datos abiertos).
-setInterval(async () => {
-  if (document.hidden || document.querySelector("details[open]")) return;
-  try {
-    const r = await fetch(location.href, { cache: "no-store" });
-    const html = await r.text();
-    const nuevo = new DOMParser().parseFromString(html, "text/html").getElementById("contenido");
-    const actual = document.getElementById("contenido");
-    if (nuevo && actual && nuevo.innerHTML !== actual.innerHTML) actual.innerHTML = nuevo.innerHTML;
-  } catch {}
-}, 3000);
-</script>
-</body>
-</html>`;
+</div>`;
+  return paginaConMarco({
+    titulo,
+    inmobiliaria,
+    ruta: "/traza",
+    estilos: `${ESTILOS_INDICADORES}${ESTILOS_TRAZA}`,
+    cuerpo,
+    script: SCRIPT_TRAZA,
+  });
 }

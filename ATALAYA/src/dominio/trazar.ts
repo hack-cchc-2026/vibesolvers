@@ -179,8 +179,21 @@ export function eventosDeTool(
   if (ruta === "/tools/buscar-disponibilidad") {
     const opciones = Array.isArray(r.opciones) ? r.opciones.length : 0;
     const pedido = r.dia_pedido as { cuando?: string; motivo?: string } | null;
+    const llamada = llamadaTool(ruta, r, { preferencia: aTexto(body.preferencia_horario) || null });
+    // Con la solicitud sin aceptar no se busca en la agenda: solo queda anotada la preferencia.
+    if (r.preferencia_anotada === true)
+      return [
+        llamada,
+        {
+          actor: "sistema" as const,
+          tipo: "disponibilidad_consultada" as const,
+          resumen:
+            "Quedó anotada la hora que prefiere el residente; no se reserva hasta que la constructora acepte",
+          datos: { opciones: 0, preferencia_anotada: true },
+        },
+      ].map(conReclamo);
     const eventos: NuevoEvento[] = [
-      llamadaTool(ruta, r, { preferencia: aTexto(body.preferencia_horario) || null }),
+      llamada,
       {
         actor: "regla",
         tipo: "regla_aplicada",

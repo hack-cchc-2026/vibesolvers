@@ -13,34 +13,74 @@ import {
 } from "../dominio/cierre.ts";
 import { CATEGORIAS, type Tecnico } from "../dominio/tipos.ts";
 import { scriptCierre } from "./cierre-script.ts";
-import { ESTILOS, escapar } from "./comun.ts";
+import { escapar } from "./comun.ts";
+import { encabezado, paginaConMarco, sinDatos } from "./marco.ts";
 
 const ESTILOS_CIERRE = `
-  .nav { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-bottom: 14px; }
-  .visitas { display: grid; gap: 12px; }
-  .cab { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .chip { font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--borde); }
-  .chip.pendiente { background: #f59e0b26; border-color: #f59e0b; }
-  .chip.reabierto { background: #ef444426; border-color: #ef4444; }
-  .chip.cerrado { background: #16a34a26; border-color: #16a34a; }
-  .gris { opacity: .7; font-size: 13.5px; }
-  details { margin-top: 10px; }
-  summary { cursor: pointer; font-weight: 600; color: #16a34a; }
-  form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 14px; align-items: start; margin-top: 12px; }
-  form label.campo { font-weight: 600; padding-top: 4px; }
-  form .agente { display: block; font-size: 12.5px; opacity: .65; }
-  select, input, textarea, button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--suave); color: inherit; }
-  textarea { width: 100%; min-height: 64px; }
-  .opciones { display: flex; gap: 14px; flex-wrap: wrap; padding-top: 4px; }
-  .acciones { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
-  .primario { background: #16a34a; color: #fff; border-color: #16a34a; font-weight: 600; cursor: pointer; }
-  .error { color: #dc2626; font-weight: 600; }
-  table.auditoria { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13.5px; }
-  .auditoria th, .auditoria td { border: 1px solid var(--borde); padding: 5px 8px; text-align: left; vertical-align: top; }
-  .auditoria th { background: var(--suave); }
-  .tachado { text-decoration: line-through; opacity: .6; }
-  @media (max-width: 640px) { form { grid-template-columns: 1fr; } }
+  .grupo { margin: 2rem 0 .875rem; display: flex; gap: .625rem; align-items: baseline; }
+  .grupo small { font: 400 .9375rem/1.4 var(--texto); letter-spacing: 0; }
+  .visita { padding: 1.25rem 1.5rem; scroll-margin-top: 4.5rem; }
+  .visita > header { display: flex; gap: .375rem .75rem; align-items: center; flex-wrap: wrap; }
+  .visita h3 { margin: 0; font-size: 1.1875rem; letter-spacing: -.01em; }
+  .visita .quien { margin: .125rem 0 .75rem; color: var(--tinta-2); font-size: .875rem; }
+  .visita .relato { margin: 0 0 .75rem; max-width: 72ch; }
+  .visita details { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--linea); }
+  .visita summary { color: var(--enlace); width: fit-content; }
+  .cierre-form { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 32rem); gap: 1.125rem 1.5rem; align-items: start; margin-top: 1rem; }
+  .cierre-form .campo { font-weight: 600; padding-top: .4375rem; }
+  .cierre-form .agente { display: block; font-size: .8125rem; font-weight: 400; color: var(--tinta-2); margin-top: .125rem; }
+  .cierre-form select, .cierre-form input:not([type="radio"]), .cierre-form textarea { width: 100%; }
+  .cierre-form [name="subcontratista"] { margin-top: .5rem; }
+  .cierre-form textarea { min-height: 5rem; resize: vertical; }
+  .opciones { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .opciones label { display: inline-flex; align-items: center; gap: .5rem; padding: .4375rem .875rem; border: 1px solid var(--linea-fuerte); border-radius: var(--radio-chico); cursor: pointer; font-size: .875rem; }
+  .opciones label:hover { border-color: var(--acento); }
+  .opciones label:has(:checked) { border-color: var(--acento); background: var(--acento-suave); font-weight: 600; }
+  .opciones label:has(:focus-visible) { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .acciones { grid-column: 2; display: flex; gap: .625rem; align-items: center; flex-wrap: wrap; }
+  .acciones .error { flex-basis: 100%; }
+  .historial { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px solid var(--linea); }
+  .historial > li { padding: .75rem 0 0; display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .125rem 1.5rem; font-size: .875rem; }
+  .historial p { margin: .125rem 0 0; }
+  .historial .cuando { color: var(--tinta-2); }
+  .tachado { text-decoration: line-through; color: var(--tinta-3); }
+  @media (max-width: 700px) {
+    .visita { padding: 1.125rem; }
+    .cierre-form { grid-template-columns: minmax(0, 1fr); gap: .375rem; }
+    .cierre-form .campo { padding-top: .75rem; }
+    .acciones { grid-column: 1; margin-top: .75rem; }
+    .acciones button { min-height: 2.75rem; flex: 1 1 auto; }
+    .opciones label { min-height: 2.75rem; flex: 1 1 auto; }
+    .historial > li { grid-template-columns: 1fr; }
+  }
 `;
+
+/** Las categorías como se leen; el valor que viaja en el formulario sigue siendo el del dominio. */
+const NOMBRE_CATEGORIA: Record<string, string> = {
+  humedad: "Humedad",
+  filtracion: "Filtración",
+  electrico: "Electricidad",
+  gasfiteria: "Gasfitería",
+  terminaciones: "Terminaciones",
+  ventanas_puertas: "Ventanas y puertas",
+  otro: "Otro",
+};
+
+export function nombreCategoria(categoria: string): string {
+  return NOMBRE_CATEGORIA[categoria] ?? categoria;
+}
+
+const NOMBRE_CAMPO = { categoria: "Categoría", partida: "Partida", causa: "Causa" } as const;
+
+/** Lo que dijo el agente tachado y lo que corrigió la persona; vacío si el agente acertó. */
+export function cambiosDe(c: Cierre): string {
+  return c.correcciones
+    .map((k) => {
+      const leer = (v: string) => escapar(k.campo === "categoria" ? nombreCategoria(v) : v);
+      return `${NOMBRE_CAMPO[k.campo]}: <span class="tachado">${k.agente ? leer(k.agente) : "sin identificar"}</span> → <b>${leer(k.corregido)}</b>`;
+    })
+    .join("<br>");
+}
 
 function fecha(iso: string): string {
   return new Date(iso).toLocaleString("es-CL", {
@@ -62,25 +102,19 @@ function opciones(valores: readonly { id: string; texto: string }[], elegido: st
     .join("");
 }
 
-/** La tabla de auditoría de los cierres de un reclamo: quién, cuándo, agente → corregido. */
+/** La auditoría de los cierres de un reclamo: cuándo, quién, agente → corregido y resultado. */
 function auditoria(historial: readonly Cierre[]): string {
   if (!historial.length) return "";
   const filas = historial
     .map((c) => {
-      const cambios = c.correcciones.length
-        ? c.correcciones
-            .map(
-              (k) =>
-                `${escapar(k.campo)}: <span class="tachado">${escapar(k.agente ?? "—")}</span> → <b>${escapar(k.corregido)}</b>`,
-            )
-            .join("<br>")
-        : "✓ el agente acertó";
-      return `<tr><td>${escapar(c.id)}</td><td>${escapar(fecha(c.creado))}</td>
-        <td>${escapar(c.por.nombre)} <span class="gris">(${c.por.tipo === "tecnico" ? "técnico" : "subcontratista"})</span></td>
-        <td>${cambios}</td><td>${c.resuelto ? "Resuelto" : "<b>No: se reabre</b>"}</td><td>${escapar(c.comentario)}</td></tr>`;
+      const quien = `${escapar(c.por.nombre)}, ${c.por.tipo === "tecnico" ? "técnico" : "subcontratista"}`;
+      return `<li><span class="cuando">${escapar(fecha(c.creado))}<br>${escapar(c.id)}</span>
+        <div><b>${quien}</b> <span class="chip ${c.resuelto ? "ok" : "mal"}">${c.resuelto ? "Resuelto" : "No resuelto, se reabre"}</span>
+        <p>${cambiosDe(c) || "Confirmó lo que dijo el agente, sin correcciones."}</p>
+        ${c.comentario ? `<p class="gris">«${escapar(c.comentario)}»</p>` : ""}</div></li>`;
     })
     .join("");
-  return `<table class="auditoria"><tr><th>Cierre</th><th>Cuándo</th><th>Quién</th><th>Agente → corregido</th><th>¿Resuelto?</th><th>Comentario</th></tr>${filas}</table>`;
+  return `<ul class="historial" aria-label="Historial de cierres">${filas}</ul>`;
 }
 
 function formulario(fila: FilaCierre, equipo: readonly Tecnico[], partidas: readonly Partida[]) {
@@ -101,9 +135,10 @@ function formulario(fila: FilaCierre, equipo: readonly Tecnico[], partidas: read
     ],
     enVisita ? valor(enVisita) : "",
   );
+  const id = (campo: string) => `${escapar(r.id)}-${campo}`;
   const partida = partidas.length
-    ? `<label class="campo">Partida real<span class="agente">El agente dijo: ${escapar(r.decision?.partida.nombre ?? "—")}</span></label>
-      <select name="partida_id">${opciones(
+    ? `<label class="campo" for="${id("partida")}">Partida real<span class="agente">El agente dijo: ${escapar(r.decision?.partida.nombre ?? "sin identificar")}</span></label>
+      <select id="${id("partida")}" name="partida_id">${opciones(
         [
           { id: "", texto: "— sin identificar —" },
           ...partidas.map((p) => ({ id: p.id, texto: p.nombre })),
@@ -113,26 +148,36 @@ function formulario(fila: FilaCierre, equipo: readonly Tecnico[], partidas: read
     : "";
   const causas = CAUSAS.map(
     (c) =>
-      `<label><input type="radio" name="causa" value="${c}"${c === actual ? " checked" : ""}> ${escapar(NOMBRE_CAUSA[c])}</label>`,
+      `<label><input type="radio" name="causa" value="${c}"${c === actual ? " checked" : ""}> ${escapar(mayuscula(NOMBRE_CAUSA[c]))}</label>`,
   ).join("");
-  return `<form data-reclamo="${escapar(r.id)}">
-    <label class="campo">Quién fue</label>
-    <div><select name="por">${quien}</select> <input name="subcontratista" placeholder="Nombre del subcontratista" hidden></div>
-    <label class="campo">Categoría real<span class="agente">El agente dijo: ${escapar(r.categoria)}</span></label>
-    <select name="categoria">${opciones(
-      CATEGORIAS.map((c) => ({ id: c, texto: c })),
+  return `<form class="cierre-form" data-reclamo="${escapar(r.id)}">
+    <label class="campo" for="${id("por")}">Quién fue</label>
+    <div><select id="${id("por")}" name="por">${quien}</select><input name="subcontratista" placeholder="Nombre del subcontratista" aria-label="Nombre del subcontratista" hidden></div>
+    <label class="campo" for="${id("categoria")}">Categoría real<span class="agente">El agente dijo: ${escapar(nombreCategoria(r.categoria))}</span></label>
+    <select id="${id("categoria")}" name="categoria">${opciones(
+      CATEGORIAS.map((c) => ({ id: c, texto: nombreCategoria(c) })),
       r.categoria,
     )}</select>
     ${partida}
-    <label class="campo">Causa real<span class="agente">El agente supuso: ${escapar(NOMBRE_CAUSA[causaAgente])}</span></label>
-    <div class="opciones">${causas}</div>
-    <label class="campo">¿Quedó resuelto?</label>
-    <div class="opciones"><label><input type="radio" name="resuelto" value="true"> Sí, cerrar</label><label><input type="radio" name="resuelto" value="false"> No, hay que volver</label></div>
-    <label class="campo">Comentario</label>
-    <textarea name="comentario" placeholder="Qué encontraste y qué hiciste"></textarea>
+    <span class="campo" id="${id("causa")}">Causa real<span class="agente">El agente supuso: ${escapar(NOMBRE_CAUSA[causaAgente])}</span></span>
+    <div class="opciones" role="radiogroup" aria-labelledby="${id("causa")}">${causas}</div>
+    <span class="campo" id="${id("resuelto")}">¿Quedó resuelto?</span>
+    <div class="opciones" role="radiogroup" aria-labelledby="${id("resuelto")}"><label><input type="radio" name="resuelto" value="true"> Sí, cerrar</label><label><input type="radio" name="resuelto" value="false"> No, hay que volver</label></div>
+    <label class="campo" for="${id("comentario")}">Comentario</label>
+    <textarea id="${id("comentario")}" name="comentario" placeholder="Qué encontraste y qué hiciste"></textarea>
     <div class="acciones"><button type="submit" class="primario">Guardar cierre</button><button type="button" data-ejemplo>Usar ejemplo</button><span class="error" role="alert"></span></div>
   </form>`;
 }
+
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+const ESTADO = {
+  pendiente: ["Visita por cerrar", "alerta"],
+  reabierto: ["Reabierto", "mal"],
+  cerrado: ["Cerrado", "ok"],
+} as const;
 
 function tarjeta(
   fila: FilaCierre,
@@ -141,24 +186,20 @@ function tarjeta(
   partidas: readonly Partida[],
 ) {
   const r = fila.reclamo;
-  const estado = r.cierre?.estado ?? "pendiente";
-  const chip = { pendiente: "Visita por cerrar", reabierto: "Reabierto", cerrado: "Cerrado" }[
-    estado
-  ];
+  const [texto, clase] = ESTADO[r.cierre?.estado ?? "pendiente"];
   const tecnico = equipo.find((t) => t.id === fila.visita?.tecnico_id);
   const visita = fila.visita
-    ? `Visita: ${escapar(tecnico?.nombre ?? fila.visita.tecnico_id)}, ${escapar(fecha(fila.visita.inicio))}`
+    ? `${escapar(tecnico?.nombre ?? fila.visita.tecnico_id)}, ${escapar(fecha(fila.visita.inicio))} · <a href="/orden/${escapar(fila.visita.id)}">ver la orden</a>`
     : "Sin visita agendada";
-  const accion = fila.pendiente ? "Cerrar visita" : "Corregir el cierre";
-  return `<div class="tarjeta" id="${escapar(r.id)}">
-    <div class="cab"><strong>${escapar(r.id)} · ${escapar(r.nombre_cliente)}</strong><span class="chip ${estado}">${chip}</span></div>
-    <div>${escapar(r.proyecto)}, ${escapar(r.unidad)} · ${escapar(r.categoria)}${r.decision ? ` · ${escapar(r.decision.partida.nombre)}` : ""}</div>
-    <div>${escapar(r.descripcion)}</div>
-    ${r.diagnostico ? `<div class="gris">Revisado en la llamada: ${escapar(r.diagnostico)}</div>` : ""}
-    <div class="gris">${visita}</div>
+  const dato = (rotulo: string, valor: string) => `<dt>${rotulo}</dt><dd>${valor}</dd>`;
+  return `<article class="tarjeta visita" id="${escapar(r.id)}">
+    <header><h3>${escapar(nombreCategoria(r.categoria))} en ${escapar(r.unidad)}, ${escapar(r.proyecto)}</h3><span class="chip ${clase}">${texto}</span></header>
+    <p class="quien">${escapar(r.id)} · ${escapar(r.nombre_cliente)}</p>
+    <p class="relato">${escapar(r.descripcion)}</p>
+    <dl class="campos">${dato("Visita", visita)}${r.decision ? dato("Partida", escapar(r.decision.partida.nombre)) : ""}${r.diagnostico ? dato("Revisado en la llamada", escapar(r.diagnostico)) : ""}</dl>
     ${auditoria(fila.historial)}
-    <details${abierta ? " open" : ""}><summary>${accion}</summary>${formulario(fila, equipo, partidas)}</details>
-  </div>`;
+    <details${abierta ? " open" : ""}><summary>${fila.pendiente ? "Cerrar visita" : "Corregir el cierre"}</summary>${formulario(fila, equipo, partidas)}</details>
+  </article>`;
 }
 
 export function paginaCierre(
@@ -167,32 +208,40 @@ export function paginaCierre(
   elegido: string | null,
 ): string {
   const primera = datos.filas.find((f) => f.pendiente)?.reclamo.id;
-  const tarjetas = datos.filas.length
-    ? datos.filas
-        .map((f) =>
-          tarjeta(
-            f,
-            f.pendiente && f.reclamo.id === (elegido ?? primera),
-            datos.equipo,
-            datos.partidas,
-          ),
-        )
-        .join("")
-    : `<p class="tarjeta gris">Todavía no hay visitas. Haz la <a href="/llamada?prueba">llamada de prueba</a> y vuelve aquí.</p>`;
-  return `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cierre de visitas · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_CIERRE}</style>
-</head>
-<body>
-  <h1>Cierre de visitas</h1>
-  <p class="sub">Después de la visita, quien fue confirma o corrige lo que dijo el agente. Lo corregido manda en la agenda y en el panel, y cada cambio queda registrado.</p>
-  <div class="nav"><a href="/agenda">Agenda</a><a href="/tecnico">Teléfono del técnico</a><a href="/panel">Panel de la constructora</a></div>
-  <div class="visitas">${tarjetas}</div>
-<script>${scriptCierre(EJEMPLO_CIERRE)}</script>
-</body>
-</html>`;
+  const tarjetas = (filas: readonly FilaCierre[]) =>
+    filas
+      .map((f) =>
+        tarjeta(
+          f,
+          f.pendiente && f.reclamo.id === (elegido ?? primera),
+          datos.equipo,
+          datos.partidas,
+        ),
+      )
+      .join("");
+  const pendientes = datos.filas.filter((f) => f.pendiente);
+  const cerradas = datos.filas.filter((f) => !f.pendiente);
+  const grupo = (titulo: string, filas: readonly FilaCierre[], vacio = "") =>
+    filas.length || vacio
+      ? `<h2 class="grupo">${titulo} <small>${String(filas.length)}</small></h2>${filas.length ? tarjetas(filas) : vacio}`
+      : "";
+  const cuerpo = datos.filas.length
+    ? `${grupo("Por cerrar", pendientes, `<p class="gris">No queda ninguna visita por cerrar.</p>`)}${grupo("Cerradas", cerradas)}`
+    : sinDatos(
+        "Todavía no hay visitas que cerrar",
+        "Una visita aparece aquí cuando el técnico la confirma. Agenda una con la llamada de prueba y vuelve.",
+        `<a class="boton" href="/llamada?prueba">Hacer la llamada de prueba</a>`,
+      );
+  return paginaConMarco({
+    titulo: "Cierre de visitas",
+    inmobiliaria,
+    ruta: "/cierre",
+    estilos: ESTILOS_CIERRE,
+    cuerpo: `${encabezado(
+      "Cierre de visitas",
+      "Quien fue a la visita confirma o corrige lo que dijo el agente. Lo corregido manda en la agenda y en el panel, y cada cambio queda registrado.",
+    )}
+  ${cuerpo}`,
+    script: scriptCierre(EJEMPLO_CIERRE),
+  });
 }

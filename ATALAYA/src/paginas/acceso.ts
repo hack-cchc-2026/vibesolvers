@@ -4,6 +4,17 @@
 
 import { NOMBRE_ACTOR, type ActorGobernanza } from "../dominio/gobernanza.ts";
 import { ESTILOS, escapar } from "./comun.ts";
+import { cabezaHtml } from "./marco.ts";
+import { firma, LEMA } from "./marca.ts";
+
+const ESTILOS_SIN_ACCESO = `
+  body { min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+  .sin-acceso { width: 100%; max-width: 34rem; }
+  .sin-acceso .tarjeta { padding: 2rem; margin: 1.5rem 0 1rem; }
+  .sin-acceso h1 { font-size: 1.625rem; margin-bottom: .75rem; overflow-wrap: anywhere; }
+  .sin-acceso p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+  .sin-acceso .tarjeta p:last-child { margin: 0; }
+`;
 
 /** 401 o 403: qué pasó y qué hacer, sin datos del sistema. */
 export function paginaSinAcceso(
@@ -13,15 +24,20 @@ export function paginaSinAcceso(
   quePuedoHacer: string,
 ): string {
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapar(titulo)} · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS} main { max-width: 560px; margin: 12vh auto; padding: 0 20px; }</style></head>
-<body><main class="tarjeta">
-<p class="kicker">${escapar(inmobiliaria)} · postventa</p>
+<html lang="es">
+<head>
+${cabezaHtml(`${titulo} · ${inmobiliaria}`, `${ESTILOS}${ESTILOS_SIN_ACCESO}`)}
+</head>
+<body><main class="sin-acceso">
+<span title="${LEMA}">${firma(168)}</span>
+<div class="tarjeta">
 <h1>${escapar(titulo)}</h1>
 <p>${escapar(detalle)}</p>
 <p class="gris">${escapar(quePuedoHacer)}</p>
-</main></body></html>`;
+</div>
+<p class="gris">${escapar(inmobiliaria)} · postventa</p>
+</main></body>
+</html>`;
 }
 
 /**

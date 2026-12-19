@@ -7,14 +7,25 @@ import type { TipoCosto } from "../dominio/traza.ts";
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_INDICADORES = `
-  .kpis.seguimiento { margin-bottom: 18px; }
-  .kpi .fraccion { font: 12.5px var(--mono); color: var(--tinta-2); }
-  .kpi.sin-numero .valor { font-size: 18px; color: var(--tinta-3); letter-spacing: 0; }
-  .kpi .motivos { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--tinta-2); }
-  .tipo-costo { font: 600 10.5px/1 var(--texto); text-transform: uppercase; letter-spacing: .6px; }
+  .indicadores td { vertical-align: baseline; }
+  .indicadores .resultado { font: 700 1.375rem/1.2 var(--display); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .indicadores .sin-numero .resultado { font: 600 .9375rem/1.4 var(--texto); letter-spacing: 0; color: var(--tinta-2); }
+  .indicadores .fraccion { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .indicadores .como { color: var(--tinta-2); font-size: .8125rem; max-width: 62ch; }
+  .indicadores .motivos { margin: .375rem 0 0; padding-left: 1.125rem; }
+  .tipo-costo { font-size: .78125rem; font-weight: 600; white-space: nowrap; }
   .tipo-costo.medido { color: var(--ok); }
   .tipo-costo.estimado { color: var(--aviso); }
-  .tipo-costo.desconocido { color: var(--tinta-3); }
+  .tipo-costo.desconocido { color: var(--tinta-2); }
+  @media (max-width: 700px) {
+    .indicadores tr:first-child { display: none; }
+    .indicadores tr { display: grid; grid-template-columns: 1fr auto; gap: .125rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--linea); }
+    .indicadores tr:last-child { border-bottom: 0; }
+    .indicadores td { padding: 0; border: 0; }
+    .indicadores td:nth-child(1) { grid-column: 1; }
+    .indicadores td:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; }
+    .indicadores td:nth-child(3), .indicadores td:nth-child(4) { grid-column: 1 / -1; }
+  }
 `;
 
 const ETIQUETA_COSTO: Record<TipoCosto, string> = {
@@ -48,24 +59,26 @@ function fraccion(i: Indicador): string {
       : i.tipo_costo === "desconocido"
         ? "sin costos registrados"
         : usd(i.numerador);
-  return `<div class="fraccion">${num} / ${entero(i.denominador)}</div>`;
+  return i.unidad === "usd"
+    ? `${num} en ${entero(i.denominador)} casos`
+    : `${num} de ${entero(i.denominador)}`;
 }
 
-function tarjeta(i: Indicador): string {
+function filaIndicador(i: Indicador): string {
   const motivos = i.motivos.length
     ? `<ul class="motivos">${i.motivos.map((m) => `<li>${escapar(m)}</li>`).join("")}</ul>`
     : "";
-  return `<div class="kpi${i.estado === "medido" ? "" : " sin-numero"}" data-indicador="${escapar(i.id)}">
-    <div class="rotulo">${escapar(i.nombre)}${i.tipo_costo ? ` · ${etiquetaCosto(i.tipo_costo)}` : ""}</div>
-    <div class="valor">${valor(i)}</div>
-    ${fraccion(i)}
-    <div class="detalle">${escapar(i.detalle)}</div>
-    ${motivos}
-  </div>`;
+  return `<tr class="${i.estado === "medido" ? "" : "sin-numero"}" data-indicador="${escapar(i.id)}">
+    <td><b>${escapar(i.nombre)}</b>${i.tipo_costo ? `<br>${etiquetaCosto(i.tipo_costo)}` : ""}</td>
+    <td class="resultado">${valor(i)}</td>
+    <td class="fraccion">${fraccion(i)}</td>
+    <td class="como">${escapar(i.detalle)}${motivos}</td></tr>`;
 }
 
 function filaLatencia(l: LatenciaTool): string {
-  return `<tr><td><code>${escapar(l.tool)}</code></td><td class="n">${entero(l.intentos)}</td>
+  // «buscar_disponibilidad» → «Buscar disponibilidad».
+  const accion = l.tool.charAt(0).toUpperCase() + l.tool.slice(1).replaceAll("_", " ");
+  return `<tr><td>${escapar(accion)}</td><td class="n">${entero(l.intentos)}</td>
     <td class="n">${entero(l.errores)}</td><td class="n">${entero(l.reintentos)}</td>
     <td class="n"><b>${ms(l.mediana_ms)}</b></td><td class="n">${ms(l.p95_ms)}</td>
     <td class="n">${ms(l.espera_humana_mediana_ms)}</td></tr>`;
@@ -73,16 +86,19 @@ function filaLatencia(l: LatenciaTool): string {
 
 export function seccionIndicadores(ind: Indicadores): string {
   const tabla = ind.latencias.length
-    ? `<div class="tabla"><table>
-        <tr><th>Tool</th><th class="n">Intentos medidos</th><th class="n">Errores</th><th class="n">Repetidos</th><th class="n">Mediana</th><th class="n">p95</th><th class="n">Espera humana (mediana)</th></tr>
+    ? `<div class="recuadro"><table>
+        <tr><th>Acción del agente</th><th class="n">Intentos medidos</th><th class="n">Errores</th><th class="n">Repetidos</th><th class="n">Mediana</th><th class="n">95 % bajo</th><th class="n">Espera humana (mediana)</th></tr>
         ${ind.latencias.map(filaLatencia).join("")}
       </table></div>`
     : `<p class="gris">Sin intentos medidos en el período. Haz una <a href="/llamada?prueba">llamada de prueba</a> y aparecen aquí.</p>`;
-  return `<section class="seccion" id="seguimiento">
+  return `<section class="bloque" id="seguimiento">
     <header><h2>Seguimiento: tiempos, costos y calidad</h2><span class="etiqueta-seccion">${escapar(ind.periodo.texto)}</span></header>
-    <div class="kpis seguimiento">${ind.indicadores.map(tarjeta).join("")}</div>
-    <h3>Latencia por tool</h3>
+    <div class="recuadro indicadores"><table>
+      <tr><th>Indicador</th><th>Resultado</th><th>Casos</th><th>Cómo se cuenta</th></tr>
+      ${ind.indicadores.map(filaIndicador).join("")}
+    </table></div>
+    <h3>Tiempo de respuesta del agente</h3>
     ${tabla}
-    <p class="gris">La mediana y el p95 (rango más cercano) se calculan sobre los intentos medidos del período, también los fallidos y los repetidos; la duración de agendar_visita incluye la espera del técnico, que se muestra aparte. En Cloudflare el reloj del Worker avanza solo con la entrada y salida, así que un intento sin E/S externa puede marcar 0 ms. Reglas en src/dominio/indicadores.ts.</p>
+    <p class="nota">La mediana y el tiempo bajo el que queda el 95 % de los intentos (p95, rango más cercano) incluyen los fallidos y los repetidos. Agendar una visita incluye la espera del técnico al teléfono, que se muestra aparte. Un intento sin consultas externas puede marcar 0 ms: en Cloudflare el reloj avanza solo con la entrada y salida de datos.</p>
   </section>`;
 }

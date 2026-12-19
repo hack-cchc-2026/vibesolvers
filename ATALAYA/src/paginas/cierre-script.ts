@@ -11,6 +11,19 @@ export function scriptCierre(ejemplo: {
   return `
 const EJEMPLO = ${JSON.stringify(ejemplo)};
 
+// Después de guardar, la página vuelve con ?guardado: se avisa una vez y se limpia la dirección.
+const parametros = new URLSearchParams(location.search);
+if (parametros.has("guardado")) {
+  const aviso = document.createElement("div");
+  aviso.className = "aviso-flotante";
+  aviso.setAttribute("role", "status");
+  aviso.textContent = "Cierre de " + (parametros.get("reclamo") || "la visita") + " guardado. Ya cuenta en la agenda y en el panel.";
+  document.body.appendChild(aviso);
+  setTimeout(() => aviso.remove(), 6000);
+  parametros.delete("guardado");
+  history.replaceState(null, "", location.pathname + "?" + parametros + location.hash);
+}
+
 for (const form of document.querySelectorAll("form[data-reclamo]")) {
   const por = form.elements.por;
   const sub = form.elements.subcontratista;
@@ -28,7 +41,17 @@ for (const form of document.querySelectorAll("form[data-reclamo]")) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     error.textContent = "";
+    if (!form.elements.resuelto.value) {
+      error.textContent = "Marca si quedó resuelto o si hay que volver.";
+      form.querySelector("[name=resuelto]").focus();
+      return;
+    }
     const otro = por.value === "";
+    if (otro && !sub.value.trim()) {
+      error.textContent = "Escribe el nombre del subcontratista que fue.";
+      sub.focus();
+      return;
+    }
     const partes = por.value.split("|");
     const cuerpo = {
       reclamo_id: form.dataset.reclamo,
@@ -39,17 +62,21 @@ for (const form of document.querySelectorAll("form[data-reclamo]")) {
       comentario: form.elements.comentario.value,
     };
     if (form.elements.partida_id) cuerpo.partida_id = form.elements.partida_id.value;
-    if (form.elements.resuelto.value) cuerpo.resuelto = form.elements.resuelto.value === "true";
+    cuerpo.resuelto = form.elements.resuelto.value === "true";
     const boton = form.querySelector("[type=submit]");
     boton.disabled = true;
+    boton.setAttribute("aria-busy", "true");
+    boton.textContent = "Guardando";
     try {
       const r = await fetch("/api/cierre", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) });
       const datos = await r.json();
       if (!datos.ok) throw new Error(datos.error || "No se pudo guardar");
-      location.href = "/cierre?reclamo=" + encodeURIComponent(form.dataset.reclamo) + "#" + encodeURIComponent(form.dataset.reclamo);
+      location.href = "/cierre?reclamo=" + encodeURIComponent(form.dataset.reclamo) + "&guardado=" + Date.now() + "#" + encodeURIComponent(form.dataset.reclamo);
     } catch (e) {
-      error.textContent = e.message;
+      error.textContent = e instanceof TypeError ? "No se pudo guardar: revisa la conexión y vuelve a intentar." : e.message;
       boton.disabled = false;
+      boton.removeAttribute("aria-busy");
+      boton.textContent = "Guardar cierre";
     }
   });
 }

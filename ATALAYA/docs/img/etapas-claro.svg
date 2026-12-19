@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 224" width="960" height="224" role="img" aria-labelledby="t d" font-family="'Instrument Sans','Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title id="t">De la preparación al piloto</title>
+<desc id="d">Tres etapas: preparación en la primera semana, observación con el agente atendiendo sin que salga nada, y piloto en un edificio con salidas reales.</desc>
+<defs><marker id="f" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a89fc0"/></marker></defs>
+<rect x="0" y="2" width="304" height="178" rx="12" fill="#eeebfc"/>
+<text x="22" y="36" font-size="13.5" fill="#211939">Días 1 a 5</text>
+<text x="22" y="66" font-size="22" fill="#39299c" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Preparación</text>
+<text x="22" y="100" font-size="15" fill="#211939">Se crea tu instalación.</text>
+<text x="22" y="125" font-size="15" fill="#211939">Cargas cuatro planillas CSV.</text>
+<text x="22" y="150" font-size="15" fill="#211939">Se desvía tu número.</text>
+<path d="M307 91H323" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="328" y="2" width="304" height="178" rx="12" fill="#211939"/>
+<text x="350" y="36" font-size="13.5" fill="#cbc3e0">Semanas 1 y 2</text>
+<text x="350" y="66" font-size="22" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Observación</text>
+<text x="350" y="100" font-size="15" fill="#cbc3e0">El agente atiende y registra.</text>
+<text x="350" y="125" font-size="15" fill="#cbc3e0">Nada sale a terceros.</text>
+<text x="350" y="150" font-size="15" fill="#cbc3e0">Tu equipo revisa cada caso.</text>
+<path d="M635 91H651" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="656" y="2" width="304" height="178" rx="12" fill="#5b49e4"/>
+<text x="678" y="36" font-size="13.5" fill="#e4e0ff">Desde la semana 2 o 3</text>
+<text x="678" y="66" font-size="22" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Piloto</text>
+<text x="678" y="100" font-size="15" fill="#e4e0ff">Salidas reales en un edificio.</text>
+<text x="678" y="125" font-size="15" fill="#e4e0ff">Se amplía edificio por edificio.</text>
+<text x="678" y="150" font-size="15" fill="#e4e0ff">Con una duda, vuelves atrás.</text>
+<text x="0" y="212" font-size="14.5" fill="#5b5470">La jefatura decide cada paso y puede pausar o volver a observación en cualquier momento.</text>
+</svg>

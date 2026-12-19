@@ -29,6 +29,8 @@ let conversacion = null;
 let firma = "";
 let filtro = "todos";
 let contactos = CFG.contactos;
+let firmaContactos = "";
+let sinConexion = false;
 
 const REVISION = {
   validada: ["ok", "Compatible con el relato"],
@@ -63,7 +65,7 @@ function estado(texto, error) {
 function nombre(de) {
   if (CFG.yo === "persona") return de === "postventa" ? "Postventa" : de === "asistente" ? "Asistente de postventa" : "Tú";
   if (de === "persona") return conversacion ? conversacion.titulo : "Persona";
-  return de === "asistente" ? "Asistente (por reglas)" : "Postventa";
+  return de === "asistente" ? "Asistente automático" : "Postventa";
 }
 
 async function api(ruta, cuerpo) {
@@ -72,7 +74,7 @@ async function api(ruta, cuerpo) {
   } : undefined);
   let j = null;
   try { j = await r.json(); } catch { j = null; }
-  if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || ("Error " + r.status));
+  if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || ("El servidor no respondió bien (código " + r.status + ")."));
   return j;
 }
 
@@ -91,9 +93,9 @@ function documento(d) {
   caja.innerHTML = $("icono-doc").innerHTML;
   caja.append(el("b", "", d.titulo));
   const acciones = el("div", "acciones-doc");
-  const ver = el("a", "", "Ver e imprimir (PDF)");
+  const ver = el("a", "", "Ver e imprimir");
   ver.href = d.imprimible; ver.target = "_blank"; ver.rel = "noopener";
-  const md = el("a", "", "Descargar .md");
+  const md = el("a", "", "Descargar en texto");
   md.href = d.markdown; md.setAttribute("download", d.visita_id + ".md");
   acciones.append(ver, md);
   caja.append(acciones);
@@ -102,12 +104,12 @@ function documento(d) {
 
 const CANAL = { sms: "SMS", whatsapp: "WhatsApp", correo: "correo" };
 
-function burbuja(m) {
+function burbuja(m, conAutor) {
   if (m.tipo === "sistema") return el("div", "sistema", m.texto);
   const mia = m.de === CFG.yo;
   const b = el("div", "burbuja " + (mia ? "mia" : "otra"));
   b.dataset.id = m.id;
-  if (!mia) b.append(el("span", "autor", nombre(m.de)));
+  if (!mia && conAutor) b.append(el("span", "autor", nombre(m.de)));
   if (m.foto) {
     const img = el("img");
     img.src = "/api/chat/foto/" + m.foto.id;
@@ -129,10 +131,18 @@ function pintar(abajo) {
   const cerca = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 120;
   hilo.textContent = "";
   let ultimoDia = "";
+  let previo = "";
+  if (!conversacion.mensajes.length) {
+    const vacio = el("div", "sin-datos");
+    vacio.append(el("b", "", "Todavía no hay mensajes"), CFG.yo === "postventa" ? "Escribe el primero o manda la ficha de una visita." : "Escribe lo que necesites o manda una foto del problema.");
+    hilo.append(vacio);
+  }
   for (const m of conversacion.mensajes) {
     const d = dia(m.hora);
-    if (d !== ultimoDia) { ultimoDia = d; hilo.append(el("div", "dia", d)); }
-    hilo.append(burbuja(m));
+    if (d !== ultimoDia) { ultimoDia = d; previo = ""; hilo.append(el("div", "dia", d)); }
+    // Varios mensajes seguidos de la misma persona llevan el nombre una sola vez.
+    hilo.append(burbuja(m, m.de !== previo));
+    previo = m.tipo === "sistema" ? "" : m.de;
   }
   if (abajo || cerca) hilo.scrollTop = hilo.scrollHeight;
 }
@@ -163,26 +173,57 @@ function mostrar(c, abajo) {
 async function abrir(id) {
   actual = id;
   firma = "";
-  $("fichas").hidden = true;
+  cerrarFichas();
+  $("hilo").textContent = "";
+  $("hilo").append(el("p", "cargando", "Cargando la conversación…"));
   if (CFG.bandeja) {
     $("vacio").hidden = true;
     $("conversacion").hidden = false;
+    document.querySelector(".bandeja").classList.add("con-chat");
     history.replaceState(null, "", "/chat?c=" + encodeURIComponent(id));
     pintarContactos();
   }
   try {
     const j = await api("/api/chat/abrir", { conversacion: id });
+    if (actual !== id) return;
     mostrar(j.conversacion, true);
     estado("");
-  } catch (e) { estado(e.message, true); }
+  } catch (e) {
+    const carga = $("hilo").querySelector(".cargando");
+    if (carga) carga.textContent = "No se pudo abrir la conversación. Se vuelve a intentar sola.";
+    estado(mensajeDe(e), true);
+  }
+}
+
+function mensajeDe(e) {
+  return e instanceof TypeError ? "Sin conexión: revisa la red. Se vuelve a intentar sola." : e.message;
+}
+
+// En el celular la bandeja muestra la lista o la conversación, no las dos.
+function volverALista() {
+  actual = null;
+  conversacion = null;
+  firma = "";
+  cerrarFichas();
+  $("conversacion").hidden = true;
+  $("vacio").hidden = false;
+  document.querySelector(".bandeja").classList.remove("con-chat");
+  history.replaceState(null, "", "/chat");
+  pintarContactos(true);
 }
 
 async function refrescar() {
-  if (!actual) return;
+  const id = actual;
+  if (!id) return;
   try {
-    const j = await api("/api/chat/conversacion?id=" + encodeURIComponent(actual));
+    const j = await api("/api/chat/conversacion?id=" + encodeURIComponent(id));
+    if (actual !== id) return;
     mostrar(j.conversacion, false);
-  } catch { /* sin conexión: se reintenta en el próximo ciclo */ }
+    if (sinConexion) { sinConexion = false; estado(""); }
+  } catch (e) {
+    // Se reintenta en el próximo ciclo; mientras tanto se avisa, sin tapar otro error.
+    if (e instanceof TypeError && !$("estado-envio").textContent) { sinConexion = true; estado(mensajeDe(e), true); }
+  }
 }
 
 async function enviarTexto(ev) {
@@ -199,7 +240,7 @@ async function enviarTexto(ev) {
     estado("");
   } catch (e) {
     // Un tope (ráfaga, largo): el texto vuelve a la caja y se ve el aviso del asistente, si lo hubo.
-    caja.value = texto; estado(e.message, true); refrescar();
+    caja.value = texto; ajustar(); estado(mensajeDe(e), true); refrescar();
   }
 }
 
@@ -254,13 +295,19 @@ async function enviarFoto(archivo) {
     // La revisión corre aparte: se vuelve a mirar en un momento.
     setTimeout(refrescar, 1200);
     return j;
-  } catch (e) { estado(e.message, true); refrescar(); return null; }
+  } catch (e) { estado(mensajeDe(e), true); refrescar(); return null; }
+}
+
+function cerrarFichas() {
+  $("fichas").hidden = true;
+  $("btn-fichas").setAttribute("aria-expanded", "false");
 }
 
 async function fichas() {
   const caja = $("fichas");
-  if (!caja.hidden) { caja.hidden = true; return; }
+  if (!caja.hidden) { cerrarFichas(); return; }
   caja.hidden = false;
+  $("btn-fichas").setAttribute("aria-expanded", "true");
   const lista = $("fichas-lista");
   lista.textContent = "Cargando visitas…";
   try {
@@ -278,36 +325,47 @@ async function fichas() {
         b.disabled = true;
         try {
           await api("/api/chat/ficha", { conversacion: actual, visita_id: v.id });
-          caja.hidden = true;
+          cerrarFichas();
           await refrescar();
           $("hilo").scrollTop = $("hilo").scrollHeight;
-        } catch (e) { estado(e.message, true); b.disabled = false; }
+        } catch (e) { estado(mensajeDe(e), true); b.disabled = false; }
       };
       li.append(b);
       lista.append(li);
     }
-  } catch (e) { lista.textContent = e.message; }
+  } catch (e) { lista.textContent = mensajeDe(e); }
 }
 
-function pintarContactos() {
+function pintarContactos(forzar) {
   if (!CFG.bandeja) return;
+  // Sin cambios no se vuelve a pintar: quien navega con el teclado no pierde el foco.
+  const f = JSON.stringify([contactos, filtro, actual]);
+  if (f === firmaContactos && !forzar) return;
+  firmaContactos = f;
   const ul = $("contactos");
+  const conFoco = ul.contains(document.activeElement) ? document.activeElement.dataset.id : "";
   ul.textContent = "";
   const grupo = (a) => a === "cliente" ? "cliente" : a === "constructora" ? "constructora" : "equipo";
   const orden = contactos.slice().sort((a, b) =>
     (b.resumen ? b.resumen.hora : "").localeCompare(a.resumen ? a.resumen.hora : ""));
   for (const c of orden) {
     if (filtro !== "todos" && grupo(c.actor) !== filtro) continue;
-    const li = el("li", "contacto");
-    li.tabIndex = 0;
-    li.setAttribute("aria-current", c.id === actual ? "true" : "false");
-    li.append(el("span", "avatar-chat", iniciales(c.titulo)), el("b", "", c.titulo));
-    li.append(el("time", "", c.resumen ? hora(c.resumen.hora) : ""));
-    li.append(el("span", "previa", c.resumen ? c.resumen.ultimo : ACTOR[c.actor] + " · " + c.detalle));
-    li.onclick = () => abrir(c.id);
-    li.onkeydown = (ev) => { if (ev.key === "Enter") abrir(c.id); };
+    const b = el("button", "contacto");
+    b.type = "button";
+    b.dataset.id = c.id;
+    b.setAttribute("aria-current", c.id === actual ? "true" : "false");
+    const avatar = el("span", "avatar-chat", iniciales(c.titulo));
+    avatar.setAttribute("aria-hidden", "true");
+    b.append(avatar, el("b", "", c.titulo));
+    b.append(el("time", "", c.resumen ? hora(c.resumen.hora) : ""));
+    b.append(el("span", "previa", c.resumen ? c.resumen.ultimo : ACTOR[c.actor] + " · " + c.detalle));
+    b.onclick = () => abrir(c.id);
+    const li = el("li");
+    li.append(b);
     ul.append(li);
+    if (c.id === conFoco) b.focus();
   }
+  if (!ul.children.length) ul.append(el("li", "gris", "No hay conversaciones en este grupo."));
 }
 
 async function refrescarContactos() {
@@ -317,7 +375,7 @@ async function refrescarContactos() {
 function ajustar() {
   const caja = $("texto");
   caja.style.height = "auto";
-  caja.style.height = Math.min(caja.scrollHeight, 140) + "px";
+  caja.style.height = Math.min(caja.scrollHeight + 2, 144) + "px";
 }
 
 $("composer").addEventListener("submit", enviarTexto);
@@ -339,6 +397,7 @@ if (CFG.bandeja) {
       pintarContactos();
     });
   }
+  $("volver-lista").addEventListener("click", volverALista);
   pintarContactos();
   setInterval(refrescarContactos, 6000);
 }

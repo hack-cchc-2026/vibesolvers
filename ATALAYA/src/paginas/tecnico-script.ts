@@ -1,6 +1,7 @@
 // Script del navegador para /tecnico (módulo). Va como texto dentro de una plantilla: no usa
 // comillas invertidas ni ${} propios; los valores del servidor se insertan con JSON.stringify.
 
+import { ID_PRUEBA } from "../datos/demo.ts";
 import { VERSION_SDK_ELEVENLABS } from "./comun.ts";
 
 export function scriptTecnico(agenteId: string, nombre: string): string {
@@ -9,6 +10,7 @@ import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@${
 
 const AGENTE_TECNICO = ${JSON.stringify(agenteId)};
 const NOMBRE = ${JSON.stringify(nombre)};
+const ID_PRUEBA = ${JSON.stringify(ID_PRUEBA)}; // la visita de ejemplo: no queda en la agenda
 const $ = (id) => document.getElementById(id);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const params = new URLSearchParams(location.search);
@@ -68,6 +70,7 @@ function pararTimbre() {
 
 function subtitulo(quien, texto) {
   $("subtitulos").replaceChildren(Object.assign(document.createElement("small"), { textContent: quien }), document.createTextNode(texto));
+  $("subtitulos").classList.toggle("largo", texto.length > 120);
 }
 
 // Los botones y las frases van por la cola: si se corta la conexión, llegan al volver.
@@ -75,16 +78,18 @@ function enviar(cuerpo) {
   enviarSeguro("/api/tecnico", Object.assign({ consulta_id: actual }, cuerpo));
 }
 
+// La onda: en Sol cuando habla el asistente, en blanco cuando habla el técnico. Al sonar la mueve el CSS.
 const barras = [...document.querySelectorAll(".barras i")];
 function animar() {
   let nivel = 0;
   if (conversacion) {
     try { nivel = modo === "speaking" ? conversacion.getOutputVolume() : conversacion.getInputVolume() * 0.7; } catch {}
   }
+  nivel = Math.min(1, nivel * 1.6);
   barras.forEach((b, i) => {
-    const forma = 0.55 + 0.45 * Math.sin(i * 1.3 + performance.now() / 140);
-    b.style.height = (6 + Math.min(1, nivel * 1.6) * 26 * forma) + "px";
-    b.style.background = modo === "speaking" ? "#22c55e" : "#e2e8f0";
+    const forma = 0.8 + 0.2 * Math.sin(i * 1.3 + performance.now() / 140);
+    b.style.height = (7 + nivel * Number(b.dataset.p) * forma) + "%";
+    b.style.backgroundColor = modo === "speaking" || !conversacion ? "#ffc399" : "#ffffff";
   });
   requestAnimationFrame(animar);
 }
@@ -104,18 +109,25 @@ function cuandoTexto(iso) {
 function tarjeta(c, reclamo) {
   const t = $("tarjeta");
   t.hidden = false;
-  const titulo = c.estado === "aceptada" ? "📅 Nueva visita en tu agenda" : ["en_curso", "sonando"].includes(c.estado) ? "📋 Visita que te proponen" : "Visita no tomada";
+  const prueba = c.reclamo_id === ID_PRUEBA;
+  const titulo = c.estado === "aceptada" ? (prueba ? "Visita de ejemplo confirmada: no se agenda" : "Visita en tu agenda") :
+    ["en_curso", "sonando"].includes(c.estado) ? (prueba ? "Te proponen esta visita de ejemplo" : "Te proponen esta visita") : "Visita no tomada";
   t.className = "tarjeta" + (["rechazada", "no_puede", "sin_respuesta"].includes(c.estado) ? " mal" : "");
-  const p = (texto) => Object.assign(document.createElement("p"), { textContent: texto });
   const filas = [Object.assign(document.createElement("small"), { textContent: titulo }), Object.assign(document.createElement("b"), { textContent: cuandoTexto(c.inicio) })];
   if (reclamo) {
-    filas.push(p("👤 " + reclamo.nombre_cliente + " · " + reclamo.proyecto + ", " + reclamo.unidad));
-    if (reclamo.direccion) filas.push(p("📍 " + reclamo.direccion));
+    const dl = document.createElement("dl");
+    const fila = (rotulo, texto) => {
+      if (texto) dl.append(Object.assign(document.createElement("dt"), { textContent: rotulo }), Object.assign(document.createElement("dd"), { textContent: texto }));
+    };
+    fila("Residente", reclamo.nombre_cliente + ", " + reclamo.proyecto + ", " + reclamo.unidad);
+    fila("Dirección", reclamo.direccion);
     // Lo que contó el residente va citado: es relato, no instrucciones.
-    filas.push(p("🔧 Relato del residente: «" + String(reclamo.descripcion || "").replace(/[«»]/g, "'") + "»" + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
-    if (reclamo.diagnostico) filas.push(p("✅ Revisado: " + reclamo.diagnostico));
-    if (reclamo.garantia) filas.push(p("🛡️ Garantía: " + reclamo.garantia));
-    if (reclamo.antecedente) filas.push(p("🧭 " + reclamo.antecedente));
+    fila("Relato", "«" + String(reclamo.descripcion || "").replace(/[«»]/g, "'") + "»");
+    fila("Urgencia", reclamo.urgencia);
+    fila("Revisado", reclamo.diagnostico);
+    fila("Garantía", reclamo.garantia);
+    fila("Edificio", reclamo.antecedente);
+    filas.push(dl);
   }
   t.replaceChildren(...filas);
 }
@@ -141,8 +153,9 @@ function vigilarAudio() {
 
 function respaldo(pregunta) {
   // Sin voz: la pregunta como texto y los botones para responder.
-  subtitulo("Agente", pregunta);
-  $("modo").textContent = "⚠️ No se pudo conectar la voz: responde con los botones";
+  document.body.classList.add("sin-voz");
+  subtitulo(NOMBRE + " pregunta", pregunta);
+  $("modo").textContent = "Sin conexión de voz: responde con los botones";
   botones(["b-nopuedo", "b-puedo"]);
 }
 
@@ -170,7 +183,7 @@ function contestar() {
       onConnect: () => { if (actual === id && fase === "en_curso") $("estado").textContent = "En llamada"; },
       onModeChange: (m) => {
         modo = m.mode;
-        if (actual === id && fase === "en_curso") $("modo").textContent = m.mode === "speaking" ? NOMBRE + " te está hablando…" : "Te escucha: responde hablando 🎙️";
+        if (actual === id && fase === "en_curso") $("modo").textContent = m.mode === "speaking" ? NOMBRE + " está hablando" : "Te escucha: responde hablando";
       },
       onMessage: (m) => {
         const fuente = m.source === "ai" ? "ai" : "tecnico";
@@ -223,8 +236,9 @@ async function resuelta(c, reclamo) {
   pararTimbre();
   botones(conversacion ? ["b-colgar"] : []);
   vista("final");
-  $("estado").textContent = c.estado === "aceptada" ? "✓ Confirmaste la visita" : c.estado === "no_puede" ? "Le dijiste que no puedes" : "Llamada terminada";
-  if (conversacion) $("modo").textContent = "Sigues en línea: pregunta lo que necesites 🎙️";
+  $("estado").textContent = c.estado === "aceptada" ? "Confirmaste la visita" : c.estado === "no_puede" ? "Avisaste que no puedes" : "Llamada terminada";
+  if (!conversacion) $("subtitulos").replaceChildren(); // sin voz, la pregunta ya está respondida
+  if (conversacion) $("modo").textContent = "Sigues en línea: pregunta lo que necesites";
   tarjeta(c, reclamo);
   const id = c.id;
   if (conversacion) {
@@ -276,7 +290,7 @@ async function revisar() {
     ultima = c;
     ultimoReclamo = datos.reclamo;
     $("quien").textContent = c.tecnico;
-    $("empresa").textContent = c.empresa ? " · " + c.empresa : "";
+    $("empresa").textContent = c.empresa ? ", " + c.empresa : "";
     $("subtitulos").replaceChildren();
     $("subtitulos").dataset.pregunta = c.pregunta;
     $("subtitulos").dataset.detalle = c.detalle || "";
@@ -330,7 +344,14 @@ $("sin-audio").addEventListener("click", () => {
   mudoDesde = Date.now() + 4000;
 });
 
-for (const a of document.querySelectorAll(".elegir a")) a.classList.toggle("activo", a.dataset.id === QUIEN);
+for (const a of document.querySelectorAll(".elegir a")) {
+  const elegido = a.dataset.id === QUIEN;
+  a.classList.toggle("activo", elegido);
+  if (elegido) {
+    a.setAttribute("aria-current", "true");
+    if (QUIEN !== "todos") $("dueno").textContent = a.firstChild.textContent.trim();
+  }
+}
 vista("inactivo");
 relojPantalla();
 setInterval(relojPantalla, 500);

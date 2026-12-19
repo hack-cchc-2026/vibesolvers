@@ -6,3 +6,6 @@ pnpm-lock.yaml
 
 # Documentación y prompts: se mantienen a mano (los prompts los sube scripts/crear-agente.mjs tal cual)
 *.md
+
+# La identidad aprobada se conserva tal como se entregó
+identidad/

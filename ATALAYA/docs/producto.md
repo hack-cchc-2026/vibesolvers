@@ -291,3 +291,14 @@ Se recomienda un canal de soporte con respuesta en horario hábil, y un contacto
 - **Costo del LLM por minuto:** sin una tarifa oficial confirmada. Se mide en `/traza` desde el primer día y el tope por conversación lo acota.
 - **Ley 21.719:** rige desde el 15-10-2027 (Ley 21.855). Revisar con asesoría legal los deberes que agrega (registro de tratamientos, notificación de brechas, transferencias internacionales) antes de operar con datos reales.
 - **De quién es la cuenta de Cloudflare y de ElevenLabs:** se recomienda que sea de la inmobiliaria, con acceso de soporte para nosotros. Así los datos y los contratos con los proveedores quedan a su nombre.
+
+## 14. Mejoras propuestas
+
+Aparecieron al rediseñar las pantallas. Cambian el comportamiento del sistema, así que quedan aquí para decidirlas aparte.
+
+| Qué pasa hoy | Propuesta |
+|---|---|
+| Con `/tecnico` abierto pero sin activar, el técnico cuenta como en línea: la llamada no suena y se pierde a los 15 segundos | Contarlo en línea solo después de «Activar teléfono» |
+| La ficha en vivo de `/agenda` toma como de la llamada actual cualquier reclamo registrado después de la última llamada, aunque venga de otro canal | Unir la ficha al reclamo por la conversación |
+| El acuse de una alerta de gas queda en el incidente, pero no en la traza del reclamo | Registrarlo también como evento de la traza, con la persona que acusó |
+| El chat y la ficha de la visita muestran la categoría como se guarda, sin tildes («gasfiteria») | Traducirla a su nombre visible al armar el texto |

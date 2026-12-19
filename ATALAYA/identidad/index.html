@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atalaya · Identidad visual</title>
+<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="marca.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--at-papel);color:var(--at-noche);font:1.2vw/1.45 var(--at-texto)}
+img{display:block;width:100%;height:auto}
+header{height:40vw;display:grid;grid-template-columns:60% 40%}
+.copy{padding:4.5vw 5vw;display:flex;flex-direction:column;justify-content:space-between}
+.copy img{width:23vw}
+h1,h2,p{margin:0}
+h1{font:700 5.32vw/.995 var(--at-titulo);letter-spacing:-.26vw}
+em{color:var(--at-iris);font-style:normal}
+small,.tag{font:600 .91vw/1.3 var(--at-dato);letter-spacing:.095em;text-transform:uppercase}
+.tag{display:flex;gap:.9vw;align-items:center}
+.tag:before{content:"";width:2.8vw;height:2px;background:currentColor}
+.variants{display:grid;grid-template-columns:40% 20% 40%;height:19vw}
+.variants>div{display:grid;place-items:center;background:var(--at-noche)}
+.variants img{width:68%}
+.variants .icon{background:var(--at-bruma)}
+.icon img{width:46%}
+.variants .voice{background:var(--at-iris);color:white;display:flex;flex-direction:column;justify-content:center;gap:1.35vw;align-items:flex-start;padding-left:4vw}
+.voice h2{font:600 2.28vw/1.14 var(--at-titulo);letter-spacing:-.08vw}
+.wave{display:flex;gap:.33vw;align-items:center;height:3vw}
+.wave b{background:var(--at-sol);width:.32vw;border-radius:5vw}
+.palette{display:flex;height:10vw}
+.palette div{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:1.7vw 2vw;font-weight:600}
+main{padding:6vw 5vw;display:grid;grid-template-columns:1fr 1fr;gap:5vw;border-top:1px solid #dedbd3}
+main h2{font:700 2.8vw/1.1 var(--at-titulo);letter-spacing:-.04em;margin:1vw 0}
+main p{max-width:48ch;margin:1vw 0}
+a{color:var(--at-sombra);font-weight:600}
+.card{background:white;border:1px solid #dedbd3;border-radius:1.3vw;padding:2.3vw;box-shadow:0 1vw 3vw #21193909}
+.card span{background:var(--at-bruma);color:var(--at-sombra);padding:.4vw .7vw;border-radius:.4vw;font-weight:600;font-size:1vw}
+.card h2{font-size:2vw;margin-top:1.8vw}
+.card strong{display:inline-block;background:var(--at-iris);color:white;padding:.85vw 1.2vw;border-radius:.7vw;margin-top:1vw}
+@media(max-width:650px){
+body{font-size:16px}header{height:auto;display:block}.copy{height:74vw;padding:7vw}.copy img{width:46vw}h1{font-size:8.8vw;letter-spacing:-.4vw}.tag,small{font-size:10px}
+.variants{height:auto;grid-template-columns:2fr 1fr}.variants>div{height:34vw}.variants .voice{grid-column:span 2;height:46vw;padding:6vw;gap:3vw}.voice h2{font-size:6vw}.wave{transform:scale(1.8);transform-origin:left}
+.palette{display:grid;grid-template-columns:repeat(2,1fr);height:auto}.palette div{padding:4vw;min-height:90px}
+main{display:block;padding:7vw}main h2,.card h2{font-size:25px;margin:15px 0}main p{margin:16px 0}.card{margin-top:28px;padding:18px}.card span{font-size:13px;padding:5px}.card strong{padding:10px}}
+</style>
+<header>
+<div class="copy"><img src="atalaya.svg" alt="Atalaya">
+<h1>La postventa<br>inmobiliaria que<br><em>se anticipa.</em></h1>
+<div class="tag">Agentes de voz para el cuidado de la vivienda</div></div>
+<img src="cordillera.png" alt="Balcones iluminados frente a la cordillera al atardecer"></header>
+<section class="variants">
+<div><img src="atalaya-inverso.svg" alt="Atalaya sobre fondo oscuro"></div>
+<div class="icon"><img src="favicon.svg" alt="Icono de la aplicación"></div>
+<div class="voice"><div class="wave" aria-hidden="true"></div><h2>Hola, soy el asistente<br>de postventa. ¿Qué pasó<br>en tu departamento?</h2></div>
+</section>
+<section class="palette" aria-label="Paleta de color"></section>
+<main><article><small>Aplicación · Ejemplo de interfaz</small><h2>Una mirada desde lo alto.</h2><p>La cubierta, el mirador abierto y el arco de entrada forman una atalaya. Desde allí se ve el edificio completo sin perder de vista lo que ocurre en cada vivienda.</p><p>En el panel, el violeta indica dónde actuar. El texto identifica el estado y explica qué falta antes de contactar a alguien.</p>
+<a href="atalaya.svg">Logotipo</a> · <a href="simbolo.svg">Símbolo</a> · <a href="atalaya-inverso.svg">Sobre oscuro</a> · <a href="marca.css">Variables CSS</a></article>
+<article class="card"><span>Pendiente de aprobación</span><h2>Posible filtración en el 1104</h2><p>El 1204 reportó una fuga. Ambos departamentos comparten la misma tubería. Aún no hay daños confirmados en el 1104.</p><p>Revisa el destinatario y el mensaje antes de autorizar el aviso.</p><strong>Revisar aviso preventivo</strong></article></main>
+<script>
+document.querySelector('.wave').innerHTML=[12,21,44,22,13,37,72,100,54,30,16,34,62,83,40,24,12,20,42,61,27,15,10].map(n=>'<b style="height:'+n+'%"></b>').join('');
+document.querySelector('.palette').innerHTML=['Iris 5B49E4','Sombra 39299C','Noche 211939','Lavanda AA9AFF','Sol FFC399','Papel FBFAF8'].map((s,i)=>{const [a,c]=s.split(' ');return '<div style="background:#'+c+';color:'+(i<3?'white':'inherit')+'">'+a+'<small>#'+c+'</small></div>'}).join('')
+</script></html>

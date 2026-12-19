@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 470 88" width="470" height="88" role="img" aria-label="ATALAYA">
+<g transform="translate(0 0)"><path fill="#211939" d="M10 17 42 4 74 17V22H10ZM19 27H29V44H55V27H65V44H72V52H63L69 82H48V69A6 6 0 0 0 36 69V82H15L21 52H12V44H19Z"/></g>
+<g fill="#211939" fill-rule="evenodd" transform="translate(96 4)">
+<path transform="translate(0 0)" d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"/>
+<path transform="translate(51 0)" d="M0 18H54V30H34V78H20V30H0Z"/>
+<path transform="translate(90 0)" d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"/>
+<path transform="translate(161 0)" d="M0 18H14V66H44V78H0Z"/>
+<path transform="translate(209 0)" d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"/>
+<path transform="translate(257 0)" d="M0 18h16l15 25 15-25h16L38 56v22H24V56Z"/>
+<path transform="translate(301 0)" d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"/>
+</g>
+</svg>

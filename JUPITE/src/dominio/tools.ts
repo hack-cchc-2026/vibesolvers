@@ -5,6 +5,7 @@ import { consultarManual } from "../conocimiento/tool.ts";
 import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
 import { type Consulta, type Consultas, FINALES, primerNombre } from "./consultas.ts";
 import { type DecisionGarantia, correspondeVisita } from "./garantias.ts";
+import { avisoParaCliente } from "./patrones.ts";
 import { aTexto, esVerdadero } from "./texto.ts";
 import { cuandoHablado, fechaLarga } from "./tiempo.ts";
 import type { RespuestaTool } from "./tipos.ts";
@@ -41,6 +42,17 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
     };
   }
   const d = r.decision ?? null;
+  // Si el reclamo cae en un foco del edificio (src/dominio/patrones.ts), el agente puede decir con
+  // cuidado que hay casos parecidos y se revisan en conjunto; nunca datos de otros clientes.
+  const patrones = agenda.patrones();
+  const aviso =
+    patrones && d && !r.resuelto_en_llamada && correspondeVisita(d)
+      ? avisoParaCliente(patrones, {
+          proyecto: r.proyecto,
+          unidad: r.unidad,
+          partida: d.partida.nombre,
+        })
+      : null;
   return {
     ok: true,
     reclamo_id: r.id,
@@ -61,7 +73,9 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
     para_decir: r.resuelto_en_llamada
       ? `Reclamo registrado con el número ${numero} como resuelto en la llamada; no hace falta visita. ` +
         "Dile que si vuelve a pasar llame de nuevo citando ese número."
-      : `Reclamo registrado con el número ${numero}. ${d ? queDecirDeLaGarantia(d) : "Ahora pregunta qué día le acomoda y busca disponibilidad para la visita técnica."}`,
+      : `Reclamo registrado con el número ${numero}. ${aviso ? `${aviso.frase} ` : ""}${d ? queDecirDeLaGarantia(d) : "Ahora pregunta qué día le acomoda y busca disponibilidad para la visita técnica."}`,
+    // La regla de patrones que se usó (la traza la anota como regla aplicada).
+    ...(aviso ? { patron: aviso.regla } : {}),
   };
 };
 

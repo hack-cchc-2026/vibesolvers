@@ -17,6 +17,8 @@ export interface FichaVisita {
   urgencia: Reclamo["urgencia"];
   /** La garantía en una línea («Red de agua potable y desagües · 5 años, vigente hasta …»), si hay. */
   garantia: string | null;
+  /** Lo que conviene saber del edificio antes de ir (memoria de patrones), si era relevante. */
+  antecedente: string | null;
 }
 
 /** La última llamada real (no simulada) para ese técnico, o para cualquiera con «todos». */
@@ -30,6 +32,7 @@ export function llamadaPara(consultas: readonly Consulta[], quien: string): Cons
 function fichaVisita(
   reclamo: ReclamoConGarantia,
   direcciones: Catalogo["direcciones"],
+  antecedente: string | null,
 ): FichaVisita {
   const d = reclamo.decision;
   return {
@@ -43,6 +46,7 @@ function fichaVisita(
     garantia: d
       ? `${d.partida.nombre} · ${d.plazoAnios} años, ${d.vigente ? `vigente hasta ${d.vence}` : `venció el ${d.vence}`} · responde ${d.responsable.nombre}`
       : null,
+    antecedente,
   };
 }
 
@@ -57,7 +61,9 @@ export function vistaTelefono(
     ahora: ahora.toISOString(),
     consulta,
     cierre: consulta && FINALES.includes(consulta.estado) ? cierreParaTecnico(consulta) : null,
-    reclamo: reclamo ? fichaVisita(reclamo, direcciones) : null,
+    reclamo: reclamo
+      ? fichaVisita(reclamo, direcciones, consulta?.antecedente?.frase ?? null)
+      : null,
   };
 }
 

@@ -114,6 +114,7 @@ function tarjeta(c, reclamo) {
     filas.push(p("🔧 " + reclamo.descripcion + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
     if (reclamo.diagnostico) filas.push(p("✅ Revisado: " + reclamo.diagnostico));
     if (reclamo.garantia) filas.push(p("🛡️ Garantía: " + reclamo.garantia));
+    if (reclamo.antecedente) filas.push(p("🧭 " + reclamo.antecedente));
   }
   t.replaceChildren(...filas);
 }

@@ -2,6 +2,7 @@
 // catálogo (src/datos/ en el Worker). No depende del runtime de Workers: las pruebas la corren en Node.
 
 import { type ReclamoConGarantia, correspondeVisita, evaluarGarantia } from "./garantias.ts";
+import type { Patrones } from "./patrones.ts";
 import { buscarProyecto } from "./proyectos.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
 import { normalizarTelefono, PEDIR_TELEFONO, unidadInexistente } from "./validacion.ts";
@@ -84,6 +85,11 @@ export class Agenda {
     this.almacen = almacen;
     this.catalogo = catalogo;
     this.conOcupados = opciones.ocupadosDeAntes ?? false;
+  }
+
+  /** La memoria de patrones con que se armó esta agenda, si la hay. */
+  patrones(): Patrones | null {
+    return this.catalogo.patrones ?? null;
   }
 
   private async reclamos(): Promise<ReclamoConGarantia[]> {

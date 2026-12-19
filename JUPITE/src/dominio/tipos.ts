@@ -2,6 +2,7 @@
 // afuera (el almacén y el catálogo con los datos de la inmobiliaria).
 
 import type { DatosGarantia } from "./garantias.ts";
+import type { Patrones } from "./patrones.ts";
 
 export const CATEGORIAS = [
   "humedad",
@@ -119,6 +120,8 @@ export interface Catalogo {
   jefatura?: string;
   /** Partidas, entregas y subcontratistas para decidir la garantía de cada reclamo. */
   garantias?: DatosGarantia;
+  /** La memoria de patrones del historial (focos, unidades repetidas…), si la hay. */
+  patrones?: Patrones;
 }
 
 /** Un valor de una respuesta JSON. */

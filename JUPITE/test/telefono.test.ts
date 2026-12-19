@@ -55,7 +55,16 @@ test("la ficha de /tecnico trae la dirección del proyecto, y la despedida solo 
     urgencia: "alta",
     garantia:
       "Red de agua potable y desagües · 5 años, vigente hasta 2028-03-10 · responde Gasfitería Los Aromos",
+    antecedente: null,
   });
+  // Si la ficha de la llamada trae un antecedente del edificio (memoria de patrones), se muestra.
+  const conAntecedente = consulta({
+    antecedente: { frase: "Antecedente del edificio: …", regla: { id: "patron_foco", texto: "…" } },
+  });
+  assert.equal(
+    vistaTelefono(AHORA, conAntecedente, reclamo, {}).reclamo?.antecedente,
+    "Antecedente del edificio: …",
+  );
 
   const aceptada = vistaTelefono(AHORA, consulta({ estado: "aceptada" }), reclamo, {});
   assert.equal(aceptada.reclamo?.direccion, null);

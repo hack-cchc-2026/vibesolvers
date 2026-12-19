@@ -79,6 +79,8 @@ export default {
       if (url.pathname === "/panel")
         return html(paginaPanel(env.NOMBRE_INMOBILIARIA, await agenda.panel()));
       if (url.pathname === "/api/panel") return json(await agenda.panel());
+      // La memoria de patrones (focos, concentraciones, dotación) con sus reglas, en JSON.
+      if (url.pathname === "/api/patrones") return json(await agenda.patrones());
       if (url.pathname === "/api/encuesta")
         return json(await agenda.encuestaDe(url.searchParams.get("llamada") ?? ""));
       if (url.pathname === "/cierre") {

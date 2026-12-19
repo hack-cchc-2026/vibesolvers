@@ -6,6 +6,7 @@
 // funcione igual con dos pantallas.
 
 import type { ReclamoConGarantia } from "./garantias.ts";
+import { antecedenteParaTecnico, type Antecedente } from "./patrones.ts";
 import { texto } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
 import { guardarJuntas, type Almacen, type Catalogo, type Reclamo, type Tecnico } from "./tipos.ts";
@@ -35,6 +36,8 @@ export interface Consulta {
   pregunta: string;
   /** Todo lo de la visita, para que el agente conteste lo que pregunte el técnico. */
   detalle: string;
+  /** El antecedente del edificio que lleva la ficha (memoria de patrones), si era relevante. */
+  antecedente?: Antecedente | null;
   /** Lo que respondió el técnico, para mostrarlo en el PC. */
   respuesta: string | null;
   /** La conversación de voz con el técnico, frase por frase. */
@@ -123,6 +126,7 @@ export function detalleParaTecnico(
   direccion: string | undefined,
   inicio: Date,
   ahora: Date,
+  antecedente: string | null = null,
 ): string {
   const garantia = garantiaDeSuEmpresa(tecnico, reclamo);
   return [
@@ -137,6 +141,7 @@ export function detalleParaTecnico(
     `Lugar: ${reclamo.proyecto}, ${reclamo.unidad}${direccion ? `. Dirección: ${direccion}` : ""}.`,
     `Problema (${reclamo.categoria}, urgencia ${reclamo.urgencia}): ${resumen(reclamo.descripcion, 400)}.`,
     `Lo que se revisó con el cliente en la llamada: ${reclamo.diagnostico ? resumen(reclamo.diagnostico, 300) : "nada todavía"}.`,
+    ...(antecedente ? [antecedente] : []),
     `Reclamo ${reclamo.id}.`,
   ].join("\n");
 }
@@ -157,10 +162,23 @@ const RESPUESTAS_SIMULADAS = [
 export class Consultas {
   private readonly almacen: Almacen;
   private readonly direcciones: Catalogo["direcciones"];
+  private readonly patrones: Catalogo["patrones"];
 
-  constructor(almacen: Almacen, catalogo: Pick<Catalogo, "direcciones">) {
+  constructor(almacen: Almacen, catalogo: Pick<Catalogo, "direcciones" | "patrones">) {
     this.almacen = almacen;
     this.direcciones = catalogo.direcciones;
+    this.patrones = catalogo.patrones;
+  }
+
+  /** Lo que conviene que sepa quien va, según los casos anteriores del edificio; null si nada. */
+  private antecedente(reclamo: ReclamoConGarantia): Antecedente | null {
+    const partida = reclamo.decision?.partida.nombre;
+    if (!this.patrones || !partida) return null;
+    return antecedenteParaTecnico(this.patrones, {
+      proyecto: reclamo.proyecto,
+      unidad: reclamo.unidad,
+      partida,
+    });
   }
 
   private async todas(): Promise<Consulta[]> {
@@ -196,6 +214,7 @@ export class Consultas {
     ahora: Date,
   ): Promise<Consulta> {
     const n = ((await this.almacen.get<number>("seq_consulta")) ?? 0) + 1;
+    const antecedente = this.antecedente(datos.reclamo);
     const consulta: Consulta = {
       id: `TEL-${n}`,
       tecnico_id: datos.tecnico.id,
@@ -221,7 +240,9 @@ export class Consultas {
         this.direcciones[datos.reclamo.proyecto],
         datos.inicio,
         ahora,
+        antecedente?.frase ?? null,
       ),
+      antecedente,
       respuesta: null,
       dialogo: [],
     };

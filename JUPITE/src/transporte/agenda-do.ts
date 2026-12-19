@@ -17,6 +17,8 @@ import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
 import { Encuestas, eventoEncuesta, registrarEncuesta } from "../dominio/encuesta.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
+import { CONFIG_PATRONES } from "../datos/patrones.ts";
+import { armarPatrones, type Patrones } from "../dominio/patrones.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
 import {
@@ -59,8 +61,9 @@ export class AgendaDO extends DurableObject<Env> {
     };
   }
 
-  private agenda(): Agenda {
-    return new Agenda(this.almacen(), CATALOGO, {
+  /** Con `patrones`, el agente y la ficha del técnico usan la memoria de patrones del historial. */
+  private agenda(patrones?: Patrones): Agenda {
+    return new Agenda(this.almacen(), patrones ? { ...CATALOGO, patrones } : CATALOGO, {
       ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
     });
   }
@@ -138,20 +141,34 @@ export class AgendaDO extends DurableObject<Env> {
     return { encuesta: conversacion ? await this.encuestas().de(conversacion) : null };
   }
 
-  /** Lo que muestra /panel: el historial del demo más los reclamos en vivo, con sus cierres. */
-  async panel() {
+  /** Los reclamos en vivo como casos del panel (con lo corregido en su cierre y su unidad). */
+  private async casosEnVivo() {
     const { reclamos } = await this.agenda().estado(new Date());
     const cierres = await this.cierres().lista();
     const ultimos = ultimosCierres(cierres);
     const encuestas = await this.encuestas().lista();
     const nota = (id: string) => encuestas.findLast((e) => e.reclamo_id === id)?.nota ?? null;
-    const enVivo = reclamos.map((r) =>
-      casoDeReclamo(r, ultimos.get(r.id), DATOS_GARANTIA, nota(r.id)),
-    );
+    const enVivo = reclamos.map((r) => ({
+      ...casoDeReclamo(r, ultimos.get(r.id), DATOS_GARANTIA, nota(r.id)),
+      unidad: r.unidad,
+    }));
     const sueltas = encuestas.filter((e) => !e.reclamo_id).map((e) => e.nota);
+    return { enVivo, sueltas, cierres };
+  }
+
+  /** La memoria de patrones: el historial del demo más los reclamos en vivo y sus cierres. */
+  async patrones(): Promise<Patrones> {
+    const { enVivo } = await this.casosEnVivo();
+    return armarPatrones([...HISTORIAL, ...enVivo], CONFIG_PATRONES, new Date());
+  }
+
+  /** Lo que muestra /panel: el historial del demo más los reclamos en vivo, con sus cierres. */
+  async panel() {
+    const { enVivo, sueltas, cierres } = await this.casosEnVivo();
     return {
       panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length, sueltas),
       cierres: [...cierres].reverse().slice(0, 8),
+      patrones: armarPatrones([...HISTORIAL, ...enVivo], CONFIG_PATRONES, new Date()),
     };
   }
 
@@ -172,8 +189,8 @@ export class AgendaDO extends DurableObject<Env> {
     }
   }
 
-  private consultas(): Consultas {
-    return new Consultas(this.almacen(), CATALOGO);
+  private consultas(patrones?: Patrones): Consultas {
+    return new Consultas(this.almacen(), patrones ? { ...CATALOGO, patrones } : CATALOGO);
   }
 
   /** La traza (src/dominio/traza.ts): quién decidió qué, qué regla, qué lo disparó y cuánto costó. */
@@ -187,7 +204,7 @@ export class AgendaDO extends DurableObject<Env> {
   async iniciarConfirmacion(body: Record<string, unknown>) {
     const r = await iniciarConfirmacion(
       this.agenda(),
-      this.consultas(),
+      this.consultas(await this.patrones()),
       body,
       new Date(),
       nombreAgente(this.env),
@@ -206,6 +223,20 @@ export class AgendaDO extends DurableObject<Env> {
             tecnico_id: r.consulta.tecnico_id,
             inicio: r.consulta.inicio,
           },
+        },
+        new Date(),
+      );
+    // Si la ficha lleva un antecedente del edificio, queda en la traza qué regla lo puso.
+    const antecedente = r.ok ? r.consulta.antecedente : null;
+    if (r.ok && antecedente)
+      await this.trazador().evento(
+        {
+          actor: "regla",
+          tipo: "regla_aplicada",
+          reclamo_id: r.consulta.reclamo_id,
+          regla: antecedente.regla,
+          resumen: `La ficha del técnico lleva un antecedente de la memoria de patrones: «${antecedente.frase}»`,
+          datos: { uso: "ficha_tecnico", tecnico_id: r.consulta.tecnico_id },
         },
         new Date(),
       );
@@ -352,8 +383,24 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
-    const r = await ejecutarTool(ruta, this.agenda(), body, new Date());
+    // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones).
+    const patrones = ruta === "/tools/registrar-reclamo" ? await this.patrones() : undefined;
+    const r = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
     await this.trazador().tool(ruta, body, r, new Date());
+    const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
+    if (patron && typeof r.reclamo_id === "string")
+      await this.trazador().evento(
+        {
+          actor: "regla",
+          tipo: "regla_aplicada",
+          reclamo_id: r.reclamo_id,
+          regla: { id: aTexto(patron.id), texto: aTexto(patron.texto) },
+          resumen:
+            "Foco en el edificio (memoria de patrones): el agente le dice al cliente que hay casos parecidos y se revisan en conjunto, sin datos de otros clientes",
+          datos: { uso: "aviso_cliente" },
+        },
+        new Date(),
+      );
     return r;
   }
 

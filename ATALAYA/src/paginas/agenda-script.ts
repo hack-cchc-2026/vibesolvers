@@ -41,7 +41,7 @@ function el(tag, clase, texto) {
 }
 
 function fechaCorta(iso) {
-  return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
 function horario(iso) {
@@ -61,7 +61,7 @@ function marcar(id, e, nuevos, evento) {
 }
 
 function fechaHora(iso) {
-  return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 
 function diaHora(iso) {
@@ -70,11 +70,27 @@ function diaHora(iso) {
   return { dia: Number(p({ day: "numeric" })) + "/" + Number(p({ month: "numeric" })), hora: Number(p({ hour: "numeric", hourCycle: "h23" })) };
 }
 
-// «Gasfitería Los Aromos · grifería… · vigente hasta 2028-03-10»: lo que decidieron las reglas de garantía.
+// «Red de agua potable, 5 años, vigente hasta 2028-03-10. Responde Gasfitería Los Aromos»: lo que
+// decidieron las reglas de garantía.
 function textoGarantia(d) {
   const plazo = d.vigente ? "vigente hasta " + d.vence : "venció el " + d.vence;
-  const quien = d.responsable.tipo === "propietario" ? "no la cubre la garantía" : "responde " + d.responsable.nombre;
-  return "🛡️ " + d.partida.nombre + " · " + d.plazoAnios + " años, " + plazo + " · " + quien;
+  const quien = d.responsable.tipo === "propietario" ? "No la cubre la garantía" : "Responde " + d.responsable.nombre;
+  return d.partida.nombre + ", " + d.plazoAnios + " años, " + plazo + ". " + quien;
+}
+
+const CATEGORIAS = { electrico: "eléctrico", gasfiteria: "gasfitería", filtracion: "filtración", ventanas_puertas: "ventanas y puertas" };
+
+// Un estado vacío con la próxima acción.
+function sinDatos(titulo, detalle) {
+  const e = el("div", "sin-datos");
+  e.append(el("b", null, titulo), el("p", null, detalle));
+  return e;
+}
+
+// Primero lo que sigue abierto, de la urgencia más alta a la más baja; al final, lo resuelto.
+function porPrioridad(reclamos) {
+  const orden = (r) => (r.cierre && r.cierre.estado === "cerrado" ? 9 : r.resuelto_en_llamada ? 8 : ["alta", "media", "baja"].indexOf(r.urgencia));
+  return [...reclamos].reverse().sort((a, b) => orden(a) - orden(b));
 }
 
 function conEmpresa(t) {
@@ -95,24 +111,21 @@ function pintar(datos) {
   // Reclamos primero: el cursor registra el reclamo antes de agendar su visita.
   const lista = document.getElementById("reclamos");
   lista.replaceChildren();
-  if (!datos.reclamos.length) lista.append(el("p", "vacio", "Todavía no hay reclamos. Llama al agente."));
-  for (const r of [...datos.reclamos].reverse()) {
+  if (!datos.reclamos.length) lista.append(sinDatos("Todavía no hay reclamos", "Haz una llamada o mira la prueba con guion: el asistente registra aquí lo que le cuentan."));
+  for (const r of porPrioridad(datos.reclamos)) {
     const v = datos.visitas.find((x) => x.reclamo_id === r.id);
     const c = el("div", "reclamo");
-    const titulo = el("div");
-    titulo.append(el("strong", null, r.id + " · " + r.nombre_cliente + " "), el("span", "etiqueta " + r.urgencia, r.urgencia));
-    // Quién decidió cada paso de este reclamo, con sus reglas y costos.
-    const traza = el("a", "traza", "traza");
-    traza.href = "/traza?reclamo=" + encodeURIComponent(r.id);
-    traza.target = "_blank";
-    titulo.append(" ", traza);
-    c.append(titulo, el("div", null, r.proyecto + ", " + r.unidad + " · " + r.categoria), el("div", null, r.descripcion));
-    if (r.diagnostico) c.append(el("div", "revisado", "Revisado: " + r.diagnostico));
-    if (r.decision) c.append(el("div", "garantia" + (r.decision.responsable.tipo === "propietario" ? " no" : ""), textoGarantia(r.decision)));
+    const caso = el("div"), estado = el("div", "estado-caso"), enlaces = el("div", "enlaces");
+    const enlace = (texto, href) => { const a = el("a", null, texto); a.href = href; a.target = "_blank"; enlaces.append(a); };
+    const titulo = el("div", "titulo");
+    titulo.append(el("strong", null, r.nombre_cliente), el("span", "etiqueta " + r.urgencia, "Urgencia " + r.urgencia), el("code", null, r.id));
+    caso.append(titulo, el("p", "donde", r.proyecto + ", " + r.unidad + ". Categoría: " + (CATEGORIAS[r.categoria] || r.categoria)), el("p", "relato", r.descripcion));
+    if (r.diagnostico) caso.append(el("p", "revisado", "Revisado en la llamada: " + r.diagnostico));
+    c.append(caso, estado);
     const k = contactos.find((x) => x.reclamo_id === r.id);
-    const linea = el("div", "vacio", r.resuelto_en_llamada ? "" : "Sin visita agendada");
-    if (r.resuelto_en_llamada) { linea.className = "resuelto"; linea.textContent = "✓ Resuelto en la llamada, sin visita"; }
-    else if (r.decision && r.decision.responsable.tipo === "propietario") linea.textContent = "Sin visita: no la cubre la garantía; se le explicó qué hacer";
+    const linea = el("div", "paso-caso", "Sin visita agendada");
+    if (r.resuelto_en_llamada) { linea.classList.add("resuelto"); linea.textContent = "Resuelto en la llamada, sin visita"; }
+    else if (r.decision && r.decision.responsable.tipo === "propietario") linea.textContent = "Sin visita: no la cubre la garantía y se le explicó qué hacer";
     linea.dataset.visitaDe = r.id;
     if (k && !v) {
       linea.dataset.final = "Contacto: " + equipo[k.tecnico_id].nombre.split(" ")[0] + " llama antes del " + fechaHora(k.plazo);
@@ -123,29 +136,28 @@ function pintar(datos) {
       // Mientras el cursor no agenda la visita, el reclamo sigue «sin visita».
       if (primera || (vistos.has(v.id) && !pendientes.has(v.id))) linea.textContent = linea.dataset.final;
     }
-    c.append(linea);
+    estado.append(linea);
+    if (r.decision) estado.append(el("div", "garantia" + (r.decision.responsable.tipo === "propietario" ? " no" : ""), "Garantía: " + textoGarantia(r.decision)));
+    // Quién decidió cada paso de este reclamo, con sus reglas y costos.
+    enlace("Ver la traza", "/traza?reclamo=" + encodeURIComponent(r.id));
     // La orden de trabajo del técnico (imprimible, con el .ics para su calendario).
-    if (v) { const orden = el("a", "vacio", "Orden de trabajo y .ics ↗"); orden.href = "/orden/" + v.id; orden.target = "_blank"; c.append(orden); }
+    if (v) enlace("Orden de trabajo", "/orden/" + v.id);
     // Cierre de la visita: lo corregido ya viene aplicado desde el servidor (manda sobre el agente).
     if (r.cierre) {
       const k = r.cierre;
-      const cierre = el("div", k.estado === "cerrado" ? "resuelto" : "alta", (k.estado === "cerrado" ? "✓ Cerrado por " : "↺ Reabierto por ") + k.por.nombre +
-        (k.acierto ? " · el agente acertó" : " · corrigió " + k.correcciones.map((x) => x.campo).join(", ")));
-      c.append(cierre);
+      estado.append(el("div", k.estado === "cerrado" ? "resuelto" : "reabierto", (k.estado === "cerrado" ? "Cerrado por " : "Reabierto por ") + k.por.nombre +
+        (k.acierto ? ", sin corregir al asistente" : ", que corrigió " + k.correcciones.map((x) => x.campo).join(", "))));
     }
-    if (r.encuesta) c.append(el("div", "vacio", "Encuesta: " + r.encuesta + " de 7"));
-    if (v || r.cierre) {
-      const a = el("a", null, r.cierre && r.cierre.estado === "cerrado" ? "Ver cierre →" : "Cerrar visita →");
-      a.href = "/cierre?reclamo=" + encodeURIComponent(r.id);
-      c.append(a);
-    }
+    if (r.encuesta) estado.append(el("div", "vacio", "Encuesta: " + r.encuesta + " de 7"));
+    if (v || r.cierre) enlace(r.cierre && r.cierre.estado === "cerrado" ? "Ver el cierre" : "Cerrar la visita", "/cierre?reclamo=" + encodeURIComponent(r.id));
+    estado.append(enlaces);
     marcar(r.id, c, nuevos, {
       tipo: "reclamo",
       texto: "Registrando el reclamo de " + r.nombre_cliente,
       campos: [["Cliente", r.nombre_cliente], ["Proyecto", r.proyecto], ["Unidad", r.unidad], ["Problema", r.descripcion]]
         .concat(r.diagnostico ? [["Revisado", r.diagnostico]] : [])
         .concat(r.decision ? [["Garantía", textoGarantia(r.decision)]] : [])
-        .concat([["Urgencia", r.urgencia + (r.resuelto_en_llamada ? " · resuelto en la llamada" : "")]]),
+        .concat([["Urgencia", r.urgencia + (r.resuelto_en_llamada ? ", resuelto en la llamada" : "")]]),
     });
     lista.append(c);
   }
@@ -158,7 +170,9 @@ function pintar(datos) {
   tabla.append(cab);
   for (const h of horas) {
     const fila = el("tr");
-    fila.append(el("td", "hora", h + ":00 – " + (h + 2) + ":00"));
+    const hora = el("td", "hora", h + ":00");
+    hora.append(el("small", null, "a " + (h + 2) + ":00"));
+    fila.append(hora);
     for (const d of datos.calendario) {
       const bloque = d.bloques.find((b) => b.hora === h);
       const td = el("td");
@@ -166,26 +180,24 @@ function pintar(datos) {
       else if (new Date(bloque.inicio).getTime() < ahora) td.classList.add("pasado");
       for (const t of bloque ? bloque.tecnicos : []) {
         if (t.estado === "ocupado") {
-          const o = el("div", "visita", equipo[t.tecnico_id].nombre.split(" ")[0] + " · otra visita");
-          o.style.background = "#6b7280";
-          td.append(o);
+          td.append(el("div", "visita otra", equipo[t.tecnico_id].nombre.split(" ")[0] + ": otra visita"));
         }
         if (t.estado !== "visita") continue;
         const tec = equipo[t.tecnico_id];
         const r = reclamos[t.visita.reclamo_id];
         const card = el("div", "visita");
         card.dataset.tecnico = tec.id;
-        card.style.background = tec.color;
-        card.append(el("b", null, tec.nombre.split(" ")[0] + (tec.empresa ? " · " + tec.empresa : "")), el("span", null, r ? r.nombre_cliente + " · " + r.unidad : t.visita.reclamo_id));
-        if (r) card.title = r.proyecto + " — " + r.descripcion;
+        card.style.setProperty("--color", tec.color);
+        card.append(el("b", null, tec.nombre.split(" ")[0]), el("span", null, r ? r.nombre_cliente + ", " + r.unidad : t.visita.reclamo_id));
+        card.title = (tec.empresa ? tec.empresa + ". " : "") + (r ? r.proyecto + ": " + r.descripcion : "");
         marcar(t.visita.id, card, nuevos, {
           tipo: "visita",
           tecnicoId: tec.id,
           reclamoId: t.visita.reclamo_id,
           texto: "Agendando a " + tec.nombre.split(" ")[0] + (r ? " para " + r.nombre_cliente : ""),
           campos: [
-            ["Técnico", tec.nombre + " · " + tec.cargo + (tec.empresa ? " · " + tec.empresa : "")],
-            ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : t.visita.reclamo_id],
+            ["Técnico", tec.nombre + ", " + tec.cargo + (tec.empresa ? ", " + tec.empresa : "")],
+            ["Reclamo", r ? r.id + ", " + r.nombre_cliente + ", " + r.unidad : t.visita.reclamo_id],
             ["Horario", horario(t.visita.inicio), diaHora(t.visita.inicio)],
           ],
         });
@@ -199,38 +211,39 @@ function pintar(datos) {
   const listaContactos = document.getElementById("contactos");
   listaContactos.replaceChildren();
   const derivaciones = datos.derivaciones || [];
-  if (!contactos.length && !derivaciones.length) listaContactos.append(el("p", "vacio", "Nadie espera que lo llamen."));
-  // Derivaciones: pidió hablar con una persona (o el sistema falló); postventa devuelve la llamada.
-  for (const d of [...derivaciones].reverse()) {
-    const c = el("div", "contacto");
-    c.append(el("strong", null, "Postventa llama a " + (d.nombre_cliente || d.telefono)), el("div", null, "Antes del " + fechaHora(d.plazo) + " · " + d.telefono), el("div", "vacio", (d.reclamo_id ? d.reclamo_id + " · " : "") + d.motivo));
-    listaContactos.append(c);
-  }
-  for (const k of [...contactos].reverse()) {
+  if (!contactos.length && !derivaciones.length) listaContactos.append(sinDatos("Nadie espera que lo llamen", "Si alguien pide hablar con una persona o no hay hora para una visita, aparece aquí con su plazo."));
+  // Lo escalado o vencido primero; después, por plazo. Las derivaciones (pidió hablar con una
+  // persona, o el sistema falló) las devuelve postventa; las otras, el técnico.
+  const urgente = (x) => (x.escalado || Date.parse(x.plazo) < ahora ? 0 : 1);
+  const porLlamar = [...derivaciones.map((d) => Object.assign({ derivada: true }, d)), ...contactos]
+    .sort((a, b) => urgente(a) - urgente(b) || Date.parse(a.plazo) - Date.parse(b.plazo));
+  for (const k of porLlamar) {
+    const vencido = Date.parse(k.plazo) < ahora;
     const tec = equipo[k.tecnico_id];
     const r = reclamos[k.reclamo_id];
-    const c = el("div", "contacto");
+    const c = el("div", "contacto" + (vencido || k.escalado ? " vencido" : ""));
+    c.append(
+      el("span", "plazo", (vencido ? "Venció el " : "Antes del ") + fechaHora(k.plazo)),
+      el("strong", null, (k.escalado ? "Escalado: " : "") + (k.derivada ? "Postventa llama a " + (k.nombre_cliente || k.telefono) : tec.nombre + " llama a " + (r ? r.nombre_cliente : k.reclamo_id))),
+      el("span", null, k.telefono),
+      el("span", "motivo", (k.reclamo_id ? k.reclamo_id + (r ? ", " + r.unidad : "") + ". " : "") + k.motivo),
+    );
+    listaContactos.append(c);
+    if (k.derivada) continue;
     c.dataset.tecnico = tec.id;
-    c.style.setProperty("--color", tec.color);
-    const titulo = el("div");
-    titulo.append(el("strong", null, (k.escalado ? "Escalado · " : "") + tec.nombre + " llama a " + (r ? r.nombre_cliente : k.reclamo_id)));
-    const plazo = el("div");
-    plazo.append(el("span", null, "Antes del "), el("span", "plazo", fechaHora(k.plazo)), el("span", null, " · " + k.telefono));
-    c.append(titulo, plazo, el("div", "vacio", (r ? r.id + " · " + r.unidad + " · " : "") + k.motivo));
     marcar(k.id, c, nuevos, {
       tipo: "contacto",
       tecnicoId: tec.id,
       reclamoId: k.reclamo_id,
       texto: "Pidiendo a " + tec.nombre.split(" ")[0] + " que llame" + (r ? " a " + r.nombre_cliente : ""),
       campos: [
-        ["Técnico", tec.nombre + " · " + tec.cargo + (tec.empresa ? " · " + tec.empresa : "")],
-        ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : k.reclamo_id],
+        ["Técnico", tec.nombre + ", " + tec.cargo + (tec.empresa ? ", " + tec.empresa : "")],
+        ["Reclamo", r ? r.id + ", " + r.nombre_cliente + ", " + r.unidad : k.reclamo_id],
         ["Teléfono", k.telefono],
         ["Seguimiento interno hasta", fechaHora(k.plazo) + " (72 h, no prometido al cliente)"],
         ["Motivo", k.motivo],
       ],
     });
-    listaContactos.append(c);
   }
   actualizarCargas(null);
   return nuevos;
@@ -242,7 +255,7 @@ function actualizarCargas(sube) {
     const id = caja.dataset.carga;
     const n = document.querySelectorAll('.visita[data-tecnico="' + id + '"]:not(.pendiente)').length;
     const m = document.querySelectorAll('.contacto[data-tecnico="' + id + '"]:not(.pendiente)').length;
-    caja.textContent = n + (n === 1 ? " visita" : " visitas") + (m ? " · " + m + " por llamar" : "");
+    caja.textContent = n + (n === 1 ? " visita" : " visitas") + (m ? ", " + m + " por llamar" : "");
     if (id === sube) {
       caja.classList.remove("sube");
       void caja.offsetWidth;
@@ -405,8 +418,8 @@ function estadoFicha(l, confirmado) {
   chip.hidden = !l;
   ficha.classList.toggle("borrador", !!l && !confirmado);
   if (!l) return;
-  chip.className = "chip " + (confirmado ? "confirmado" : "borrador");
-  chip.textContent = (confirmado ? "Confirmado ✓ · " + confirmado.id : "Borrador · por confirmar") + (l.notasFallaron ? " · IA de notas sin respuesta" : "");
+  chip.className = "chip " + (confirmado ? "confirmado ok" : "borrador alerta");
+  chip.textContent = (confirmado ? "Confirmado, " + confirmado.id : "Borrador, por confirmar") + (l.notasFallaron ? ". IA de notas sin respuesta" : "");
 }
 
 function actualizarLlamada(l, reclamos) {
@@ -415,7 +428,7 @@ function actualizarLlamada(l, reclamos) {
   panel.className = "en-vivo" + (l ? " " + l.estado : "");
   document.getElementById("vivo-estado").textContent = !l ? "Sin llamada en curso"
     : l.estado === "sonando" ? "Entrando una llamada…"
-    : l.estado === "en_curso" ? "Llamada en vivo" + (l.prueba ? " (prueba)" : "")
+    : l.estado === "en_curso" ? (l.prueba ? "Llamada de prueba en curso" : "Llamada en curso")
     : "Llamada terminada";
   document.getElementById("vivo-ayuda").hidden = !!l && l.estado !== "terminada";
   relojLlamada();
@@ -439,7 +452,7 @@ function actualizarLlamada(l, reclamos) {
     if (!mensajesMostrados) transcripcion.replaceChildren();
     for (const m of l.mensajes.slice(mensajesMostrados)) {
       const b = el("div", "burbuja " + m.fuente);
-      b.append(el("small", null, m.fuente === "ai" ? "Agente" : "Cliente"), el("span", null, m.texto));
+      b.append(el("small", null, m.fuente === "ai" ? "Asistente" : "Residente"), el("span", null, m.texto));
       transcripcion.append(b);
     }
     mensajesMostrados = l.mensajes.length;
@@ -572,22 +585,24 @@ const FINALES = ["aceptada", "rechazada", "no_puede", "sin_respuesta"];
 
 function pintarTel(c) {
   const caja = document.getElementById("tel");
-  const tec = equipoPorId[c.tecnico_id] || { nombre: c.tecnico, color: "#16a34a" };
+  const tec = equipoPorId[c.tecnico_id] || { nombre: c.tecnico, color: "" };
   const final = FINALES.includes(c.estado);
   caja.hidden = false;
-  caja.className = "tel" + (c.estado === "sonando" ? " sonando" : "") + (final && c.estado !== "aceptada" ? " mal" : "");
+  caja.className = "tel" + (c.estado === "sonando" ? " sonando" : "") + (final ? (c.estado === "aceptada" ? " bien" : " mal") : "");
+  // Un minuto después de terminada queda solo el resultado: la ficha vuelve a estar a la vista.
+  caja.classList.toggle("vieja", final && Date.now() - desfase - Date.parse(c.resuelta || c.creado) > 60000);
   const avatar = document.getElementById("tel-avatar");
   avatar.textContent = iniciales(tec.nombre);
-  avatar.style.background = tec.color;
+  avatar.style.setProperty("--color", tec.color || "var(--acento)");
   document.getElementById("tel-nombre").textContent = tec.nombre;
   const hora = diaHora(c.inicio);
   const textos = {
     sonando: "Sonando…",
     en_curso: "En llamada, confirmando " + hora.dia + " a las " + hora.hora + ":00",
-    aceptada: "✓ Confirmó: va el " + hora.dia + " a las " + hora.hora + ":00",
-    no_puede: "✗ A esa hora no puede",
-    rechazada: "✗ Cortó la llamada",
-    sin_respuesta: "✗ No contestó",
+    aceptada: "Confirmó: va el " + hora.dia + " a las " + hora.hora + ":00",
+    no_puede: "A esa hora no puede",
+    rechazada: "Rechazó la llamada",
+    sin_respuesta: "No contestó",
   };
   document.getElementById("tel-estado").textContent = textos[c.estado] || c.estado;
   const dichas = c.dialogo || [];
@@ -598,7 +613,7 @@ function pintarTel(c) {
     dialogo.replaceChildren();
     const burbuja = (fuente, texto) => {
       const b = el("div", "burbuja " + (fuente === "ai" ? "ai" : "tecnico"));
-      b.append(el("small", null, fuente === "ai" ? "Agente" : tec.nombre.split(" ")[0]), el("span", null, texto));
+      b.append(el("small", null, fuente === "ai" ? "Asistente" : tec.nombre.split(" ")[0]), el("span", null, texto));
       dialogo.append(b);
     };
     // Con voz real se ve la conversación tal cual; si no, la pregunta y la respuesta.

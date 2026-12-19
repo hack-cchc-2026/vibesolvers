@@ -15,7 +15,7 @@ function avisoConexion() {
     const a = document.createElement("div");
     a.id = "conexion";
     a.setAttribute("role", "status");
-    a.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:99;background:#b45309;color:#fff;padding:6px 14px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 2px 8px #0004";
+    a.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:99;max-width:calc(100vw - 32px);background:#f0b94a;color:#211939;padding:8px 16px;border-radius:8px;font:600 14px/1.4 'Segoe UI',system-ui,sans-serif;text-align:center";
     a.hidden = true;
     document.body.append(a);
     conexion.aviso = a;

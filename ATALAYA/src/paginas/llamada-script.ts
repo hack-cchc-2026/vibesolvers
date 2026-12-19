@@ -19,7 +19,7 @@ let inicio = 0;
 let reloj = 0;
 let silenciado = false;
 let conSubtitulos = true;
-let modo = "listening";
+let modo = "listening"; // speaking, listening o, en la prueba, coordinando (mientras se ve la visita)
 let nivelPrueba = 0;
 let colgada = false;
 let llamadaId = 0;  // cada llamada nueva invalida la simulación anterior
@@ -52,9 +52,19 @@ function enviar(evento) {
 
 function estado(texto) { $("estado").textContent = texto; }
 function aviso(html) { $("aviso").innerHTML = html || ""; }
+// El mensaje de un error, escapado: aviso() escribe HTML.
+function texto(e) {
+  const d = document.createElement("div");
+  d.textContent = String(e && e.message ? e.message : e);
+  return d.innerHTML;
+}
+
+const TITULOS = { inicio: "¿Qué pasó en tu departamento?", llamando: "Conectando con postventa", terminada: "La llamada terminó" };
+const TITULO_MODO = { speaking: "Habla Javi, el asistente", listening: "Te escucha", coordinando: "Coordinando la visita" };
 
 function vista(nombre) {
   document.body.className = nombre;
+  if (TITULOS[nombre]) $("titulo").textContent = TITULOS[nombre];
   $("ctrl-llamar").hidden = nombre !== "inicio" && nombre !== "terminada";
   $("ctrl-mic").hidden = $("ctrl-cc").hidden = $("ctrl-colgar").hidden = !(nombre === "llamando" || nombre === "en-llamada");
 }
@@ -65,7 +75,9 @@ function frase(fuente, texto) {
 }
 
 function subtitulo(fuente, texto) {
-  $("sub-quien").textContent = !texto ? "" : fuente === "ai" ? "Javi · postventa" : "Tú";
+  $("sub-quien").textContent = !texto ? "" : fuente === "ai" ? "Javi" : "Tú";
+  $("subtitulos").classList.toggle("de-ti", fuente !== "ai");
+  $("subtitulos").classList.toggle("largo", texto.length > 140);
   $("sub-texto").textContent = texto;
 }
 
@@ -108,6 +120,7 @@ function conectado() {
   reloj = setInterval(() => estado(mmss(Date.now() - inicio)), 500);
 }
 
+// Con motivo, la llamada no se pudo hacer o se cortó: el título lo dice y el motivo queda abajo.
 async function terminar(motivo) {
   if (colgada) return;
   colgada = true;
@@ -117,9 +130,13 @@ async function terminar(motivo) {
   if (conversacion) { const c = conversacion; conversacion = null; try { await c.endSession(); } catch {} }
   enviar({ tipo: "fin" });
   vista("terminada");
-  estado(duracion ? "Llamada finalizada · " + duracion : "Llamada finalizada");
-  if (motivo) aviso(motivo);
-  $("llamar-texto").textContent = "Volver a llamar";
+  estado(duracion ? "Duró " + duracion : "Postventa");
+  if (motivo) {
+    $("titulo").textContent = duracion ? "Se cortó la llamada" : "No se pudo hacer la llamada";
+    aviso(motivo);
+  }
+  $("siguiente").hidden = !duracion;
+  $("llamar-texto").textContent = motivo ? "Volver a intentar" : "Volver a llamar";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (duracion) ofrecerEncuesta(llamadaActual);
 }
@@ -147,16 +164,17 @@ for (const b of document.querySelectorAll("#encuesta [data-nota]")) {
       });
       if (!(await r.json()).ok) throw new Error();
       for (const x of document.querySelectorAll("#encuesta [data-nota]")) x.className = x === b ? "elegida" : "";
-      $("encuesta-pregunta").textContent = "¡Gracias! Quedó registrada tu nota.";
+      $("encuesta-pregunta").textContent = "Tu nota quedó registrada. Gracias.";
     } catch {
-      $("encuesta-pregunta").textContent = "No se pudo guardar; prueba de nuevo.";
+      $("encuesta-pregunta").textContent = "No se pudo guardar la nota. Elígela de nuevo.";
     }
   });
 }
 
 async function llamar() {
   // La pantalla completa tiene que pedirse en el mismo clic, antes de cualquier await.
-  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+  // Dentro de la sala de demostración (un iframe) no se pide: taparía las otras vistas.
+  if (window.self === window.top && !document.fullscreenElement && document.documentElement.requestFullscreen) {
     document.documentElement.requestFullscreen().catch(() => {});
   }
   colgada = false;
@@ -168,18 +186,18 @@ async function llamar() {
   aviso("");
   subtitulo("ai", "");
   vista("llamando");
-  estado("Llamando…");
+  estado(PRUEBA ? "Prueba con guion" : "Llamando…");
   sonarTimbre();
 
   if (PRUEBA) return simular();
   if (!AGENT_ID) {
-    return terminar("Este demo todavía no tiene el agente de ElevenLabs conectado (falta AGENT_ID). " +
-      'Mientras, puedes ver la interfaz en <a href="?prueba">modo prueba</a>.');
+    return terminar("Esta instalación todavía no tiene el agente de voz conectado (falta AGENT_ID). " +
+      'Mientras tanto, <a href="?prueba">mira la conversación de prueba</a>: sigue un guion y no usa el micrófono.');
   }
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch {
-    return terminar("Necesito permiso para usar el micrófono. Actívalo en el navegador y vuelve a llamar.");
+    return terminar("El navegador no dio permiso para usar el micrófono. Actívalo en el candado de la barra de direcciones y vuelve a intentar.");
   }
   try {
     await esperar(1200); // que alcance a sonar el timbre
@@ -188,7 +206,7 @@ async function llamar() {
       connectionType: "webrtc",
       onConnect: conectado,
       onDisconnect: () => terminar(),
-      onError: (m) => terminar("Se cortó la llamada: " + (m && m.message ? m.message : m)),
+      onError: (m) => terminar("ElevenLabs informó un problema: " + texto(m)),
       onModeChange: (m) => { modo = m.mode; },
       onMessage: (m) => frase(m.source, m.message),
     });
@@ -196,7 +214,7 @@ async function llamar() {
     try { enviar({ tipo: "conversacion", conversacion_id: conversacion.getId() }); } catch {}
     if (colgada) { const c = conversacion; conversacion = null; c.endSession(); }
   } catch (e) {
-    terminar("No se pudo conectar con el agente: " + (e && e.message ? e.message : e));
+    terminar("No hubo conexión con el agente de voz: " + texto(e));
   }
 }
 
@@ -217,7 +235,7 @@ async function simular() {
     await esperar(900 + texto.length * 45);
     if (accion === "simular_visita") {
       // Como el agente: anota la preferencia si depende de la constructora; si no, llama al técnico.
-      modo = "listening";
+      modo = "coordinando";
       resultado = await pedirVisita();
     } else if (accion) enviar({ tipo: accion });
   }
@@ -226,29 +244,35 @@ async function simular() {
   if (vigente()) terminar();
 }
 
-// Barras y halo según quién habla: el agente (verde) o tú (blanco).
+// La onda sigue el volumen real: en Sol cuando habla el asistente, en blanco cuando habla el residente.
 const barras = [...document.querySelectorAll(".barras i")];
+const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let vistaPintada = "";
+let tituloModo = "";
 function animarAudio() {
-  let nivel = 0;
-  if (document.body.className === "en-llamada") {
+  const enLlamada = document.body.className === "en-llamada";
+  if (enLlamada) {
+    let nivel = 0;
     if (conversacion) {
       try { nivel = modo === "speaking" ? conversacion.getOutputVolume() : (silenciado ? 0 : conversacion.getInputVolume()); } catch {}
-    } else if (PRUEBA) {
+    } else if (PRUEBA && modo !== "coordinando") {
       nivelPrueba += (Math.random() * 0.9 - nivelPrueba) * 0.25;
       nivel = modo === "speaking" ? nivelPrueba : nivelPrueba * 0.5;
     }
+    nivel = Math.min(1, nivel * 1.6);
+    if (sinMovimiento) nivel = modo === "speaking" ? 0.6 : 0.15;
+    const color = modo === "speaking" ? "#ffc399" : "#ffffff";
+    for (const b of barras) {
+      b.style.height = (5 + nivel * Number(b.dataset.p) * (sinMovimiento ? 1 : 0.7 + Math.random() * 0.3)) + "%";
+      b.style.backgroundColor = color;
+    }
+    if (tituloModo !== modo) { tituloModo = modo; $("titulo").textContent = TITULO_MODO[modo] || TITULO_MODO.listening; }
+  } else if (vistaPintada === "en-llamada") {
+    // Al salir de la llamada, la onda vuelve a la forma que le da el CSS en cada estado.
+    tituloModo = "";
+    for (const b of barras) { b.style.height = ""; b.style.backgroundColor = ""; }
   }
-  nivel = Math.min(1, nivel * 1.6);
-  const color = modo === "speaking" ? "#22c55e" : "#e2e8f0";
-  const halo = $("halo");
-  halo.style.background = color;
-  halo.style.opacity = String(nivel * 0.35);
-  halo.style.transform = "scale(" + (1 + nivel * 0.25) + ")";
-  barras.forEach((b, i) => {
-    const forma = [0.55, 0.85, 1, 0.85, 0.55][i];
-    b.style.height = (6 + nivel * 28 * forma * (0.7 + Math.random() * 0.3)) + "px";
-    b.style.background = color;
-  });
+  vistaPintada = document.body.className;
   requestAnimationFrame(animarAudio);
 }
 
@@ -257,6 +281,7 @@ $("colgar").addEventListener("click", () => terminar());
 $("mic").addEventListener("click", () => {
   silenciado = !silenciado;
   $("mic").classList.toggle("encendido", silenciado);
+  $("mic").setAttribute("aria-pressed", String(silenciado));
   $("mic").querySelector(".tachado").setAttribute("opacity", silenciado ? "1" : "0");
   $("mic-texto").textContent = silenciado ? "Silenciado" : "Silenciar";
   if (conversacion) conversacion.setMicMuted(silenciado);
@@ -264,6 +289,7 @@ $("mic").addEventListener("click", () => {
 $("cc").addEventListener("click", () => {
   conSubtitulos = !conSubtitulos;
   $("cc").classList.toggle("encendido", conSubtitulos);
+  $("cc").setAttribute("aria-pressed", String(conSubtitulos));
   $("subtitulos").classList.toggle("oculto", !conSubtitulos);
 });
 $("completa").addEventListener("click", () => {
@@ -272,6 +298,10 @@ $("completa").addEventListener("click", () => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && conversacion) terminar(); });
 
+if (PRUEBA) {
+  $("ficticio").textContent = "Es una prueba con guion: la conversación está escrita, no usa el micrófono ni la voz de ElevenLabs. El reclamo y la visita sí pasan por la agenda del demo. Las personas y los proyectos son inventados.";
+  $("llamar-texto").textContent = "Empezar la prueba";
+}
 vista("inicio");
 animarAudio();
 `;

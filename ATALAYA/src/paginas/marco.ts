@@ -95,12 +95,15 @@ function menu(actual: string): string {
   return `<nav class="menu" aria-label="Páginas"><div class="menu-grupo">${enlace(["/", "Inicio y demostración"])}</div>${grupos}</nav>`;
 }
 
-/** El <head> común: título, marca y estilos. Lo usan también las páginas sin menú. */
+/**
+ * El <head> común: título, marca y estilos. Lo usan también las páginas sin menú. `extra` va antes
+ * de la marca porque el navegador toma el primer theme-color que calza (los teléfonos usan Noche).
+ */
 export function cabezaHtml(titulo: string, estilos: string, extra = ""): string {
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escapar(titulo)}</title>
-${CABEZA_MARCA}${extra}
+${extra}${CABEZA_MARCA}
 <style>${estilos}</style>`;
 }
 

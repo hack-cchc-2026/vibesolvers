@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Gobernanza } from "../src/dominio/gobernanza.ts";
 import { eventosDeTool } from "../src/dominio/trazar.ts";
 import { ESCENARIOS_DEMO } from "../src/paginas/escenarios-demo.ts";
@@ -15,12 +16,14 @@ import { almacenEnMemoria } from "./apoyo.ts";
 import { errorDeSintaxis, scriptsEnLinea } from "./sintaxis.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
-const FUENTES = new URL("../src/transporte/", import.meta.url);
+const SRC = join(import.meta.dirname, "..", "src");
 /** El código que enruta: el Worker y sus archivos de rutas. */
 const RUTAS = [
-  readFileSync(new URL("../src/index.ts", import.meta.url), "utf8"),
-  ...readdirSync(FUENTES).map((f) => readFileSync(new URL(f, FUENTES), "utf8")),
-].join("\n");
+  join(SRC, "index.ts"),
+  ...readdirSync(join(SRC, "transporte")).map((f) => join(SRC, "transporte", f)),
+]
+  .map((f) => readFileSync(f, "utf8"))
+  .join("\n");
 
 /** Las áreas que aceptan acciones en POST /api/<área> (operacion-rutas.ts). */
 const AREAS = [...(/const AREAS = \[([^\]]*)\]/.exec(RUTAS)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map(

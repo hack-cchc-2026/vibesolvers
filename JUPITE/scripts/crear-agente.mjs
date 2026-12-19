@@ -255,6 +255,19 @@ const tools = [
     },
     ["telefono", "motivo"],
   ),
+  webhook(
+    "consultar_manual",
+    "Busca en el manual de uso y mantención de la vivienda (CChC) y la ley de garantías qué preguntar, qué puede hacer la persona ahora y cuándo corresponde visita. Úsala apenas el problema suene a uso o mantención (condensación, hongos, fisuras finas, llave que gotea, desagüe lento, automático que salta, puerta o ventana dura) o cuando pregunten por la garantía. Devuelve dos o tres fichas cortas con su fuente.",
+    "/tools/consultar-manual",
+    {
+      pregunta: texto(
+        "El problema con las palabras de la persona, corto, por ejemplo 'vidrios mojados en la mañana' o 'salta el automático al prender el hervidor'",
+      ),
+    },
+    ["pregunta"],
+    // Es una búsqueda rápida: no hace falta anunciarla cada vez.
+    { pre_tool_speech: "auto", response_timeout_secs: 10 },
+  ),
 ];
 
 function conversationConfig(

@@ -1,6 +1,7 @@
 // Las tools que llama el agente de ElevenLabs. Cada respuesta trae un campo
 // `para_decir` con el texto listo para que el agente lo diga con sus palabras.
 
+import { consultarManual } from "../conocimiento/tool.ts";
 import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
 import { type Consulta, type Consultas, FINALES, primerNombre } from "./consultas.ts";
 import { aTexto, esVerdadero } from "./texto.ts";
@@ -355,6 +356,8 @@ export const TOOLS: Record<string, Tool> = {
   "/tools/buscar-disponibilidad": buscarDisponibilidad,
   "/tools/agendar-visita": agendarVisita,
   "/tools/solicitar-contacto": solicitarContacto,
+  // Solo lee la base de conocimiento del manual del propietario (src/conocimiento/).
+  "/tools/consultar-manual": (_agenda, body) => Promise.resolve(consultarManual(body)),
 };
 
 /** Ejecuta una tool y convierte los errores de datos en una respuesta que el agente sabe manejar. */

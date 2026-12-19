@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FICHAS, buscarFichas, tokens } from "../src/conocimiento/buscar.ts";
+import { consultarManual, plazoLegal } from "../src/conocimiento/tool.ts";
 import { FUENTES, TIPO_DE_PARTIDA } from "../src/conocimiento/tipos.ts";
+import { aTexto } from "../src/dominio/texto.ts";
+import { ejecutarTool } from "../src/dominio/tools.ts";
 import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import { CATEGORIAS } from "../src/dominio/tipos.ts";
 
@@ -173,4 +176,53 @@ test("las partidas de las fichas son las de garantías, con el mismo tipo de pla
     if (tipo === null) continue;
     assert.equal(partidas.get(id), tipo, `partida ${id}`);
   }
+});
+
+test("tool consultar_manual: fichas cortas para voz, con fuente y guía", async () => {
+  const r = await ejecutarTool(
+    "/tools/consultar-manual",
+    null as never,
+    { pregunta: "en las mañanas los vidrios están mojados" },
+    new Date(),
+  );
+  assert.equal(r.ok, true);
+  const fichas = r.fichas as Record<string, unknown>[];
+  assert.ok(fichas.length >= 1 && fichas.length <= 3);
+  const primera = fichas[0]!;
+  assert.equal(primera.id, "condensacion-vidrios");
+  assert.match(String(primera.fuente), /Cámara Chilena de la Construcción.*C-5.*p\. 32-33/);
+  assert.ok(Array.isArray(primera.preguntar));
+  assert.match(String(primera.plazo_legal), /^5 años/);
+  assert.match(aTexto(r.para_decir), /resuelto_en_llamada: true/);
+  assert.match(aTexto(r.para_decir), /sin juicio/);
+});
+
+test("tool consultar_manual: lo urgente lo dice primero, y sin pregunta pide una", () => {
+  const gas = consultarManual({ pregunta: "huele a gas en la cocina" });
+  assert.match(aTexto(gas.para_decir), /urgente/);
+  assert.match(aTexto(gas.para_decir), /llave de paso general del gas/);
+  const vacia = consultarManual({});
+  assert.equal(vacia.ok, false);
+  const nada = consultarManual({ pregunta: "quién ganó el partido" });
+  assert.equal(nada.encontradas, 0);
+  assert.match(aTexto(nada.para_decir), /no tiene nada/);
+});
+
+test("tool consultar_manual: la garantía legal sale de la ley, con su plazo", () => {
+  const r = consultarManual({ pregunta: "cuánto dura la garantía de las terminaciones" });
+  const primera = (r.fichas as Record<string, unknown>[])[0]!;
+  assert.equal(primera.id, "plazos-garantia");
+  assert.match(String(primera.fuente), /Ley General de Urbanismo y Construcciones.*Artículo 18/);
+  assert.equal(primera.plazo_legal, null);
+  assert.equal(
+    plazoLegal(FICHAS.find((f) => f.id === "grieta-estructural")!),
+    "10 años (estructura)",
+  );
+});
+
+test("tool consultar_manual: nombra la fuente según la ficha (manual o ley)", () => {
+  const ley = consultarManual({ pregunta: "cuánto dura la garantía" });
+  assert.match(aTexto(ley.para_decir), /Ley General de Urbanismo y Construcciones, artículo 18/);
+  const manual = consultarManual({ pregunta: "la ducha no traga" });
+  assert.match(aTexto(manual.para_decir), /Cámara Chilena de la Construcción/);
 });

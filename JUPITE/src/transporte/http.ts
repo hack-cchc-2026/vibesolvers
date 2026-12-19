@@ -11,6 +11,17 @@ export function html(cuerpo: string): Response {
   return new Response(cuerpo, { headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
+/** Un archivo para descargar (el .ics de una visita, el CSV de la constructora). */
+export function descarga(contenido: string, tipo: string, nombre: string): Response {
+  return new Response(contenido, {
+    headers: {
+      "content-type": tipo,
+      "content-disposition": `attachment; filename="${nombre}"`,
+      "cache-control": "no-store",
+    },
+  });
+}
+
 /** El cuerpo del pedido si es un objeto JSON; null si no lo es o no se puede leer. */
 export async function leerObjeto(request: Request): Promise<Record<string, unknown> | null> {
   try {

@@ -228,7 +228,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
       </div>
       <div id="contactos" class="reclamos"></div>
       <div class="titulo-reclamos">
-        <h2>Reclamos</h2>
+        <h2>Reclamos <small class="vacio">· <a href="/api/reporte.csv">reporte CSV</a></small></h2>
         <button id="nuevo-reclamo" type="button">+ Nuevo reclamo</button>
       </div>
       <div id="reclamos" class="reclamos"></div>

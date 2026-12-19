@@ -90,6 +90,16 @@ export const EQUIPO: Tecnico[] = [
   },
 ];
 
+/**
+ * Correos inventados del equipo (dominio reservado .example): adonde iría la orden de trabajo. En
+ * el demo no sale ningún correo; quedan en la bandeja (/api/bandeja).
+ */
+export const CORREOS_DEMO: Readonly<Record<string, string>> = {
+  carolina: "supervision@postventa.example",
+  jorge: "humedad@subcontratista.example",
+  felipe: "electrico@subcontratista.example",
+};
+
 export const PROYECTOS = [
   "Edificio Mirador Ñuñoa",
   "Condominio Los Robles, Chicureo",

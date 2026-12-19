@@ -150,7 +150,7 @@ function exigirConfirmacion(body: Record<string, unknown>): void {
 
 const agendarVisita: Tool = async (agenda, body, ahora) => {
   exigirConfirmacion(body);
-  const { visita, tecnico, reagendada } = await agenda.agendar(
+  const { visita, tecnico, reagendada, repetida } = await agenda.agendar(
     body.reclamo_id,
     body.tecnico_id,
     body.inicio,
@@ -167,6 +167,7 @@ const agendarVisita: Tool = async (agenda, body, ahora) => {
     inicio: visita.inicio,
     cuando,
     reagendada,
+    ...(repetida ? { repetida: true } : {}),
     para_decir:
       `${reagendada ? "Visita reagendada" : "Visita agendada"}: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}, ` +
       `va ${cuando}, con una ventana de dos horas. Al cliente le llegará un mensaje de confirmación.`,

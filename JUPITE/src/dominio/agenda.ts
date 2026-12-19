@@ -452,6 +452,8 @@ export class Agenda {
     reclamo: ReclamoConGarantia;
     tecnico: Tecnico;
     reagendada: boolean;
+    /** La misma visita que ya estaba (un reintento): no se crea otra ni se vuelve a avisar. */
+    repetida?: boolean;
   }> {
     const { reclamo, tecnico, inicio } = await this.validarVisita(
       reclamoId,
@@ -465,7 +467,7 @@ export class Agenda {
     const igual = anteriores.find(
       (v) => v.tecnico_id === tecnico.id && v.inicio === inicio.toISOString(),
     );
-    if (igual) return { visita: igual, reclamo, tecnico, reagendada: false };
+    if (igual) return { visita: igual, reclamo, tecnico, reagendada: false, repetida: true };
     const n = await this.siguiente("seq_visita", 501);
     const visita: Visita = {
       id: `VIS-${String(n)}`,

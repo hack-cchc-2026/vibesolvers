@@ -12,11 +12,12 @@ import { paginaManual } from "./paginas/manual.ts";
 import { paginaPanel } from "./paginas/panel.ts";
 import { paginaDemo } from "./paginas/inicio.ts";
 import { paginaLlamada } from "./paginas/llamada.ts";
+import { paginaOrden } from "./paginas/orden.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
 import type { AgendaDO } from "./transporte/agenda-do.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
 import { stubConReintentos } from "./transporte/reintentos.ts";
-import { html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
+import { descarga, html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
 import { rutasTraza } from "./transporte/traza-rutas.ts";
 
 export { AgendaDO } from "./transporte/agenda-do.ts";
@@ -31,6 +32,7 @@ async function esperarTecnico(
   agenda: Agenda,
   id: string,
   body: Record<string, unknown>,
+  dominio: string,
 ): Promise<RespuestaTool> {
   const hasta = Date.now() + ESPERA_TECNICO_MS;
   while (Date.now() < hasta) {
@@ -38,7 +40,7 @@ async function esperarTecnico(
     if (!c || FINALES.includes(c.estado)) break;
     await new Promise((r) => setTimeout(r, 600));
   }
-  return agenda.terminarConfirmacion(id, body);
+  return agenda.terminarConfirmacion(id, body, dominio);
 }
 
 /** «todos» o el id de alguien del equipo. */
@@ -84,6 +86,23 @@ export default {
         return html(paginaCierre(env.NOMBRE_INMOBILIARIA, datos, url.searchParams.get("reclamo")));
       }
       if (url.pathname === "/api/agenda") return json(await agenda.estado());
+      // Documentos para cada actor (docs/integracion-real.md). Públicos como el resto del demo.
+      const doc = /^\/(?:orden|api\/orden)\/(VIS-\d+)(\.ics|\.json)?$/.exec(url.pathname);
+      if (doc?.[1]) {
+        const d = await agenda.documentosVisita(doc[1], url.host);
+        if (!d) return json({ ok: false, error: "No existe esa visita" }, 404);
+        if (doc[2] === ".ics")
+          return descarga(d.ics, "text/calendar; charset=utf-8", `${doc[1]}.ics`);
+        if (doc[2] === ".json") return json(d.orden);
+        return html(paginaOrden(d.orden));
+      }
+      if (url.pathname === "/api/reporte.csv")
+        return descarga(
+          await agenda.reporte(),
+          "text/csv; charset=utf-8",
+          "reclamos-postventa.csv",
+        );
+      if (url.pathname === "/api/bandeja") return json(await agenda.bandejaSalida());
       if (url.pathname === "/api/tecnico") {
         const quien = url.searchParams.get("id") ?? TODOS;
         if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
@@ -142,7 +161,7 @@ export default {
         typeof body?.llamada_id === "string" ? body.llamada_id : "",
       );
       if (!r.ok) return json(r, 409);
-      const fin = await esperarTecnico(agenda, r.consulta.id, r.body);
+      const fin = await esperarTecnico(agenda, r.consulta.id, r.body, url.host);
       return json({
         ok: true,
         resultado: fin.resultado_llamada_tecnico,
@@ -196,7 +215,7 @@ export default {
           // Antes de agendar, el agente llama al técnico para confirmar la hora.
           const inicio = await agenda.iniciarConfirmacion(body);
           return inicio.ok
-            ? esperarTecnico(agenda, inicio.consulta.id, body)
+            ? esperarTecnico(agenda, inicio.consulta.id, body, url.host)
             : errorParaAgente(inicio.error);
         },
         (e) => {

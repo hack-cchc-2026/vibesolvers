@@ -4,6 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   CATALOGO,
+  CORREOS_DEMO,
   HORA_LLAMADA_DE_PRUEBA,
   ID_PRUEBA,
   RECLAMO_PRUEBA,
@@ -18,6 +19,14 @@ import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
+import {
+  avisosDeRespuesta,
+  datosDeVisita,
+  icsDeVisita,
+  ordenDeTrabajo,
+  reporteCsv,
+} from "../dominio/documentos.ts";
+import { BandejaDemo, type CanalSalida } from "../dominio/salida.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
@@ -208,14 +217,61 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
-  async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<RespuestaTool> {
+  async terminarConfirmacion(
+    id: string,
+    body: Record<string, unknown>,
+    dominio = "postventa.example",
+  ): Promise<RespuestaTool> {
     const ahora = new Date();
     // Con el historial del reclamo: ofrece a otro del equipo o escala a la jefatura.
     const fin = await terminarConHistorial(this.agenda(), this.consultas(), id, body, ahora);
     if (!fin)
       return errorParaAgente("No existe esa llamada al técnico. Busca disponibilidad de nuevo.");
     await this.trazador().respuesta(fin.consulta, body, fin.respuesta, ahora);
-    return fin.respuesta;
+    // Avisos al cliente, al técnico o a la jefatura. Si fallan, la visita ya quedó: no se rompe la tool.
+    const avisados = await this.avisar(fin.respuesta, dominio).then(
+      () => true,
+      () => false,
+    );
+    return avisados ? fin.respuesta : { ...fin.respuesta, avisos_pendientes: true };
+  }
+
+  private bandeja(): BandejaDemo {
+    return new BandejaDemo(this.almacen());
+  }
+
+  /** Lo que sale a cada actor tras agendar o escalar; en el demo queda en la bandeja. */
+  private async avisar(respuesta: RespuestaTool, dominio: string): Promise<void> {
+    const ahora = new Date();
+    const estado = await this.agenda().estado(ahora);
+    const opciones = {
+      inmobiliaria: this.env.NOMBRE_INMOBILIARIA,
+      dominio,
+      destino: (tecnicoId: string) => CORREOS_DEMO[tecnicoId] ?? "",
+    };
+    // En producción, aquí va el adaptador real (SMS/WhatsApp, correo) en vez de la bandeja del demo.
+    const canal: CanalSalida = this.bandeja();
+    for (const m of avisosDeRespuesta(respuesta, estado, CATALOGO, opciones, ahora))
+      await canal.enviar(m, ahora);
+  }
+
+  /** La orden de trabajo y la invitación .ics de una visita; null si no existe. */
+  async documentosVisita(visitaId: string, dominio: string) {
+    const ahora = new Date();
+    const estado = await this.agenda().estado(ahora);
+    const d = datosDeVisita(visitaId, estado, CATALOGO, this.env.NOMBRE_INMOBILIARIA);
+    return d ? { orden: ordenDeTrabajo(d, ahora), ics: icsDeVisita(d, ahora, dominio) } : null;
+  }
+
+  /** El reporte para la constructora, en CSV y sin datos personales. */
+  async reporte(): Promise<string> {
+    const { reclamos, visitas, contactos } = await this.estado();
+    return reporteCsv(reclamos, visitas, contactos, CATALOGO.equipo);
+  }
+
+  /** Lo que se habría enviado a cada actor (el demo no manda nada). */
+  async bandejaSalida() {
+    return this.bandeja().lista();
   }
 
   /** Lo que ve /tecnico: la última llamada para ese técnico (o para cualquiera, con «todos»). */
@@ -377,5 +433,6 @@ export class AgendaDO extends DurableObject<Env> {
     await this.encuestas().reiniciar();
     await this.trazador().traza.reiniciar();
     await new Derivaciones(this.almacen()).reiniciar();
+    await this.bandeja().reiniciar();
   }
 }

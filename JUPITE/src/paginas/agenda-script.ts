@@ -124,6 +124,8 @@ function pintar(datos) {
       if (primera || (vistos.has(v.id) && !pendientes.has(v.id))) linea.textContent = linea.dataset.final;
     }
     c.append(linea);
+    // La orden de trabajo del técnico (imprimible, con el .ics para su calendario).
+    if (v) { const orden = el("a", "vacio", "Orden de trabajo y .ics ↗"); orden.href = "/orden/" + v.id; orden.target = "_blank"; c.append(orden); }
     // Cierre de la visita: lo corregido ya viene aplicado desde el servidor (manda sobre el agente).
     if (r.cierre) {
       const k = r.cierre;

@@ -69,7 +69,7 @@ flowchart LR
 1. El propietario llama. El agente (ElevenLabs, con Claude como modelo) conversa en español chileno, deja que se desahogue y hace dos o tres preguntas de diagnóstico.
 2. Si suena a uso o mantención, usa `consultar_manual`: una búsqueda BM25 sobre 58 fichas escritas a partir del manual de uso y mantención de la vivienda de la CChC. Cada ficha trae qué preguntar, qué hacer ahora, cuándo agendar y la fuente con página.
 3. Antes de registrar, lee los datos de vuelta. `registrar_reclamo` se niega si no vienen confirmados, si el proyecto o la unidad no existen o si el teléfono no es un número chileno válido: el agente vuelve a preguntar, dígito por dígito.
-4. Al registrar, las **reglas de garantía** toman la partida y las señales que extrajo la IA y, con las fechas del proyecto y de la unidad, deciden el plazo (3, 5 o 10 años), si está vigente, quién responde (el subcontratista de la partida, la constructora o, si es uso o está vencida, el propietario) y la urgencia. El agente recibe un `para_decir` con lo que tiene que comunicar.
+4. Al registrar, las **reglas de garantía** toman la partida y las señales que extrajo la IA y, con las fechas del proyecto y de la unidad, deciden el plazo (3, 5 o 10 años), si está vigente, quién responde (el subcontratista de la partida, la constructora o, si es uso o está vencida, el propietario) y la urgencia. El agente recibe un `para_decir` con lo que tiene que comunicar. Si el reclamo cae en un foco del edificio (por ejemplo, varios casos de agua en pisos vecinos de la misma vertical), el agente le dice al cliente que hay casos parecidos en revisión, sin datos de otros clientes, y la ficha de quien va lleva el antecedente y qué revisar.
 5. Si corresponde visita, `buscar_disponibilidad` calcula las horas libres de quien responde (bloques de 2 horas, sábado solo en la mañana, urgencias desde hoy). Cuando el cliente elige, `agendar_visita` hace sonar el teléfono de esa persona (`/tecnico`), donde un segundo agente de voz le propone la hora.
 6. Mientras tanto, la transcripción llega a la agenda en vivo, Workers AI arma la ficha y cada paso queda en la traza.
 
@@ -86,6 +86,7 @@ Qué decide cada parte:
 | Si la visita se confirma | Quien va, por teléfono | `src/dominio/consultas.ts`, `/tecnico` |
 | Categoría, partida y causa reales, y si quedó resuelto | Quien fue a la visita; manda sobre lo que dijo el agente | `src/dominio/cierre.ts`, `/cierre` |
 | Decisiones sugeridas a la constructora | Reglas fijas sobre los cierres | `src/dominio/panel.ts` |
+| Focos (casos parecidos en pisos vecinos) y concentraciones por proyecto | Reglas con umbrales como datos, sobre el historial y los cierres | `src/dominio/patrones.ts`, `src/datos/patrones.ts` |
 | Ficha en vivo para la jefatura | Workers AI, a partir de la transcripción | `src/dominio/notas-ia.ts` |
 
 ## Decisiones técnicas
@@ -110,7 +111,7 @@ Qué decide cada parte:
 | `/agenda` | La jefatura de postventa (en el PC) | Llamada en vivo con transcripción y ficha, reclamos con su decisión de garantía, contactos pendientes y escalados, y la semana de cada técnico. |
 | `/tecnico` | El técnico o el subcontratista (en el celular) | Su teléfono: recibe la llamada del agente y responde por voz o con «Sí, puedo» / «No puedo». |
 | `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, cierra o reabre el reclamo, y muestra la auditoría de cada cierre. «Usar ejemplo» llena un caso ficticio. |
-| `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente; decisiones sugeridas por reglas. Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
+| `/panel` | La constructora | Reclamos por partida, subcontratista y proyecto; garantía vs. mal uso; acierto del agente; decisiones sugeridas por reglas; patrones por proyecto (focos en pisos vecinos, concentraciones y dotación por especialidad). Usa un **historial ficticio** (junio a diciembre de 2026) más los reclamos de la demo en vivo: sus cifras ilustran el panel, no son mediciones. |
 | `/traza` | La jefatura, auditoría | Línea de tiempo de cada reclamo: quién decidió qué, con qué regla, qué lo disparó y cuánto costó. `/api/traza?descargar=1` la exporta. |
 | `/api/reporte.csv` | La constructora | Reclamos por partida y responsable, listo para Excel. |
 | `/orden/VIS-…` | El subcontratista o técnico | Orden de trabajo imprimible con la ficha, la dirección, la garantía y el contacto; `/api/orden/VIS-….ics` la entrega como invitación de calendario. |
@@ -139,7 +140,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 pnpm run test     # solo las pruebas
 ```
 
-Hoy son 189 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
+Hoy son 201 pruebas: reglas de garantía (plazos, vigencia, responsable, urgencia, mal uso), patrones por proyecto, retenciones, búsqueda en el manual, agenda y disponibilidad, confirmación con el técnico y escalamiento, cierre y auditoría, panel, traza y costos, encuesta, validación de teléfono y unidad, robustez ante reintentos y caídas, y que las páginas generen JavaScript válido.
 
 Recorrido de la demo, sin voz: abre `/agenda` en el PC y `/tecnico` en otra pestaña o en el celular (toca «Activar teléfono»), y luego `/llamada?prueba`. La conversación aparece en la agenda, se registra el reclamo, las reglas deciden que la mancha de humedad es de la red de agua y desagües (5 años, vigente) y que responde el subcontratista de gasfitería, suena el teléfono y, al tocar «Contestar» y «Sí, puedo», la visita queda agendada. Después, `/traza?reclamo=REC-1001` muestra cada paso y `/cierre` permite corregirlo. El guion de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
 

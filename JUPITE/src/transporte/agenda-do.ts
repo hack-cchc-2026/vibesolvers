@@ -16,6 +16,7 @@ import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../do
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { Consultas } from "../dominio/consultas.ts";
+import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
@@ -185,6 +186,11 @@ export class AgendaDO extends DurableObject<Env> {
     };
     const r = await this.iniciarConfirmacion(body);
     return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
+  }
+
+  /** /tools/derivar-persona: una persona de postventa devuelve la llamada dentro de 72 h. */
+  async derivar(body: Record<string, unknown>): Promise<RespuestaTool> {
+    return derivarAPersona(new Derivaciones(this.almacen()), body, new Date());
   }
 
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {

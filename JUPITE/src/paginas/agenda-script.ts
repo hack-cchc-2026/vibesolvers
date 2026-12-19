@@ -176,7 +176,14 @@ function pintar(datos) {
   // Contactos: un técnico llama a la persona dentro del plazo.
   const listaContactos = document.getElementById("contactos");
   listaContactos.replaceChildren();
-  if (!contactos.length) listaContactos.append(el("p", "vacio", "Nadie espera que lo llamen."));
+  const derivaciones = datos.derivaciones || [];
+  if (!contactos.length && !derivaciones.length) listaContactos.append(el("p", "vacio", "Nadie espera que lo llamen."));
+  // Derivaciones: pidió hablar con una persona (o el sistema falló); postventa devuelve la llamada.
+  for (const d of [...derivaciones].reverse()) {
+    const c = el("div", "contacto");
+    c.append(el("strong", null, "Postventa llama a " + (d.nombre_cliente || d.telefono)), el("div", null, "Antes del " + fechaHora(d.plazo) + " · " + d.telefono), el("div", "vacio", (d.reclamo_id ? d.reclamo_id + " · " : "") + d.motivo));
+    listaContactos.append(c);
+  }
   for (const k of [...contactos].reverse()) {
     const tec = equipo[k.tecnico_id];
     const r = reclamos[k.reclamo_id];

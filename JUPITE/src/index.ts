@@ -152,7 +152,11 @@ export default {
       return json(r.ok ? { ok: true } : r, r.ok ? 200 : 409);
     }
 
-    if (url.pathname in TOOLS || url.pathname === "/tools/responder-consulta") {
+    if (
+      url.pathname in TOOLS ||
+      url.pathname === "/tools/responder-consulta" ||
+      url.pathname === "/tools/derivar-persona"
+    ) {
       if (request.method !== "POST") return json({ ok: false, error: "Usa POST" }, 405);
       const secreto = request.headers.get("x-tools-secret") ?? "";
       if (!env.TOOLS_SECRET || !mismoSecreto(secreto, env.TOOLS_SECRET)) {
@@ -165,6 +169,7 @@ export default {
         async (): Promise<RespuestaTool> => {
           // El agente que habla con el técnico registra lo que él respondió.
           if (ruta === "/tools/responder-consulta") return agenda.registrarRespuestaTecnico(body);
+          if (ruta === "/tools/derivar-persona") return agenda.derivar(body);
           if (ruta !== "/tools/agendar-visita") return agenda.tool(ruta, body);
           // Antes de agendar, el agente llama al técnico para confirmar la hora.
           const inicio = await agenda.iniciarConfirmacion(body);

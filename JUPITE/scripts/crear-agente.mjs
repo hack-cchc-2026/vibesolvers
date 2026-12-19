@@ -240,6 +240,21 @@ const tools = [
     },
     ["reclamo_id", "telefono", "motivo"],
   ),
+  webhook(
+    "derivar_a_persona",
+    "Deja registrado que una persona del equipo de postventa llame al cliente dentro de 72 horas. Úsala cuando pide hablar con una persona o un jefe, cuando lo que pide está fuera de lo que puedes resolver, o cuando otra herramienta falló dos veces. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
+    "/tools/derivar-persona",
+    {
+      telefono: texto("Teléfono confirmado, por ejemplo '+56 9 8765 4321'"),
+      nombre_cliente: texto("Nombre del cliente si lo dijo; si no, vacío"),
+      motivo: texto(
+        "Por qué hay que llamarlo, corto, por ejemplo 'pide hablar con la supervisora' o 'consulta por el pie del depto'",
+      ),
+      reclamo_id: texto("El reclamo_id si ya se registró un reclamo en esta llamada; si no, vacío"),
+      conversation_id: idConversacion,
+    },
+    ["telefono", "motivo"],
+  ),
 ];
 
 function conversationConfig(

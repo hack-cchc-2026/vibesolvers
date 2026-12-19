@@ -15,3 +15,6 @@ wrangler.jsonc
 
 # Estudio de postventa: es del equipo, no se publica
 docs/estudio-postventa.md
+
+# Transcripciones de mentorías: son del equipo, no se publican
+mentoria-*

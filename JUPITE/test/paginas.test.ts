@@ -115,7 +115,15 @@ test("el nombre de la inmobiliaria se escapa y el equipo aparece en /agenda y /t
 test("/cierre escapa lo que llega del reclamo y propone al técnico de la visita", () => {
   assert.ok(!PAGINAS.cierre.includes("<script>alert(1)"));
   assert.ok(PAGINAS.cierre.includes("Pintura &#60;y&#62; empaste"));
-  assert.ok(PAGINAS.cierre.includes('<option value="Jorge Pérez" selected>'));
+  // Jorge es del equipo de la constructora; las personas de un subcontratista cierran como tal.
+  assert.ok(PAGINAS.cierre.includes('<option value="tecnico|Jorge Pérez" selected>'));
+  const sub = EQUIPO.find((t) => t.empresa);
+  assert.ok(sub);
+  assert.ok(
+    PAGINAS.cierre.includes(
+      `value="subcontratista|${escapar(`${sub.nombre} (${sub.empresa ?? ""})`)}"`,
+    ),
+  );
   assert.ok(PAGINAS.cierre.includes("<details open>"));
   // Sin partida del agente, no se preselecciona ninguna (no sería una corrección real).
   assert.ok(PAGINAS.cierre.includes('<option value="" selected>— sin identificar —</option>'));

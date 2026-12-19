@@ -87,12 +87,19 @@ function formulario(fila: FilaCierre, equipo: readonly Tecnico[], partidas: read
   const r = fila.reclamo;
   const causaAgente = causaDelAgente(r);
   const actual = r.cierre?.causa ?? causaAgente;
+  // El valor dice si cierra el equipo de la constructora o la persona de un subcontratista.
+  const valor = (t: Tecnico) =>
+    t.empresa ? `subcontratista|${t.nombre} (${t.empresa})` : `tecnico|${t.nombre}`;
+  const enVisita = equipo.find((t) => t.id === fila.visita?.tecnico_id);
   const quien = opciones(
     [
-      ...equipo.map((t) => ({ id: t.nombre, texto: `${t.nombre} · ${t.cargo}` })),
-      { id: "", texto: "Un subcontratista…" },
+      ...equipo.map((t) => ({
+        id: valor(t),
+        texto: `${t.nombre} · ${t.cargo}${t.empresa ? ` (${t.empresa})` : ""}`,
+      })),
+      { id: "", texto: "Otro subcontratista…" },
     ],
-    equipo.find((t) => t.id === fila.visita?.tecnico_id)?.nombre ?? "",
+    enVisita ? valor(enVisita) : "",
   );
   const partida = partidas.length
     ? `<label class="campo">Partida real<span class="agente">El agente dijo: ${escapar(r.decision?.partida.nombre ?? "—")}</span></label>

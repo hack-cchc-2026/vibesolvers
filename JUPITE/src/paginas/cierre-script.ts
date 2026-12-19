@@ -28,11 +28,12 @@ for (const form of document.querySelectorAll("form[data-reclamo]")) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     error.textContent = "";
-    const esSub = por.value === "";
+    const otro = por.value === "";
+    const partes = por.value.split("|");
     const cuerpo = {
       reclamo_id: form.dataset.reclamo,
-      por_tipo: esSub ? "subcontratista" : "tecnico",
-      por_nombre: esSub ? sub.value : por.value,
+      por_tipo: otro ? "subcontratista" : partes[0],
+      por_nombre: otro ? sub.value : partes.slice(1).join("|"),
       categoria: form.elements.categoria.value,
       causa: form.elements.causa.value,
       comentario: form.elements.comentario.value,

@@ -11,7 +11,8 @@ Cómo pasar de la demo a un primer edificio real sin que salga nada antes de tie
 | Incidentes, contacto preventivo y ruta de gas | Sí (`/incidentes`) | Los envíos quedan en la bandeja del demo | No |
 | Importación por CSV con errores por fila | Sí (`/activacion`) | — | No aplica |
 | Llamada de voz del agente | El guion de `/llamada?prueba` | Sin ElevenLabs | Solo en el despliegue con ElevenLabs |
-| SMS, WhatsApp y correo | No salen | Bandeja del demo (`/api/bandeja`) | **No**: ningún canal está listo |
+| SMS y WhatsApp | Solo en piloto, con Twilio configurado y telefonía verificada (`docs/mensajeria.md`) | Bandeja del demo (`/api/bandeja`); sin Twilio, cola manual | Con `fetch` simulado; **no** contra la cuenta real |
+| Correo | No sale | Bandeja del demo; en piloto, cola manual | **No**: sin proveedor de correo |
 
 Ningún canal se declara listo sin una prueba de extremo a extremo con un destinatario interno autorizado.
 
@@ -47,7 +48,7 @@ En `/activacion`, importa en este orden: `unidades` (con su torre), `contactos` 
 1. Cambia a **observación** en `/gobernanza` (jefatura, con motivo). El reinicio de la demo queda deshabilitado: `POST /api/reiniciar` responde 403.
 2. Registra casos (o deja que el agente los registre). En `/incidentes`, `/constructora` y la bandeja se ven las propuestas, marcadas `bloqueado_observacion`: nada sale.
 3. Revisa con postventa que las propuestas tengan sentido: destinatarios, mensajes y que no se mezclen torres.
-4. Prueba cada canal con un destinatario interno autorizado antes de marcar la telefonía como verificada.
+4. Prueba cada canal con un destinatario interno autorizado antes de marcar la telefonía como verificada: en `/gobernanza`, tarjeta «Mensajería» («Enviar prueba» y después «Marcar verificada»). Ver `docs/mensajeria.md`.
 
 ## 5. Activación gradual
 

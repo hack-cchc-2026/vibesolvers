@@ -55,12 +55,13 @@ export async function rutasChat(
     }
     if (ruta === "/chat/tecnico") {
       const id = texto(url.searchParams.get("id"), 40);
-      const actor = personaDelEquipo("tecnico", id)
+      const { equipo } = await agenda.catalogoVigente();
+      const actor = personaDelEquipo("tecnico", id, equipo)
         ? "tecnico"
-        : personaDelEquipo("subcontratista", id)
+        : personaDelEquipo("subcontratista", id, equipo)
           ? "subcontratista"
           : null;
-      const nombre = actor ? personaDelEquipo(actor, id) : null;
+      const nombre = actor ? personaDelEquipo(actor, id, equipo) : null;
       if (!actor || !nombre) return redirigir("/chat");
       return html(
         paginaChatCelular(inmobiliaria, {

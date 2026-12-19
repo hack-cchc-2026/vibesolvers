@@ -1,9 +1,28 @@
 // Ejemplos ficticios para la importación por CSV de /activacion (uno por archivo). Calzan con los
-// datos de src/datos/edificio.ts para que la demo se pueda recorrer igual con datos importados.
+// datos de src/datos/edificio.ts y demo.ts para que la demo se pueda recorrer igual con datos
+// importados: proyectos, equipo, subcontratos y unidades forman el catálogo fuera del modo demo.
 
 import type { TipoImportacion } from "../dominio/importacion.ts";
 
 export const EJEMPLOS_CSV: Readonly<Record<TipoImportacion, string>> = {
+  proyectos: [
+    "proyecto;direccion;constructora;contacto_constructora;telefono_constructora;recepcion;entrega",
+    "Edificio Mirador Ñuñoa;Av. Irarrázaval 3450, Ñuñoa;Constructora Cordillera Azul;Mesa de postventa;+56 2 2555 1000;2023-03-10;2024-01-15",
+  ].join("\n"),
+  equipo: [
+    "id;nombre;cargo;especialidades;dias;rol;empresa",
+    "carolina;Carolina Muñoz;supervisora de postventa;terminaciones|ventanas_puertas|otro;1|2|3|4|5;jefatura;",
+    "jorge;Jorge Pérez;técnico de humedad y filtraciones;humedad|filtracion|terminaciones;1|2|3|4|5|6;tecnico;",
+    "rodrigo;Rodrigo Salas;maestro gasfíter;gasfiteria|filtracion|humedad;1|2|3|4|5|6;tecnico;Gasfitería Los Aromos",
+    "daniela;Daniela Fuentes;técnica electricista;electrico;1|2|3|4|5;tecnico;Electro Quillay",
+  ].join("\n"),
+  subcontratos: [
+    "proyecto;partida;empresa;contacto;telefono;tecnico_id;hasta",
+    "Edificio Mirador Ñuñoa;agua_desagues;Gasfitería Los Aromos;Rodrigo Salas;+56 9 5550 2101;rodrigo;",
+    "Edificio Mirador Ñuñoa;griferia_sanitarios;Gasfitería Los Aromos;Rodrigo Salas;+56 9 5550 2101;rodrigo;",
+    "Edificio Mirador Ñuñoa;electrico;Electro Quillay;Daniela Fuentes;+56 9 5550 2102;daniela;",
+    "Edificio Mirador Ñuñoa;impermeabilizacion;Impermeabilizadora Puelche;Mesa técnica;+56 2 2555 2200;;2025-03-10",
+  ].join("\n"),
   unidades: [
     "proyecto,torre,unidad",
     "Edificio Mirador Ñuñoa,A,1004",

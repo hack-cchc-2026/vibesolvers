@@ -7,7 +7,7 @@ import { type ActorChat, Chats, type Resumen } from "../dominio/chat.ts";
 import type { EntornoChat } from "../dominio/chat-flujo.ts";
 import { LIMITES_POR_DEFECTO, type LimitesChat } from "../dominio/chat-limites.ts";
 import { citaRegla } from "../dominio/reglas.ts";
-import type { Almacen, Reclamo, Visita } from "../dominio/tipos.ts";
+import type { Almacen, Reclamo, Tecnico, Visita } from "../dominio/tipos.ts";
 import type { NuevoEvento } from "../dominio/traza.ts";
 import { reglasDe } from "./operacion.ts";
 
@@ -17,8 +17,12 @@ interface Estado {
 }
 
 /** Quién es esa persona del equipo, según el tipo de conversación (técnico propio o subcontratista). */
-export function personaDelEquipo(actor: ActorChat, ref: string): string | null {
-  const t = EQUIPO.find((x) => x.id === ref);
+export function personaDelEquipo(
+  actor: ActorChat,
+  ref: string,
+  equipo: readonly Tecnico[] = EQUIPO,
+): string | null {
+  const t = equipo.find((x) => x.id === ref);
   if (!t) return null;
   if (actor === "tecnico" && !t.empresa) return t.nombre;
   if (actor === "subcontratista" && t.empresa) return `${t.nombre} · ${t.empresa}`;
@@ -80,7 +84,11 @@ export interface Contacto {
 }
 
 /** Todos con quienes se puede chatear: los clientes con reclamo, el equipo y la constructora. */
-export function contactosDelChat(estado: Estado, conversaciones: readonly Resumen[]): Contacto[] {
+export function contactosDelChat(
+  estado: Estado,
+  conversaciones: readonly Resumen[],
+  equipoVigente: readonly Tecnico[] = EQUIPO,
+): Contacto[] {
   const de = (id: string) => conversaciones.find((c) => c.id === id) ?? null;
   const clientes = estado.reclamos.map((r) => ({
     id: `cliente:${r.id}`,
@@ -99,7 +107,7 @@ export function contactosDelChat(estado: Estado, conversaciones: readonly Resume
       detalle: "sin reclamo en la agenda",
       enlace: `/chat/cliente?reclamo=${c.ref}`,
     }));
-  const equipo = EQUIPO.map((t) => ({
+  const equipo = equipoVigente.map((t) => ({
     id: `${t.empresa ? "subcontratista" : "tecnico"}:${t.id}`,
     actor: t.empresa ? ("subcontratista" as const) : ("tecnico" as const),
     titulo: t.empresa ? `${t.nombre} · ${t.empresa}` : t.nombre,

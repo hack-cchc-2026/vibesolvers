@@ -1,0 +1,58 @@
+// El catálogo con que trabaja el agente: el del demo en modo demo, y fuera de él el que la
+// inmobiliaria importó en /activacion (proyectos, equipo, subcontratos y unidades; ver
+// src/dominio/catalogo-importado.ts). AgendaDO lo arma al despertar y después de cada cambio de
+// modo o importación, así las llamadas síncronas del dominio lo leen al día.
+
+import { CATALOGO } from "../datos/demo.ts";
+import { DATOS_GARANTIA } from "../datos/garantias.ts";
+import { armarCatalogo, type CatalogoImportado } from "../dominio/catalogo-importado.ts";
+import { Gobernanza } from "../dominio/gobernanza.ts";
+import { Importaciones } from "../dominio/importacion.ts";
+import type { Almacen, Catalogo } from "../dominio/tipos.ts";
+
+const IDS_PARTIDAS = DATOS_GARANTIA.partidas.map((p) => p.id);
+
+/** Las importaciones con las partidas de garantía para validar los subcontratos. */
+export function importacionesDe(almacen: Almacen): Importaciones {
+  return new Importaciones(almacen, IDS_PARTIDAS);
+}
+
+export class CatalogoVivo {
+  private actual: Catalogo = CATALOGO;
+  private origen: CatalogoImportado | null = null;
+
+  get catalogo(): Catalogo {
+    return this.actual;
+  }
+
+  async refrescar(almacen: Almacen): Promise<void> {
+    const modo = (await new Gobernanza(almacen).estado()).modo;
+    const importado = armarCatalogo(
+      (await importacionesDe(almacen).estado()).vigentes,
+      DATOS_GARANTIA,
+    );
+    this.origen = importado;
+    this.actual = modo !== "demo" && importado.catalogo ? importado.catalogo : CATALOGO;
+  }
+
+  /** De dónde sale el catálogo vigente: para /activacion, /salud y las páginas. */
+  async vigente(almacen: Almacen) {
+    await this.refrescar(almacen);
+    return {
+      origen: this.actual === CATALOGO ? ("demo" as const) : ("importado" as const),
+      versiones: this.origen?.versiones ?? "",
+      faltan: this.origen?.faltan ?? [],
+      resumen: this.origen?.resumen ?? null,
+      proyectos: [...this.actual.proyectos],
+      equipo: [...this.actual.equipo],
+    };
+  }
+
+  /** Los edificios que se pueden habilitar en el piloto: los importados, si ya están. */
+  async edificios(almacen: Almacen): Promise<string[]> {
+    const importados = (await importacionesDe(almacen).vigente("proyectos"))?.filas ?? [];
+    return importados.length
+      ? importados.map((f) => f.proyecto ?? "")
+      : [...(await this.vigente(almacen)).proyectos];
+  }
+}

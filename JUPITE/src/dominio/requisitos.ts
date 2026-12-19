@@ -152,6 +152,23 @@ export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
       bloquea: "Cada canal por separado",
     },
     {
+      id: "catalogo",
+      grupo: "Datos cargados",
+      requisito: "Catálogo de la inmobiliaria: proyectos, equipo, subcontratos y unidades",
+      ...(v("proyectos") && v("equipo") && v("unidades")
+        ? {
+            estado: "cumplido" as const,
+            evidencia: `Proyectos v${String(v("proyectos"))}, equipo v${String(v("equipo"))} y unidades v${String(v("unidades"))}${v("subcontratos") ? `, subcontratos v${String(v("subcontratos"))}` : " (sin subcontratos: responde la constructora)"}. Fuera del modo demo el agente trabaja con esto`,
+          }
+        : {
+            estado: "pendiente" as const,
+            evidencia:
+              "Faltan proyectos, equipo o unidades: mientras tanto el agente sigue con los edificios ficticios del demo",
+          }),
+      responsable: "Ejecutivo de postventa",
+      bloquea: "Observación y piloto con datos reales",
+    },
+    {
       id: "conexiones",
       grupo: "Datos cargados",
       requisito: "Tabla de conexiones físicas validada",

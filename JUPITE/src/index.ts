@@ -109,12 +109,21 @@ export default {
 
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
-      if (url.pathname === "/agenda") return html(paginaAgenda(env.NOMBRE_INMOBILIARIA, url.host));
+      if (url.pathname === "/agenda")
+        return html(
+          paginaAgenda(env.NOMBRE_INMOBILIARIA, url.host, (await agenda.catalogoVigente()).equipo),
+        );
       if (url.pathname === "/llamada")
         return html(paginaLlamada(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/tecnico") {
         return html(
-          paginaTecnico(env.NOMBRE_INMOBILIARIA, nombreAgente(env), url.host, env.TECNICO_AGENT_ID),
+          paginaTecnico(
+            env.NOMBRE_INMOBILIARIA,
+            nombreAgente(env),
+            url.host,
+            env.TECNICO_AGENT_ID,
+            (await agenda.catalogoVigente()).equipo,
+          ),
         );
       }
       if (url.pathname === "/manual")

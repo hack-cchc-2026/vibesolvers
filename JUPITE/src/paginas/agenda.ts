@@ -2,6 +2,7 @@
 // crea un cursor «Agente IA» que usa la página como una persona (ver agenda-script.ts).
 
 import { EQUIPO } from "../datos/demo.ts";
+import type { Tecnico } from "../dominio/tipos.ts";
 import { CAMPOS_NOTAS, type CampoNota } from "../dominio/llamada.ts";
 import { SCRIPT_AGENDA } from "./agenda-script.ts";
 import { ESTILOS, escapar } from "./comun.ts";
@@ -169,12 +170,16 @@ const ETIQUETAS: Record<CampoNota, string> = {
   animo: "Ánimo",
 };
 
-export function paginaAgenda(inmobiliaria: string, host: string): string {
+export function paginaAgenda(
+  inmobiliaria: string,
+  host: string,
+  equipo: readonly Tecnico[] = EQUIPO,
+): string {
   const ficha = CAMPOS_NOTAS.map(
     (c) =>
       `<label>${ETIQUETAS[c]}</label><div class="valor" data-nota="${c}" data-etiqueta="${ETIQUETAS[c]}"></div>`,
   ).join("");
-  const persona = (t: (typeof EQUIPO)[number]) => {
+  const persona = (t: Tecnico) => {
     const iniciales = t.nombre
       .split(" ")
       .map((p) => p[0] ?? "")
@@ -190,10 +195,12 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
   };
   // Primero el equipo propio de la constructora; después las personas de los subcontratistas,
   // que van cuando la garantía es de la partida que ejecutó su empresa.
-  const personas = EQUIPO.filter((t) => !t.empresa)
+  const personas = equipo
+    .filter((t) => !t.empresa)
     .map(persona)
     .join("");
-  const subcontratistas = EQUIPO.filter((t) => t.empresa)
+  const subcontratistas = equipo
+    .filter((t) => t.empresa)
     .map(persona)
     .join("");
   return `<!doctype html>

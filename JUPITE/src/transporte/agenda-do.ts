@@ -3,7 +3,6 @@
 
 import { DurableObject } from "cloudflare:workers";
 import {
-  CATALOGO,
   CORREOS_DEMO,
   HORA_LLAMADA_DE_PRUEBA,
   ID_PRUEBA,
@@ -39,7 +38,8 @@ import { leerIndicadores } from "../dominio/indicadores.ts";
 import { estadoDeReclamo, registrarFinDeLlamada } from "../dominio/fin-llamada.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Control } from "../dominio/guardian.ts";
-import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
+import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
+import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
 import { Trazador } from "../dominio/trazador.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
 import {
@@ -64,7 +64,7 @@ import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
 import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
-import { Importaciones } from "../dominio/importacion.ts";
+import type { Importaciones } from "../dominio/importacion.ts";
 import { evaluarRequisitos } from "../dominio/requisitos.ts";
 import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
@@ -83,6 +83,26 @@ const PARTIDAS = DATOS_GARANTIA.partidas.map(({ id, nombre }) => ({ id, nombre }
 
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
 export class AgendaDO extends DurableObject<Env> {
+  /** El catálogo del demo o el importado (src/transporte/catalogo-vivo.ts). */
+  private readonly vivo = new CatalogoVivo();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(() => this.vivo.refrescar(this.almacen()));
+  }
+
+  private catalogo(): Catalogo {
+    return this.vivo.catalogo;
+  }
+
+  private importaciones(): Importaciones {
+    return importacionesDe(this.almacen());
+  }
+
+  async catalogoVigente() {
+    return this.vivo.vigente(this.almacen());
+  }
+
   private almacen(): Almacen {
     const storage = this.ctx.storage;
     return {
@@ -95,18 +115,22 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Con `patrones`, el agente y la ficha del técnico usan la memoria de patrones del historial. */
   private agenda(patrones?: Patrones): Agenda {
-    return new Agenda(this.almacen(), patrones ? { ...CATALOGO, patrones } : CATALOGO, {
-      ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
-      // Justo antes de coordinar: un recurso de la constructora solo con la solicitud aceptada.
-      autorizar: (reclamo, tecnico) => this.coordinador().autorizar(reclamo.id, tecnico),
-    });
+    return new Agenda(
+      this.almacen(),
+      patrones ? { ...this.catalogo(), patrones } : this.catalogo(),
+      {
+        ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
+        // Justo antes de coordinar: un recurso de la constructora solo con la solicitud aceptada.
+        autorizar: (reclamo, tecnico) => this.coordinador().autorizar(reclamo.id, tecnico),
+      },
+    );
   }
 
   /** El filtro, la bandeja de la constructora y las tareas programadas (src/transporte/coordinador.ts). */
   private coordinador(): Coordinador {
     return new Coordinador({
       almacen: this.almacen(),
-      catalogo: CATALOGO,
+      catalogo: this.catalogo(),
       agenda: () => this.agenda(),
       consultas: () => this.consultas(),
       trazador: () => this.trazador(),
@@ -120,7 +144,7 @@ export class AgendaDO extends DurableObject<Env> {
   private incidencias(): Incidencias {
     return new Incidencias({
       almacen: this.almacen(),
-      catalogo: CATALOGO,
+      catalogo: this.catalogo(),
       agenda: () => this.agenda(),
       trazador: () => this.trazador(),
       coordinador: () => this.coordinador(),
@@ -145,11 +169,16 @@ export class AgendaDO extends DurableObject<Env> {
   /** Lo que muestra /activacion: requisitos evaluados e importaciones por CSV. */
   async vistaActivacion() {
     const gobernanza = await new Gobernanza(this.almacen()).estado();
-    const importaciones = await new Importaciones(this.almacen()).estado();
+    const importaciones = await this.importaciones().estado();
     const importado = Object.fromEntries(
       Object.entries(importaciones.vigentes).map(([t, v]) => [t, v.version]),
     );
-    return { gobernanza, importaciones, requisitos: evaluarRequisitos({ gobernanza, importado }) };
+    return {
+      gobernanza,
+      importaciones,
+      catalogo: await this.catalogoVigente(),
+      requisitos: evaluarRequisitos({ gobernanza, importado }),
+    };
   }
 
   /** /proactivo: clima y mudanza a la hora del reloj de prueba. */
@@ -209,7 +238,7 @@ export class AgendaDO extends DurableObject<Env> {
   async vistaCierres() {
     const e = await this.agenda().estado(new Date());
     return {
-      equipo: CATALOGO.equipo,
+      equipo: this.catalogo().equipo,
       partidas: PARTIDAS,
       filas: visitasParaCerrar(e.reclamos, e.visitas, await this.cierres().lista()),
     };
@@ -329,7 +358,10 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   private consultas(patrones?: Patrones): Consultas {
-    return new Consultas(this.almacen(), patrones ? { ...CATALOGO, patrones } : CATALOGO);
+    return new Consultas(
+      this.almacen(),
+      patrones ? { ...this.catalogo(), patrones } : this.catalogo(),
+    );
   }
 
   /** La traza (src/dominio/traza.ts): quién decidió qué, qué regla, qué lo disparó y cuánto costó. */
@@ -458,7 +490,10 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** /gobernanza: modo, pausas, reglas versionadas, permisos y la bandeja con el estado de cada salida. */
   async vistaGobernanza() {
-    return vistaGobernanza(this.almacen(), new Date());
+    return {
+      ...(await vistaGobernanza(this.almacen(), new Date())),
+      proyectos: await this.vivo.edificios(this.almacen()),
+    };
   }
 
   /** POST /api/<área>: cada acción revisa el permiso del actor en el servidor. */
@@ -467,6 +502,18 @@ export class AgendaDO extends DurableObject<Env> {
     actor: string,
     body: Record<string, unknown>,
     dominio = "postventa.example",
+  ): Promise<ResultadoAccion> {
+    const r = await this.accionEn(area, actor, body, dominio);
+    // Un cambio de modo o una importación cambia el catálogo con que trabaja el agente.
+    if (area === "gobernanza" || area === "activacion") await this.vivo.refrescar(this.almacen());
+    return r;
+  }
+
+  private async accionEn(
+    area: string,
+    actor: string,
+    body: Record<string, unknown>,
+    dominio: string,
   ): Promise<ResultadoAccion> {
     const ahora = new Date();
     if (area === "gobernanza") return accionGobernanza(this.almacen(), actor, body, ahora);
@@ -489,7 +536,7 @@ export class AgendaDO extends DurableObject<Env> {
       });
     if (area === "activacion")
       return conPermisos(async () => ({
-        intento: await new Importaciones(this.almacen()).importar(actor, body, ahora),
+        intento: await this.importaciones().importar(actor, body, ahora),
       }));
     if (area === "conversaciones") {
       // Los escenarios escriben en la traza y las tareas: solo en modo demo.
@@ -526,7 +573,7 @@ export class AgendaDO extends DurableObject<Env> {
     // Cada aviso se revalida (modo, pausa, piloto) justo antes de salir; en el demo queda en la bandeja.
     // En producción, el adaptador real (SMS/WhatsApp, correo) va detrás de SalidaControlada.
     const salida = this.bandeja();
-    for (const m of avisosDeRespuesta(respuesta, estado, CATALOGO, opciones, ahora)) {
+    for (const m of avisosDeRespuesta(respuesta, estado, this.catalogo(), opciones, ahora)) {
       const proyecto = estado.reclamos.find((r) => r.id === m.reclamo_id)?.proyecto ?? null;
       await salida.enviarCon(m, { caso: m.reclamo_id, proyecto }, ahora);
     }
@@ -536,7 +583,7 @@ export class AgendaDO extends DurableObject<Env> {
   async documentosVisita(visitaId: string, dominio: string) {
     const ahora = new Date();
     const estado = await this.agenda().estado(ahora);
-    const d = datosDeVisita(visitaId, estado, CATALOGO, this.env.NOMBRE_INMOBILIARIA);
+    const d = datosDeVisita(visitaId, estado, this.catalogo(), this.env.NOMBRE_INMOBILIARIA);
     return d ? { orden: ordenDeTrabajo(d, ahora), ics: icsDeVisita(d, ahora, dominio) } : null;
   }
 
@@ -553,7 +600,7 @@ export class AgendaDO extends DurableObject<Env> {
   async reporte(): Promise<string> {
     const { reclamos, visitas, contactos } = await this.estado();
     const { retenciones, enVivo } = await this.retenciones(new Date());
-    return reporteCsv(reclamos, visitas, contactos, CATALOGO.equipo, (id) => {
+    return reporteCsv(reclamos, visitas, contactos, this.catalogo().equipo, (id) => {
       const caso = enVivo.find((c) => c.id === id);
       const contrato = caso && contratoDe(retenciones, caso);
       return contrato
@@ -582,7 +629,7 @@ export class AgendaDO extends DurableObject<Env> {
       : consulta.reclamo_id === ID_PRUEBA
         ? reclamoDePrueba(ahora)
         : (await this.agenda().estado(ahora)).reclamos.find((r) => r.id === consulta.reclamo_id);
-    return vistaTelefono(ahora, consulta, reclamo, CATALOGO.direcciones);
+    return vistaTelefono(ahora, consulta, reclamo, this.catalogo().direcciones);
   }
 
   /**
@@ -591,7 +638,8 @@ export class AgendaDO extends DurableObject<Env> {
    */
   async llamadaDePrueba(quien: string, agente: string) {
     const ahora = new Date();
-    const tecnico = CATALOGO.equipo.find((t) => t.id === quien) ?? CATALOGO.equipo[0];
+    const equipo = this.catalogo().equipo;
+    const tecnico = equipo.find((t) => t.id === quien) ?? equipo[0];
     if (!tecnico) return null;
     const inicio = proximoDiaHabil(ahora, HORA_LLAMADA_DE_PRUEBA);
     await this.consultas().enLinea(quien, ahora);
@@ -792,7 +840,7 @@ export class AgendaDO extends DurableObject<Env> {
   /** La lista de /chat: los contactos (clientes, equipo, constructora) con su conversación. */
   async chatContactos() {
     const estado = await this.agenda().estado(new Date());
-    return contactosDelChat(estado, await this.chat().chats.lista());
+    return contactosDelChat(estado, await this.chat().chats.lista(), this.catalogo().equipo);
   }
 
   async chatAbrir(id: string) {
@@ -841,9 +889,10 @@ export class AgendaDO extends DurableObject<Env> {
     await this.coordinador().solicitudes().reiniciar();
     await this.coordinador().tareas().reiniciar();
     await this.incidencias().reiniciar();
-    await new Importaciones(this.almacen()).reiniciar();
+    await this.importaciones().reiniciar();
     await this.almacen().put("filtros", {});
     await this.guardia().reiniciar(new Date());
     await reglasDe(this.almacen()).reiniciar();
+    await this.vivo.refrescar(this.almacen());
   }
 }

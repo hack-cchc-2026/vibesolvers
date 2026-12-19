@@ -5,6 +5,7 @@
 
 import { EQUIPO } from "../datos/demo.ts";
 import { TODOS } from "../dominio/consultas.ts";
+import type { Tecnico } from "../dominio/tipos.ts";
 import { escapar } from "./comun.ts";
 import { scriptTecnico } from "./tecnico-script.ts";
 import { SCRIPT_CONEXION } from "./conexion-script.ts";
@@ -100,8 +101,9 @@ export function paginaTecnico(
   agente: string,
   host: string,
   agenteTecnico: string,
+  equipo: readonly Tecnico[] = EQUIPO,
 ): string {
-  const opciones = [{ id: TODOS, nombre: "Todo el equipo" }, ...EQUIPO]
+  const opciones = [{ id: TODOS, nombre: "Todo el equipo" }, ...equipo]
     .map(
       (t) =>
         `<a href="/tecnico${t.id === TODOS ? "" : `?id=${escapar(t.id)}`}" data-id="${escapar(t.id)}">${escapar(t.nombre)}${"empresa" in t && t.empresa ? ` <small>${escapar(t.empresa)}</small>` : ""}</a>`,

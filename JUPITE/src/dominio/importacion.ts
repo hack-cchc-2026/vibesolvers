@@ -1,14 +1,18 @@
-// Importación por CSV para activar el lunes: unidades, contactos autorizados, preferencias,
-// mudanzas, conexiones físicas, responsables y turnos. Cada archivo se valida fila por fila; si
+// Importación por CSV para activar el lunes: el catálogo de la inmobiliaria (proyectos, equipo y
+// subcontratos por partida, con el que trabaja el agente fuera del modo demo), unidades, contactos
+// autorizados, preferencias, mudanzas, conexiones físicas, responsables y turnos. Cada archivo se valida fila por fila; si
 // alguna falla no se guarda nada y sigue vigente la última versión válida (con su número), y el
 // intento queda a la vista con los errores por fila.
 
 import { ErrorDeDatos } from "./agenda.ts";
 import { exigirPermiso } from "./gobernanza.ts";
 import { aTexto } from "./texto.ts";
-import { guardarJuntas, type Almacen } from "./tipos.ts";
+import { CATEGORIAS, guardarJuntas, type Almacen } from "./tipos.ts";
 
 export const TIPOS_IMPORTACION = [
+  "proyectos",
+  "equipo",
+  "subcontratos",
   "unidades",
   "contactos",
   "preferencias",
@@ -38,10 +42,54 @@ const patron =
     re.test(v) ? null : `formato inválido (se espera ${como})`;
 const destino: Regla = (v) =>
   TELEFONO.test(v) || CORREO.test(v) ? null : "no es un teléfono ni un correo válido";
+const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const listaDe =
+  (validos: readonly string[], como: string): Regla =>
+  (v) => {
+    const malos = v
+      .split("|")
+      .map((x) => x.trim())
+      .filter((x) => !validos.includes(x));
+    return malos.length
+      ? `${malos.join(", ")} no ${malos.length > 1 ? "son" : "es"} ${como}`
+      : null;
+  };
 
 /** Las columnas de cada archivo, en orden, con su validación (todas son obligatorias). */
 const ESQUEMAS: Readonly<Record<TipoImportacion, Readonly<Record<string, Regla | null>>>> = {
-  unidades: { proyecto: null, torre: null, unidad: patron(UNIDAD, "un número como 1204") },
+  proyectos: {
+    proyecto: null,
+    direccion: null,
+    constructora: null,
+    contacto_constructora: null,
+    telefono_constructora: patron(TELEFONO, "un teléfono como +56 2 2345 6789"),
+    recepcion: patron(FECHA, "AAAA-MM-DD"),
+    entrega: patron(FECHA, "AAAA-MM-DD"),
+  },
+  equipo: {
+    id: patron(ID, "minúsculas, números, - o _, como jperez"),
+    nombre: null,
+    cargo: null,
+    especialidades: listaDe(CATEGORIAS, `una especialidad (${CATEGORIAS.join(", ")})`),
+    dias: listaDe(["0", "1", "2", "3", "4", "5", "6"], "un día (0 = domingo … 6 = sábado)"),
+    rol: unoDe("tecnico", "jefatura"),
+    empresa: null,
+  },
+  subcontratos: {
+    proyecto: null,
+    partida: patron(ID, "el id de una partida, como impermeabilizacion"),
+    empresa: null,
+    contacto: null,
+    telefono: patron(TELEFONO, "un teléfono como +56 9 1234 5678"),
+    tecnico_id: patron(ID, "el id de alguien del equipo"),
+    hasta: patron(FECHA, "AAAA-MM-DD"),
+  },
+  unidades: {
+    proyecto: null,
+    torre: null,
+    unidad: patron(UNIDAD, "un número como 1204"),
+    entrega: patron(FECHA, "AAAA-MM-DD"),
+  },
   contactos: {
     proyecto: null,
     unidad: patron(UNIDAD, "un número como 1204"),
@@ -94,8 +142,27 @@ const ESQUEMAS: Readonly<Record<TipoImportacion, Readonly<Record<string, Regla |
   },
 };
 
+/**
+ * Columnas que pueden faltar en el encabezado o venir vacías: la empresa de quien es del equipo
+ * propio, el técnico y el término del contrato de un subcontrato, y la entrega de cada unidad
+ * (sin ella vale la del proyecto).
+ */
+const OPCIONALES: Readonly<Partial<Record<TipoImportacion, readonly string[]>>> = {
+  equipo: ["empresa"],
+  subcontratos: ["tecnico_id", "hasta"],
+  unidades: ["entrega"],
+};
+
+const esOpcional = (tipo: TipoImportacion, columna: string) =>
+  OPCIONALES[tipo]?.includes(columna) ?? false;
+
 export function columnasDe(tipo: TipoImportacion): string[] {
   return Object.keys(ESQUEMAS[tipo]);
+}
+
+/** Si la columna es opcional (puede faltar o venir vacía). */
+export function columnaOpcional(tipo: TipoImportacion, columna: string): boolean {
+  return esOpcional(tipo, columna);
 }
 
 export interface ErrorDeFila {
@@ -139,6 +206,12 @@ export function leerCsv(texto: string): string[][] {
 /** Lo que ya está cargado y sirve para cruzar datos (las torres de cada unidad). */
 export interface ContextoImportacion {
   unidades: readonly Fila[];
+  /** Los proyectos importados: unidades y subcontratos tienen que ser de uno de ellos. */
+  proyectos?: readonly Fila[];
+  /** El equipo importado: el técnico de un subcontrato tiene que estar en él. */
+  equipo?: readonly Fila[];
+  /** Los ids de las partidas de garantía (los define la ley, no el cliente). */
+  partidas?: readonly string[];
 }
 
 const MAX_FILAS = 5_000;
@@ -156,7 +229,7 @@ export function validarCsv(
   if (!encabezado)
     return { filas: [], errores: [{ fila: 1, columna: "", error: "Archivo vacío" }] };
   const cab = encabezado.map((c) => c.trim().toLowerCase());
-  const faltan = columnas.filter((c) => !cab.includes(c));
+  const faltan = columnas.filter((c) => !cab.includes(c) && !esOpcional(tipo, c));
   if (faltan.length)
     return {
       filas: [],
@@ -178,16 +251,20 @@ export function validarCsv(
     );
     for (const [c, regla] of Object.entries(esquema)) {
       const v = fila[c] ?? "";
-      const error = !v ? "vacío" : regla ? regla(v, fila) : null;
+      const error = !v ? (esOpcional(tipo, c) ? null : "vacío") : regla ? regla(v, fila) : null;
       if (error) errores.push({ fila: n, columna: c, error });
     }
     // Una fila por clave: dos contactos o dos preferencias de la misma unidad se contradicen.
     const clave =
       tipo === "unidades" || tipo === "contactos" || tipo === "preferencias"
         ? `${fila.proyecto ?? ""}|${fila.unidad ?? ""}`
-        : tipo === "conexiones"
+        : tipo === "conexiones" || tipo === "equipo"
           ? (fila.id ?? "")
-          : null;
+          : tipo === "proyectos"
+            ? (fila.proyecto ?? "")
+            : tipo === "subcontratos"
+              ? `${fila.proyecto ?? ""}|${fila.partida ?? ""}`
+              : null;
     if (clave) {
       const previa = vistas.get(clave);
       if (previa) errores.push({ fila: n, columna: "", error: `Repite la fila ${String(previa)}` });
@@ -210,9 +287,45 @@ export function validarCsv(
             error: `La unidad ${u} es de la torre ${torre}, no de la ${fila.torre ?? ""}`,
           });
       }
+    errores.push(...cruzar(tipo, fila, n, ctx));
     return fila;
   });
   return { filas, errores };
+}
+
+/** Lo que una fila tiene que calzar con lo ya cargado (solo si eso ya está cargado). */
+function cruzar(
+  tipo: TipoImportacion,
+  fila: Fila,
+  n: number,
+  ctx: ContextoImportacion,
+): ErrorDeFila[] {
+  const errores: ErrorDeFila[] = [];
+  const proyectos = new Set((ctx.proyectos ?? []).map((p) => p.proyecto));
+  const conProyecto = ["unidades", "subcontratos", "contactos", "conexiones", "responsables"];
+  if (conProyecto.includes(tipo) && proyectos.size && !proyectos.has(fila.proyecto))
+    errores.push({
+      fila: n,
+      columna: "proyecto",
+      error: `${fila.proyecto ?? ""} no está en el archivo de proyectos`,
+    });
+  if (tipo === "subcontratos") {
+    const partidas = ctx.partidas ?? [];
+    if (partidas.length && fila.partida && !partidas.includes(fila.partida))
+      errores.push({
+        fila: n,
+        columna: "partida",
+        error: `partida desconocida; son ${partidas.join(", ")}`,
+      });
+    const equipo = new Set((ctx.equipo ?? []).map((t) => t.id));
+    if (fila.tecnico_id && equipo.size && !equipo.has(fila.tecnico_id))
+      errores.push({
+        fila: n,
+        columna: "tecnico_id",
+        error: `${fila.tecnico_id} no está en el archivo de equipo`,
+      });
+  }
+  return errores;
 }
 
 export interface VersionImportada {
@@ -240,9 +353,12 @@ interface EstadoImportacion {
 
 export class Importaciones {
   private readonly almacen: Almacen;
+  private readonly partidas: readonly string[];
 
-  constructor(almacen: Almacen) {
+  /** `partidas`: los ids de las partidas de garantía, para validar los subcontratos. */
+  constructor(almacen: Almacen, partidas: readonly string[] = []) {
     this.almacen = almacen;
+    this.partidas = partidas;
   }
 
   async estado(): Promise<EstadoImportacion> {
@@ -266,8 +382,12 @@ export class Importaciones {
     if (!TIPOS_IMPORTACION.includes(tipo))
       throw new ErrorDeDatos(`Tipo desconocido: ${tipo}. Son ${TIPOS_IMPORTACION.join(", ")}.`);
     const e = await this.estado();
-    const unidades = e.vigentes.unidades?.filas ?? [];
-    const { filas, errores } = validarCsv(tipo, aTexto(body.csv).slice(0, 500_000), { unidades });
+    const { filas, errores } = validarCsv(tipo, aTexto(body.csv).slice(0, 500_000), {
+      unidades: e.vigentes.unidades?.filas ?? [],
+      proyectos: e.vigentes.proyectos?.filas ?? [],
+      equipo: e.vigentes.equipo?.filas ?? [],
+      partidas: this.partidas,
+    });
     const anterior = e.vigentes[tipo] ?? null;
     const nueva: VersionImportada | null = errores.length
       ? null

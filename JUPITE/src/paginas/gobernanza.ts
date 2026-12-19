@@ -14,19 +14,23 @@ export interface DatosGobernanza {
   reglas: { vigente: VersionRegla; versiones: VersionRegla[] }[];
   bandeja: Enviado[];
   permisos: Readonly<Record<string, { actores: readonly string[]; motivo: boolean }>>;
+  /** Los edificios que se pueden habilitar en el piloto (los importados, o los del demo). */
+  proyectos?: readonly string[];
 }
 
 const API = "/api/gobernanza";
 const MOTIVO = `<input name="motivo" placeholder="Motivo (obligatorio)" size="26">`;
 
-function tarjetaModo(g: EstadoGobernanza): string {
+function tarjetaModo(g: EstadoGobernanza, proyectos: readonly string[]): string {
   const modos = MODOS.map(
     (m) => `<option value="${m}"${m === g.modo ? " selected" : ""}>${m}</option>`,
   ).join("");
-  const edificios = PROYECTOS.map(
-    (p) =>
-      `<label><input type="checkbox" name="edificios" value="${escapar(p)}"${g.edificios_piloto.includes(p) ? " checked" : ""}> ${escapar(p)}</label>`,
-  ).join(" ");
+  const edificios = proyectos
+    .map(
+      (p) =>
+        `<label><input type="checkbox" name="edificios" value="${escapar(p)}"${g.edificios_piloto.includes(p) ? " checked" : ""}> ${escapar(p)}</label>`,
+    )
+    .join(" ");
   return `<div class="tarjeta"><h2>Modo de operación</h2>
     <p>Ahora: <strong>${escapar(g.modo)}</strong>${g.modo === "piloto" ? ` · edificios: ${escapar(g.edificios_piloto.join(", "))}` : ""}.
     Telefonía verificada: <span class="chip ${g.telefonia_verificada ? "ok" : "mal"}">${g.telefonia_verificada ? "sí" : "no"}</span>
@@ -125,7 +129,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     inmobiliaria,
     "",
     `${cabecera("Gobernanza y activación", inmobiliaria, d.estado, "gobernanza", "jefatura")}
-    <div class="grilla">${tarjetaModo(d.estado)}${tarjetaPausas(d.estado)}</div>
+    <div class="grilla">${tarjetaModo(d.estado, d.proyectos ?? PROYECTOS)}${tarjetaPausas(d.estado)}</div>
     <h2>Reglas versionadas</h2>
     <p class="gris">Solo la jefatura publica; cada versión guarda autor, vigencia y motivo, y la anterior se puede restaurar. Las correcciones del equipo alimentan una revisión, nunca un cambio automático.</p>
     ${d.reglas.map(tarjetaRegla).join("")}

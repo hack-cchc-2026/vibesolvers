@@ -12,3 +12,6 @@ node_modules/
 # Config real del Worker (cuenta e IDs de los agentes): se copia desde wrangler.example.jsonc
 wrangler.jsonc
 .agente.json
+
+# Estudio de postventa: es del equipo, no se publica
+docs/estudio-postventa.md

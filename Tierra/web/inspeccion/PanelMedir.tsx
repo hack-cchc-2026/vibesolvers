@@ -18,13 +18,11 @@ interface Props {
 const decimal = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 const APOYO: Record<TipoMedicion, string> = {
-  plomo: 'Apoya el canto largo del celular en el marco, parado.',
+  // Con la pantalla un poco inclinada el redondeo del navegador pesa diez veces menos (plan, I8).
+  plomo: 'Apoya el canto largo del celular en el marco, con la pantalla un poco inclinada hacia ti.',
   nivel: 'Apoya el canto largo del celular en la superficie, de lado.',
 };
-const VUELTA: Record<TipoMedicion, string> = {
-  plomo: 'Dale media vuelta: la pantalla queda mirando al otro lado.',
-  nivel: 'Dale media vuelta: la pantalla queda mirando al otro lado.',
-};
+const VUELTA = 'Dale media vuelta: la pantalla queda mirando al otro lado.';
 const SEGUNDA: Record<TipoMedicion, string> = {
   plomo: 'Apoya ahora el otro canto, en el mismo lugar. Suena cuando termina.',
   nivel: 'Apoya el mismo canto, en el mismo lugar. Suena cuando termina.',
@@ -187,7 +185,7 @@ function Midiendo({ tipo, alEmpezar, alTerminar, alSaltar }: PropsMidiendo) {
       </ol>
       <Dibujo tipo={tipo} paso={m.paso} avance={avance} inclinacion={m.ahora ?? 0} />
       <p className="paso" role="status">
-        {girando ? VUELTA[tipo] : m.paso === 'segunda' ? SEGUNDA[tipo] : APOYO[tipo]}
+        {girando ? VUELTA : m.paso === 'segunda' ? SEGUNDA[tipo] : APOYO[tipo]}
       </p>
       <p className="ayuda">
         {girando

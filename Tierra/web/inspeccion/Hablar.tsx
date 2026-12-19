@@ -51,7 +51,7 @@ export function Hablar() {
   }
 
   const texto = apagada
-    ? 'Toca para hablar con el agente'
+    ? 'Hablar con el agente'
     : fase === 'conectando'
       ? 'Conectando…'
       : soloTexto

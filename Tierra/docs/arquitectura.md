@@ -78,13 +78,13 @@ Corre en el navegador del celular. Lo que hace cada parte:
 | Parte | Cómo |
 |---|---|
 | Video | `getUserMedia` con la cámara trasera. Un `MediaRecorder` graba la sesión **sin audio**, a baja resolución, en tramos independientes de unos 20 segundos que se suben a R2 con prioridad baja. Cada tramo se reproduce solo: el visor abre el que contiene el segundo citado. El audio y la transcripción con sus tiempos salen del servicio de voz: así el micrófono tiene un solo dueño y la voz del agente no se graba encima. Un bloqueo de pantalla activo evita que el celular se duerma y corte la cámara. |
-| Cuadros | Cada segundo se toma un cuadro del video, se reduce y se guarda con su marca de tiempo. El más reciente viaja al servidor; todos quedan para la segunda pasada. Así el servidor nunca tiene que decodificar video. |
+| Cuadros | Cada segundo se toma un cuadro del video, se reduce y se guarda con su marca de tiempo. El más reciente viaja al servidor; todos quedan para la segunda pasada. Si la escena no cambia basta uno cada tres segundos, y sin señal, uno cada cuatro. Así el servidor nunca tiene que decodificar video. |
 | Capturas | Cuando hay un problema, se guarda un cuadro a resolución completa. Lo pide el agente o lo toca el inspector. |
-| Voz | El SDK del servicio de voz maneja micrófono y parlante. |
-| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular media vuelta sobre su eje vertical, de modo que la pantalla mire al otro lado, otra lectura, y se combinan. En nivel se apoya el mismo canto; en plomo, el opuesto. Así se cancelan el error del sensor y el de alineación (decisión I8 del [plan](plan.md)). Cada medición guarda las dos lecturas y su dispersión. En iOS hay que pedir permiso con un toque. |
+| Voz | El SDK del servicio de voz maneja micrófono y parlante. Sin ese servicio, la misma conversación corre con el reconocimiento y la voz del propio navegador, o escrita. Los tres llaman al mismo agente. |
+| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular media vuelta sobre su eje vertical, de modo que la pantalla mire al otro lado, otra lectura, y se combinan. En nivel se apoya el mismo canto; en plomo, el opuesto. Así se cancelan el error del sensor y el de alineación (decisión I8 del [plan](plan.md)). Cada medición guarda las dos lecturas y su dispersión. Chrome redondea el acelerómetro a 0,1 m/s² (unos 10 mm por metro), así que ahí se mide con los ángulos de orientación, que redondea a 0,1° (hasta 0,9 mm por metro); ese error se suma al margen. En iOS hay que pedir permiso con un toque. |
 | Planta | SVG de la tipología con recintos y elementos identificados. Los puntos del plan ya traen la posición de su elemento, así que el pin se pone solo; el inspector lo mueve tocando la planta. |
 | Marcas | El inspector dibuja sobre la captura el contorno del daño. El área en píxeles se convierte a superficie real si en la foto hay una tarjeta de tamaño conocido. |
-| Sin conexión | El plan se descarga al abrir. Capturas, mediciones y resultados van a una cola en IndexedDB que se vacía al volver la señal. Sin señal no hay voz: la aplicación muestra el plan como lista y sigue grabando. |
+| Sin conexión | El plan se descarga al abrir. Capturas, mediciones y resultados van a una cola en IndexedDB que se vacía al volver la señal. Sin señal no hay voz: la aplicación muestra el plan como lista y sigue grabando. El celular corre sobre su copia las mismas reglas de la visita que el servidor, así que lo que se toca se ve al tiro y ya validado. Un service worker guarda la aplicación: la visita se puede recargar sin señal. Al cerrar, el celular avisa cuando terminó de subir; si no avisa en diez minutos, la revisión parte con lo que haya llegado. |
 | Conexión en vivo | Un WebSocket con el Durable Object, por donde el servidor avisa que algo cambió. Las órdenes al celular (medir, capturar) quedan guardadas en la inspección hasta que se cumplen: si se corta la señal, siguen ahí al volver. Lo que hace el celular viaja siempre por HTTP, desde su cola. |
 
 ## 4. Visores
@@ -391,6 +391,8 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 - El enlace del inspector lleva un código firmado, válido para una inspección.
 - El panel y los visores entran por enlace al correo con sesión firmada y roles por proyecto (sección 4.1).
 - Los archivos nunca son públicos: los entrega el Worker tras revisar el permiso.
+- La aplicación web solo corre código propio y solo se conecta con el Worker y el servicio de voz (política de contenido en `web/public/_headers`).
+- Con la voz del navegador, el audio lo transcribe el fabricante del navegador. Es el respaldo del servicio de voz, no el modo normal.
 - Los webhooks verifican firma (Twilio) o un secreto compartido (servicio de voz), comparado en tiempo constante.
 - Las claves viven como secretos del Worker; nunca en el repositorio, que es público.
 - Lo que llega de una contraparte es dato, no instrucción: el Coordinador lo recibe marcado como contenido externo, y sus herramientas no permiten nada que un mensaje pudiera pedir en nombre de otro (cambiar responsables, descartar hallazgos, enviar a terceros).
@@ -430,7 +432,9 @@ Cada punto es una prueba corta con un resultado que cambia una decisión.
 Tierra/
   src/
     index.ts            rutas HTTP, webhooks y manejador de correo
-    acceso/             identidad, roles, enlaces firmados y registro de acceso
+    api/                rutas, formas de entrada y puerta del servicio de voz
+    acceso/             identidad, roles y enlaces firmados
+    casos/              lo que se puede hacer: visita, hallazgos, revisión, envíos. La visita también corre en el celular
     dominio/            reglas puras (sección 7) y tipos
     agentes/            arnés, instrucciones y herramientas de cada agente
     canales/            correo y WhatsApp tras la interfaz Canal
@@ -438,7 +442,8 @@ Tierra/
     almacen/            Durable Object, esquema SQLite, R2
     datos/              casa ficticia, base de conocimiento, costos, contrapartes
   web/
-    inspeccion/         aplicación del celular
+    entrada/            inicio de sesión y enlaces
+    inspeccion/         aplicación del celular, con su cola sin conexión
     panel/              panel de trabajo, visor del expediente, trazabilidad y gestión
     compartido/         cliente de la API, planta con pines, tipos comunes con el servidor
   test/                 pruebas de dominio y de flujo
@@ -476,7 +481,7 @@ Un agente independiente (Claude Opus) revisó la versión 1 con el flujo y las b
 | 4 | El modelo de respaldo del servicio de voz y la transcripción quedan fuera de la traza | Aceptado | Respaldo desactivado; cada turno se guarda con su transcripción; costo de los servicios en la traza (secciones 5 y 9) |
 | 5 | En la traza, las fuentes las declara el propio modelo, y el desenlace se guarda por fila | Aceptado | Las entradas las anota el arnés; las citas se validan; desenlace por campo (sección 9) |
 | 6 | Dos usos del micrófono y la cámara en el mismo navegador, sobre todo en iOS | Aceptado como riesgo; no está verificado | Video sin audio, menor resolución, pantalla activa, y una prueba en la primera hora (secciones 3 y 14) |
-| 7 | La tolerancia de plomo está al borde de lo que da el sensor del celular | Aceptado | Medición por inversión, dispersión guardada y resultado «no concluyente» (secciones 3 y 5) |
+| 7 | La tolerancia de plomo está al borde de lo que da el sensor del celular | Aceptado | Medición por inversión, dispersión guardada y resultado «no concluyente» (secciones 3 y 5). Además, el navegador redondea el sensor, y ese error se suma al margen |
 | 8 | Cloudflare Access delante de todo rompe webhooks y enlaces, y depende de configuración externa | Aceptado | Inicio de sesión propio por enlace al correo; rutas separadas por quién entra; Access como opción posterior (sección 4.1) |
 | 9 | Los canales dependen del plan, del dominio y del entorno de prueba; el remitente de un correo se puede falsificar | Aceptado | Requisitos explícitos, verificación de SPF y DKIM, respuestas limitadas a los hallazgos de quien escribe, adaptador de respaldo (secciones 2, 6 y 10) |
 | 10 | No está resuelto cómo se identifica la sesión en cada turno | Aceptado | Código de inspección entregado al abrir la conversación, secreto compartido y contexto tomado del servidor (sección 5) |

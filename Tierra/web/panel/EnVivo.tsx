@@ -134,7 +134,9 @@ const A_LA_VISTA = 30;
 function Conversacion({ turnos }: { turnos: Turno[] }) {
   const lista = useRef<HTMLOListElement>(null);
   const ultimo = turnos.at(-1)?.id;
-  useEffect(() => lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: 'smooth' }), [ultimo]);
+  useEffect(() => {
+    lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: 'smooth' });
+  }, [ultimo]);
   if (turnos.length === 0) return null;
   return (
     <ol className="conversacion" ref={lista} aria-label="Conversación" aria-live="polite">

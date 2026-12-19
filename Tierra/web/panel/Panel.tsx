@@ -83,7 +83,10 @@ function Trabajo({ proyecto }: { proyecto: Proyecto }) {
     return () => clearTimeout(fin);
   }, [mensaje]);
 
-  useEffect(() => contenido.current?.scrollTo(0, 0), [lugar]);
+  // En Chrome scrollTo devuelve una promesa: si el efecto la devolviera, React la tomaría por la limpieza.
+  useEffect(() => {
+    contenido.current?.scrollTo(0, 0);
+  }, [lugar]);
 
   const mostrar = useCallback(
     (texto: string, tono: 'bien' | 'grave' = 'bien') => ponerMensaje((m) => ({ texto, tono, n: (m?.n ?? 0) + 1 })),

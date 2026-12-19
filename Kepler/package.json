@@ -10,10 +10,15 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --test",
-    "evaluar": "node src/evaluacion.js"
+    "evaluar": "node src/evaluacion.js",
+    "dev:cf": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "latest",
     "nodemailer": "^10.6.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }

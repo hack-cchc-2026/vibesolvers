@@ -1,0 +1,21 @@
+# Copia a .dev.vars para `npm run dev:cf` (wrangler dev). En producción: npx wrangler secret put NOMBRE
+# Todo es opcional: sin nada, Holgura queda en modo abierto, con el agente en guion y canales simulados.
+
+# --- Inicio de sesión propio (si no usas Cloudflare Access) ---
+HOLGURA_ADMIN_CLAVE=
+# Texto largo y aleatorio: firma las cookies de sesión (openssl rand -hex 32)
+HOLGURA_SESION_SECRETO=
+HOLGURA_ADMINISTRADORES=admin@empresa.cl
+
+# --- Webhooks: secreto compartido (cabecera x-holgura-secreto, ?secreto= o Basic Auth) ---
+HOLGURA_WEBHOOK_SECRETO=
+
+# --- Agente ---
+ANTHROPIC_API_KEY=
+HOLGURA_MODO=
+
+# --- Twilio (WhatsApp y llamadas) ---
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_FROM=
+TWILIO_VOICE_FROM=

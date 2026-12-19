@@ -42,6 +42,7 @@ async function api(ruta, cuerpo) {
   try {
     const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) });
     const j = await r.json();
+    if (r.status === 401) pedirSesion();
     if (!r.ok) return { error: j.error ?? 'No se pudo completar la acción.' };
     return j;
   } catch {
@@ -55,8 +56,12 @@ async function accion(ruta, cuerpo) {
 }
 
 async function cargar() {
+  ultimaCarga = Date.now();
   try {
-    E = await (await fetch('/api/estado')).json();
+    const r = await fetch('/api/estado');
+    if (r.status === 401) return pedirSesion();
+    if (!r.ok) return;
+    E = await r.json();
   } catch {
     return; // el servidor se está reiniciando; el siguiente evento vuelve a cargar
   }
@@ -99,6 +104,7 @@ function dibujar() {
   const activas = Object.entries(E.fallas).filter(([, v]) => v).map(([k]) => E.fallas_disponibles[k]);
   $('#aviso-fallas').hidden = !activas.length;
   $('#aviso-fallas').textContent = `Fallas provocadas para la demo: ${activas.join(' · ')}.`;
+  dibujarSeguridad();
   document.querySelectorAll('#vistas button').forEach((b) => b.classList.toggle('activa', b.dataset.vista === vista));
   $('#vista-obra').hidden = vista !== 'obra';
   $('#vista-control').hidden = vista !== 'control';
@@ -367,15 +373,19 @@ function dibujarLateral() {
 const QUE_PASA_SI = [
   ['WhatsApp no entrega', 'Reintenta 3 veces con espera creciente y pasa al siguiente canal del contacto.', 'La consulta llega por correo o llamada. Queda el incidente en la bitácora.'],
   ['Alguien no contesta', 'Espera el plazo de cada canal (WhatsApp 2 h, correo 4 h) y termina llamando.', 'Si nadie contesta, la propuesta lo marca como riesgo, con el teléfono para llamar.'],
-  ['La respuesta no se entiende', 'No adivina fechas: deja al subcontratista sin confirmar.', 'Riesgo en la propuesta y el mensaje original en Mensajes.'],
+  ['La respuesta no se entiende', 'Repregunta por el mismo canal (hasta 3 mensajes). Si sigue sin entenderse, no adivina fechas.', 'Riesgo en la propuesta y el mensaje original en Mensajes.'],
+  ['Responden «sí, pero…»', 'Una condición no se toma como un sí: se pide aclararla y queda anotada.', 'La condición aparece como riesgo antes de aprobar.'],
+  ['Alguien responde después del plazo', 'La respuesta se une a su consulta aunque el caso ya tenga propuesta.', 'Riesgo «respondió después del plazo» y aviso para volver a analizar.'],
   ['El sistema de compras no responde', 'Tres reintentos; después usa la última copia leída.', 'Advertencia con la antigüedad de los datos.'],
   ['El modelo de lenguaje falla o se cuelga', 'Tope de 90 s y 2 reintentos por llamada; después el guion determinista rehace el análisis.', 'El caso indica que lo resolvió el respaldo.'],
   ['El agente se queda pegado', 'Tope de tiempo por caso: se detiene sin comunicar nada.', 'Botón «Volver a analizar».'],
-  ['El servidor se reinicia', 'El estado se guarda en disco. Un análisis a medias no se da por bueno.', 'Caso «Interrumpido» con «Volver a analizar».'],
-  ['El correo no se entiende o trae una fecha pasada', 'No actúa ni cambia fechas.', 'Caso «Requiere revisión» con el correo original.'],
+  ['El servicio se reinicia a mitad de un caso', 'Las consultas y los plazos están guardados: al volver retoma el caso sin repetir preguntas.', 'Una línea «Caso retomado» en la bitácora.'],
+  ['El aviso no se entiende o trae una fecha pasada', 'No actúa ni cambia fechas.', 'Caso «Requiere revisión» con el mensaje original.'],
+  ['El aviso llega de un remitente no verificado', 'Lo analiza, pero lo marca (o lo deriva a revisión si se configura el modo estricto).', 'Riesgo «remitente no verificado» en la propuesta.'],
   ['Llega el mismo aviso dos veces', 'Lo reconoce y no abre un segundo caso.', 'Una línea en la bitácora.'],
   ['Cambia la fecha o el programa con una propuesta pendiente', 'La propuesta caduca: no se puede aprobar algo calculado con datos viejos.', 'Caso «Obsoleta»; el nuevo aviso se analiza solo.'],
   ['Un mensaje no se entrega al comunicar', 'Registra la entrega por destinatario.', 'Botón «Reenviar» que solo escribe a quien faltó.'],
+  ['Un destinatario objeta las fechas comunicadas', 'Lee el acuse: un «no puedo» no cuenta como confirmación.', 'Entrega «Objetó las fechas» y aviso al administrador.'],
   ['El motor entrega un plan inválido', 'Un verificador independiente revisa cada plan antes de proponerlo y antes de publicarlo.', 'El plan se descarta y el caso queda en error, sin comunicar nada.'],
 ];
 
@@ -416,6 +426,38 @@ function vistaControl() {
         : `${ev.chequeos.map((c) => `<div class="chequeo"><span class="${c.pasa === c.aplica ? 'ok' : 'mal'}">${c.pasa === c.aplica ? '✓' : '✕'}</span><span class="num">${c.pasa}/${c.aplica}</span><span>${esc(c.texto)}</span></div>`).join('')}
           <p class="ayuda">${ev.escenarios} mundos aleatorios (semilla ${ev.semilla}) en ${seg(ev.ms)}. Fallas inyectadas: ${Object.entries(ev.por_falla).map(([f, v]) => `${f.replace(/_/g, ' ')} ${v.resueltos}/${v.casos}`).join(' · ')}.</p>`;
 
+  const pr = k.proceso;
+  const en = k.entradas;
+  const hrs = (v) => (v == null ? '—' : v < 60000 ? seg(v) : v < 3600000 ? `${Math.round(v / 60000)} min` : `${(v / 3600000).toLocaleString('es-CL', { maximumFractionDigits: 1 })} h`);
+  const RESULTADO = { caso: ['Abrió un caso', 'verde'], respuesta: ['Unida a su consulta', 'verde'], respuesta_tardia: ['Respuesta fuera de plazo', 'ambar'], repetida: ['Repetida', 'azul'], no_entregado: ['Envío no entregado', 'ambar'], no_solicitado: ['Sin consulta pendiente', 'ambar'], revision_humana: ['A revisión humana', 'rojo'], sin_clasificar: ['Sin clasificar', 'rojo'], error: ['Error', 'rojo'] };
+  const CLASE = { aviso_atraso: 'Aviso de fecha', respuesta: 'Respuesta', no_entregado: 'No entregado', otro: 'Otro' };
+  const filasAgentes = (E.agentes ?? [])
+    .map((a) => {
+      const u = k.agentes[a.agente];
+      return `<tr><td><b>${esc(a.agente)}</b> <small>v${esc(a.version)} · ${esc(a.huella)}</small><br><small>${esc(a.descripcion)}</small></td>
+        <td>${esc(a.modelo)}<br><small>esfuerzo ${esc(a.esfuerzo)}</small></td>
+        <td><small>${a.herramientas.map(esc).join(', ')}</small></td>
+        <td><small>${a.limites.vueltas} pasos · ${usd(a.limites.presupuesto_usd)} por ejecución</small></td>
+        <td class="der">${u ? `${u.llamadas}<br><small>${usd(u.costo_usd)}</small>` : '—'}</td></tr>`;
+    })
+    .join('');
+  const filasEntradas = [...(E.entradas ?? [])]
+    .reverse()
+    .slice(0, 12)
+    .map((e) => {
+      const r = RESULTADO[e.resultado] ?? [e.resultado ?? '—', 'azul'];
+      const fallas = (e.validaciones ?? []).filter((v) => !v.ok);
+      return `<tr><td><b>${esc(e.id)}</b><br><small>${esc(e.formato)} · ${esc(e.canal)}</small></td>
+        <td>${esc(E.contactos.find((c) => c.id === e.remitente?.contacto_id)?.nombre ?? e.remitente?.crudo ?? '—')}<br><small>${e.remitente?.verificado ? 'remitente verificado' : 'remitente sin verificar'}</small></td>
+        <td>${esc(CLASE[e.clase] ?? e.clase)}${e.datos?.oc ? `<br><small>${esc(e.datos.oc)}${e.datos.lotes ? ' · ' + esc(e.datos.lotes.join(', ')) : ''}${e.datos.fecha ? ' → ' + legible(e.datos.fecha) : ''}</small>` : ''}</td>
+        <td class="der">${Math.round((e.confianza ?? 0) * 100)}%<br><small>${e.metodo === 'reglas' ? 'reglas' : 'reglas + agente'}</small></td>
+        <td><span class="chip ${r[1]}">${r[0]}</span>${fallas.length ? `<br><small title="${esc(fallas.map((v) => v.detalle).join(' · '))}">${fallas.length} ${fallas.length === 1 ? 'validación fallida' : 'validaciones fallidas'}</small>` : ''}</td></tr>`;
+    })
+    .join('');
+  const filasContactos = Object.entries(k.por_contacto)
+    .map(([id, v]) => `<tr><td><b>${esc(E.contactos.find((c) => c.id === id)?.nombre ?? id)}</b></td><td class="der">${v.respondidas}/${v.consultas} (${v.tasa ?? 0}%)</td><td class="der">${hrs(v.ms_respuesta_medio)}</td><td>${Object.entries(v.canales).map(([c, n]) => `${canal(c)} ${n}`).join(' · ') || '—'}</td><td class="der">${v.tardias || '—'}</td></tr>`)
+    .join('');
+
   return `
     <section class="panel ancho">
       <h2>Cómo está trabajando el agente</h2>
@@ -434,6 +476,36 @@ function vistaControl() {
       <h2>Casos</h2>
       ${E.casos.length ? `<table class="tabla"><thead><tr><th>Caso</th><th>Estado</th><th class="der">Tiempo</th><th class="der">Pasos</th><th class="der">Consultas respondidas</th><th class="der">Costo</th><th>Vs. referencia</th><th>Decisión humana</th><th class="der">Incidentes</th></tr></thead><tbody>${filasCasos}</tbody></table>` : '<p class="vacio">Aún no hay casos.</p>'}
       <div class="descargas"><a href="/api/exportar/trazas.json">Descargar trazas (JSON)</a><a href="/api/exportar/bitacora.json">Bitácora (JSON)</a><a href="/api/exportar/programa.xml">Programa vigente para MS Project (XML)</a><a href="/api/exportar/programa.csv">Programa vigente (CSV)</a></div>
+    </section>
+
+    <section class="panel ancho">
+      <h2>Indicadores del proceso</h2>
+      <p class="ayuda">Cada etapa deja sus valores en la bitácora (etapas E1 a E8). La definición de cada indicador está en PROCESO.md.</p>
+      <div class="kpis">
+        <div class="kpi"><span>Atraso de hito evitado</span><b>${pr.dias_evitados} d. háb.</b><small>multa evitada ${pesos(pr.multa_evitada)} en casos aprobados</small></div>
+        <div class="kpi"><span>De aviso a propuesta</span><b>${hrs(pr.ms_aviso_a_propuesta)}</b><small>decisión del administrador: ${hrs(pr.ms_decision)}</small></div>
+        <div class="kpi"><span>Entradas sin intervención</span><b>${en.sin_intervencion == null ? '—' : en.sin_intervencion + '%'}</b><small>${en.total} recibidas · ${en.por_resultado.revision_humana ?? 0} a revisión humana</small></div>
+        <div class="kpi"><span>Respuestas leídas a la primera</span><b>${pr.lecturas ? pct(pr.lecturas_sin_repregunta, pr.lecturas) : '—'}</b><small>${pr.aclaraciones} repreguntas</small></div>
+        <div class="kpi"><span>Lecturas correctas</span><b>${pr.lecturas_medidas ? pct(pr.lecturas_correctas, pr.lecturas_medidas) : '—'}</b><small>frente a la agenda real de las contrapartes simuladas</small></div>
+        <div class="kpi"><span>Bitácora</span><b>${k.bitacora.integra ? 'Íntegra' : 'Alterada'}</b><small>${k.bitacora.filas} filas encadenadas · <a href="/api/bitacora/verificar" target="_blank">verificar</a></small></div>
+      </div>
+    </section>
+
+    <section class="panel ancho">
+      <h2>Agentes</h2>
+      <p class="ayuda">Todos corren en el mismo arnés: solo usan sus herramientas, cada entrada se valida contra su esquema, hay tope de pasos y de gasto, y cada llamada queda en la traza con la versión del agente. Hoy el sistema trabaja en modo <b>${E.modo === 'llm' ? 'modelo (' + esc(E.modelo) + ')' : 'guion determinista (sin modelo)'}</b>.</p>
+      <table class="tabla"><thead><tr><th>Agente</th><th>Modelo</th><th>Herramientas permitidas</th><th>Límites</th><th class="der">Llamadas</th></tr></thead><tbody>${filasAgentes}</tbody></table>
+    </section>
+
+    <section class="panel ancho">
+      <h2>Entradas recibidas</h2>
+      <p class="ayuda">Todo lo que llega (correo, WhatsApp, llamada, formulario) pasa por el normalizador y queda con la misma forma, con su confianza y sus validaciones. <a href="/telefono.html" target="_blank">Abrir el teléfono de prueba</a>.</p>
+      ${filasEntradas ? `<table class="tabla"><thead><tr><th>Entrada</th><th>Remitente</th><th>Qué es</th><th class="der">Confianza</th><th>Qué se hizo</th></tr></thead><tbody>${filasEntradas}</tbody></table>` : '<p class="vacio">Aún no llega nada.</p>'}
+    </section>
+
+    <section class="panel">
+      <h2>Cómo responde cada contacto</h2>
+      ${filasContactos ? `<table class="tabla"><thead><tr><th>Contacto</th><th class="der">Respondió</th><th class="der">Tardó</th><th>Por dónde</th><th class="der">Fuera de plazo</th></tr></thead><tbody>${filasContactos}</tbody></table>` : '<p class="vacio">Aún no hay consultas.</p>'}
     </section>
 
     <section class="panel">
@@ -473,6 +545,76 @@ function vistaControl() {
       <tbody>${QUE_PASA_SI.map((f) => `<tr><td><b>${f[0]}</b></td><td>${f[1]}</td><td>${f[2]}</td></tr>`).join('')}</tbody></table>
     </section>`;
 }
+
+// ---- Sesión y seguridad ----
+function dibujarSeguridad() {
+  const s = E.seguridad ?? { modo: 'abierto', webhooks_protegidos: false, demo: true };
+  const abierto = s.modo === 'abierto';
+  $('#usuario').hidden = abierto;
+  $('#usuario').innerHTML = abierto ? '' : `Sesión <b>${esc(s.usuario)}</b>`;
+  $('#btn-salir').hidden = abierto;
+  $('#btn-reiniciar').hidden = !s.demo;
+  const avisos = [];
+  if (abierto) avisos.push('Sin inicio de sesión: cualquiera que abra esta página puede aprobar propuestas. Configura Cloudflare Access o HOLGURA_ADMIN_CLAVE.');
+  if (!s.webhooks_protegidos) avisos.push('Las entradas de correo y mensajes no exigen secreto (HOLGURA_WEBHOOK_SECRETO).');
+  $('#aviso-seguridad').hidden = !avisos.length;
+  $('#aviso-seguridad').textContent = avisos.join(' ');
+}
+
+async function pedirSesion() {
+  const d = $('#sesion');
+  if (d.open) return;
+  let s = {};
+  try {
+    s = await (await fetch('/api/sesion')).json();
+  } catch {
+    // sin conexión: se muestra igual el formulario
+  }
+  if (s.modo === 'access') $('#sesion-ayuda').textContent = 'Esta página está protegida con Cloudflare Access. Recarga la página para volver a identificarte.';
+  d.showModal();
+}
+$('#sesion').addEventListener('cancel', (e) => e.preventDefault()); // sin sesión no hay nada detrás
+
+$('#form-sesion').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const r = await api('/api/sesion', { correo: f.correo.value, clave: f.clave.value });
+  $('#errores-sesion').hidden = !r.error;
+  $('#errores-sesion').textContent = r.error ?? '';
+  if (r.error) return;
+  f.reset();
+  $('#sesion').close();
+  conectar();
+  cargar();
+});
+
+// ---- Actualización: SSE (Node) → WebSocket (Cloudflare) → sondeo ----
+let ultimaCarga = 0;
+let sondeo = false;
+let fuente = null;
+function conectar() {
+  fuente?.close();
+  let recibido = false;
+  fuente = new EventSource('/api/eventos');
+  fuente.onmessage = () => { recibido = true; sondeo = false; cargar(); };
+  fuente.onerror = () => { if (!recibido) { fuente.close(); fuente = null; websocket(); } };
+}
+function websocket() {
+  let abierto = false;
+  try {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/eventos`);
+    ws.onopen = () => { abierto = true; sondeo = false; };
+    ws.onmessage = cargar;
+    ws.onclose = () => { sondeo = true; if (abierto) setTimeout(websocket, 5000); };
+  } catch {
+    sondeo = true;
+  }
+}
+// Respaldo: cada 4 s si no hay canal de eventos; cada 30 s de todos modos. Solo con la pestaña visible.
+setInterval(() => {
+  if (document.visibilityState === 'visible' && !$('#sesion').open && Date.now() - ultimaCarga > (sondeo ? 4000 : 30000)) cargar();
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cargar(); });
 
 // ---- Acciones ----
 document.addEventListener('input', (e) => {
@@ -537,7 +679,11 @@ document.addEventListener('click', async (e) => {
     await accion(`/api/casos/${d.aprobar}/aprobar`, { mensajes });
   } else if (d.rechazar) {
     const motivo = prompt('¿Por qué rechazas la propuesta? Queda en la bitácora.');
-    if (motivo !== null) await accion(`/api/casos/${d.rechazar}/rechazar`, { motivo });
+    if (motivo !== null) {
+      const opciones = Object.keys(E.motivos_rechazo ?? { otro: '' });
+      const categoria = (prompt(`Tipo de motivo (${opciones.join(', ')}):`, 'otro') ?? 'otro').trim().toLowerCase();
+      await accion(`/api/casos/${d.rechazar}/rechazar`, { motivo, categoria: opciones.includes(categoria) ? categoria : 'otro' });
+    }
   } else if (d.ajuste) {
     await accion(`/api/casos/${d.ajuste}/ajuste`, { texto: $('#ajuste').value });
   } else if (d.reanalizar) {
@@ -555,6 +701,11 @@ document.addEventListener('click', async (e) => {
       Object.keys(ediciones).forEach((k) => delete ediciones[k]);
       await accion('/api/reiniciar');
     }
+  } else if (b.id === 'btn-salir') {
+    await fetch('/api/sesion', { method: 'DELETE' });
+    if (E?.seguridad?.via === 'access') return void (location.href = '/cdn-cgi/access/logout');
+    E = null;
+    return pedirSesion();
   } else if (b.id === 'btn-ficha') {
     return $('#ficha').showModal();
   } else if (b.id === 'btn-datos') {
@@ -564,6 +715,5 @@ document.addEventListener('click', async (e) => {
   cargar();
 });
 
-const fuente = new EventSource('/api/eventos');
-fuente.onmessage = cargar;
+conectar();
 cargar();

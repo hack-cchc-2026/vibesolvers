@@ -106,6 +106,18 @@ function pintar(datos) {
       if (primera || (vistos.has(v.id) && !pendientes.has(v.id))) linea.textContent = linea.dataset.final;
     }
     c.append(linea);
+    // Cierre de la visita: lo corregido ya viene aplicado desde el servidor (manda sobre el agente).
+    if (r.cierre) {
+      const k = r.cierre;
+      const cierre = el("div", k.estado === "cerrado" ? "resuelto" : "alta", (k.estado === "cerrado" ? "✓ Cerrado por " : "↺ Reabierto por ") + k.por.nombre +
+        (k.acierto ? " · el agente acertó" : " · corrigió " + k.correcciones.map((x) => x.campo).join(", ")));
+      c.append(cierre);
+    }
+    if (v || r.cierre) {
+      const a = el("a", null, r.cierre && r.cierre.estado === "cerrado" ? "Ver cierre →" : "Cerrar visita →");
+      a.href = "/cierre?reclamo=" + encodeURIComponent(r.id);
+      c.append(a);
+    }
     marcar(r.id, c, nuevos, {
       tipo: "reclamo",
       texto: "Registrando el reclamo de " + r.nombre_cliente,

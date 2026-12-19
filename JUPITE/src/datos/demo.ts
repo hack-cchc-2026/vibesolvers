@@ -3,6 +3,7 @@
 // Si cambias el guion, revisa que siga calzando con RECLAMO_PRUEBA y VISITA_DEL_GUION
 // (test/datos.test.ts lo comprueba).
 
+import type { Partida } from "../dominio/cierre.ts";
 import type { Catalogo, Categoria, Reclamo, Tecnico, Urgencia } from "../dominio/tipos.ts";
 
 export const EQUIPO: Tecnico[] = [
@@ -163,3 +164,17 @@ export const GUION: readonly FraseGuion[] = [
   ["user", "No, eso. Gracias."],
   ["ai", "A ti, Pedro. Que estés bien, chao."],
 ];
+
+/**
+ * Partidas que puede elegir quien cierra una visita. Vacío hasta que esté el catálogo de
+ * garantías (src/dominio/garantias.ts): mientras tanto el cierre corrige categoría y causa.
+ */
+export const PARTIDAS: readonly Partida[] = [];
+
+/** Lo que llena «Usar ejemplo» en /cierre: el caso típico de humedad que era condensación. */
+export const EJEMPLO_CIERRE = {
+  causa: "mal_uso",
+  resuelto: true,
+  comentario:
+    "Era condensación: el dormitorio no se ventila y se seca ropa adentro. Se limpió el hongo con cloro y se explicó cómo ventilar. El muro del baño está seco.",
+};

@@ -5,12 +5,14 @@ import { DurableObject } from "cloudflare:workers";
 import {
   CATALOGO,
   HORA_LLAMADA_DE_PRUEBA,
+  PARTIDAS,
   ID_PRUEBA,
   RECLAMO_PRUEBA,
   VISITA_DEL_GUION,
   reclamoDePrueba,
 } from "../datos/demo.ts";
-import { Agenda } from "../dominio/agenda.ts";
+import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
+import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
@@ -43,6 +45,36 @@ export class AgendaDO extends DurableObject<Env> {
 
   private llamada(): LlamadaEnVivo {
     return new LlamadaEnVivo(this.almacen());
+  }
+
+  private cierres(): Cierres {
+    return new Cierres(this.almacen());
+  }
+
+  /** Lo que muestra /cierre: las visitas por cerrar y las ya cerradas, con su auditoría. */
+  async vistaCierres() {
+    const e = await this.agenda().estado(new Date());
+    return {
+      equipo: CATALOGO.equipo,
+      partidas: PARTIDAS,
+      filas: visitasParaCerrar(e.reclamos, e.visitas, await this.cierres().lista()),
+    };
+  }
+
+  /** /api/cierre: quien fue a la visita confirma o corrige lo que dijo el agente. */
+  async cerrarVisita(body: Record<string, unknown>) {
+    const ahora = new Date();
+    const agenda = this.agenda();
+    try {
+      const reclamo = await agenda.reclamo(body.reclamo_id);
+      const { visitas } = await agenda.estado(ahora);
+      const visita = visitas.find((v) => v.reclamo_id === reclamo.id) ?? null;
+      const cierre = await this.cierres().registrar(reclamo, visita, body, ahora, PARTIDAS);
+      return { ok: true as const, cierre };
+    } catch (e) {
+      if (e instanceof ErrorDeDatos) return { ok: false as const, error: e.message };
+      throw e;
+    }
   }
 
   private consultas(): Consultas {
@@ -146,8 +178,12 @@ export class AgendaDO extends DurableObject<Env> {
   async estado() {
     const ahora = new Date();
     const consultas = (await this.consultas().lista(ahora)).slice(-5);
+    const estado = await this.agenda().estado(ahora);
+    const cierres = ultimosCierres(await this.cierres().lista());
     return {
-      ...(await this.agenda().estado(ahora)),
+      ...estado,
+      // Lo corregido al cerrar la visita manda sobre lo que dijo el agente.
+      reclamos: estado.reclamos.map((r) => aplicarCierre(r, cierres.get(r.id))),
       llamada: await this.llamada().actual(),
       consultas,
     };
@@ -175,5 +211,6 @@ export class AgendaDO extends DurableObject<Env> {
     await this.agenda().reiniciar();
     await this.llamada().reiniciar();
     await this.consultas().reiniciar();
+    await this.cierres().reiniciar();
   }
 }

@@ -200,7 +200,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
         <span id="estado-agente">Esperando llamadas…</span>
       </div>
     </div>
-    <button id="reiniciar" class="boton-sutil" type="button">↺ Reiniciar demo</button>
+    <div><a class="boton-sutil" href="/cierre">Cierre de visitas</a> <a class="boton-sutil" href="/panel">Panel de la constructora</a> <button id="reiniciar" class="boton-sutil" type="button">↺ Reiniciar demo</button></div>
   </div>
   <div class="principal">
     <div>

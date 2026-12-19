@@ -7,6 +7,7 @@ import {
   causaDelAgente,
   Cierres,
   ultimosCierres,
+  visitasParaCerrar,
   type Partida,
   type ReclamoConDecision,
 } from "../src/dominio/cierre.ts";
@@ -176,4 +177,28 @@ test("Cierres guarda el registro de auditoría y el último cierre de cada recla
   assert.equal(ultimosCierres(lista).get("REC-1001")?.estado, "cerrado");
   await cierres.reiniciar();
   assert.deepEqual(await cierres.lista(), []);
+});
+
+test("visitasParaCerrar: pendientes primero, sin los resueltos en la llamada ni los sin visita", () => {
+  const otro = { ...RECLAMO, id: "REC-1002" };
+  const enLlamada = { ...RECLAMO, id: "REC-1003", resuelto_en_llamada: true };
+  const sinVisita = { ...RECLAMO, id: "REC-1004" };
+  const visitas = [VISITA, { ...VISITA, id: "VIS-502", reclamo_id: "REC-1002" }];
+  const cerrado = armarCierre(
+    RECLAMO,
+    VISITA,
+    { por_nombre: "X", resuelto: true },
+    AHORA,
+    opciones,
+  );
+  const filas = visitasParaCerrar([RECLAMO, otro, enLlamada, sinVisita], visitas, [cerrado]);
+  assert.deepEqual(
+    filas.map((f) => [f.reclamo.id, f.pendiente]),
+    [
+      ["REC-1002", true],
+      ["REC-1001", false],
+    ],
+  );
+  assert.equal(filas[1]?.reclamo.cierre?.id, "CIE-701");
+  assert.equal(filas.at(-1)?.historial.length, 1);
 });

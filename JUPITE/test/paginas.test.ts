@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { EQUIPO } from "../src/datos/demo.ts";
 import { FINALES } from "../src/dominio/consultas.ts";
 import { paginaAgenda } from "../src/paginas/agenda.ts";
+import { paginaCierre } from "../src/paginas/cierre.ts";
 import { escapar } from "../src/paginas/comun.ts";
 import { paginaDemo } from "../src/paginas/inicio.ts";
 import { paginaLlamada } from "../src/paginas/llamada.ts";
@@ -17,6 +18,42 @@ const PAGINAS = {
   agenda: paginaAgenda("Inmobiliaria <Prueba>", "localhost:8787"),
   llamada: paginaLlamada("Inmobiliaria <Prueba>", "agent_x"),
   tecnico: paginaTecnico("Inmobiliaria <Prueba>", "Javi", "localhost:8787", "agent_t"),
+  cierre: paginaCierre(
+    "Inmobiliaria <Prueba>",
+    {
+      equipo: EQUIPO,
+      partidas: [{ id: "pintura", nombre: "Pintura <y> empaste" }],
+      filas: [
+        {
+          reclamo: {
+            id: "REC-1001",
+            creado: "2026-12-18T18:00:00Z",
+            nombre_cliente: "<script>alert(1)</script>",
+            telefono_contacto: null,
+            proyecto: "P",
+            unidad: "1",
+            categoria: "humedad",
+            descripcion: "d",
+            urgencia: "alta",
+            diagnostico: null,
+            resuelto_en_llamada: false,
+            cierre: null,
+          },
+          visita: {
+            id: "VIS-501",
+            reclamo_id: "REC-1001",
+            tecnico_id: "jorge",
+            inicio: "2026-12-21T14:00:00Z",
+            fin: "2026-12-21T16:00:00Z",
+            creado: "2026-12-18T18:00:00Z",
+          },
+          historial: [],
+          pendiente: true,
+        },
+      ],
+    },
+    null,
+  ),
 };
 
 /** Los <script> en línea de una página, con su tipo. */
@@ -36,8 +73,8 @@ function revisarSintaxis(codigo: string, modulo: boolean): string {
   return r.status === 0 ? "" : r.stderr;
 }
 
-test("los scripts del navegador de /agenda, /llamada y /tecnico son JS válido", () => {
-  for (const nombre of ["agenda", "llamada", "tecnico"] as const) {
+test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS válido", () => {
+  for (const nombre of ["agenda", "llamada", "tecnico", "cierre"] as const) {
     const encontrados = scripts(PAGINAS[nombre]);
     assert.equal(encontrados.length, 1, nombre);
     for (const { modulo, codigo } of encontrados) {
@@ -68,4 +105,11 @@ test("el nombre de la inmobiliaria se escapa y el equipo aparece en /agenda y /t
     assert.ok(PAGINAS.agenda.includes(`data-persona="${t.id}"`), t.id);
     assert.ok(PAGINAS.tecnico.includes(`href="/tecnico?id=${t.id}"`), t.id);
   }
+});
+
+test("/cierre escapa lo que llega del reclamo y propone al técnico de la visita", () => {
+  assert.ok(!PAGINAS.cierre.includes("<script>alert(1)"));
+  assert.ok(PAGINAS.cierre.includes("Pintura &#60;y&#62; empaste"));
+  assert.ok(PAGINAS.cierre.includes('<option value="Jorge Pérez" selected>'));
+  assert.ok(PAGINAS.cierre.includes("<details open>"));
 });

@@ -36,7 +36,7 @@ interface DecisionLeida {
 export type ReclamoConDecision = Reclamo & { decision?: DecisionLeida | null };
 
 /** Lo que cambió quien fue a la visita respecto de lo que dijo el agente. */
-export interface Correccion {
+interface Correccion {
   campo: "categoria" | "partida" | "causa";
   agente: string | null;
   corregido: string;
@@ -174,6 +174,39 @@ export function aplicarCierre<R extends ReclamoConDecision>(
     ? { ...reclamo.decision, partida: cierre.partida ?? reclamo.decision.partida }
     : reclamo.decision;
   return { ...reclamo, categoria: cierre.categoria, decision, cierre };
+}
+
+/** Una visita en la página de cierre: el reclamo como se muestra, su visita y sus cierres. */
+export interface FilaCierre {
+  reclamo: ReclamoConDecision & { cierre: Cierre | null };
+  visita: Visita | null;
+  historial: Cierre[];
+  pendiente: boolean;
+}
+
+/**
+ * Las visitas que se pueden cerrar: reclamos con visita (o ya cerrados alguna vez) que no se
+ * resolvieron en la llamada. Primero las pendientes (sin cierre o reabiertas), lo más nuevo arriba.
+ */
+export function visitasParaCerrar(
+  reclamos: readonly ReclamoConDecision[],
+  visitas: readonly Visita[],
+  cierres: readonly Cierre[],
+): FilaCierre[] {
+  const ultimos = ultimosCierres(cierres);
+  const filas = reclamos
+    .filter((r) => !r.resuelto_en_llamada)
+    .map((r) => {
+      const cierre = ultimos.get(r.id);
+      return {
+        reclamo: aplicarCierre(r, cierre),
+        visita: visitas.find((v) => v.reclamo_id === r.id) ?? null,
+        historial: cierres.filter((c) => c.reclamo_id === r.id),
+        pendiente: cierre?.estado !== "cerrado",
+      };
+    })
+    .filter((f) => f.visita || f.historial.length);
+  return filas.reverse().sort((a, b) => Number(b.pendiente) - Number(a.pendiente));
 }
 
 /** El registro de cierres en el almacén: solo se agrega, nunca se borra un cierre (auditoría). */

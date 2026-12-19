@@ -7,6 +7,7 @@ import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
 import { errorParaAgente, sinExcepciones, TOOLS } from "./dominio/tools.ts";
 import { paginaAgenda } from "./paginas/agenda.ts";
+import { paginaCierre } from "./paginas/cierre.ts";
 import { paginaDemo } from "./paginas/inicio.ts";
 import { paginaLlamada } from "./paginas/llamada.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
@@ -56,6 +57,10 @@ export default {
           paginaTecnico(env.NOMBRE_INMOBILIARIA, nombreAgente(env), url.host, env.TECNICO_AGENT_ID),
         );
       }
+      if (url.pathname === "/cierre") {
+        const datos = await agenda.vistaCierres();
+        return html(paginaCierre(env.NOMBRE_INMOBILIARIA, datos, url.searchParams.get("reclamo")));
+      }
       if (url.pathname === "/api/agenda") return json(await agenda.estado());
       if (url.pathname === "/api/tecnico") {
         const quien = url.searchParams.get("id") ?? TODOS;
@@ -67,6 +72,14 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/reiniciar") {
       await agenda.reiniciar();
       return json({ ok: true });
+    }
+
+    // /cierre: quien fue a la visita confirma o corrige lo que dijo el agente.
+    if (request.method === "POST" && url.pathname === "/api/cierre") {
+      const body = await leerObjeto(request);
+      if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
+      const r = await agenda.cerrarVisita(body);
+      return json(r, r.ok ? 200 : 400);
     }
 
     // Botón «Llamada de prueba» de /tecnico: hace sonar el teléfono con una visita de ejemplo.

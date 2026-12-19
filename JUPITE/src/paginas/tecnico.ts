@@ -116,7 +116,7 @@ export function paginaTecnico(
 </head>
 <body class="inactivo">
   <div class="pantalla">
-    <div class="arriba"><span class="linea">En línea</span><a href="/agenda" target="_blank">Ver agenda ↗</a></div>
+    <div class="arriba"><span class="linea">En línea</span><span><a href="/cierre" target="_blank">Cerrar visitas ↗</a> · <a href="/agenda" target="_blank">Ver agenda ↗</a></span></div>
     <div class="centro">
       <div class="vista v-inactivo">
         <div class="avatar-caja"><div class="avatar">${TELEFONO.replace('fill="currentColor"', 'fill="#fff"')}</div></div>

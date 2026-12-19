@@ -106,6 +106,12 @@ export function fechaHablada(fecha: Date, ahora: Date): string {
   return `el ${texto}`;
 }
 
+/** «10 de marzo de 2028» a partir de "2028-03-10". */
+export function fechaLarga(iso: string): string {
+  const [anio = 0, mes = 1, dia = 1] = iso.split("-").map(Number);
+  return `${dia} de ${MESES[mes - 1] ?? ""} de ${anio}`;
+}
+
 /** Sin tildes ni mayúsculas, solo letras, números y espacios simples. */
 export function normalizar(texto: string): string {
   return texto

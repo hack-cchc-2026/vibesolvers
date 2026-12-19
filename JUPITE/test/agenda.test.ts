@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOGO, EQUIPO, PROYECTOS } from "../src/datos/demo.ts";
+import { PROYECTOS } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
 import { buscarProyecto } from "../src/dominio/proyectos.ts";
 import { cuandoHablado, desdeLocal, partesLocales, resolverDia } from "../src/dominio/tiempo.ts";
 import { ejecutarTool } from "../src/dominio/tools.ts";
 import { aTexto } from "../src/dominio/texto.ts";
-import { almacenEnMemoria } from "./apoyo.ts";
+import { CATALOGO_BASE as CATALOGO, almacenEnMemoria } from "./apoyo.ts";
+
+const EQUIPO = CATALOGO.equipo;
 
 // Viernes 18 de diciembre de 2026, 15:00 en Chile (verano, UTC-3).
 const AHORA = new Date("2026-12-18T18:00:00Z");

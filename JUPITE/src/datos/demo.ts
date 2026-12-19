@@ -4,6 +4,7 @@
 // (test/datos.test.ts lo comprueba).
 
 import type { Catalogo, Categoria, Reclamo, Tecnico, Urgencia } from "../dominio/tipos.ts";
+import { DATOS_GARANTIA } from "./garantias.ts";
 
 export const EQUIPO: Tecnico[] = [
   {
@@ -29,6 +30,62 @@ export const EQUIPO: Tecnico[] = [
     especialidades: ["electrico", "gasfiteria", "filtracion"],
     dias: [1, 2, 3, 4, 5],
     color: "#ea580c",
+  },
+  // Las personas de los subcontratistas que van a terreno cuando la garantía es de su partida
+  // (src/datos/garantias.ts). El agente las llama a ellas para confirmar la hora.
+  {
+    id: "rodrigo",
+    nombre: "Rodrigo Salas",
+    cargo: "maestro gasfíter",
+    empresa: "Gasfitería Los Aromos",
+    especialidades: ["gasfiteria", "filtracion", "humedad"],
+    dias: [1, 2, 3, 4, 5, 6],
+    color: "#0891b2",
+  },
+  {
+    id: "daniela",
+    nombre: "Daniela Fuentes",
+    cargo: "técnica electricista",
+    empresa: "Electro Quillay",
+    especialidades: ["electrico"],
+    dias: [1, 2, 3, 4, 5],
+    color: "#ca8a04",
+  },
+  {
+    id: "patricia",
+    nombre: "Patricia Vidal",
+    cargo: "técnica en gas y calefacción",
+    empresa: "Termo Tolhuaca",
+    especialidades: ["gasfiteria"],
+    dias: [1, 2, 3, 4, 5],
+    color: "#dc2626",
+  },
+  {
+    id: "marcelo",
+    nombre: "Marcelo Soto",
+    cargo: "instalador de ventanas",
+    empresa: "Ventanas Cumbre Alta",
+    especialidades: ["ventanas_puertas"],
+    dias: [1, 2, 3, 4, 5],
+    color: "#4f46e5",
+  },
+  {
+    id: "ana",
+    nombre: "Ana Contreras",
+    cargo: "maestra de terminaciones",
+    empresa: "Terminaciones Llaima",
+    especialidades: ["terminaciones", "humedad"],
+    dias: [1, 2, 3, 4, 5, 6],
+    color: "#db2777",
+  },
+  {
+    id: "luis",
+    nombre: "Luis Araya",
+    cargo: "impermeabilizador",
+    empresa: "Impermeabilizaciones Puelche",
+    especialidades: ["filtracion", "humedad"],
+    dias: [1, 2, 3, 4, 5],
+    color: "#059669",
   },
 ];
 
@@ -67,6 +124,7 @@ export const CATALOGO: Catalogo = {
   unidades: UNIDADES,
   // La supervisora recibe los casos que ningún técnico pudo confirmar.
   jefatura: "carolina",
+  garantias: DATOS_GARANTIA,
 };
 
 /** Los proyectos como se nombran en la página de inicio. */
@@ -79,6 +137,10 @@ export const RECLAMO_PRUEBA = {
   proyecto: "Edificio Mirador Ñuñoa",
   unidad: "depto 1204",
   categoria: "humedad",
+  // Lo que extrae la IA para las reglas de garantía: la partida y las señales que reconoció la persona.
+  partida: "agua_desagues",
+  mal_uso: "",
+  riesgos: "riesgo_salud",
   descripcion:
     "Mancha de humedad en el dormitorio hace tres semanas, crece y huele a hongo; hay una guagua",
   urgencia: "alta",
@@ -142,21 +204,25 @@ export const GUION: readonly FraseGuion[] = [
   ["user", "El miércoles, ojalá en la mañana."],
   [
     "ai",
-    "A ver… el miércoles tengo a Jorge, que ve justo humedad, a las 9 o a las 11. ¿Cuál prefieres?",
+    "Esto está en garantía: lo más probable es una filtración de la cañería del baño, y eso lo ve Gasfitería Los Aromos, la empresa que la instaló. El miércoles va Rodrigo, a las 9 o a las 11. ¿Cuál prefieres?",
   ],
   ["user", "A las 11."],
-  ["ai", "Entonces el miércoles a las 11, va Jorge. ¿Te queda bien?"],
+  ["ai", "Entonces el miércoles a las 11, va Rodrigo, de Gasfitería Los Aromos. ¿Te queda bien?"],
   ["user", "Sí, perfecto."],
-  ["ai", "Ya, dame unos segunditos que llamo a Jorge para confirmarle la hora…", "simular_visita"],
   [
     "ai",
-    "Listo, hablé con Jorge y me confirmó: va el miércoles entre las 11 y la 1, y ya sabe lo del muro del baño. ¿Algo más?",
+    "Ya, dame unos segunditos que llamo a Rodrigo para confirmarle la hora…",
+    "simular_visita",
+  ],
+  [
+    "ai",
+    "Listo, hablé con Rodrigo y me confirmó: va el miércoles entre las 11 y la 1, y ya sabe lo del muro del baño. ¿Algo más?",
     null,
     "aceptada",
   ],
   [
     "ai",
-    "Uy, Jorge no me pudo confirmar esa hora. Le pido que te llame dentro de 72 horas para dejarla coordinada, ¿te parece?",
+    "Uy, Rodrigo no me pudo confirmar esa hora. Le pido que te llame dentro de 72 horas para dejarla coordinada, ¿te parece?",
     null,
     "otro",
   ],

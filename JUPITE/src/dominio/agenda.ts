@@ -1,6 +1,7 @@
 // Reclamos, equipo de postventa y calendario de visitas. El equipo y los proyectos llegan en el
 // catálogo (src/datos/ en el Worker). No depende del runtime de Workers: las pruebas la corren en Node.
 
+import { type ReclamoConGarantia, correspondeVisita, evaluarGarantia } from "./garantias.ts";
 import { buscarProyecto } from "./proyectos.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
 import { normalizarTelefono, PEDIR_TELEFONO, unidadInexistente } from "./validacion.ts";
@@ -23,7 +24,6 @@ import {
   type Contacto,
   type DiaPedido,
   type Opcion,
-  type Reclamo,
   type Tecnico,
   type Urgencia,
   type Visita,
@@ -68,6 +68,12 @@ export function normalizarReclamoId(valor: unknown): string | null {
 
 export class ErrorDeDatos extends Error {}
 
+/** Una lista que llega de la IA como arreglo o como texto separado por comas. */
+function lista(valor: unknown): string[] {
+  const items = Array.isArray(valor) ? valor.map(aTexto) : aTexto(valor).split(",");
+  return items.map((s) => s.trim()).filter(Boolean);
+}
+
 export class Agenda {
   private readonly almacen: Almacen;
   private readonly catalogo: Catalogo;
@@ -80,8 +86,8 @@ export class Agenda {
     this.conOcupados = opciones.ocupadosDeAntes ?? false;
   }
 
-  private async reclamos(): Promise<Reclamo[]> {
-    return (await this.almacen.get<Reclamo[]>("reclamos")) ?? [];
+  private async reclamos(): Promise<ReclamoConGarantia[]> {
+    return (await this.almacen.get<ReclamoConGarantia[]>("reclamos")) ?? [];
   }
 
   private async visitas(): Promise<Visita[]> {
@@ -108,7 +114,7 @@ export class Agenda {
     return ((await this.almacen.get<number>(clave)) ?? inicio - 1) + 1;
   }
 
-  async registrarReclamo(datos: Record<string, unknown>, ahora: Date): Promise<Reclamo> {
+  async registrarReclamo(datos: Record<string, unknown>, ahora: Date): Promise<ReclamoConGarantia> {
     return (await this.registrar(datos, ahora)).reclamo;
   }
 
@@ -120,7 +126,7 @@ export class Agenda {
   async registrar(
     datos: Record<string, unknown>,
     ahora: Date,
-  ): Promise<{ reclamo: Reclamo; repetido: boolean }> {
+  ): Promise<{ reclamo: ReclamoConGarantia; repetido: boolean }> {
     const categoria = texto(datos.categoria).toLowerCase() as Categoria;
     const urgencia = texto(datos.urgencia).toLowerCase() as Urgencia;
     const campos = {
@@ -163,18 +169,36 @@ export class Agenda {
             r.categoria === categoriaFinal,
         );
     if (previo) return { reclamo: previo, repetido: true };
+    const diagnostico = texto(datos.diagnostico, 800) || null;
+    // La IA solo extrae; la garantía y la urgencia las deciden las reglas (src/dominio/garantias.ts).
+    const decision = this.catalogo.garantias
+      ? evaluarGarantia(
+          {
+            proyecto,
+            unidad: campos.unidad,
+            descripcion: `${campos.descripcion} ${diagnostico ?? ""}`,
+            partida: texto(datos.partida, 80),
+            categoria: categoriaFinal,
+            malUso: lista(datos.mal_uso),
+            riesgos: lista(datos.riesgos),
+          },
+          this.catalogo.garantias,
+          ahora,
+        )
+      : null;
     const n = await this.siguiente("seq_reclamo", 1001);
-    const reclamo: Reclamo = {
+    const reclamo: ReclamoConGarantia = {
       id: `REC-${String(n)}`,
       creado: ahora.toISOString(),
       ...campos,
       proyecto,
       telefono_contacto: telefono,
       categoria: categoriaFinal,
-      urgencia: URGENCIAS.includes(urgencia) ? urgencia : "media",
-      diagnostico: texto(datos.diagnostico, 800) || null,
+      urgencia: decision?.urgencia ?? (URGENCIAS.includes(urgencia) ? urgencia : "media"),
+      diagnostico,
       resuelto_en_llamada: esVerdadero(datos.resuelto_en_llamada),
       conversacion,
+      decision,
     };
     // El número y el reclamo van en una sola escritura: nunca queda uno sin el otro.
     await guardarJuntas(this.almacen, {
@@ -184,7 +208,7 @@ export class Agenda {
     return { reclamo, repetido: false };
   }
 
-  async reclamo(id: unknown): Promise<Reclamo> {
+  async reclamo(id: unknown): Promise<ReclamoConGarantia> {
     const normal = normalizarReclamoId(id);
     const encontrado = (await this.reclamos()).find((r) => r.id === normal);
     if (!encontrado)
@@ -192,12 +216,18 @@ export class Agenda {
     return encontrado;
   }
 
-  /** Técnicos que atienden la categoría; si nadie la tiene, todo el equipo. */
-  private tecnicosPara(categoria: Categoria): readonly Tecnico[] {
-    const conEspecialidad = this.catalogo.equipo.filter((t) =>
-      t.especialidades.includes(categoria),
-    );
-    return conEspecialidad.length ? conEspecialidad : this.catalogo.equipo;
+  /**
+   * Quiénes pueden ir. Si la garantía dice que responde un subcontratista, va su persona
+   * (y nadie más); si no, el equipo de postventa de la constructora (sin empresa) que atiende
+   * la categoría, o todo ese equipo si nadie la tiene.
+   */
+  private tecnicosPara(reclamo: ReclamoConGarantia): readonly Tecnico[] {
+    const asignado = reclamo.decision?.responsable.tecnico_id;
+    const persona = asignado && this.catalogo.equipo.find((t) => t.id === asignado);
+    if (persona) return [persona];
+    const propio = this.catalogo.equipo.filter((t) => !t.empresa);
+    const conEspecialidad = propio.filter((t) => t.especialidades.includes(reclamo.categoria));
+    return conEspecialidad.length ? conEspecialidad : propio;
   }
 
   private libre(
@@ -232,7 +262,7 @@ export class Agenda {
 
   /** Las horas libres de un día (n días desde hoy), con el primer técnico libre de la especialidad. */
   private horasDelDia(
-    reclamo: Reclamo,
+    reclamo: ReclamoConGarantia,
     { visitas, bloqueos }: { visitas: Visita[]; bloqueos: string[] },
     n: number,
     pref: string,
@@ -249,7 +279,7 @@ export class Agenda {
       if (pref.startsWith("tar") && hora < 12) continue;
       const inicio = desdeLocal(d.anio, d.mes, d.dia, hora);
       if (inicio.getTime() < margen) continue;
-      const tecnico = this.tecnicosPara(reclamo.categoria).find((t) =>
+      const tecnico = this.tecnicosPara(reclamo).find((t) =>
         this.libre(t, inicio, visitas, reclamo.id, bloqueos),
       );
       if (tecnico) opciones.push(this.opcion(tecnico, inicio, ahora));
@@ -258,14 +288,26 @@ export class Agenda {
     return opciones;
   }
 
-  private async reclamoParaVisita(reclamoId: unknown): Promise<Reclamo> {
+  private async reclamoParaVisita(reclamoId: unknown): Promise<ReclamoConGarantia> {
     const reclamo = await this.reclamo(reclamoId);
     if (reclamo.resuelto_en_llamada) {
       throw new ErrorDeDatos(
         `El reclamo ${reclamo.id} quedó resuelto en la llamada y no necesita visita. Si el problema volvió, registra un reclamo nuevo.`,
       );
     }
+    this.exigirGarantia(reclamo);
     return reclamo;
+  }
+
+  /** Las reglas de garantía dijeron que no corresponde visita (fuera de plazo o mal uso). */
+  private exigirGarantia(reclamo: ReclamoConGarantia): void {
+    const decision = reclamo.decision;
+    if (decision && !correspondeVisita(decision)) {
+      throw new ErrorDeDatos(
+        `El reclamo ${reclamo.id} no tiene visita en garantía: ${decision.consejo ?? decision.responsable.nombre}. ` +
+          "Explícaselo con respeto y sin juicio; no agendes ni ofrezcas que llame un técnico.",
+      );
+    }
   }
 
   /**
@@ -278,7 +320,7 @@ export class Agenda {
     ahora: Date,
     opciones: { fecha?: unknown; max?: number } = {},
   ): Promise<{
-    reclamo: Reclamo;
+    reclamo: ReclamoConGarantia;
     opciones: Opcion[];
     dia_pedido?: DiaPedido;
     fecha_no_entendida?: string;
@@ -319,7 +361,7 @@ export class Agenda {
       }
     }
 
-    const tecnicos = this.tecnicosPara(reclamo.categoria);
+    const tecnicos = this.tecnicosPara(reclamo);
     let motivo = "ese día ya está todo tomado";
     if (d.diaSemana === 0) motivo = "el equipo no hace visitas los domingos";
     else if (!tecnicos.some((t) => t.dias.includes(d.diaSemana)))
@@ -351,12 +393,17 @@ export class Agenda {
     tecnicoId: unknown,
     inicioIso: unknown,
     ahora: Date,
-  ): Promise<{ reclamo: Reclamo; tecnico: Tecnico; inicio: Date }> {
+  ): Promise<{ reclamo: ReclamoConGarantia; tecnico: Tecnico; inicio: Date }> {
     const reclamo = await this.reclamoParaVisita(reclamoId);
     const tecnico = this.catalogo.equipo.find((t) => t.id === texto(tecnicoId).toLowerCase());
     if (!tecnico)
       throw new ErrorDeDatos(
         `No existe el técnico ${String(tecnicoId)}. Usa un tecnico_id de buscar_disponibilidad.`,
+      );
+    const asignado = reclamo.decision?.responsable;
+    if (asignado?.tecnico_id && asignado.tecnico_id !== tecnico.id)
+      throw new ErrorDeDatos(
+        `Por garantía este reclamo lo atiende ${asignado.nombre}. Usa un tecnico_id de buscar_disponibilidad.`,
       );
     const inicio = new Date(texto(inicioIso));
     if (Number.isNaN(inicio.getTime()))
@@ -388,7 +435,7 @@ export class Agenda {
     if (Number.isNaN(inicio.getTime()) || inicio.getTime() <= ahora.getTime()) return null;
     const visitas = await this.visitas();
     const bloqueos = await this.bloqueos();
-    const otro = this.tecnicosPara(reclamo.categoria).find(
+    const otro = this.tecnicosPara(reclamo).find(
       (t) => !excluir.includes(t.id) && this.libre(t, inicio, visitas, reclamo.id, bloqueos),
     );
     return otro ? this.opcion(otro, inicio, ahora) : null;
@@ -400,7 +447,12 @@ export class Agenda {
     tecnicoId: unknown,
     inicioIso: unknown,
     ahora: Date,
-  ): Promise<{ visita: Visita; reclamo: Reclamo; tecnico: Tecnico; reagendada: boolean }> {
+  ): Promise<{
+    visita: Visita;
+    reclamo: ReclamoConGarantia;
+    tecnico: Tecnico;
+    reagendada: boolean;
+  }> {
     const { reclamo, tecnico, inicio } = await this.validarVisita(
       reclamoId,
       tecnicoId,
@@ -441,6 +493,8 @@ export class Agenda {
   ): Promise<{ contacto: Contacto; tecnico: Tecnico; plazo: string }> {
     const escalar = esVerdadero(datos.escalar);
     const reclamo = await this.reclamo(reclamoId);
+    // Escalar a una persona siempre se puede, aunque la garantía no lo cubra.
+    if (!escalar) this.exigirGarantia(reclamo);
     const dicho = texto(datos.telefono, 40) || reclamo.telefono_contacto || "";
     if (!dicho) {
       throw new ErrorDeDatos(
@@ -470,7 +524,7 @@ export class Agenda {
       : undefined;
     const [tecnico] = jefatura
       ? [jefatura]
-      : [...this.tecnicosPara(reclamo.categoria)].sort((a, b) => pendientes(a) - pendientes(b));
+      : [...this.tecnicosPara(reclamo)].sort((a, b) => pendientes(a) - pendientes(b));
     if (!tecnico) throw new ErrorDeDatos("No hay técnicos en el equipo.");
     const plazo = new Date(ahora.getTime() + HORAS_PARA_CONTACTAR * 3600_000);
     const n = await this.siguiente("seq_contacto", 301);

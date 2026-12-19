@@ -1,6 +1,8 @@
 // Los tipos del dominio: reclamos, equipo, visitas y contactos, y lo que el dominio recibe de
 // afuera (el almacén y el catálogo con los datos de la inmobiliaria).
 
+import type { DatosGarantia } from "./garantias.ts";
+
 export const CATEGORIAS = [
   "humedad",
   "filtracion",
@@ -22,6 +24,8 @@ export interface Tecnico {
   especialidades: Categoria[];
   dias: number[]; // 0 = domingo
   color: string; // para la agenda
+  /** La empresa subcontratista a la que pertenece; sin empresa, es del equipo de postventa de la constructora. */
+  empresa?: string;
 }
 
 export interface Reclamo {
@@ -113,6 +117,8 @@ export interface Catalogo {
   unidades?: Readonly<Record<string, readonly number[]>>;
   /** Quién recibe los casos escalados (el id de alguien del equipo, p. ej. la supervisora). */
   jefatura?: string;
+  /** Partidas, entregas y subcontratistas para decidir la garantía de cada reclamo. */
+  garantias?: DatosGarantia;
 }
 
 /** Un valor de una respuesta JSON. */

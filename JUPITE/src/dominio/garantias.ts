@@ -15,7 +15,7 @@
 // subcontratistas llegan en `DatosGarantia` (src/datos/garantias.ts en el Worker).
 
 import { normalizar, partesLocales } from "./tiempo.ts";
-import type { Categoria, Urgencia } from "./tipos.ts";
+import type { Categoria, Reclamo, Urgencia } from "./tipos.ts";
 
 export type TipoGarantia = "terminaciones" | "instalaciones" | "obra_gruesa";
 
@@ -434,6 +434,9 @@ export function evaluarGarantia(
     reglas,
   };
 }
+
+/** El reclamo con lo que decidieron las reglas (campo `decision`); null si el proyecto no tiene datos. */
+export type ReclamoConGarantia = Reclamo & { decision?: DecisionGarantia | null };
 
 /** Si la garantía manda a alguien a terreno (subcontratista o constructora). */
 export function correspondeVisita(decision: DecisionGarantia): boolean {

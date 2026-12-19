@@ -3,12 +3,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOGO } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
 import { Consultas } from "../src/dominio/consultas.ts";
 import { desdeLocal } from "../src/dominio/tiempo.ts";
 import type { Almacen } from "../src/dominio/tipos.ts";
-import { almacenEnMemoria } from "./apoyo.ts";
+import { CATALOGO_BASE as CATALOGO, almacenEnMemoria } from "./apoyo.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
 const RECLAMO = {

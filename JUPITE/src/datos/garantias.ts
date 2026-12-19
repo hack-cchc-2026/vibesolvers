@@ -4,8 +4,9 @@
 // Las reglas que usan estos datos están en src/dominio/garantias.ts (art. 18 LGUC).
 //
 // Fechas pensadas para el demo (hoy: diciembre de 2026):
-//   - Mirador Ñuñoa: recibido en 2023 → instalaciones vigentes; terminaciones vencidas salvo
-//     el depto 1501, que se entregó en 2024. El contrato del impermeabilizador ya terminó.
+//   - Mirador Ñuñoa: recibido en 2023 → instalaciones vigentes; las terminaciones también,
+//     salvo el depto 803, que se entregó antes (mayo de 2023). El contrato del impermeabilizador
+//     ya terminó.
 //   - Los Robles: recibido en 2019 → solo sigue vigente la estructura (10 años).
 //   - Parque Providencia: recibido en 2025 → todo vigente; el subcontratista de pisos ya no opera.
 
@@ -205,11 +206,11 @@ const PROYECTOS_GARANTIA: ProyectoGarantia[] = [
     proyecto: "Edificio Mirador Ñuñoa",
     constructora: CONSTRUCTORA,
     recepcion: "2023-03-10",
-    entrega: "2023-05-12",
+    entrega: "2024-01-15",
     unidades: [
-      { numero: "1204", entrega: "2023-05-12" },
-      { numero: "803", entrega: "2023-06-02" },
-      { numero: "1501", entrega: "2024-01-15" },
+      { numero: "1204", entrega: "2024-01-15" },
+      { numero: "1501", entrega: "2024-03-08" },
+      { numero: "803", entrega: "2023-05-12" },
     ],
     subcontratos: [
       ...SUBCONTRATOS_BASE,

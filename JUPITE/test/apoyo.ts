@@ -1,6 +1,20 @@
 // Lo que comparten las pruebas.
 
-import type { Almacen } from "../src/dominio/tipos.ts";
+import { CATALOGO } from "../src/datos/demo.ts";
+import type { Almacen, Catalogo } from "../src/dominio/tipos.ts";
+
+/**
+ * El catálogo del demo sin reglas de garantía ni subcontratistas: solo el equipo de postventa
+ * de la constructora. Para probar la mecánica de la agenda y de las llamadas al técnico sin que
+ * la garantía decida quién va (eso lo prueba test/flujo-garantia.test.ts).
+ */
+export const CATALOGO_BASE: Catalogo = {
+  equipo: CATALOGO.equipo.filter((t) => !t.empresa),
+  proyectos: CATALOGO.proyectos,
+  direcciones: CATALOGO.direcciones,
+  ...(CATALOGO.unidades ? { unidades: CATALOGO.unidades } : {}),
+  ...(CATALOGO.jefatura ? { jefatura: CATALOGO.jefatura } : {}),
+};
 
 /** Un almacén en memoria: copia al guardar y al leer, como el storage del Durable Object. */
 export function almacenEnMemoria(): Almacen {

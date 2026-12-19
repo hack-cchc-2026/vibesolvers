@@ -72,8 +72,9 @@ test("instalación vigente: responde el subcontratista de la partida, con su con
 });
 
 test("terminaciones: corren desde la entrega de la unidad, no desde la recepción", () => {
-  // El 1204 se entregó el 2023-05-12: la pintura venció en mayo de 2026.
+  // El 803 se entregó el 2023-05-12: la pintura venció en mayo de 2026.
   const vencida = evaluar({
+    unidad: "depto 803",
     partida: "pinturas_revestimientos",
     descripcion: "Se descascara la pintura",
   });
@@ -91,15 +92,15 @@ test("terminaciones: corren desde la entrega de la unidad, no desde la recepció
     partida: "pinturas_revestimientos",
     descripcion: "Se descascara la pintura",
   });
-  assert.equal(vigente.entrega, "2024-01-15");
-  assert.equal(vigente.vence, "2027-01-15");
+  assert.equal(vigente.entrega, "2024-03-08");
+  assert.equal(vigente.vence, "2027-03-08");
   assert.equal(vigente.vigente, true);
   assert.equal(vigente.responsable.nombre, "Terminaciones Llaima");
 });
 
 test("unidad sin fecha propia: usa la entrega general del proyecto y lo dice", () => {
   const d = evaluar({ unidad: "depto 999", partida: "pisos", descripcion: "Se levantó el piso" });
-  assert.equal(d.entrega, "2023-05-12");
+  assert.equal(d.entrega, "2024-01-15");
   assert.ok(d.reglas.some((r) => r.includes("fecha general del proyecto")));
 });
 

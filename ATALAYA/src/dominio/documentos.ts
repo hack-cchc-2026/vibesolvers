@@ -17,7 +17,12 @@ interface GarantiaLeida {
 }
 
 /** El reclamo como lo guarda el Durable Object: con la decisión de garantía y el cierre si los tiene. */
-export type ReclamoConExtras = Reclamo & { decision?: GarantiaLeida | null; cierre?: unknown };
+export type ReclamoConExtras = Reclamo & {
+  decision?: GarantiaLeida | null;
+  cierre?: unknown;
+  /** El antecedente de los cierres parecidos (src/dominio/aprendizaje.ts), si lo hay. */
+  aprendizaje?: { frase?: string } | null;
+};
 
 export interface DatosVisita {
   visita: Visita;
@@ -51,6 +56,8 @@ export interface OrdenDeTrabajo {
     vigente: boolean | null;
     responsable: string | null;
   } | null;
+  /** Lo que confirmaron o corrigieron los cierres parecidos; null si no hay. */
+  antecedente_cierres: string | null;
 }
 
 export function ordenDeTrabajo(d: DatosVisita, ahora: Date): OrdenDeTrabajo {
@@ -85,6 +92,7 @@ export function ordenDeTrabajo(d: DatosVisita, ahora: Date): OrdenDeTrabajo {
           responsable: g.responsable?.nombre ?? null,
         }
       : null,
+    antecedente_cierres: reclamo.aprendizaje?.frase ?? null,
   };
 }
 

@@ -120,6 +120,7 @@ ${cabezaHtml(`Orden ${o.orden} · ${o.inmobiliaria}`, `${ESTILOS}${ESTILOS_COMPO
 </table>
 <h2>Garantía</h2>
 <table>${garantia}</table>
+${o.antecedente_cierres ? `<h2>Lo que dicen los cierres parecidos</h2><p>${escapar(o.antecedente_cierres)}</p>` : ""}
 <p class="demo">Demostración con datos inventados. En producción esta orden llega por correo al subcontratista con el evento de calendario adjunto, y para abrir esta página hay que iniciar sesión.</p>
 </main>
 </body>

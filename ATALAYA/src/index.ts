@@ -13,6 +13,8 @@ import { paginaPanel } from "./paginas/panel.ts";
 import { paginaDemo } from "./paginas/inicio.ts";
 import { paginaLlamada } from "./paginas/llamada.ts";
 import { paginaOrden } from "./paginas/orden.ts";
+import { paginaExpediente } from "./paginas/expediente.ts";
+import { expedienteEnMarkdown } from "./dominio/expediente.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
 import type { AgendaDO } from "./transporte/agenda-do.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
@@ -183,6 +185,16 @@ async function atender(
         return descarga(d.ics, "text/calendar; charset=utf-8", `${doc[1]}.ics`);
       if (doc[2] === ".json") return json(d.orden);
       return html(paginaOrden(d.orden));
+    }
+    // El expediente de recupero de un reclamo: página imprimible, Markdown y JSON.
+    const exp = /^\/(?:expediente|api\/expediente)\/(REC-\d+)(\.md|\.json)?$/.exec(url.pathname);
+    if (exp?.[1]) {
+      const e = await agenda.expediente(exp[1]);
+      if (!e) return json({ ok: false, error: "No existe ese reclamo" }, 404);
+      if (exp[2] === ".md")
+        return descarga(expedienteEnMarkdown(e), "text/markdown; charset=utf-8", `${exp[1]}.md`);
+      if (exp[2] === ".json") return json(e);
+      return html(paginaExpediente(e));
     }
     if (url.pathname === "/api/reporte.csv")
       return descarga(await agenda.reporte(), "text/csv; charset=utf-8", "reclamos-postventa.csv");

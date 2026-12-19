@@ -77,6 +77,9 @@ export function fichaEnMarkdown(o: OrdenDeTrabajo): string {
     "",
     tabla(garantia),
     "",
+    ...(o.antecedente_cierres
+      ? ["## Lo que dicen los cierres parecidos", "", md(o.antecedente_cierres), ""]
+      : []),
     "## Informe de la visita",
     "",
     "- Lo que se encontró:",

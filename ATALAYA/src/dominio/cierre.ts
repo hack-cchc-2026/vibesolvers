@@ -32,8 +32,11 @@ interface DecisionLeida {
   responsable: { tipo: string; nombre: string };
 }
 
-/** Un reclamo, con la decisión de garantía si ya la tiene. */
-export type ReclamoConDecision = Reclamo & { decision?: DecisionLeida | null };
+/** Un reclamo, con la decisión de garantía y el antecedente de los cierres si los tiene. */
+export type ReclamoConDecision = Reclamo & {
+  decision?: DecisionLeida | null;
+  aprendizaje?: { frase: string } | null;
+};
 
 /** Lo que cambió quien fue a la visita respecto de lo que dijo el agente. */
 interface Correccion {

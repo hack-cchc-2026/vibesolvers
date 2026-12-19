@@ -9,6 +9,8 @@ import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
 import { Encuestas } from "../dominio/encuesta.ts";
 import { EncuestasLlamada } from "./encuestas-llamada.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
+import type { Leccion } from "../dominio/aprendizaje.ts";
+import { leccionesDe, trazarAprendizaje } from "./lecciones.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { CONFIG_PATRONES } from "../datos/patrones.ts";
 import { CONFIG_RETENCIONES } from "../datos/retenciones.ts";
@@ -72,6 +74,8 @@ import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
 import { firmarAvisos, resumenAcceso } from "./acceso.ts";
 import { accionProactivo, vistaProactivo } from "./proactivo.ts";
+import { expedienteDe } from "./expedientes.ts";
+import { trazarConfirmacion } from "./confirmacion.ts";
 import { Conversaciones, HistorialLlamadas } from "../dominio/historial-llamadas.ts";
 import { HistorialD1 } from "./historial-d1.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
@@ -137,11 +141,14 @@ export class AgendaDO extends DurableObject<Env> {
     };
   }
 
-  /** Con `patrones`, el agente y la ficha del técnico usan la memoria de patrones del historial. */
-  private agenda(patrones?: Patrones): Agenda {
+  /**
+   * Con `extras`, el agente y la ficha del técnico usan la memoria de patrones del historial y las
+   * lecciones de los cierres.
+   */
+  private agenda(extras?: { patrones: Patrones; lecciones: readonly Leccion[] }): Agenda {
     return new Agenda(
       this.almacen(),
-      patrones ? { ...this.catalogo(), patrones } : this.catalogo(),
+      extras ? { ...this.catalogo(), ...extras } : this.catalogo(),
       {
         ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
         // Justo antes de coordinar: un recurso de la constructora solo con la solicitud aceptada.
@@ -197,7 +204,7 @@ export class AgendaDO extends DurableObject<Env> {
     return this.vivo.vistaActivacion(this.almacen(), resumenAcceso(this.env), this.proveedor());
   }
 
-  /** /proactivo: clima y mudanza a la hora del reloj de prueba. */
+  /** /proactivo: clima, mudanza y avisos de mantención a la hora del reloj de prueba. */
   async vistaProactivo(reloj: string, escenario: EscenarioClima) {
     return {
       gobernanza: await new Gobernanza(this.almacen()).estado(),
@@ -206,6 +213,7 @@ export class AgendaDO extends DurableObject<Env> {
         new Date(reloj),
         escenario,
         this.env.NOMBRE_INMOBILIARIA,
+        this.catalogo().garantias,
       ),
       tareas: await this.coordinador().tareas().lista(),
     };
@@ -274,6 +282,7 @@ export class AgendaDO extends DurableObject<Env> {
       equipo: this.catalogo().equipo,
       partidas: PARTIDAS,
       filas: visitasParaCerrar(e.reclamos, e.visitas, await this.cierres().lista()),
+      lecciones: await leccionesDe(this.almacen()),
     };
   }
 
@@ -434,37 +443,7 @@ export class AgendaDO extends DurableObject<Env> {
       new Date(),
       nombreAgente(this.env),
     );
-    const reintento = await this.trazador().consulta(body, r, new Date());
-    // Si va un subcontratista, en la traza queda que se llamó a esa empresa por la garantía de su partida.
-    if (r.ok && r.consulta.empresa && !reintento)
-      await this.trazador().evento(
-        {
-          actor: "agente_ia",
-          tipo: "llamada_subcontratista",
-          reclamo_id: r.consulta.reclamo_id,
-          resumen: `Llama a ${r.consulta.empresa}, responsable de la partida en garantía, para confirmar la visita`,
-          datos: {
-            empresa: r.consulta.empresa,
-            tecnico_id: r.consulta.tecnico_id,
-            inicio: r.consulta.inicio,
-          },
-        },
-        new Date(),
-      );
-    // Si la ficha lleva un antecedente del edificio, queda en la traza qué regla lo puso.
-    const antecedente = r.ok ? r.consulta.antecedente : null;
-    if (r.ok && antecedente)
-      await this.trazador().evento(
-        {
-          actor: "regla",
-          tipo: "regla_aplicada",
-          reclamo_id: r.consulta.reclamo_id,
-          regla: antecedente.regla,
-          resumen: `La ficha del técnico lleva un antecedente de la memoria de patrones: «${antecedente.frase}»`,
-          datos: { uso: "ficha_tecnico", tecnico_id: r.consulta.tecnico_id },
-        },
-        new Date(),
-      );
+    await trazarConfirmacion(this.trazador(), body, r);
     return r;
   }
 
@@ -564,7 +543,13 @@ export class AgendaDO extends DurableObject<Env> {
     }
     if (AREAS_D1.includes(area)) return accionD1(area, this.env, this.almacen(), actor, body);
     if (area === "proactivo")
-      return accionProactivo(this.almacen(), actor, body, this.env.NOMBRE_INMOBILIARIA);
+      return accionProactivo(
+        this.almacen(),
+        actor,
+        body,
+        this.env.NOMBRE_INMOBILIARIA,
+        this.catalogo().garantias,
+      );
     if (area === "activacion")
       return conPermisos(async () => ({
         intento: await this.importaciones().importar(actor, body, ahora),
@@ -615,6 +600,18 @@ export class AgendaDO extends DurableObject<Env> {
     }
     // Un reintento del proveedor queda pendiente: la alarma lo revalida a su hora.
     await this.programarAlarma(await this.proximaTarea());
+  }
+
+  /** /expediente/REC-…: el expediente de recupero de un reclamo; null si no existe. */
+  async expediente(id: string) {
+    const { reclamos, visitas } = await this.agenda().estado(new Date());
+    const casos = [...HISTORIAL, ...(await this.casosEnVivo()).enVivo];
+    const { equipo } = this.catalogo();
+    const eventos = await this.trazador().traza.todos();
+    const cierres = await this.cierres().lista();
+    const inmobiliaria = this.env.NOMBRE_INMOBILIARIA;
+    const fuentes = { reclamos, visitas, cierres, eventos, casos, equipo, inmobiliaria };
+    return expedienteDe(id, fuentes, new Date());
   }
 
   /** La orden de trabajo y la invitación .ics de una visita; null si no existe. */
@@ -740,9 +737,13 @@ export class AgendaDO extends DurableObject<Env> {
       await this.trazador().tool(ruta, body, corte, fin, { inicio, fin });
       return corte;
     }
-    // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones).
-    const patrones = ruta === "/tools/registrar-reclamo" ? await this.patrones() : undefined;
-    const ejecutada = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
+    // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones) y el
+    // reclamo se compara con los cierres parecidos (lecciones).
+    const extras =
+      ruta === "/tools/registrar-reclamo"
+        ? { patrones: await this.patrones(), lecciones: await leccionesDe(this.almacen()) }
+        : undefined;
+    const ejecutada = await ejecutarTool(ruta, this.agenda(extras), body, new Date());
     // Después de registrar: el filtro (tres decisiones) y, si corresponde, la solicitud.
     const r =
       ruta === "/tools/registrar-reclamo"
@@ -753,6 +754,7 @@ export class AgendaDO extends DurableObject<Env> {
     if (r.emergencia === true) await this.programarAlarma(await this.proximaTarea());
     await this.trazador().tool(ruta, body, r, fin, { inicio, fin });
     await this.trazador().focoAvisado(r, new Date());
+    if (extras) await trazarAprendizaje(this.almacen(), this.trazador(), r);
     return r;
   }
 

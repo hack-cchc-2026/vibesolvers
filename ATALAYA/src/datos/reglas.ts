@@ -136,6 +136,25 @@ export const REGLAS_INICIALES: readonly ContenidoRegla[] = [
     parametros: { horas_despues: 48 },
   },
   {
+    id: "aviso_mantencion",
+    nombre: "Aviso de mantención y de garantía por vencer",
+    disparador:
+      "Una garantía legal de la unidad vence dentro del plazo de aviso, o toca una mantención periódica del manual",
+    datos_minimos:
+      "Recepción municipal, inscripción de la unidad, mantenciones del manual con su período y contacto autorizado",
+    exclusiones:
+      "Sin contacto autorizado, rechazo de contacto, caso en curso de la unidad o incidente crítico abierto",
+    accion:
+      "Un solo aviso por unidad con las fechas de vencimiento y las mantenciones del período; no promete cobertura",
+    aprobador: "Jefatura aprueba la campaña de cada edificio antes de enviar",
+    responsable: "Ejecutivo de postventa",
+    plazo_interno: "Dentro del plazo de aviso, antes del vencimiento",
+    alternativa: "Si se omite, queda el motivo a la vista",
+    cierre:
+      "Aviso enviado o campaña rechazada con motivo; las respuestas entran como reclamo o consulta",
+    parametros: { dias_garantia: 60, dias_mantencion: 30 },
+  },
+  {
     id: "conversacion_sin_promesas",
     nombre: "Límites de la conversación",
     disparador: "Toda conversación del agente",

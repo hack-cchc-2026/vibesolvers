@@ -2,6 +2,7 @@
 // afuera (el almacén y el catálogo con los datos de la inmobiliaria).
 
 import type { DatosGarantia } from "./garantias.ts";
+import type { Leccion } from "./aprendizaje.ts";
 import type { Patrones } from "./patrones.ts";
 
 export const CATEGORIAS = [
@@ -124,6 +125,8 @@ export interface Catalogo {
   garantias?: DatosGarantia;
   /** La memoria de patrones del historial (focos, unidades repetidas…), si la hay. */
   patrones?: Patrones;
+  /** Las lecciones de los cierres (qué partida confirmó quien fue a la visita), si las hay. */
+  lecciones?: readonly Leccion[];
 }
 
 /** Un valor de una respuesta JSON. */

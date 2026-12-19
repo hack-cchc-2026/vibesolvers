@@ -1,11 +1,13 @@
-// /proactivo: clima y mudanza con reloj de prueba. Elige la hora y el escenario del clima y se ve
-// qué haría ATALAYA, con qué datos (proveedor, consulta, vigencia, pronóstico y observación por
-// separado) y por qué; «Crear las tareas» las deja. El adaptador real de clima queda apagado.
+// /proactivo: clima, mudanza y avisos de mantención con reloj de prueba. Elige la hora y el
+// escenario del clima y se ve qué haría ATALAYA, con qué datos (proveedor, consulta, vigencia,
+// pronóstico y observación por separado) y por qué; «Crear las tareas» las deja. El adaptador real
+// de clima queda apagado.
 
 import { ESCENARIOS_CLIMA, type EscenarioClima } from "../datos/proactivo.ts";
 import type { EstadoGobernanza } from "../dominio/gobernanza.ts";
 import type { Tarea } from "../dominio/tareas.ts";
-import type { VistaProactivo } from "../transporte/proactivo.ts";
+import { fechaAviso } from "../dominio/mantencion.ts";
+import { TIPOS_CAMPANA, type VistaProactivo } from "../transporte/proactivo.ts";
 import { escapar } from "./comun.ts";
 import { cabecera, documento, fechaCorta, formulario, nombreActor, seccion } from "./operacion.ts";
 
@@ -22,7 +24,7 @@ const ESTILOS_PROACTIVO = `
   .reloj label { display: grid; gap: .25rem; font-size: .84375rem; color: var(--tinta-2); }
   .simulador { border-bottom: 1px solid var(--linea); padding-bottom: 1.25rem; }
   .simulador .gris { margin: .75rem 0 0; max-width: 80ch; }
-  .clima, .mudanzas, .creadas { list-style: none; margin: 0; padding: 0; }
+  .clima, .mudanzas, .creadas, .avisos { list-style: none; margin: 0; padding: 0; }
   .clima > li { border-top: 1px solid var(--linea); padding: 1rem 0; }
   .clima .detalle summary { cursor: pointer; width: fit-content; font-size: .84375rem; color: var(--enlace); }
   .clima .detalle[open] { padding-top: .5rem; color: var(--tinta-2); }
@@ -32,9 +34,13 @@ const ESTILOS_PROACTIVO = `
   .clima dl { margin: 0; font-size: .875rem; }
   .clima dt { color: var(--tinta-2); font-size: .8125rem; }
   .clima dd { margin: 0 0 .5rem; }
-  .mudanzas > li, .creadas > li { border-top: 1px solid var(--linea); padding: .75rem 0; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .25rem 1rem; }
-  .mudanzas .chip, .creadas .chip { justify-self: start; align-self: start; }
-  .mudanzas small, .creadas small { display: block; font-size: .84375rem; color: var(--tinta-2); }
+  .mudanzas > li, .creadas > li, .avisos > li { border-top: 1px solid var(--linea); padding: .75rem 0; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .25rem 1rem; }
+  .mudanzas .chip, .creadas .chip, .avisos .chip { justify-self: start; align-self: start; }
+  .mudanzas small, .creadas small, .avisos small { display: block; font-size: .84375rem; color: var(--tinta-2); }
+  .avisos details { margin-top: .375rem; font-size: .875rem; }
+  .avisos summary { cursor: pointer; width: fit-content; color: var(--enlace); }
+  .avisos details p { margin: .375rem 0 0; max-width: 68ch; color: var(--tinta-2); }
+  .avisos ul { margin: .375rem 0 0; padding-left: 1.125rem; color: var(--tinta-2); }
   .aplicar { margin-top: 1.25rem; }
   .aplicar form { margin: 0; }
 `;
@@ -57,7 +63,11 @@ const ESCENARIO: Readonly<Record<EscenarioClima, string>> = {
   datos_vencidos: "Datos vencidos",
   proveedor_caido: "El proveedor no responde",
 };
-const TIPOS = ["preventiva_clima", "llamada_mudanza", "seguimiento"];
+const AVISO: Readonly<Record<string, readonly [string, string]>> = {
+  avisar: ["Avisar", "ok"],
+  omitir: ["Omitir", ""],
+};
+const TIPOS = ["preventiva_clima", "llamada_mudanza", "seguimiento", "campana_mantencion"];
 
 function ventanas(
   v: { desde: string; hasta: string; mm: number; probabilidad?: number }[],
@@ -93,9 +103,25 @@ function mudanza({ mudanza: m, plan: p }: VistaProactivo["mudanzas"][number]): s
     <small>Mudanza ${m.fecha ? escapar(m.fecha) : "sin fecha"}, ${escapar(m.estado.replaceAll("_", " "))}</small></span></li>`;
 }
 
-/** El seguimiento tras la lluvia es una campaña: lo aprueba quien tenga aprobar_campana. */
+function aviso({ unidad: u, plan: p }: VistaProactivo["avisos"][number]): string {
+  const [nombre, clase] = AVISO[p.accion] ?? [p.accion, ""];
+  const garantias = p.garantias.map(
+    (g) =>
+      `<li>Garantía de ${escapar(g.nombre)}: vence el ${escapar(fechaAviso(g.vence))} (en ${String(g.dias)} días)</li>`,
+  );
+  const mantenciones = p.mantenciones.map(
+    (m) =>
+      `<li>${escapar(m.partida)}: ${escapar(m.tarea)} (desde el ${escapar(fechaAviso(m.cuando))})</li>`,
+  );
+  const mensaje = p.accion === "avisar" ? `<p><b>Mensaje.</b> ${escapar(p.mensaje)}</p>` : "";
+  return `<li><span class="chip ${clase}">${escapar(nombre)}</span><span><b>${escapar(u.proyecto)}, unidad ${escapar(u.unidad)}</b>
+    <small>${escapar(p.motivo)}</small>
+    <details><summary>Ver qué le toca</summary><ul>${[...garantias, ...mantenciones].join("")}</ul>${mensaje}</details></span></li>`;
+}
+
+/** Las campañas (seguimiento tras la lluvia, aviso de mantención) las aprueba quien tenga aprobar_campana. */
 function aprobar(t: Tarea): string {
-  if (t.tipo !== "seguimiento" || t.estado !== "pendiente") return "";
+  if (!(TIPOS_CAMPANA as readonly string[]).includes(t.tipo) || t.estado !== "pendiente") return "";
   return formulario(
     "/api/proactivo",
     "aprobar_campana",
@@ -110,6 +136,23 @@ function tarea(t: Tarea): string {
     <small>${escapar(t.id)}, ${escapar(nombreActor(t.responsable))}, vence ${fechaCorta(t.vence)}</small>${detalle ? `<small>${escapar(detalle)}</small>` : ""}${aprobar(t)}</span></li>`;
 }
 
+function seccionAvisos(v: VistaProactivo): string {
+  const conAlgo = v.avisos.filter((a) => a.plan.accion !== "sin_aviso");
+  const sinNada = v.avisos.length - conAlgo.length;
+  const lista = conAlgo.length
+    ? `<ul class="avisos">${conAlgo.map(aviso).join("")}</ul>`
+    : `<p class="gris">Ninguna unidad tiene una garantía por vencer ni una mantención en el período.</p>`;
+  const resto = sinNada
+    ? `<p class="gris">${String(sinNada)} unidad${sinNada === 1 ? "" : "es"} sin nada que avisar.</p>`
+    : "";
+  return seccion(
+    "avisos",
+    "Mantención y garantía por vencer",
+    `Un solo aviso por unidad: las garantías legales que vencen en ${String(v.aviso.dias_garantia)} días y las mantenciones del manual de los próximos ${String(v.aviso.dias_mantencion)}. No promete cobertura, y la jefatura aprueba la campaña de cada edificio. Regla <code>${escapar(v.reglas.mantencion)}</code>.`,
+    `${lista}${resto}`,
+  );
+}
+
 export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string {
   const v = d.vista;
   const escenarios = ESCENARIOS_CLIMA.map(
@@ -121,7 +164,7 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
     inmobiliaria,
     "/proactivo",
     ESTILOS_PROACTIVO,
-    `${cabecera("Proactividad", "A quién llamar para ver cómo va su compra, y avisos antes de que alguien llame.", d.gobernanza, "proactivo", "ejecutivo")}
+    `${cabecera("Proactividad", "A quién llamar para ver cómo va su compra, qué mantención o garantía recordarle y avisos antes de que alguien llame.", d.gobernanza, "proactivo", "ejecutivo")}
     <div class="simulador">
       <form class="reloj" method="get" action="/proactivo">
         <label>Hora de Chile<input type="datetime-local" name="reloj" value="${escapar(d.relojLocal)}"></label>
@@ -131,6 +174,7 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
       <p class="gris">Actúa desde ${String(v.umbral.mm_relevante)} mm con ${String(v.umbral.probabilidad_min)} % de probabilidad y ${String(v.umbral.horas_anticipacion)} h de anticipación (<code>${escapar(v.reglas.clima)}</code>). Clima de prueba.</p>
     </div>
     ${seccion("clima", "Clima", "Un pronóstico no genera reclamos, visitas ni llamadas: solo una tarea para administración. Con datos vencidos o sin proveedor, se suspende.", `<ul class="clima">${v.clima.map(clima).join("")}</ul>`)}
+    ${seccionAvisos(v)}
     ${seccion("mudanzas", "Seguimiento de mudanza", `Una sola llamada 48 h después de la mudanza confirmada, en horario autorizado y por el canal que prefiere la persona. Regla <code>${escapar(v.reglas.mudanza)}</code>.`, `<ul class="mudanzas">${v.mudanzas.map(mudanza).join("")}</ul>`)}
     <div class="aplicar">${formulario("/api/proactivo", "aplicar", `<button type="submit" class="primario">Crear las tareas de este momento</button>`, { reloj: v.reloj, escenario: v.escenario })}</div>
     ${seccion("tareas", "Tareas creadas", "", tareas.length ? `<ul class="creadas">${tareas.map(tarea).join("")}</ul>` : `<p class="gris">Ninguna todavía.</p>`)}`,

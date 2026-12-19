@@ -2,6 +2,7 @@
 // catálogo (src/datos/ en el Worker). No depende del runtime de Workers: las pruebas la corren en Node.
 
 import { type ReclamoConGarantia, correspondeVisita, evaluarGarantia } from "./garantias.ts";
+import { contrastar } from "./aprendizaje.ts";
 import type { Patrones } from "./patrones.ts";
 import { buscarProyecto } from "./proyectos.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
@@ -212,6 +213,15 @@ export class Agenda {
           ahora,
         )
       : null;
+    // Antecedente de los cierres parecidos: no cambia la decisión, va a la ficha y a la traza.
+    const aprendizaje =
+      decision && this.catalogo.lecciones?.length
+        ? contrastar(
+            `${campos.descripcion} ${diagnostico ?? ""}`,
+            decision.partida,
+            this.catalogo.lecciones,
+          )
+        : null;
     const n = await this.siguiente("seq_reclamo", 1001);
     const reclamo: ReclamoConGarantia = {
       id: `REC-${String(n)}`,
@@ -225,6 +235,7 @@ export class Agenda {
       resuelto_en_llamada: esVerdadero(datos.resuelto_en_llamada),
       conversacion,
       decision,
+      ...(aprendizaje ? { aprendizaje } : {}),
     };
     // El número y el reclamo van en una sola escritura: nunca queda uno sin el otro.
     await guardarJuntas(this.almacen, {

@@ -11,6 +11,7 @@ import {
   type FilaCierre,
   type Partida,
 } from "../dominio/cierre.ts";
+import { REGLA_APRENDIZAJE, type Leccion } from "../dominio/aprendizaje.ts";
 import { CATEGORIAS, type Tecnico } from "../dominio/tipos.ts";
 import { scriptCierre } from "./cierre-script.ts";
 import { escapar } from "./comun.ts";
@@ -44,6 +45,9 @@ const ESTILOS_CIERRE = `
   .historial p { margin: .125rem 0 0; }
   .historial .cuando { color: var(--tinta-2); }
   .tachado { text-decoration: line-through; color: var(--tinta-3); }
+  .lecciones { list-style: none; margin: 0; padding: 0; }
+  .lecciones > li { border-top: 1px solid var(--linea); padding: .75rem 0; display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .125rem 1.5rem; font-size: .875rem; }
+  .lecciones p { margin: .125rem 0 0; color: var(--tinta-2); }
   @media (max-width: 700px) {
     .visita { padding: 1.125rem; }
     .cierre-form { grid-template-columns: minmax(0, 1fr); gap: .375rem; }
@@ -196,15 +200,40 @@ function tarjeta(
     <header><h3>${escapar(nombreCategoria(r.categoria))} en ${escapar(r.unidad)}, ${escapar(r.proyecto)}</h3><span class="chip ${clase}">${texto}</span></header>
     <p class="quien">${escapar(r.id)} · ${escapar(r.nombre_cliente)}</p>
     <p class="relato">${escapar(r.descripcion)}</p>
-    <dl class="campos">${dato("Visita", visita)}${r.decision ? dato("Partida", escapar(r.decision.partida.nombre)) : ""}${r.diagnostico ? dato("Revisado en la llamada", escapar(r.diagnostico)) : ""}</dl>
+    <dl class="campos">${dato("Visita", visita)}${r.decision ? dato("Partida", escapar(r.decision.partida.nombre)) : ""}${r.diagnostico ? dato("Revisado en la llamada", escapar(r.diagnostico)) : ""}${r.aprendizaje ? dato("Cierres parecidos", escapar(r.aprendizaje.frase)) : ""}${r.cierre ? dato("Recupero", `<a href="/expediente/${escapar(r.id)}">ver el expediente de recupero</a>`) : ""}</dl>
     ${auditoria(fila.historial)}
     <details${abierta ? " open" : ""}><summary>${fila.pendiente ? "Cerrar visita" : "Corregir el cierre"}</summary>${formulario(fila, equipo, partidas)}</details>
   </article>`;
 }
 
+/** Las lecciones que dejaron los cierres: las correcciones primero, lo más nuevo arriba. */
+function lecciones(lista: readonly Leccion[]): string {
+  if (!lista.length) return "";
+  const orden = [...lista].reverse().sort((a, b) => Number(b.corrigio) - Number(a.corrigio));
+  const filas = orden
+    .slice(0, 8)
+    .map(
+      (l) =>
+        `<li><span class="gris">${escapar(l.origen)}</span><div>${
+          l.corrigio
+            ? `Partida: <span class="tachado">${escapar(l.partida_agente ?? "sin identificar")}</span> → <b>${escapar(l.partida_real.nombre)}</b>`
+            : `Confirmó <b>${escapar(l.partida_real.nombre)}</b>`
+        } · ${escapar(NOMBRE_CAUSA[l.causa])}<p>«${escapar(l.relato)}»</p></div></li>`,
+    )
+    .join("");
+  return `<h2 class="grupo">Lo que aprendió el agente de los cierres <small>${String(lista.length)}</small></h2>
+    <p class="gris">Cuando llega un reclamo parecido, la ficha del técnico lleva lo que confirmaron estos cierres. No cambia la garantía: la partida la confirma quien va a la visita. Regla <code>${escapar(REGLA_APRENDIZAJE.id)}</code>.</p>
+    <ul class="lecciones">${filas}</ul>`;
+}
+
 export function paginaCierre(
   inmobiliaria: string,
-  datos: { equipo: readonly Tecnico[]; partidas: readonly Partida[]; filas: readonly FilaCierre[] },
+  datos: {
+    equipo: readonly Tecnico[];
+    partidas: readonly Partida[];
+    filas: readonly FilaCierre[];
+    lecciones?: readonly Leccion[];
+  },
   elegido: string | null,
 ): string {
   const primera = datos.filas.find((f) => f.pendiente)?.reclamo.id;
@@ -238,7 +267,7 @@ export function paginaCierre(
     ruta: "/cierre",
     estilos: ESTILOS_CIERRE,
     cuerpo: `${encabezado("Cierre de visitas", "Confirma o corrige lo que pasó en cada visita.")}
-  ${cuerpo}`,
+  ${cuerpo}${lecciones(datos.lecciones ?? [])}`,
     script: scriptCierre(EJEMPLO_CIERRE),
   });
 }

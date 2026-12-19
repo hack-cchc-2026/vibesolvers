@@ -20,6 +20,7 @@
 // El dominio no nombra a nadie: las partidas, las constructoras, las unidades y los
 // subcontratistas llegan en `DatosGarantia` (src/datos/garantias.ts en el Worker).
 
+import type { Contraste } from "./aprendizaje.ts";
 import { normalizar, partesLocales } from "./tiempo.ts";
 import type { Categoria, Reclamo, Urgencia } from "./tipos.ts";
 
@@ -130,6 +131,10 @@ export interface Partida {
   malUso: readonly SenalMalUso[];
   /** Qué mantención le toca al propietario (para el consejo por falta de mantención). */
   mantencion?: string;
+  /** Cada cuántos meses toca la mantención, desde la inscripción (para el aviso de mantención). */
+  cadaMeses?: number;
+  /** Mes fijo del año en que toca (1 a 12), si no va por período. */
+  mes?: number;
 }
 
 interface Persona {
@@ -462,7 +467,11 @@ export function evaluarGarantia(
 }
 
 /** El reclamo con lo que decidieron las reglas (campo `decision`); null si el proyecto no tiene datos. */
-export type ReclamoConGarantia = Reclamo & { decision?: DecisionGarantia | null };
+export type ReclamoConGarantia = Reclamo & {
+  decision?: DecisionGarantia | null;
+  /** Lo que dicen los cierres parecidos de la partida (antecedente; no cambia la decisión). */
+  aprendizaje?: Contraste | null;
+};
 
 /** Si la garantía manda a alguien a terreno (subcontratista o constructora). */
 export function correspondeVisita(decision: DecisionGarantia): boolean {

@@ -1,9 +1,11 @@
-// Clima y mudanza con reloj de prueba: arma la vista de /proactivo (qué haría ATALAYA a esa hora,
-// con qué datos y por qué) y, al aplicar, deja las tareas: la preventiva para administración, la
-// propuesta de seguimiento tras la lluvia y la llamada única después de la mudanza. Nada sale
-// directo: las tareas quedan con su responsable y las salidas pasan por la salida controlada.
+// Clima, mudanza y avisos de mantención con reloj de prueba: arma la vista de /proactivo (qué haría
+// ATALAYA a esa hora, con qué datos y por qué) y, al aplicar, deja las tareas: la preventiva para
+// administración, la propuesta de seguimiento tras la lluvia, la llamada única después de la
+// mudanza y la campaña de avisos de mantención y garantía por vencer de cada edificio. Nada sale
+// directo: las tareas quedan con su responsable y las campañas esperan la aprobación de la jefatura.
 
 import { DATOS_EDIFICIOS } from "../datos/edificio.ts";
+import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import {
   lecturaDePrueba,
@@ -15,9 +17,12 @@ import {
 import type { Solicitud } from "../dominio/constructora.ts";
 import { decidirClima, type DecisionClima, type LecturaClima } from "../dominio/clima.ts";
 import { ErrorDeDatos } from "../dominio/agenda.ts";
+import type { Cierre } from "../dominio/cierre.ts";
+import type { DatosGarantia, ReclamoConGarantia } from "../dominio/garantias.ts";
 import { exigirPermiso, Gobernanza, NOMBRE_ACTOR } from "../dominio/gobernanza.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import type { Incidente } from "../dominio/incidentes.ts";
+import { planificarAviso, type PlanAviso, type UnidadAviso } from "../dominio/mantencion.ts";
 import { planificarMudanza, type Mudanza, type PlanMudanza } from "../dominio/mudanza.ts";
 import { citaRegla } from "../dominio/reglas.ts";
 import { Tareas } from "../dominio/tareas.ts";
@@ -31,11 +36,16 @@ export interface VistaProactivo {
   reloj: string;
   escenario: EscenarioClima;
   modo: string;
-  reglas: { clima: string; mudanza: string };
+  reglas: { clima: string; mudanza: string; mantencion: string };
   umbral: { mm_relevante: number; probabilidad_min: number; horas_anticipacion: number };
   clima: (DecisionClima & { lectura: LecturaClima | null })[];
   mudanzas: { mudanza: Mudanza; plan: PlanMudanza }[];
+  aviso: { dias_garantia: number; dias_mantencion: number };
+  avisos: { unidad: UnidadAviso; plan: PlanAviso }[];
 }
+
+/** Tipos de tarea que son campañas: varias unidades por un mismo evento, con aprobación. */
+export const TIPOS_CAMPANA = ["seguimiento", "campana_mantencion"] as const;
 
 async function numero(almacen: Almacen, param: string, ahora: Date, defecto: number) {
   return reglasDe(almacen).parametro("clima_preventivo", param, ahora, defecto);
@@ -47,6 +57,7 @@ export async function vistaProactivo(
   reloj: Date,
   escenario: EscenarioClima,
   empresa: string,
+  garantiasImportadas?: DatosGarantia,
 ): Promise<VistaProactivo> {
   const modo = (await new Gobernanza(almacen).estado()).modo;
   const reglas = reglasDe(almacen);
@@ -73,22 +84,23 @@ export async function vistaProactivo(
     };
   });
   const datos = await datosMudanza(almacen, modo);
+  const casoAbierto = (proyecto: string, unidad: string) =>
+    incidentes.find(
+      (i) => i.proyecto === proyecto && i.estado === "abierto" && i.unidades.includes(unidad),
+    )?.id ??
+    solicitudes.find(
+      (s) =>
+        s.estado !== "declinada" &&
+        s.contenido.ubicacion.startsWith(proyecto) &&
+        s.contenido.unidades_afectadas.includes(unidad),
+    )?.id ??
+    null;
   const mudanzas = datos.mudanzas.map((m) => {
     const clave = `${m.proyecto}|${m.unidad}`;
     const contacto = datos.contactos.find(
       (c) => c.proyecto === m.proyecto && c.unidad === m.unidad,
     );
-    const caso =
-      incidentes.find(
-        (i) => i.proyecto === m.proyecto && i.estado === "abierto" && i.unidades.includes(m.unidad),
-      )?.id ??
-      solicitudes.find(
-        (s) =>
-          s.estado !== "declinada" &&
-          s.contenido.ubicacion.startsWith(m.proyecto) &&
-          s.contenido.unidades_afectadas.includes(m.unidad),
-      )?.id ??
-      null;
+    const caso = casoAbierto(m.proyecto, m.unidad);
     return {
       mudanza: m,
       plan: planificarMudanza(
@@ -106,6 +118,37 @@ export async function vistaProactivo(
       ),
     };
   });
+  const aviso = {
+    dias_garantia: await reglas.parametro("aviso_mantencion", "dias_garantia", reloj, 60),
+    dias_mantencion: await reglas.parametro("aviso_mantencion", "dias_mantencion", reloj, 30),
+  };
+  const garantias = modo === "demo" ? DATOS_GARANTIA : garantiasImportadas;
+  const reclamosAbiertos = await reclamosSinCerrar(almacen);
+  const avisos = unidadesParaAviso(garantias, datos.contactos).map((u) => {
+    const contacto = datos.contactos.find(
+      (c) => c.proyecto === u.proyecto && c.unidad === u.unidad,
+    );
+    const reclamo = reclamosAbiertos.find(
+      (r) => r.proyecto === u.proyecto && digitos(r.unidad) === digitos(u.unidad),
+    )?.id;
+    return {
+      unidad: u,
+      plan: planificarAviso(
+        u,
+        garantias?.partidas ?? [],
+        {
+          autorizado: contacto ? contacto.autorizado : null,
+          caso_en_curso: reclamo ?? casoAbierto(u.proyecto, u.unidad),
+          incidente_critico: incidentes.some(
+            (i) => i.proyecto === u.proyecto && i.tipo === "gas" && i.estado !== "cerrado",
+          ),
+        },
+        aviso,
+        empresa,
+        reloj,
+      ),
+    };
+  });
   return {
     reloj: reloj.toISOString(),
     escenario,
@@ -113,11 +156,49 @@ export async function vistaProactivo(
     reglas: {
       clima: citaRegla(await reglas.vigente("clima_preventivo", reloj)),
       mudanza: citaRegla(await reglas.vigente("seguimiento_mudanza", reloj)),
+      mantencion: citaRegla(await reglas.vigente("aviso_mantencion", reloj)),
     },
     umbral,
     clima,
     mudanzas,
+    aviso,
+    avisos,
   };
+}
+
+const digitos = (u: string) => u.replace(/\D/g, "");
+
+/** Los reclamos registrados sin un cierre «cerrado» y que no se resolvieron en la llamada. */
+async function reclamosSinCerrar(almacen: Almacen): Promise<ReclamoConGarantia[]> {
+  const reclamos = (await almacen.get<ReclamoConGarantia[]>("reclamos")) ?? [];
+  const cierres = (await almacen.get<Cierre[]>("cierres")) ?? [];
+  const cerrados = new Set(cierres.filter((c) => c.estado === "cerrado").map((c) => c.reclamo_id));
+  return reclamos.filter((r) => !r.resuelto_en_llamada && !cerrados.has(r.id));
+}
+
+/**
+ * Las unidades que se revisan para el aviso: las que tienen contacto registrado y las que trae el
+ * catálogo de garantías, con sus fechas. Una unidad sin fecha propia toma la entrega del proyecto.
+ */
+function unidadesParaAviso(
+  garantias: DatosGarantia | undefined,
+  contactos: readonly { proyecto: string; unidad: string }[],
+): UnidadAviso[] {
+  if (!garantias) return [];
+  return garantias.proyectos.flatMap((p) => {
+    const numeros = [
+      ...new Set([
+        ...contactos.filter((c) => c.proyecto === p.proyecto).map((c) => c.unidad),
+        ...p.unidades.map((u) => u.numero),
+      ]),
+    ];
+    return numeros.map((numero) => ({
+      proyecto: p.proyecto,
+      unidad: numero,
+      recepcion: p.recepcion,
+      entrega: p.unidades.find((u) => u.numero === numero)?.entrega ?? p.entrega,
+    }));
+  });
 }
 
 /** En demo, los datos ficticios; fuera de demo, solo lo importado por CSV. */
@@ -223,12 +304,35 @@ export async function aplicarProactivo(
     );
     if (r.nueva) creadas.push(r.tarea.id);
   }
+  for (const [proyecto, unidades] of avisosPorProyecto(vista)) {
+    const r = await tareas.programar(
+      {
+        clave: `mantencion:${proyecto}:${vista.reloj.slice(0, 7)}`,
+        tipo: "campana_mantencion",
+        datos: { proyecto, unidades: unidades.join(", "), regla: vista.reglas.mantencion },
+        responsable: "ejecutivo",
+        siguiente_paso: `Aprobar el aviso de mantención y garantía por vencer de ${proyecto} a ${unidades.join(", ")}`,
+        vence: new Date(ahora.getTime() + 3 * 24 * 3_600_000),
+      },
+      ahora,
+    );
+    if (r.nueva) creadas.push(r.tarea.id);
+  }
   return { creadas, motivo: aTexto(body.motivo) };
+}
+
+/** Las unidades con aviso, agrupadas por edificio: una campaña por edificio y por mes. */
+function avisosPorProyecto(vista: VistaProactivo): Map<string, string[]> {
+  const grupos = new Map<string, string[]>();
+  for (const { unidad: u, plan } of vista.avisos)
+    if (plan.accion === "avisar")
+      grupos.set(u.proyecto, [...(grupos.get(u.proyecto) ?? []), u.unidad]);
+  return grupos;
 }
 
 /**
  * POST /api/proactivo con accion «aprobar_campana»: la jefatura aprueba el seguimiento tras la
- * lluvia. La tarea queda hecha con quién aprobó y por qué.
+ * lluvia o el aviso de mantención de un edificio. La tarea queda hecha con quién aprobó y por qué.
  * Motivo: llamar a varias unidades por un mismo evento es una campaña. Una campaña sale solo con
  * la aprobación de quien la tabla de permisos habilita (aprobar_campana).
  */
@@ -241,7 +345,7 @@ export async function aprobarCampana(
   const quien = exigirPermiso(actor, "aprobar_campana", body.motivo);
   const tareas = new Tareas(almacen);
   const t = (await tareas.lista()).find((x) => x.id === aTexto(body.id));
-  if (t?.tipo !== "seguimiento" || t.estado !== "pendiente")
+  if (!t || !(TIPOS_CAMPANA as readonly string[]).includes(t.tipo) || t.estado !== "pendiente")
     throw new ErrorDeDatos("Esa campaña no está esperando aprobación.");
   const detalle = `Campaña aprobada por ${NOMBRE_ACTOR[quien.actor]}${quien.motivo ? `: ${quien.motivo}` : ""}`;
   await tareas.terminar(t.id, detalle, ahora);
@@ -254,13 +358,20 @@ export function accionProactivo(
   actor: string,
   body: Record<string, unknown>,
   inmobiliaria: string,
+  garantiasImportadas?: DatosGarantia,
 ): Promise<ResultadoAccion> {
   return conPermisos(async () => {
     if (aTexto(body.accion) === "aprobar_campana")
       return aprobarCampana(almacen, actor, body, new Date());
     const escenario = (aTexto(body.escenario) || "seco") as EscenarioClima;
     const reloj = new Date(aTexto(body.reloj));
-    const vista = await vistaProactivo(almacen, reloj, escenario, inmobiliaria);
+    const vista = await vistaProactivo(
+      almacen,
+      reloj,
+      escenario,
+      inmobiliaria,
+      garantiasImportadas,
+    );
     return aplicarProactivo(almacen, actor, body, vista);
   });
 }

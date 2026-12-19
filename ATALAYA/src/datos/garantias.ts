@@ -34,6 +34,7 @@ const PARTIDAS: Partida[] = [
     ],
     malUso: ["intervencion_propietario", "dano_accidental", "falta_mantencion"],
     mantencion: "limpiar los aireadores y renovar los sellos de silicona cada seis meses",
+    cadaMeses: 6,
   },
   {
     id: "agua_desagues",
@@ -50,6 +51,7 @@ const PARTIDAS: Partida[] = [
     ],
     malUso: ["intervencion_propietario", "dano_accidental", "falta_mantencion"],
     mantencion: "no botar grasa ni toallitas por los desagües y limpiar los sifones",
+    cadaMeses: 6,
   },
   {
     id: "electrico",
@@ -88,6 +90,7 @@ const PARTIDAS: Partida[] = [
     ],
     malUso: ["intervencion_propietario", "falta_mantencion"],
     mantencion: "hacer la mantención anual del calefón o la caldera con un técnico certificado SEC",
+    cadaMeses: 12,
   },
   {
     id: "ventanas_aluminios",
@@ -96,6 +99,7 @@ const PARTIDAS: Partida[] = [
     palabras: ["ventana", "vidrio", "ventanal", "aluminio", "termopanel", "corredera", "burlete"],
     malUso: ["no_ventila", "falta_mantencion", "dano_accidental", "intervencion_propietario"],
     mantencion: "limpiar los rieles y las perforaciones de desagüe de las correderas",
+    cadaMeses: 6,
   },
   {
     id: "puertas_quincalleria",
@@ -104,6 +108,7 @@ const PARTIDAS: Partida[] = [
     palabras: ["puerta", "chapa", "cerradura", "bisagra", "manilla", "quincalleria", "picaporte"],
     malUso: ["dano_accidental", "intervencion_propietario", "falta_mantencion"],
     mantencion: "lubricar bisagras y chapas una vez al año",
+    cadaMeses: 12,
   },
   {
     id: "pinturas_revestimientos",
@@ -124,6 +129,7 @@ const PARTIDAS: Partida[] = [
     ],
     malUso: ["no_ventila", "dano_accidental", "intervencion_propietario", "falta_mantencion"],
     mantencion: "repintar las zonas húmedas como baño y cocina cada dos o tres años",
+    cadaMeses: 24,
   },
   {
     id: "pisos",
@@ -167,6 +173,7 @@ const PARTIDAS: Partida[] = [
     ],
     malUso: ["falta_mantencion", "intervencion_propietario"],
     mantencion: "limpiar las canaletas, bajadas y desagües de la terraza antes del invierno",
+    mes: 4,
   },
   {
     id: "estructura",

@@ -143,6 +143,9 @@ export function detalleParaTecnico(
     `Problema (${reclamo.categoria}, urgencia ${reclamo.urgencia}): ${resumen(reclamo.descripcion, 400)}.`,
     `Lo que se revisó con el cliente en la llamada: ${reclamo.diagnostico ? resumen(reclamo.diagnostico, 300) : "nada todavía"}.`,
     ...(antecedente ? [antecedente] : []),
+    ...(reclamo.aprendizaje?.tipo === "difiere"
+      ? [`Antecedente de los cierres: ${reclamo.aprendizaje.frase}`]
+      : []),
     `Reclamo ${reclamo.id}.`,
   ].join("\n");
 }

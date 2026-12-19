@@ -430,6 +430,7 @@ Las bases, las rúbricas completas y las reglas están resumidas en [`docs/hacka
 | Presentar | [Guion de la demo](ATALAYA/docs/guion-demo.md) · [Lámina de valor](ATALAYA/docs/lamina-valor.md) · [Guía de identidad](ATALAYA/identidad/README.md) |
 | Evaluar el avance | [Declaración de estado inicial](ATALAYA/docs/declaracion-estado-inicial.md) · [Plan de implementación](ATALAYA/docs/plan-implementacion.md) · [Bases de la hackathon](ATALAYA/docs/hackathon.md) |
 | Programar | [`ATALAYA/`](ATALAYA/) (código: Cloudflare Worker en TypeScript) · [`ATALAYA/README.md`](ATALAYA/README.md) (correr, probar, pantallas) · [`ATALAYA/CLAUDE.md`](ATALAYA/CLAUDE.md) (estructura y convenciones) |
+| Proyectos de apoyo | [`herramientas/`](herramientas/) (texto a voz chileno en GPU propia, sin probar aún en la GPU) |
 
 ---
 

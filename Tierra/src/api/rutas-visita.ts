@@ -65,7 +65,7 @@ const operacion = z.discriminatedUnion('tipo', [
   }),
   z.object({ tipo: z.literal('nota'), texto: texto(1000), hallazgo: texto(64).nullable() }),
   z.object({ tipo: z.literal('ir_a'), recinto: texto(40).nullable(), puntoPlan: texto(20).nullable() }),
-  z.object({ tipo: z.literal('cancelar_orden'), orden: texto(20), motivo }),
+  z.object({ tipo: z.literal('cancelar_orden'), orden: texto(80), motivo }),
   z.object({ tipo: z.literal('cerrar'), aunqueFalte: z.boolean(), motivo }),
 ]) satisfies z.ZodType<Operacion>;
 

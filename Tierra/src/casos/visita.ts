@@ -227,15 +227,21 @@ export function conformeElResto(
 
 // ─── Órdenes al celular
 
-/** Deja una orden. La última medición pedida reemplaza a la anterior: se mide de a una. */
+/**
+ * Deja una orden. La última medición pedida reemplaza a la anterior: se mide de a una.
+ * Si nace de algo hecho en el celular lleva su clave, para que se llame igual con y sin señal.
+ */
 export function ordenar(
   p: P,
   id: string,
-  nueva: Omit<Orden, 'id'>,
+  nueva: Omit<Orden, 'id' | 'de'>,
   quien: string,
+  clave?: string,
 ): Orden {
   const inspeccion = enCurso(p, id);
-  const orden: Orden = { id: p.almacen.siguienteId('ORD', 5), ...nueva };
+  const orden: Orden = clave
+    ? { id: `ORD-${clave}`, de: 'celular', ...nueva }
+    : { id: p.almacen.siguienteId('ORD', 5), de: 'agente', ...nueva };
   const otras = inspeccion.ordenes.filter((o) =>
     nueva.tipo === 'medir'
       ? o.tipo !== 'medir'
@@ -253,7 +259,7 @@ export function quitarOrdenes(p: P, id: string, cual: (o: Orden) => boolean, qui
 }
 
 /** Pide medir un punto del plan y lo deja como actual. */
-export function pedirMedicion(p: P, id: string, puntoPlan: string, quien: string): Orden {
+export function pedirMedicion(p: P, id: string, puntoPlan: string, quien: string, clave?: string): Orden {
   enCurso(p, id);
   const v = visitaDe(p, id);
   const punto = puntoDe(p, id, puntoPlan);
@@ -283,6 +289,7 @@ export function pedirMedicion(p: P, id: string, puntoPlan: string, quien: string
       texto: revision.instruccion,
     },
     quien,
+    clave,
   );
 }
 

@@ -24,6 +24,8 @@ export interface Vista {
 
 /** Sin la conexión en vivo, cada cuánto se pregunta si algo cambió. */
 const CADA_CUANTO = 5000;
+/** Cuánto se espera que algo suba antes de dar por hecho que no hay señal. */
+const PACIENCIA = 6000;
 
 const numero = (n: number) => String(Math.max(0, Math.round(n)));
 
@@ -45,6 +47,7 @@ export class VisitaLocal {
   readonly #guardado: Guardado;
   readonly #cola: Cola;
   readonly #oyentes = new Set<() => void>();
+  readonly #esperas = new Map<string, (subio: boolean) => void>();
   /** Imágenes que este celular ya tiene, para no bajarlas de vuelta. */
   readonly #fotos = new Map<string, string>();
   #base: EstadoVisita | null = null;
@@ -65,7 +68,9 @@ export class VisitaLocal {
       alCambiar: () => this.#publicar(),
       alRechazar: (fila, motivo) => {
         // Un cuadro que no se aceptó no le importa a nadie; algo que hizo la persona, sí.
-        if (fila.clase === 'operacion' || fila.clase === 'captura') this.#poner({ rechazo: { n: fila.n, motivo } });
+        if (fila.clase !== 'operacion' && fila.clase !== 'captura') return;
+        this.#esperas.get(fila.clave)?.(false);
+        this.#poner({ rechazo: { n: fila.n, motivo } });
       },
       alPerderAcceso: (motivo) => this.#poner({ corte: motivo }),
     });
@@ -188,6 +193,7 @@ export class VisitaLocal {
     if (fila.clase === 'operacion') {
       const { clave, ms, cuando, operacion } = fila;
       await pedir(`${aqui}/operaciones`, { datos: { clave, ms, cuando, operacion } });
+      this.#esperas.get(clave)?.(true);
       void this.refrescar();
       return;
     }
@@ -227,6 +233,29 @@ export class VisitaLocal {
   /** Hace algo sobre la visita. Si las reglas no lo permiten, lanza un `Rechazo` con el motivo. */
   hacer(operacion: Operacion): Promise<string> {
     return this.#agregar({ ...this.#sobre(), clase: 'operacion', operacion });
+  }
+
+  /** Si algo que se hizo ya llegó al servidor. Falso si lo rechazó, o si no hay señal. */
+  subida(clave: string): Promise<boolean> {
+    if (!this.#cola.pendientes.some((p) => p.clave === clave)) return Promise.resolve(true);
+    return new Promise((listo) => {
+      const terminar = (subio: boolean) => {
+        clearTimeout(reloj);
+        this.#esperas.delete(clave);
+        listo(subio);
+      };
+      const reloj = setTimeout(() => terminar(false), PACIENCIA);
+      this.#esperas.set(clave, terminar);
+    });
+  }
+
+  /**
+   * Un nombre que no cambia cuando el servidor pone el suyo: la clave de la operación que lo creó.
+   * Lo que no nació en este celular ya tiene su identificador definitivo.
+   */
+  referencia(id: string): string {
+    const creadas = Object.entries(this.vista.visita?.hechas ?? {});
+    return creadas.find(([, creado]) => creado === id)?.[0] ?? id;
   }
 
   async fotografiar(bytes: ArrayBuffer, foto: Omit<FotoTomada, 'archivo'>): Promise<string> {

@@ -132,6 +132,9 @@ describe('la copia del celular', () => {
     await v.operar({ ...alta }, registrado);
     const despues = verConPendientes(await v.ver(), [pin], v.tiempo.reloj);
     expect(despues.hallazgos).toMatchObject([{ id: 'HAL-0001', x: 4400 }]);
+    // La foto que falta es la misma en los dos lados: si no, el celular la pediría dos veces.
+    expect(antes.inspeccion.ordenes).toMatchObject([{ tipo: 'capturar', de: 'celular' }]);
+    expect(despues.inspeccion.ordenes.map((o) => o.id)).toEqual(antes.inspeccion.ordenes.map((o) => o.id));
   });
 
   test('dice por qué no se puede, sin preguntar al servidor', async () => {

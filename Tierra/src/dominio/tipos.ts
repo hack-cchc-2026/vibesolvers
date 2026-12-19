@@ -199,6 +199,8 @@ export type EstadoInspeccion = 'programada' | 'en_curso' | 'cerrada' | 'consolid
 export interface Orden {
   id: string;
   tipo: 'medir' | 'capturar';
+  /** La pidió el agente, o nació de algo que la persona hizo en la pantalla. */
+  de: 'agente' | 'celular';
   puntoPlan: string | null;
   hallazgo: string | null;
   medicion: TipoMedicion | null;

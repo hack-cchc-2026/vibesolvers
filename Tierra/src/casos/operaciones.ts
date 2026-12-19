@@ -80,8 +80,9 @@ interface Resuelto extends Hecho {
 /** Sin señal, el celular nombra lo que creó por su propia clave. Aquí se cambia por el identificador. */
 const identificador = (p: P, ref: string) => p.almacen.leer('acciones', ref)?.creado ?? ref;
 
-function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date): Resuelto {
+function hacer(p: P, id: string, op: Operacion, { clave, ms, cuando }: Sobre, quien: string): Resuelto {
   const { almacen } = p;
+  const momento: Momento = { quien, ms };
   const v = visitaDe(p, id);
   const nombre = (puntoPlan: string) => {
     const punto = v.plan.find((x) => x.id === puntoPlan);
@@ -89,7 +90,7 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
   };
   switch (op.tipo) {
     case 'iniciar':
-      iniciarVisita(p, id, momento.quien, cuando);
+      iniciarVisita(p, id, quien, new Date(cuando));
       return { resumen: 'empezó la visita', creado: null };
 
     case 'resultado': {
@@ -111,7 +112,7 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
     }
 
     case 'pedir_medicion':
-      pedirMedicion(p, id, op.puntoPlan, momento.quien);
+      pedirMedicion(p, id, op.puntoPlan, quien, clave);
       return { resumen: `abrió la medición de ${nombre(op.puntoPlan)}`, creado: null };
 
     case 'medicion': {
@@ -120,7 +121,7 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
       return {
         resumen: `${que}: ${texto}`,
         creado: medicion.id,
-        fuente: { ref: medicion.id, tipo: 'medicion', detalle: que, ms: momento.ms },
+        fuente: { ref: medicion.id, tipo: 'medicion', detalle: que, ms },
       };
     }
 
@@ -141,37 +142,38 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
           partida: op.partida,
           severidad: op.severidad,
           lugar: null,
-          ms: momento.ms,
+          ms,
         },
-        { origen: 'inspector', estado: 'confirmado', quien: momento.quien },
+        { origen: 'inspector', estado: 'confirmado', quien },
       );
-      respaldarConLaVisita(p, h, null, momento.quien);
+      respaldarConLaVisita(p, h, null, quien);
       if (op.puntoPlan) {
         almacen.cambiar(
           'plan',
           op.puntoPlan,
-          { estado: 'hallazgo', motivo: null, ms: momento.ms },
-          momento.quien,
+          { estado: 'hallazgo', motivo: null, ms },
+          quien,
           'resolver',
         );
         for (const otra of verificacionesDe(p, h)) {
           almacen.guardar('plan', otra, 'sistema', 'verificar por hallazgo');
         }
-        if (i.puntoActual === op.puntoPlan) avanzar(p, id, momento.quien);
+        if (i.puntoActual === op.puntoPlan) avanzar(p, id, quien);
       }
       if (!almacen.uno('capturas', { hallazgo: h.id })) {
         ordenar(
           p,
           id,
           { tipo: 'capturar', puntoPlan: h.puntoPlan, hallazgo: h.id, medicion: null, texto: h.titulo },
-          momento.quien,
+          quien,
+          clave,
         );
       }
       const que = `hallazgo registrado a mano: ${h.titulo}`;
       return {
         resumen: que,
         creado: h.id,
-        fuente: { ref: h.id, tipo: 'hallazgo', detalle: que, ms: momento.ms },
+        fuente: { ref: h.id, tipo: 'hallazgo', detalle: que, ms },
       };
     }
 
@@ -181,7 +183,7 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
         motivo: op.motivo,
       });
       const { puntoActual } = almacen.exigir('inspecciones', id);
-      if (!puntoActual || puntoActual === hallazgo.puntoPlan) avanzar(p, id, momento.quien);
+      if (!puntoActual || puntoActual === hallazgo.puntoPlan) avanzar(p, id, quien);
       return {
         resumen: `${op.acepta ? 'aceptó' : 'rechazó'} ${hallazgo.id}: ${hallazgo.titulo}`,
         creado: null,
@@ -189,36 +191,39 @@ function hacer(p: P, id: string, op: Operacion, momento: Momento, cuando: Date):
     }
 
     case 'pin': {
-      const h = ubicarHallazgo(p, identificador(p, op.hallazgo), op.lugar, momento.quien);
+      const h = ubicarHallazgo(p, identificador(p, op.hallazgo), op.lugar, quien);
       return { resumen: `movió el pin de ${h.id} en la planta; quedó en ${h.recinto}`, creado: null };
     }
 
     case 'marca': {
-      const c = marcarCaptura(p, identificador(p, op.captura), op.marca, op.tarjeta, momento.quien);
+      const c = marcarCaptura(p, identificador(p, op.captura), op.marca, op.tarjeta, quien);
       const area = c.areaM2 === null ? '' : `: ${String(c.areaM2).replace('.', ',')} metros cuadrados`;
       return {
         resumen: `marcó el daño en la foto${area}`,
         creado: null,
-        fuente: { ref: c.id, tipo: 'captura', detalle: 'foto marcada por el inspector', ms: momento.ms },
+        fuente: { ref: c.id, tipo: 'captura', detalle: 'foto marcada por el inspector', ms },
       };
     }
 
     case 'nota': {
       const hallazgo = op.hallazgo && identificador(p, op.hallazgo);
-      if (hallazgo) respaldar(p, hallazgo, { tipo: 'nota', ref: op.texto, desdeMs: momento.ms }, momento.quien);
+      if (hallazgo) respaldar(p, hallazgo, { tipo: 'nota', ref: op.texto, desdeMs: ms }, quien);
       return { resumen: `escribió${hallazgo ? ` sobre ${hallazgo}` : ''}: «${op.texto}»`, creado: null };
     }
 
     case 'ir_a': {
-      if (op.puntoPlan) irA(p, id, { puntoPlan: op.puntoPlan }, momento.quien);
-      else if (op.recinto) irA(p, id, { recinto: op.recinto }, momento.quien);
+      if (op.puntoPlan) irA(p, id, { puntoPlan: op.puntoPlan }, quien);
+      else if (op.recinto) irA(p, id, { recinto: op.recinto }, quien);
       else throw new Rechazo('Falta decir a dónde', 400);
       return { resumen: `pasó a ${op.puntoPlan ? nombre(op.puntoPlan) : op.recinto}`, creado: null };
     }
 
-    case 'cancelar_orden':
-      quitarOrdenes(p, id, (o) => o.id === op.orden, momento.quien);
-      return { resumen: `canceló lo que pidió el agente${op.motivo ? `: ${op.motivo}` : ''}`, creado: null };
+    case 'cancelar_orden': {
+      const orden = v.inspeccion.ordenes.find((o) => o.id === op.orden);
+      quitarOrdenes(p, id, (o) => o.id === op.orden, quien);
+      const que = orden?.tipo === 'capturar' ? 'la foto pendiente' : 'la medición pendiente';
+      return { resumen: `canceló ${que}${op.motivo ? `: ${op.motivo}` : ''}`, creado: null };
+    }
 
     case 'cerrar': {
       const cierre = cerrarVisita(p, id, op, momento);
@@ -262,7 +267,7 @@ export function anotarAccion(
 
 export function operar(p: P, inspeccion: string, sobre: Sobre, op: Operacion, quien: string): Hecho {
   return p.almacen.unaVez(`op:${inspeccion}:${sobre.clave}`, () => {
-    const { fuente, ...hecho } = hacer(p, inspeccion, op, { quien, ms: sobre.ms }, new Date(sobre.cuando));
+    const { fuente, ...hecho } = hacer(p, inspeccion, op, sobre, quien);
     const { tipo, ...datos } = op;
     anotarAccion(p, inspeccion, quien, sobre, {
       tipo,
@@ -303,7 +308,7 @@ export function recibirFoto(p: P, inspeccion: string, sobre: Sobre, foto: FotoTo
       },
       { quien, ms: sobre.ms },
     );
-    // Sin señal, el celular no conoce el número de la orden: cualquier foto del hallazgo la cumple.
+    // Cualquier foto del hallazgo cumple lo que se pidió, aunque no la hayan tomado desde la orden.
     quitarOrdenes(
       p,
       inspeccion,

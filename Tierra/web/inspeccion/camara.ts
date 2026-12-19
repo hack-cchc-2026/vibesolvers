@@ -176,8 +176,9 @@ export class Camara {
   }
 
   /** Una foto a la resolución completa del video. */
-  async fotografiar(): Promise<Foto | null> {
-    return this.estado === 'encendida' && this.#video.videoWidth > 0 ? this.#dibujar(4096, 0.88) : null;
+  async fotografiar(): Promise<Foto> {
+    if (this.#video.videoWidth === 0) throw new Error('la cámara todavía no entrega imagen');
+    return this.#dibujar(4096, 0.88);
   }
 
   /** Si se puede prender la luz, o nulo si este celular no deja. */

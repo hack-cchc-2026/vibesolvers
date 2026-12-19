@@ -115,7 +115,7 @@ function resolver(matriz: number[][], b: number[]): number[] | null {
 }
 
 /** Ordena cuatro esquinas en el sentido del reloj, partiendo por un lado largo. */
-function ordenarEsquinas(esquinas: Punto2D[]): Punto2D[] {
+export function ordenarEsquinas(esquinas: Punto2D[]): Punto2D[] {
   const c = {
     x: esquinas.reduce((s, p) => s + p.x, 0) / 4,
     y: esquinas.reduce((s, p) => s + p.y, 0) / 4,

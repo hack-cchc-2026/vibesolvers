@@ -22,9 +22,10 @@ import {
   visitaDe,
 } from '../casos/visita.ts';
 import { evaluarMedicion } from '../dominio/medicion.ts';
+import { PARTIDAS, SEVERIDADES } from '../dominio/nombres.ts';
 import { cobertura, proximosPuntos } from '../dominio/plan.ts';
 import { minutoSegundo } from '../dominio/tiempo.ts';
-import type { Cuadro, Entrada, Partida, PuntoPlan, Severidad } from '../dominio/tipos.ts';
+import type { Cuadro, Entrada, PuntoPlan } from '../dominio/tipos.ts';
 import { type Agente, herramientasDe, opcion, type Salida } from './arnes.ts';
 import type { Bloque } from './fuentes.ts';
 import { presentar, yaLoDijo } from './habla.ts';
@@ -86,20 +87,6 @@ Persona: «ya, cierra súper bien, no roza.» → «Anotado. Ahora prueba la man
 Persona: «oye, acá el marco se ve medio chueco.» → «Vamos a medirlo. Apoya el canto largo del celular en el marco, parado y quieto.» + pedir_medicion
 Aplicación: (medición lista), fuera de tolerancia, 6,1 con máximo 3 → «Son seis milímetros por metro, el doble de lo permitido. ¿Lo registro?» + proponer_hallazgo
 Persona: «sí, regístralo.» → «Registrado. Sigamos: muéstrame la hoja y el marco de arriba abajo.» + confirmar_hallazgo`;
-
-const PARTIDAS = [
-  'gasfiteria',
-  'electricidad',
-  'impermeabilizacion',
-  'yeso',
-  'ceramica',
-  'pintura',
-  'pisos',
-  'puertas',
-  'ventanas',
-] as const satisfies readonly Partida[];
-
-const SEVERIDADES = ['leve', 'media', 'grave'] as const satisfies readonly Severidad[];
 
 const de = herramientasDe<ContextoGuia>();
 

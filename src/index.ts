@@ -137,7 +137,15 @@ export default {
         const c = await agenda.responderConsulta(String(body.consulta_id ?? ""), puede ? "puedo" : "no_puedo", String(body.comentario ?? ""));
         respuesta = !c
           ? { ok: false, error: "No existe esa llamada." }
-          : { ok: true, estado: c.estado, para_decir: c.estado === "aceptada" ? "Agradécele y despídete corto: la visita queda en su agenda con el detalle." : "Dile que no se preocupe, que le buscas otra hora, y despídete corto." };
+          : {
+              ok: true,
+              estado: c.estado,
+              // Registrar no termina la llamada: el agente sigue hablando con el técnico.
+              para_decir:
+                c.estado === "aceptada"
+                  ? "Quedó registrado que va. Sigue la conversación con él: contesta lo que te preguntó, corto; despídete y cuelga solo cuando no tenga más preguntas."
+                  : "Quedó registrado que no puede. Dile que no se preocupe, que le buscas otra hora; contesta si te preguntó algo y despídete cuando no tenga más que decir.",
+            };
       } else if (url.pathname === "/tools/agendar-visita") {
         // Antes de agendar, el agente llama al técnico para confirmar la hora.
         const inicio = await agenda.iniciarConfirmacion(body);

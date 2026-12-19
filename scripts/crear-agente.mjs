@@ -112,13 +112,15 @@ const toolTecnico = webhook(
 // Si el LLM tarda más que esto en empezar a responder, el agente dice una muletilla corta
 // (soft timeout de ElevenLabs), para que no quede silencio entre que la persona habla y la respuesta.
 const ESPERA_RELLENO_S = 1.2;
+// Con el técnico, más margen: sus respuestas vienen después de una herramienta y las muletillas se apilaban.
+const ESPERA_RELLENO_TECNICO_S = 2;
 const RELLENOS_CLIENTE = ["Mmm, ya…", "A ver…", "Ya, déjame ver…", "Ajá, un segundito…", "Ya, te entiendo…"];
 const RELLENOS_TECNICO = ["Ya…", "A ver…", "Mmm, déjame ver…"];
 
-function relleno(frases) {
+function relleno(frases, segundos = ESPERA_RELLENO_S) {
   const [message, ...additional_soft_timeout_messages] = frases;
   return {
-    timeout_seconds: ESPERA_RELLENO_S,
+    timeout_seconds: segundos,
     message,
     additional_soft_timeout_messages,
     randomize_fillers: true,
@@ -184,7 +186,7 @@ const tools = [
   ),
 ];
 
-function conversationConfig(toolIds, secretId, { texto = prompt, primero = primerMensaje, variables, rellenos = RELLENOS_CLIENTE, colgar = false } = {}) {
+function conversationConfig(toolIds, secretId, { texto = prompt, primero = primerMensaje, variables, rellenos = RELLENOS_CLIENTE, esperaRelleno = ESPERA_RELLENO_S, colgar = false } = {}) {
   const llm = claudePropio
     ? {
         llm: "custom-llm",
@@ -206,7 +208,7 @@ function conversationConfig(toolIds, secretId, { texto = prompt, primero = prime
         ...(colgar ? { built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } } } : {}),
       },
     },
-    turn: { soft_timeout_config: relleno(rellenos) },
+    turn: { soft_timeout_config: relleno(rellenos, esperaRelleno) },
     tts: {
       voice_id: config.voiceId,
       model_id: config.ttsModel,
@@ -303,6 +305,7 @@ const configTecnico = conversationConfig([idsTools.responder_consulta], secreto?
     tecnico: "Jorge",
   },
   rellenos: RELLENOS_TECNICO,
+  esperaRelleno: ESPERA_RELLENO_TECNICO_S,
   colgar: true,
 });
 let agenteTecnico = previo.agent_tecnico_id;

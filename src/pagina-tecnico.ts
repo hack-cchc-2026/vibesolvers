@@ -310,11 +310,13 @@ async function resuelta(c, reclamo) {
   botones(conversacion ? ["b-colgar"] : []);
   vista("final");
   $("estado").textContent = c.estado === "aceptada" ? "✓ Confirmaste la visita" : c.estado === "no_puede" ? "Le dijiste que no puedes" : "Llamada terminada";
+  if (conversacion) $("modo").textContent = "Sigues en línea: pregunta lo que necesites 🎙️";
   tarjeta(c, reclamo);
   const id = c.id;
   if (conversacion) {
-    // Margen para que se despida; si no cuelga solo, se corta.
-    await esperar(25000);
+    // Registrar la respuesta no termina la llamada: el técnico puede seguir preguntando y el
+    // agente cuelga solo al despedirse. Esto es solo un tope por si nunca cuelga.
+    await esperar(120000);
     if (actual === id && conversacion) await cortarConversacion();
   }
   botones([]);

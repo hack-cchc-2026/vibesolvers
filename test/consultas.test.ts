@@ -156,3 +156,12 @@ test("la llamada al técnico lleva la ficha de la visita: dirección, problema, 
   assert.match(d, /revisó con el cliente en la llamada: La mancha está seca/);
   assert.match(d, /\+56 9 8765 4321/);
 });
+
+test("el problema en la pregunta al técnico no queda cortado a la mitad de una oración", async () => {
+  const { problemaEnCorto } = await import("../src/consultas.ts");
+  const goteo = "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo. El papel mural se está despegando y huele a humedad en todo el living.";
+  assert.equal(problemaEnCorto(goteo, 110), "Goteo en el techo de la casa desde hace un mes, constante, cae agua ahora mismo");
+  const larga = "Mancha de humedad en el dormitorio principal que empezó hace tres semanas, crece todos los días y ya huele a hongo en toda la pieza";
+  assert.equal(problemaEnCorto(larga, 110), "Mancha de humedad en el dormitorio principal que empezó hace tres semanas");
+  assert.equal(problemaEnCorto("La llave del baño gotea.", 110), "La llave del baño gotea");
+});

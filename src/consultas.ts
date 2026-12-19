@@ -56,8 +56,30 @@ function resumen(texto: string, max: number): string {
   return corte.slice(0, Math.max(corte.lastIndexOf(" "), max - 20)).replace(/[.;,]+$/, "");
 }
 
+/**
+ * El problema en corto para decirlo en voz alta: oraciones completas mientras quepan; si la
+ * primera es muy larga, hasta la última coma que quepa. Nunca corta a la mitad de una idea
+ * (antes salía «El papel mural se está.»).
+ */
+export function problemaEnCorto(texto: string, max: number): string {
+  const limpio = texto.replace(/\s+/g, " ").trim();
+  const oraciones = limpio.split(/(?<=[.;!?])\s+/);
+  let salida = "";
+  for (const o of oraciones) {
+    const junto = salida ? `${salida} ${o}` : o;
+    if (junto.replace(/[.;,!?]+$/, "").length > max) break;
+    salida = junto;
+  }
+  if (!salida) {
+    const primera = oraciones[0] ?? limpio;
+    const coma = primera.slice(0, max).lastIndexOf(",");
+    salida = coma >= 30 ? primera.slice(0, coma) : resumen(primera, max);
+  }
+  return salida.replace(/[.;,!?]+$/, "");
+}
+
 export function preguntaParaTecnico(agente: string, tecnico: Tecnico, reclamo: Reclamo, inicio: Date, ahora: Date): string {
-  const problema = resumen(reclamo.descripcion, 110).replace(/^./, (c) => c.toLowerCase());
+  const problema = problemaEnCorto(reclamo.descripcion, 110).replace(/^./, (c) => c.toLowerCase());
   return (
     `Hola ${primerNombre(tecnico.nombre)}, te habla ${agente}, de postventa. Estoy en línea con ${reclamo.nombre_cliente}, ` +
     `de ${reclamo.proyecto}, ${reclamo.unidad}: ${problema}. ¿Puedes ir ${cuandoHablado(inicio, ahora)}?`

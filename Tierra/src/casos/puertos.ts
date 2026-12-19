@@ -1,3 +1,4 @@
+import type { Arnes } from '../agentes/arnes.ts';
 import type { Almacen } from '../almacen/almacen.ts';
 import type { Archivos } from '../almacen/archivos.ts';
 import type { DirectorioRemoto } from '../almacen/directorio.ts';
@@ -16,6 +17,7 @@ export interface Puertos {
   almacen: Almacen;
   archivos: Archivos;
   directorio: DirectorioRemoto;
+  arnes: Arnes;
   ajustes: Ajustes;
 }
 

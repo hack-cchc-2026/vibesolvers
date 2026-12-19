@@ -336,7 +336,7 @@ erDiagram
 
 ## 9. Trazabilidad
 
-Cada decisión de un agente es una fila en `decisiones`. Lo que entró lo anota el arnés; el modelo no puede declarar sus propias fuentes.
+Cada encargo a un agente (un turno de la inspección, un lote de cuadros, un mensaje) es una fila en `decisiones`, con todos sus pasos y herramientas. Se escribe al partir y se completa al terminar: si el servidor se cae a la mitad, la fila queda como «en curso» y se nota. Lo que entró lo anota el arnés; el modelo no puede declarar sus propias fuentes.
 
 | Campo | Contenido | Quién lo llena |
 |---|---|---|
@@ -345,14 +345,14 @@ Cada decisión de un agente es una fila en `decisiones`. Lo que entró lo anota 
 | `caso` | Unidad, inspección, hallazgo o mensaje al que pertenece | Arnés |
 | `entradas` | Lo que de verdad recibió el modelo: identificador del cuadro y su segundo, texto transcrito del turno, medición, punto de la base, fila de costos, mensaje original | Arnés |
 | `conclusion`, `confianza`, `fundamento` | Qué decidió, con qué seguridad y por qué, en una o dos frases | Modelo |
-| `citas` | Cuáles de las entradas dice haber usado; el arnés rechaza una cita que no esté entre las entradas | Modelo, validado por el arnés |
+| `citas` | Cuáles de las entradas dice haber usado; el arnés rechaza una cita que no esté entre las entradas y deja constancia de ella | Modelo, validado por el arnés |
 | `herramientas` | Lista de llamadas con sus argumentos, su resultado y lo que tardó cada una | Arnés |
 | `duracion_ms` | Tiempo total | Arnés |
 | `tokens`, `costo_modelo` | Tokens de entrada, salida y caché, y el costo según la tabla de precios | Arnés |
 | `costo_servicios` | Lo que costaron los servicios usados en esa decisión: minutos de voz, mensaje de WhatsApp, correo | Arnés |
 | `modelo`, `version_instrucciones`, `version_base` | Con qué se decidió | Arnés |
 
-Una llamada puede decidir varias cosas a la vez: partida, tipo, severidad, cantidad, fila de costos. Por eso el desenlace se guarda **por campo**, en `desenlaces`: valor propuesto, valor final, quién lo cambió y por qué. Con eso se sabe qué tipo de decisión se corrige más, y no solo qué hallazgos se tocaron.
+Una llamada puede decidir varias cosas a la vez: partida, tipo, severidad, cantidad, fila de costos. Por eso el desenlace se guarda **por campo**, en `desenlaces`: valor propuesto, valor final, quién lo cambió y por qué. La fila nace pendiente junto con la propuesta y la cierra la persona que la acepta, la corrige o la descarta. Con eso se sabe qué tipo de decisión se corrige más, y no solo qué hallazgos se tocaron.
 
 Los costos de la voz llegan al terminar la llamada, por el aviso que manda el servicio; ahí se reparten entre los turnos de la sesión.
 

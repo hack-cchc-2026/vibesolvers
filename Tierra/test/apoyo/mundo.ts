@@ -1,3 +1,4 @@
+import { crearArnes } from '../../src/agentes/arnes.ts';
 import { Almacen } from '../../src/almacen/almacen.ts';
 import { Directorio, type DirectorioRemoto } from '../../src/almacen/directorio.ts';
 import { servirProyecto } from '../../src/api/proyecto.ts';
@@ -8,6 +9,7 @@ import { PROYECTO_DEMO } from '../../src/datos/proyecto.ts';
 import { sembrar } from '../../src/datos/semilla.ts';
 import type { Persona } from '../../src/dominio/tipos.ts';
 import { archivosEnMemoria } from './archivos.ts';
+import type { modeloDePrueba } from './modelo.ts';
 import { relojDePrueba } from './reloj.ts';
 import { sqlDeNode } from './sqlite.ts';
 
@@ -22,7 +24,18 @@ function remoto(d: Directorio): DirectorioRemoto {
   });
 }
 
-export function mundoDePrueba(inicio?: string) {
+export const MODELOS = {
+  guia: 'claude-haiku-5-5',
+  revisor: 'claude-opus-5-5',
+  redactor: 'claude-opus-5-5',
+  coordinador: 'claude-opus-5-5',
+};
+
+/** Sin `modelo`, el mundo está como sin la clave de Anthropic. */
+export function mundoDePrueba({
+  inicio,
+  modelo,
+}: { inicio?: string; modelo?: ReturnType<typeof modeloDePrueba> } = {}) {
   const tiempo = relojDePrueba(inicio);
   const almacen = new Almacen(sqlDeNode(), tiempo.reloj);
   sembrar(almacen);
@@ -32,6 +45,12 @@ export function mundoDePrueba(inicio?: string) {
     almacen,
     archivos,
     directorio,
+    arnes: crearArnes({
+      almacen,
+      clave: modelo && 'clave-de-prueba',
+      modelos: MODELOS,
+      fetch: modelo?.fetch,
+    }),
     ajustes: { urlPublica: URL_PRUEBA, secreto: SECRETO },
   };
   const proyecto = servirProyecto(puertos);

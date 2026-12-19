@@ -2,6 +2,7 @@ import type {
   Acceso,
   Aviso,
   Captura,
+  Caso,
   Compromiso,
   Contraparte,
   Cuadro,
@@ -61,7 +62,9 @@ export interface Tablas {
 }
 
 export type NombreTabla = keyof Tablas;
-type Campo<T extends NombreTabla> = keyof Tablas[T] & string;
+type Campo<T extends NombreTabla> =
+  | (keyof Tablas[T] & string)
+  | (Tablas[T] extends { caso: Caso } ? `caso.${keyof Caso}` : never);
 
 /** Campos por los que se busca en cada tabla. Cada uno lleva un índice. */
 const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
@@ -86,8 +89,8 @@ const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
   envios: ['expediente', 'codigo', 'contraparte'],
   mensajes: ['envio', 'externo'],
   compromisos: ['hallazgo', 'envio', 'unidad'],
-  decisiones: ['agente'],
-  desenlaces: ['hallazgo', 'decision'],
+  decisiones: ['agente', 'caso.inspeccion', 'caso.hallazgo', 'caso.envio', 'caso.mensaje'],
+  desenlaces: ['hallazgo', 'mensaje', 'decision'],
   enlaces: [],
   accesos: ['recurso'],
   avisos: [],
@@ -96,7 +99,8 @@ const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
 
 export const NOMBRES_TABLAS = Object.keys(INDICES) as NombreTabla[];
 
-const VERSION_ESQUEMA = 1;
+/** Súbela al cambiar los índices: los que falten se crean al abrir. */
+const VERSION_ESQUEMA = 2;
 
 type Filtro<T extends NombreTabla> = {
   [C in Campo<T>]?: Valor | boolean | readonly (string | number)[];
@@ -147,7 +151,7 @@ export class Almacen {
         );
         for (const campo of INDICES[tabla]) {
           this.#sql.todo(
-            `CREATE INDEX IF NOT EXISTS i_${tabla}_${campo} ON ${tabla} (json_extract(json, '$.${campo}'))`,
+            `CREATE INDEX IF NOT EXISTS i_${tabla}_${campo.replace('.', '_')} ON ${tabla} (json_extract(json, '$.${campo}'))`,
           );
         }
       }

@@ -538,21 +538,25 @@ export interface Decision {
   fundamento: string;
   /** Cuáles de las entradas dice haber usado. Ya validadas. */
   citas: string[];
+  /** Lo que citó y no estaba entre las entradas. El arnés no lo acepta, pero deja constancia. */
+  citasRechazadas: string[];
   herramientas: LlamadaHerramienta[];
   /** Hasta que empezó a responder. Importa en el Guía. */
   primeraPalabraMs: number | null;
   duracionMs: number;
   uso: UsoModelo;
+  /** En dólares, como cobran los servicios. */
   costoModelo: number;
   costoServicios: number;
   modelo: string;
   versionInstrucciones: string;
   versionBase: string;
-  fin: 'ok' | 'limite' | 'error' | 'negativa';
+  /** `en_curso` se escribe al partir: si el servidor se cae a la mitad, la fila queda así. */
+  fin: 'en_curso' | 'ok' | 'limite' | 'error' | 'negativa';
   error: string | null;
 }
 
-/** Qué pasó después con cada cosa que decidió el agente. */
+/** Qué pasó después con cada cosa que decidió el agente. Parte pendiente. */
 export interface Desenlace {
   id: string;
   decision: string | null;
@@ -560,9 +564,9 @@ export interface Desenlace {
   mensaje: string | null;
   campo: string;
   propuesto: string;
-  final: string;
-  resultado: 'confirmado' | 'corregido' | 'descartado';
-  quien: string;
+  final: string | null;
+  resultado: 'pendiente' | 'confirmado' | 'corregido' | 'descartado';
+  quien: string | null;
   motivo: string | null;
   cuando: string;
 }

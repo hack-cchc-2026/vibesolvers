@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Firmado } from '../acceso/firmas.ts';
 import type { Credencial } from '../acceso/permisos.ts';
+import { crearArnes } from '../agentes/arnes.ts';
 import { oyente, type ProyectoRemoto, servirProyecto } from '../api/proyecto.ts';
 import { fallo } from '../api/ruta.ts';
 import type { Puertos } from '../casos/puertos.ts';
@@ -30,6 +31,16 @@ export class ProyectoDO extends DurableObject<Entorno> {
       almacen,
       archivos: archivosR2(entorno.ARCHIVOS),
       directorio: directorioDe(entorno),
+      arnes: crearArnes({
+        almacen,
+        clave: entorno.ANTHROPIC_API_KEY,
+        modelos: {
+          guia: entorno.MODELO_GUIA,
+          revisor: entorno.MODELO_REVISOR,
+          redactor: entorno.MODELO_REDACTOR,
+          coordinador: entorno.MODELO_COORDINADOR,
+        },
+      }),
       ajustes: { urlPublica: entorno.URL_PUBLICA, secreto: entorno.SECRETO_FIRMA },
     };
     this.#servidor = servirProyecto(this.#p);

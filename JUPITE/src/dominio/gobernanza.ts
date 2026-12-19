@@ -51,6 +51,7 @@ export const PERMISOS = {
   publicar_regla: { actores: ["jefatura"], motivo: true },
   aprobar_campana: { actores: ["jefatura"], motivo: true },
   asignar_turnos: { actores: ["jefatura"], motivo: false },
+  importar_datos: { actores: ["jefatura", "ejecutivo"], motivo: false },
   confirmar_antecedentes: { actores: ["administracion"], motivo: false },
   acusar_alerta: { actores: ["administracion", "jefatura", "ejecutivo"], motivo: false },
   responder_solicitud: { actores: ["constructora"], motivo: false },

@@ -1,0 +1,75 @@
+# Activación: instalar, cargar, probar, activar, pausar y revertir
+
+Cómo pasar de la demo a un primer edificio real sin que salga nada antes de tiempo. La lista de requisitos con su estado, evidencia, responsable y bloqueo vive en `/activacion`. Esta guía dice cómo cumplirlos.
+
+## Qué funciona hoy y dónde
+
+| Pieza | Local (`pnpm run dev`) | Simulado | Probado con proveedor |
+|---|---|---|---|
+| Modos demo / observación / piloto, pausas, permisos, reglas versionadas | Sí (`/gobernanza`) | — | No aplica |
+| Filtro de tres decisiones y bandeja de la constructora | Sí (`/constructora`) | La respuesta de la constructora se da en la página | No |
+| Incidentes, contacto preventivo y ruta de gas | Sí (`/incidentes`) | Los envíos quedan en la bandeja del demo | No |
+| Importación por CSV con errores por fila | Sí (`/activacion`) | — | No aplica |
+| Llamada de voz del agente | El guion de `/llamada?prueba` | Sin ElevenLabs | Solo en el despliegue con ElevenLabs |
+| SMS, WhatsApp y correo | No salen | Bandeja del demo (`/api/bandeja`) | **No**: ningún canal está listo |
+
+Ningún canal se declara listo sin una prueba de extremo a extremo con un destinatario interno autorizado.
+
+## 1. Instalación desde cero
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars          # TOOLS_SECRET de prueba; nunca se sube
+cp wrangler.example.jsonc wrangler.jsonc
+pnpm run check                          # formato, tipos, lint, knip y pruebas
+pnpm run dev                            # http://localhost:8787
+```
+
+Revisa que `/`, `/gobernanza`, `/activacion` y `/llamada?prueba` carguen. El modo inicial es **demo**: datos ficticios, y nada sale de la bandeja.
+
+## 2. Configuración
+
+- `wrangler.jsonc`: `NOMBRE_INMOBILIARIA`, `NOMBRE_AGENTE` y `PRECIOS` (opcional, para la traza de costos).
+- Secretos: `pnpm exec wrangler secret put TOOLS_SECRET` y `ELEVENLABS_WEBHOOK_SECRET`. Nunca en el repositorio ni en el chat.
+- En `/gobernanza` (como jefatura), revisa las reglas vigentes. Cada cambio pide motivo y crea una versión nueva; la anterior se puede restaurar.
+
+## 3. Carga de datos
+
+En `/activacion`, importa en este orden: `unidades` (con su torre), `contactos` (autorizados o no), `conexiones` (validadas por administración, con fuente y fecha), `responsables`, `turnos`, `preferencias` y `mudanzas`.
+
+- Cada archivo se valida fila por fila. Si una fila falla, no se guarda nada y sigue vigente la última versión válida. Los errores quedan a la vista con su número de fila.
+- Una conexión que mezcla torres se rechaza (cruza contra `unidades`).
+- Los datos importados se usan en **observación y piloto**. En demo siguen los edificios ficticios de `src/datos/`.
+- El protocolo de emergencia de gas todavía no se importa. Sin protocolo, la ruta de gas escala a una persona y no avisa al edificio por su cuenta.
+
+## 4. Prueba
+
+1. Cambia a **observación** en `/gobernanza` (jefatura, con motivo). El reinicio de la demo queda deshabilitado: `POST /api/reiniciar` responde 403.
+2. Registra casos (o deja que el agente los registre). En `/incidentes`, `/constructora` y la bandeja se ven las propuestas, marcadas `bloqueado_observacion`: nada sale.
+3. Revisa con postventa que las propuestas tengan sentido: destinatarios, mensajes y que no se mezclen torres.
+4. Prueba cada canal con un destinatario interno autorizado antes de marcar la telefonía como verificada.
+
+## 5. Activación gradual
+
+1. **Piloto** con un solo edificio habilitado (casillas en `/gobernanza`). Los demás quedan `fuera_de_piloto`.
+2. Sin telefonía verificada, todo va a la **cola de gestión manual**, etiquetado como no enviado. Un ejecutivo lo gestiona a mano.
+3. Amplía edificio por edificio, mirando en `/panel` y `/traza` las devoluciones de la constructora, los contactos útiles y las urgencias.
+
+## 6. Pausa
+
+- **Global** (solo jefatura) o **por caso o incidente** (ejecutivo o jefatura), siempre con motivo, desde `/gobernanza`.
+- La salida revalida la pausa justo antes de cada envío. Los envíos programados quedan **retenidos** (no se pierden ni salen) hasta reanudar.
+- Las alertas de gas también se detienen con una pausa global. Entonces el agente no dice que se avisó a nadie y el caso queda para una persona.
+
+## 7. Reversión
+
+- **Reglas**: en `/gobernanza`, restaura la versión anterior. Queda una versión nueva que dice a cuál restaura.
+- **Modo**: vuelve a observación. Desde ese momento nada sale.
+- **Datos**: importa de nuevo el CSV anterior (queda como una versión nueva).
+- **Código**: `pnpm exec wrangler rollback` vuelve a la versión anterior del Worker. Pide permiso antes: toca producción.
+
+## 8. Recuperación de pendientes
+
+- Después de una pausa, **reanudar** procesa los envíos retenidos que ya vencieron: se revalidan uno por uno y salen o quedan con su motivo.
+- Las tareas persistentes (esperar al técnico, sin respuesta de la constructora, acuse de una alerta de gas) se guardan en el Durable Object y las corre su alarma. Sobreviven a un reinicio del Worker.
+- Los seguimientos humanos (antecedentes pedidos, contactos sin respuesta, mapa faltante) se ven en `/constructora` y `/incidentes` con su responsable y vencimiento.

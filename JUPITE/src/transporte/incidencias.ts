@@ -9,7 +9,13 @@ import { ErrorDeDatos } from "../dominio/agenda.ts";
 import type { Filtro } from "../dominio/filtro.ts";
 import type { ReclamoConGarantia } from "../dominio/garantias.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
-import { Incidentes, type AlertaEmergencia, type Incidente } from "../dominio/incidentes.ts";
+import {
+  Incidentes,
+  type AlertaEmergencia,
+  type DatosEdificios,
+  type Incidente,
+} from "../dominio/incidentes.ts";
+import { Importaciones } from "../dominio/importacion.ts";
 import { Tareas, type Tarea } from "../dominio/tareas.ts";
 import { aTexto } from "../dominio/texto.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
@@ -99,6 +105,65 @@ export const NOMBRE_ESCENARIO: Readonly<Record<string, string>> = {
   gas_parque: "Posible fuga de gas en Parque Providencia (sin protocolo)",
 };
 
+/**
+ * Los edificios desde las importaciones: torres de unidades.csv, conexiones validadas, contactos
+ * autorizados y responsables. El protocolo de gas no se importa todavía: sin él, la ruta de gas
+ * escala a una persona en vez de activar avisos (nunca se inventa un protocolo).
+ */
+function datosImportados(e: Awaited<ReturnType<Importaciones["estado"]>>): DatosEdificios {
+  const unidades = e.vigentes.unidades?.filas ?? [];
+  const responsables = e.vigentes.responsables?.filas ?? [];
+  const conexiones = (e.vigentes.conexiones?.filas ?? []).map((f) => ({
+    id: f.id ?? "",
+    proyecto: f.proyecto ?? "",
+    torre: f.torre ?? "",
+    recinto: f.recinto ?? "",
+    instalacion: f.instalacion ?? "",
+    unidades: (f.unidades ?? "")
+      .split("|")
+      .map((u) => u.trim())
+      .sort((a, b) => Number(a) - Number(b)),
+    validada_por: f.validada_por ?? "",
+    fecha: f.fecha ?? "",
+  }));
+  const proyectos = [...new Set(responsables.map((r) => r.proyecto ?? ""))];
+  const destino = (proyecto: string, rol: string) => {
+    const r = responsables.find((x) => x.proyecto === proyecto && x.rol === rol);
+    return r ? { nombre: r.nombre ?? "", destino: r.destino ?? "" } : null;
+  };
+  const canal = DATOS_EDIFICIOS.matriz[0]?.canal_postventa ?? "el canal de postventa";
+  return {
+    torre: (proyecto, unidad) =>
+      unidades.find((u) => u.proyecto === proyecto && u.unidad === unidad)?.torre ?? null,
+    conexiones,
+    matriz: proyectos.map((proyecto) => ({
+      proyecto,
+      canal_postventa: canal,
+      administracion: destino(proyecto, "administracion") ?? {
+        nombre: "Administración",
+        destino: "",
+      },
+      guardia: destino(proyecto, "guardia"),
+      respaldo: destino(proyecto, "respaldo") ?? { nombre: "Jefatura de postventa", destino: "" },
+      protocolo_gas: null,
+      contacto_preventivo: conexiones.some((c) => c.proyecto === proyecto),
+    })),
+    contactos: (e.vigentes.contactos?.filas ?? []).flatMap((f) =>
+      f.canal === "sms" || f.canal === "whatsapp"
+        ? [
+            {
+              proyecto: f.proyecto ?? "",
+              unidad: f.unidad ?? "",
+              destino: f.destino ?? "",
+              canal: f.canal,
+              autorizado: f.autorizado === "si",
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
 function numero(unidad: string): string {
   return /\d+/.exec(unidad)?.[0] ?? unidad.trim();
 }
@@ -119,8 +184,14 @@ export class Incidencias {
     this.d = deps;
   }
 
-  incidentes(): Incidentes {
-    return new Incidentes(this.d.almacen, DATOS_EDIFICIOS);
+  /** En modo demo, los edificios ficticios; en observación o piloto, solo lo importado por CSV. */
+  async incidentes(): Promise<Incidentes> {
+    const modo = (await new Gobernanza(this.d.almacen).estado()).modo;
+    if (modo === "demo") return new Incidentes(this.d.almacen, DATOS_EDIFICIOS);
+    return new Incidentes(
+      this.d.almacen,
+      datosImportados(await new Importaciones(this.d.almacen).estado()),
+    );
   }
 
   private tareas(): Tareas {
@@ -142,7 +213,7 @@ export class Incidencias {
   }
 
   private async gas(reclamo: ReclamoConGarantia, ahora: Date): Promise<RespuestaTool> {
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     const abierto = await inc.emergencia(
       { reclamo_id: reclamo.id, proyecto: reclamo.proyecto, unidad: numero(reclamo.unidad) },
       ahora,
@@ -202,7 +273,7 @@ export class Incidencias {
     ahora: Date,
   ): Promise<number> {
     let enviadas = 0;
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     for (const a of alertas) {
       const salida = await salidaDe(this.d.almacen).enviarCon(
         {
@@ -231,7 +302,7 @@ export class Incidencias {
     filtro: Filtro,
     ahora: Date,
   ): Promise<RespuestaTool> {
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     const reglas = reglasDe(this.d.almacen);
     const pisosAbajo = await reglas.parametro(
       "contacto_preventivo_conexion",
@@ -295,7 +366,7 @@ export class Incidencias {
 
   /** Sin tabla de conexiones: se pide a administración que delimite el alcance (sin datos personales). */
   private async pedirMapa(i: Incidente, reclamoId: string, ahora: Date): Promise<void> {
-    const admin = this.incidentes().matriz(i.proyecto)?.administracion ?? null;
+    const admin = (await this.incidentes()).matriz(i.proyecto)?.administracion ?? null;
     if (admin)
       await salidaDe(this.d.almacen).enviarCon(
         {
@@ -342,7 +413,7 @@ export class Incidencias {
     const tecnico = this.d.catalogo.equipo.find((t) => t.id === tecnicoId);
     if (!tecnico) return null;
     const s = await c.enviarSolicitud(reclamo.id, filtro, tecnico, i.id, i.id, i.unidades, ahora);
-    if (!i.solicitud_id) await this.incidentes().anotarSolicitud(i.id, s.id);
+    if (!i.solicitud_id) await (await this.incidentes()).anotarSolicitud(i.id, s.id);
     return s.id;
   }
 
@@ -352,7 +423,7 @@ export class Incidencias {
     body: Record<string, unknown>,
     ahora: Date,
   ): Promise<Record<string, unknown>> {
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     const accion = aTexto(body.accion);
     if (accion === "simular") return this.simular(aTexto(body.escenario));
     if (accion === "aprobar_contacto") {
@@ -403,7 +474,7 @@ export class Incidencias {
       },
       ahora,
     );
-    const enviado = await this.incidentes().marcarEnviado(c.id, salida.estado, ahora);
+    const enviado = await (await this.incidentes()).marcarEnviado(c.id, salida.estado, ahora);
     await this.trazaContacto(
       i.id,
       `${c.id} a la unidad ${c.unidad}: ${salida.motivo}`,
@@ -419,7 +490,7 @@ export class Incidencias {
     estado: string,
     ahora: Date,
   ): Promise<void> {
-    const i = (await this.incidentes().lista()).find((x) => x.id === incidenteId);
+    const i = (await (await this.incidentes()).lista()).find((x) => x.id === incidenteId);
     await this.d.trazador().evento(
       {
         actor: "ejecutivo",
@@ -433,7 +504,7 @@ export class Incidencias {
   }
 
   private async responderContacto(actor: string, body: Record<string, unknown>, ahora: Date) {
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     const max = await reglasDe(this.d.almacen).parametro(
       "contacto_preventivo_conexion",
       "reintentos_max",
@@ -503,7 +574,7 @@ export class Incidencias {
 
   /** Nadie acusó recibo de la alerta de gas: se alerta al respaldo y queda en la traza. */
   private async correr(t: Tarea, ahora: Date): Promise<void> {
-    const inc = this.incidentes();
+    const inc = await this.incidentes();
     const i = (await inc.lista()).find((x) => x.id === aTexto(t.datos.incidente_id));
     if (!i || i.alertas.some((a) => a.acuse)) {
       await this.tareas().terminar(t.id, "Ya había acuse", ahora);
@@ -529,6 +600,6 @@ export class Incidencias {
   }
 
   async reiniciar(): Promise<void> {
-    await this.incidentes().reiniciar();
+    await (await this.incidentes()).reiniciar();
   }
 }

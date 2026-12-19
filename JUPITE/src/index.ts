@@ -115,9 +115,11 @@ export default {
         return json(await agenda.telefono(quien));
       }
     }
-    // Datos de prueba: cualquiera con la página puede reiniciar el demo.
+    // Datos de prueba: en modo demo cualquiera con la página puede reiniciar; en observación o
+    // piloto el reinicio queda deshabilitado (podría haber datos reales).
     if (request.method === "POST" && url.pathname === "/api/reiniciar") {
-      await agenda.reiniciar();
+      if (!(await agenda.reiniciarDemo()))
+        return json({ ok: false, error: "El reinicio solo está habilitado en modo demo" }, 403);
       return json({ ok: true });
     }
 

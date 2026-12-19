@@ -49,6 +49,8 @@ import {
 import { nombreAgente } from "./entorno.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
+import { Importaciones } from "../dominio/importacion.ts";
+import { evaluarRequisitos } from "../dominio/requisitos.ts";
 import {
   accionGobernanza,
   conPermisos,
@@ -114,11 +116,28 @@ export class AgendaDO extends DurableObject<Env> {
     const c = this.coordinador();
     return {
       gobernanza: await new Gobernanza(this.almacen()).estado(),
-      incidentes: await this.incidencias().incidentes().lista(),
+      incidentes: await (await this.incidencias().incidentes()).lista(),
       solicitudes: await c.solicitudes().lista(),
       tareas: await c.tareas().lista(),
       bandeja: await this.bandeja().lista(),
     };
+  }
+
+  /** Lo que muestra /activacion: requisitos evaluados e importaciones por CSV. */
+  async vistaActivacion() {
+    const gobernanza = await new Gobernanza(this.almacen()).estado();
+    const importaciones = await new Importaciones(this.almacen()).estado();
+    const importado = Object.fromEntries(
+      Object.entries(importaciones.vigentes).map(([t, v]) => [t, v.version]),
+    );
+    return { gobernanza, importaciones, requisitos: evaluarRequisitos({ gobernanza, importado }) };
+  }
+
+  /** POST /api/reiniciar: solo en modo demo (con datos reales, el reinicio queda deshabilitado). */
+  async reiniciarDemo(): Promise<boolean> {
+    if ((await new Gobernanza(this.almacen()).estado()).modo !== "demo") return false;
+    await this.reiniciar();
+    return true;
   }
 
   /** La próxima tarea automática (coordinación o incidentes), para la alarma. */
@@ -375,6 +394,10 @@ export class AgendaDO extends DurableObject<Env> {
       await this.programarAlarma(await this.proximaTarea());
       return r;
     }
+    if (area === "activacion")
+      return conPermisos(async () => ({
+        intento: await new Importaciones(this.almacen()).importar(actor, body, ahora),
+      }));
     if (area === "incidentes") {
       const r = await conPermisos(() => this.incidencias().accion(actor, body, ahora));
       await this.programarAlarma(await this.proximaTarea());
@@ -654,6 +677,7 @@ export class AgendaDO extends DurableObject<Env> {
     await this.coordinador().solicitudes().reiniciar();
     await this.coordinador().tareas().reiniciar();
     await this.incidencias().reiniciar();
+    await new Importaciones(this.almacen()).reiniciar();
     await this.almacen().put("filtros", {});
     await reglasDe(this.almacen()).reiniciar();
   }

@@ -6,10 +6,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CATALOGO } from "../src/datos/demo.ts";
 import { DATOS_EDIFICIOS } from "../src/datos/edificio.ts";
+import { EJEMPLOS_CSV } from "../src/datos/importacion.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
 import { Consultas } from "../src/dominio/consultas.ts";
 import { leerPrecios } from "../src/dominio/costos.ts";
 import { ErrorDePermiso, Gobernanza } from "../src/dominio/gobernanza.ts";
+import { Importaciones } from "../src/dominio/importacion.ts";
 import { Incidentes, type Incidente } from "../src/dominio/incidentes.ts";
 import { SalidaControlada } from "../src/dominio/salida.ts";
 import { Tareas } from "../src/dominio/tareas.ts";
@@ -53,7 +55,7 @@ function montar() {
   });
   const simular = (escenario: string) =>
     inc.accion("ejecutivo", { accion: "simular", escenario }, AHORA);
-  const lista = () => inc.incidentes().lista();
+  const lista = async () => (await inc.incidentes()).lista();
   const bandeja = () => new SalidaControlada(almacen, new Gobernanza(almacen)).lista();
   return { almacen, coord, inc, simular, lista, bandeja, registrar };
 }
@@ -381,4 +383,50 @@ test("gas con pausa global: la alerta queda retenida y el agente no dice que se 
   assert.match(JSON.stringify(r.para_decir), /no digas que se avisó/);
   const i = (await m.lista()).at(-1);
   assert.ok(i?.alertas.every((a) => a.salida === "detenido_pausa"));
+});
+
+test("en observación se usan solo los datos importados y las salidas quedan bloqueadas", async () => {
+  const m = montar();
+  const g = new Gobernanza(m.almacen);
+  await g.cambiarModo("jefatura", { modo: "observacion", motivo: "lunes" }, AHORA);
+  // Sin importar nada: no hay mapa, no se contacta a nadie.
+  const sinDatos = {
+    nombre_cliente: "Marta",
+    proyecto: "Edificio Mirador Ñuñoa",
+    unidad: "depto 1204",
+    categoria: "gasfiteria",
+    partida: "gasfiteria",
+    riesgos: "filtracion_activa",
+    descripcion: "Gotea agua bajo el lavamanos",
+    urgencia: "alta",
+    datos_confirmados: true,
+  };
+  await m.registrar(sinDatos);
+  assert.deepEqual(uno(await m.lista()).contactos, []);
+  // Con unidades, contactos y conexiones importados: la propuesta vuelve, y no sale nada.
+  const imp = new Importaciones(m.almacen);
+  for (const tipo of ["unidades", "contactos", "conexiones", "responsables"] as const)
+    await imp.importar("jefatura", { tipo, csv: EJEMPLOS_CSV[tipo] }, AHORA);
+  await m.registrar({
+    ...sinDatos,
+    nombre_cliente: "Rosa",
+    unidad: "depto 1304",
+    conversation_id: "otra",
+  });
+  const i = (await m.lista()).find((x) => x.conexion_id === "MN-A-04-SAN");
+  assert.ok(i);
+  assert.deepEqual(
+    i.contactos.map((c) => c.unidad),
+    ["1104"],
+  );
+  const c = i.contactos[0];
+  assert.ok(c);
+  await m.inc.accion(
+    "ejecutivo",
+    { accion: "aprobar_contacto", id: c.id, version: c.version },
+    AHORA,
+  );
+  const aviso = (await m.bandeja()).find((b) => b.para === "vecino");
+  assert.equal(aviso?.estado, "bloqueado_observacion");
+  assert.equal((await m.lista()).find((x) => x.id === i.id)?.contactos[0]?.estado, "aprobado");
 });

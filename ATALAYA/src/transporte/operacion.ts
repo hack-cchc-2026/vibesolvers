@@ -3,7 +3,12 @@
 
 import { REGLAS_INICIALES, reglasDeLaTool } from "../datos/reglas.ts";
 import { ErrorDeDatos } from "../dominio/agenda.ts";
-import { ErrorDePermiso, exigirPermiso, Gobernanza, PERMISOS } from "../dominio/gobernanza.ts";
+import {
+  ErrorDePermiso,
+  exigirPermiso,
+  Gobernanza,
+  permisosVigentes,
+} from "../dominio/gobernanza.ts";
 import { telefonoOculto, type ProveedorSalida } from "../dominio/mensajeria.ts";
 import { citaRegla, Reglas } from "../dominio/reglas.ts";
 import { type AlEnviar, SalidaControlada } from "../dominio/salida.ts";
@@ -62,7 +67,7 @@ export async function vistaGobernanza(
     estado: await new Gobernanza(almacen).estado(),
     reglas: await reglasDe(almacen).lista(ahora),
     bandeja: [...(await salidaDe(almacen).lista())].reverse(),
-    permisos: PERMISOS,
+    permisos: permisosVigentes(),
     proveedor: proveedor ? { nombre: proveedor.nombre, canales: [...proveedor.canales] } : null,
   };
 }

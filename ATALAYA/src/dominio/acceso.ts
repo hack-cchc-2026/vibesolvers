@@ -215,7 +215,7 @@ export async function verificarJwt(
 /**
  * Las rutas de cada rol con Access activo. La jefatura y los ejecutivos ven todo; los demás,
  * solo lo suyo (una ruta que termina en «/» abarca lo que cuelga de ella). El permiso de cada
- * acción lo sigue revisando el servidor con PERMISOS (gobernanza.ts). El agente (la IA) no entra
+ * acción lo sigue revisando el servidor con la tabla de permisos vigente (gobernanza.ts). El agente (la IA) no entra
  * por páginas: usa /tools/* con TOOLS_SECRET.
  */
 const RUTAS_POR_ROL: Readonly<Record<ActorGobernanza, "todas" | readonly string[]>> = {

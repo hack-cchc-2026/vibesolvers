@@ -15,7 +15,7 @@ Leyenda: ✅ implementado y probado · 🔌 interfaz lista, falta el adaptador r
 | Avisos a cada actor | Bandeja de salida (`/api/bandeja`): no se envía nada | SMS/WhatsApp (Twilio, WhatsApp Business) y correo | ✅ mensajes · 🔌 `CanalSalida` |
 | Orden de trabajo | `/orden/VIS-…` (imprimible/PDF) y `.json` | Igual, adjunta en el correo al subcontratista | ✅ |
 | Reporte a la constructora | `/api/reporte.csv` | Igual, más envío semanal programado | ✅ CSV · 📄 envío |
-| Acceso | Todo público (datos inventados) | Cloudflare Access por rol; enlaces firmados para subcontratistas | 📄 |
+| Acceso | Todo público sin configuración (datos inventados) | Cloudflare Access por rol; enlaces firmados para subcontratistas y clientes ([acceso.md](acceso.md)) | ✅ con `ACCESO_*` y `ENLACES_SECRET` |
 
 ## 1. Datos maestros: clientes, unidades, entregas y subcontratistas
 
@@ -82,7 +82,7 @@ Tres niveles, según lo que tenga cada empresa:
 | Constructora | `/panel` y el CSV, sin datos personales | Access, grupo «constructora». |
 | Cliente | Nada en la web | Solo recibe SMS/WhatsApp; para cambiar algo vuelve a llamar con su número de reclamo. |
 
-En el demo todo es público porque los datos son inventados; `/api/reiniciar` es lo primero que se cierra.
+En el demo todo es público porque los datos son inventados; `/api/reiniciar` es lo primero que se cierra. Con `ACCESO_EQUIPO` y `ACCESO_AUD` el Worker exige Cloudflare Access, el actor sale del rol (`ACCESO_ROLES`) y los externos entran con enlaces firmados: ver [acceso.md](acceso.md).
 
 ## 6. Datos personales (Ley 19.628 y su reforma)
 
@@ -99,6 +99,6 @@ Rige la Ley 19.628 sobre protección de la vida privada, reformada por la Ley 21
 1. Adaptador real de `CanalSalida` (Twilio SMS/WhatsApp + correo) con cola de reintentos.
 2. Número real conectado a ElevenLabs y llamada saliente al subcontratista en vez de `/tecnico`.
 3. Cron de sincronización del catálogo desde el ERP/planilla, con validación y última copia buena.
-4. Cloudflare Access por rol y enlaces firmados para las órdenes.
+4. ~~Cloudflare Access por rol y enlaces firmados para las órdenes~~ (hecho: [acceso.md](acceso.md)); falta el aislamiento por proyecto.
 5. `.ics` con `METHOD:REQUEST` y lectura de las respuestas por Email Routing (o integración con Google/Microsoft).
 6. Primer mensaje con aviso de grabación, y políticas de retención configuradas.

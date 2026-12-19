@@ -47,7 +47,7 @@ const CHIP: Readonly<Record<EstadoSolicitud, readonly [string, string]>> = {
 function acciones(s: Solicitud): string {
   if (s.estado === "enviada")
     return `<div class="respuesta">
-      ${formulario(API, "responder", `<button type="submit" class="primario">Aceptar y coordinar la visita</button>`, { id: s.id, respuesta: "aceptar" })}
+      ${formulario(API, "responder", `<button type="submit" class="primario">Aceptar y coordinar</button>`, { id: s.id, respuesta: "aceptar" })}
       <div class="otras">${formulario(API, "responder", `<input name="motivo" aria-label="Qué antecedente falta" placeholder="Qué antecedente falta" size="24"><button type="submit">Pedir antecedentes</button>`, { id: s.id, respuesta: "pedir_antecedentes" })}
       ${formulario(API, "responder", `<input name="motivo" aria-label="Motivo para declinar" placeholder="Motivo para declinar" size="24"><button type="submit" class="peligro">Declinar</button>`, { id: s.id, respuesta: "declinar" })}</div>
     </div>`;

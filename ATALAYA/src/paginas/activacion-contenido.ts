@@ -30,7 +30,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
   {
     id: "instalacion",
     titulo: "Preparar tu instalación",
-    cuando: "Día 1",
+    cuando: "Días 1 y 2",
     quien: ["atalaya"],
     resumen:
       "Una instalación propia, con su dirección web y sus datos separados de otros clientes.",
@@ -46,7 +46,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
   {
     id: "datos",
     titulo: "Cargar tus datos",
-    cuando: "Días 1 y 2",
+    cuando: "Días 1 a 4",
     quien: ["postventa"],
     resumen:
       "Planillas que exportas desde Excel, Google Sheets o tu ERP. Parte por las cuatro primeras.",
@@ -58,7 +58,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
   {
     id: "acceso",
     titulo: "Dar acceso a tu equipo",
-    cuando: "Día 2",
+    cuando: "Días 3 y 4",
     quien: ["ti", "atalaya"],
     resumen: "Cada persona usa su cuenta de Google Workspace o Microsoft 365 y ve lo de su rol.",
     pasos: [
@@ -73,7 +73,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
   {
     id: "telefono",
     titulo: "Conectar tu teléfono",
-    cuando: "Día 3",
+    cuando: "Día 5",
     quien: ["postventa", "ti"],
     resumen:
       "Mantienes tu número. El agente toma las llamadas que tu equipo no alcanza a contestar.",
@@ -86,7 +86,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
   {
     id: "observacion",
     titulo: "Partir en observación",
-    cuando: "Día 3 y semana 1",
+    cuando: "Día 5 y semanas 1 y 2",
     quien: ["postventa"],
     resumen:
       "El agente atiende y registra. Ningún aviso sale a clientes, técnicos ni constructora.",

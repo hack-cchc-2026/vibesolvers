@@ -55,7 +55,8 @@ const ESTILOS_TRAZA = `
   .dato b { font-size: 26px; font-variant-numeric: tabular-nums; }
   .dato span { display: block; font-size: 14px; opacity: .8; }
   .quien { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 0; }
-  .quien > span { white-space: nowrap; }
+  .quien > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; opacity: 1; font-size: 15px; }
+  .quien .actor { display: inline-block; opacity: 1; }
   .conceptos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 4px; font-size: 16px; }
   .conceptos b { font-size: 16px; text-align: right; }
   .linea { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--borde); }

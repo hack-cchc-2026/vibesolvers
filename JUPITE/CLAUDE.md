@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+Guía para Claude Code (claude.ai/code) en este repo. Qué hace el demo y cómo se despliega está en el `README.md`; aquí van la estructura, los comandos y las convenciones de código.
+
+## REGLAS IMPORTANTES
+
+- **VALIDAR LOS CAMBIOS. NUNCA DECIR ALGO SIN VERIFICARLO.** No afirmes que algo funciona sin comprobarlo por el mismo camino que usa la persona: las páginas en el navegador (`pnpm run dev` y `/agenda`, `/llamada?prueba`, `/tecnico`), no solo las pruebas. Si no pudiste verificar algo, dilo explícitamente.
+- **Nada que gaste plata o toque producción sin que lo pidan**: `pnpm run deploy`, `pnpm run agente` (cambia los agentes reales de ElevenLabs), conversaciones o simulaciones de ElevenLabs (gastan créditos) y llamadas al Worker desplegado (`/api/reiniciar` borra el demo en vivo). Para probar, `pnpm run dev` y `/llamada?prueba`, que simula la conversación sin ElevenLabs.
+- Nunca copies, imprimas ni subas `.env`, `.dev.vars` ni `.agente.json`. En local basta un `.dev.vars` con un `TOOLS_SECRET` de prueba (`.dev.vars.example`); un worktree nuevo no lo trae y hay que crearlo.
+- Todo en español: código, comentarios, commits y documentación.
+
+## Estructura
+
+Un Cloudflare Worker (TypeScript, sin build propio: wrangler lo empaqueta) con un Durable Object y Workers AI.
+
+```
+src/index.ts          entrada del Worker: rutas HTTP (páginas, /api/*, /tools/*)
+src/dominio/          lógica pura, probada en Node: agenda, consultas al técnico, llamada en vivo,
+                      notas de la IA, tiempo (hora de Chile), tools del agente, tipos
+src/transporte/       Durable Object (AgendaDO), respuestas HTTP, variables del Worker
+src/paginas/          HTML de /, /agenda, /llamada y /tecnico; cada script del navegador en *-script.ts
+src/datos/demo.ts     datos inventados: equipo, proyectos, direcciones, RECLAMO_PRUEBA y el guion
+agent/                prompts de los dos agentes de ElevenLabs (los sube scripts/crear-agente.mjs)
+scripts/              crear-agente.mjs: crea o actualiza tools y agentes en ElevenLabs
+test/                 node --test con type stripping; test/apoyo.ts tiene el almacén en memoria
+```
+
+## Comandos
+
+```bash
+pnpm install
+pnpm run dev            # wrangler dev en el puerto 8787 (pasa otro con: pnpm exec wrangler dev --port N)
+pnpm run check          # quality gate: format:check + typecheck + lint + knip + test
+pnpm run format         # Prettier
+pnpm run test           # node --test "test/**/*.test.ts"
+pnpm run types          # regenera worker-configuration.d.ts después de cambiar wrangler.jsonc
+pnpm exec wrangler deploy --dry-run   # compila el Worker sin subir nada
+```
+
+- **Solo pnpm: nunca npm, npx ni yarn** (`pnpm exec`, `pnpm dlx`). `npm install` falla a propósito (`engines.npm` + `engine-strict` en `.npmrc`). Dependencias nuevas con `pnpm add -D x`, y el `pnpm-lock.yaml` se sube al día.
+- `pnpm-workspace.yaml` tiene `minimumReleaseAge: 4320`: pnpm no resuelve versiones publicadas hace menos de 3 días. Un parche urgente va con una sola entrada en `minimumReleaseAgeExclude`, nunca bajando el valor.
+
+## Convenciones
+
+- **Capas.** `src/dominio/` no importa `cloudflare:*`, `src/transporte/`, `src/paginas/` ni `src/datos/` (ESLint lo impide). Recibe por parámetro el `Almacen` (el storage del Durable Object, o un `Map` en las pruebas), el `Catalogo` (equipo, proyectos, direcciones) y la hora (`ahora: Date`), así que todo se prueba en Node sin workerd. `src/transporte/agenda-do.ts` solo conecta el dominio con `src/datos/demo.ts`; `src/index.ts` solo enruta.
+- **El dominio no nombra a nadie.** Ningún nombre de técnico, proyecto o cliente en `src/dominio/`: si algo depende de un dato del demo, va en `src/datos/demo.ts` y entra por el catálogo o por parámetro. El guion de `/llamada?prueba` tiene que calzar con `RECLAMO_PRUEBA` y `VISITA_DEL_GUION` (`test/datos.test.ts`).
+- **Tools.** Cada tool devuelve un `RespuestaTool` (valores JSON) con `ok` y, casi siempre, `para_decir`: el texto que el agente dice con sus palabras. Los errores de datos se lanzan como `ErrorDeDatos` y `ejecutarTool` los convierte en `{ ok: false, error }` para que el agente los maneje. Las rutas `/tools/*` y sus parámetros los usa `scripts/crear-agente.mjs`: si cambian, cambian ahí también.
+- **Scripts del navegador embebidos.** Los scripts de `/agenda`, `/llamada` y `/tecnico` (`src/paginas/*-script.ts`) van como texto dentro de una plantilla de TypeScript y se sirven en línea en el HTML. Por eso **no usan comillas invertidas ni `${}` propios**; los únicos `${}` son los del servidor, que insertan valores con `JSON.stringify` (ids de agentes, el guion, la versión del SDK). No los revisa ESLint ni tsc: `test/paginas.test.ts` comprueba que el HTML generado sea JS válido y que la agenda use los mismos estados finales que el dominio. Se evaluó sacarlos a archivos `.js` (assets o módulos de texto de wrangler): cambiaría la config de despliegue y las pruebas de Node ya no podrían generar las páginas, así que se mantienen embebidos.
+- **Límites de ESLint** (como en Plazip): `max-lines` 750 (un archivo que crece más se parte), sin aserciones `!` fuera de las pruebas, typescript-eslint `strictTypeChecked`, `noUncheckedIndexedAccess` en tsconfig. `console` solo en `src/index.ts` (logs a la observabilidad de Cloudflare) y `scripts/`.
+- **Campos que llegan en JSON**: se leen con `aTexto`, `texto` y `esVerdadero` (`src/dominio/texto.ts`), no con `String(...)` suelto.
+- **Fechas**: siempre en hora de Chile con `src/dominio/tiempo.ts` (el Worker corre en UTC); las pruebas fijan `AHORA` en un viernes de diciembre de 2026.
+- **Prompts.** `agent/*.md` no se formatea con Prettier (se sube tal cual) y cambiarlo cambia lo que dicen los agentes en producción después de `pnpm run agente`.
+- Commits chicos y descriptivos en español.

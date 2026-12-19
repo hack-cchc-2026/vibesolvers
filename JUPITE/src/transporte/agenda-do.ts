@@ -217,9 +217,9 @@ export class AgendaDO extends DurableObject<Env> {
       new Date(),
       nombreAgente(this.env),
     );
-    await this.trazador().consulta(body, r, new Date());
+    const reintento = await this.trazador().consulta(body, r, new Date());
     // Si va un subcontratista, en la traza queda que se llamó a esa empresa por la garantía de su partida.
-    if (r.ok && r.consulta.empresa)
+    if (r.ok && r.consulta.empresa && !reintento)
       await this.trazador().evento(
         {
           actor: "agente_ia",

@@ -366,3 +366,41 @@ test("las tools con el id de ElevenLabs se unen a la llamada de /llamada por el 
   assert.equal(inicio.tipo, "llamada_iniciada");
   assert.equal(tool.disparado_por, inicio.id);
 });
+
+test("si ElevenLabs repite agendar_visita, la traza no duplica la llamada ni la respuesta", async () => {
+  const almacen = almacenEnMemoria();
+  const agenda = new Agenda(almacen, CATALOGO);
+  const consultas = new Consultas(almacen, CATALOGO);
+  const t = new Trazador(almacen, PRECIOS_POR_DEFECTO);
+  const r = await ejecutarTool("/tools/registrar-reclamo", agenda, RECLAMO_PRUEBA, mas(10));
+  await t.tool("/tools/registrar-reclamo", RECLAMO_PRUEBA, r, mas(10));
+  const [opcion] = (await agenda.disponibilidad("1001", "", mas(20))).opciones;
+  assert.ok(opcion);
+  const visita = {
+    reclamo_id: "1001",
+    tecnico_id: opcion.tecnico_id,
+    inicio: opcion.inicio,
+    confirmado_por_cliente: true,
+  };
+  // Primera llamada a la tool (ElevenLabs la abandona porque la persona habló) y el reintento.
+  const primera = await iniciarConfirmacion(agenda, consultas, visita, mas(30), "Javi");
+  assert.equal(await t.consulta(visita, primera, mas(30)), false);
+  const segunda = await iniciarConfirmacion(agenda, consultas, visita, mas(32), "Javi");
+  assert.equal(await t.consulta(visita, segunda, mas(32)), true);
+  assert.ok(primera.ok && segunda.ok);
+  assert.equal(segunda.consulta.id, primera.consulta.id);
+  const c = await consultas.consulta(primera.consulta.id, mas(45));
+  assert.ok(c);
+  // Las dos esperas terminan con la misma respuesta del técnico.
+  for (const s of [45, 46]) {
+    const fin = await terminarConfirmacion(agenda, c, visita, mas(s));
+    await t.respuesta(c, visita, fin, mas(s));
+  }
+  const tipos = (await t.vista(null)).eventos.map((e) => e.tipo);
+  const cuenta = (tipo: string) => tipos.filter((x) => x === tipo).length;
+  assert.equal(cuenta("llamada_tecnico"), 1);
+  assert.equal(cuenta("visita_propuesta"), 1);
+  assert.equal(cuenta("visita_confirmada"), 1);
+  assert.equal(cuenta("visita_agendada"), 1);
+  assert.equal(cuenta("reintento"), 1);
+});

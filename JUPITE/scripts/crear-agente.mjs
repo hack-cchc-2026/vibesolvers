@@ -264,6 +264,9 @@ const tools = [
       response_timeout_secs: 60,
       tool_call_sound: config.musicaEspera,
       tool_call_sound_behavior: "always",
+      // Si la persona dice «ya, aquí espero» mientras suena el técnico, ElevenLabs abandonaba la
+      // tool y el agente la pedía de nuevo («lo llamo de nuevo»). Mientras espera, no se interrumpe.
+      disable_interruptions: true,
     },
   ),
   webhook(

@@ -137,22 +137,53 @@ export class Trazador {
     }, ahora);
   }
 
-  /** agendar_visita, primer paso: el cliente aceptó una hora y se llama al técnico. */
+  /**
+   * agendar_visita, primer paso: el cliente aceptó una hora y se llama al técnico. Devuelve true
+   * si era un reintento de una llamada que ya estaba en curso (ElevenLabs abandona la tool si la
+   * persona habla mientras espera y el agente la vuelve a pedir): entonces queda un solo evento
+   * «reintento» y no se repite la cadena propuesta → llamada.
+   */
   async consulta(
     body: Record<string, unknown>,
     r: { ok: true; consulta: Consulta } | { ok: false; error: string },
     ahora: Date,
-  ) {
+  ): Promise<boolean> {
+    let reintento = false;
     await this.seguro(async () => {
-      await this.anotar(eventosDeConsulta(body, r), ahora, {
-        conversacion: await this.conversacion(body),
-      });
+      const conversacion = await this.conversacion(body);
+      const previa = r.ok ? await this.llamadaAlTecnico(r.consulta.id) : null;
+      if (r.ok && previa) {
+        reintento = true;
+        await this.anotar(
+          [
+            {
+              reclamo_id: r.consulta.reclamo_id,
+              actor: "sistema",
+              tipo: "reintento",
+              resumen: `agendar_visita se repitió mientras se llamaba a ${r.consulta.tecnico.split(" ")[0] ?? ""}: se sumó a la misma llamada, sin duplicar`,
+              datos: { consulta_id: r.consulta.id },
+            },
+          ],
+          ahora,
+          { conversacion, causa: previa },
+        );
+        return;
+      }
+      await this.anotar(eventosDeConsulta(body, r), ahora, { conversacion });
     }, ahora);
+    return reintento;
   }
 
   /** agendar_visita, segundo paso: lo que respondió el técnico (o el plazo vencido). */
   async respuesta(c: Consulta, body: Record<string, unknown>, r: RespuestaTool, ahora: Date) {
     await this.seguro(async () => {
+      // Un reintento de la tool recibe la misma respuesta: ya quedó anotada la primera vez.
+      const anotada = await this.traza.ultimo(
+        (e) =>
+          (e.tipo === "visita_confirmada" || e.tipo === "visita_rechazada") &&
+          e.datos.consulta_id === c.id,
+      );
+      if (anotada) return;
       await this.anotar(eventosDeRespuesta(c, r), ahora, {
         conversacion: await this.conversacion(body),
         causa: await this.llamadaAlTecnico(c.id),

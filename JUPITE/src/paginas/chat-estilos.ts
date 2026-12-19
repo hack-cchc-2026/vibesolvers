@@ -2,6 +2,7 @@
 // cálidos, el violeta solo para foco y «en curso», y color únicamente en los estados de la foto.
 
 export const ESTILOS_CHAT = `
+  [hidden] { display: none !important; }
   .hilo { overflow-y: auto; padding: 18px 18px 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0;
     background: var(--fondo); }
   .dia { align-self: center; font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
@@ -46,6 +47,7 @@ export const ESTILOS_CHAT = `
   .fichas { border-top: 1px solid var(--linea); background: var(--superficie-2); padding: 10px 14px; font-size: 13.5px; }
   .fichas[hidden] { display: none; }
   .fichas ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+  .fichas button { white-space: nowrap; }
   .fichas li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
   .vacio { margin: auto; text-align: center; color: var(--tinta-2); max-width: 40ch; font-size: 14px; }
 `;
@@ -62,7 +64,7 @@ export const ESTILOS_CELULAR = `
 /** /chat en el escritorio: la lista a la izquierda y la conversación a la derecha. */
 export const ESTILOS_BANDEJA = `
   body { max-width: 1280px; padding-bottom: 20px; }
-  .bandeja { display: grid; grid-template-columns: 330px 1fr; height: calc(100vh - 170px); min-height: 480px;
+  .bandeja { display: grid; grid-template-columns: 330px 1fr; height: calc(100vh - 290px); min-height: 520px;
     border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; background: var(--superficie); box-shadow: var(--sombra); }
   .lista { border-right: 1px solid var(--linea); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
   .filtros { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--linea); }

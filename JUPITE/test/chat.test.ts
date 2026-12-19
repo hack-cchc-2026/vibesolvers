@@ -348,8 +348,21 @@ test("la ficha se manda solo a la persona de esa visita, con Markdown e imprimib
     AHORA,
   );
   assert.ok(foto.ok);
+  // Se revisa contra el reclamo de la ficha y queda en la traza de ese reclamo.
+  assert.match(foto.valor.relato, /Mancha de humedad/);
   const [resumen] = await e.chats.lista();
   assert.equal(resumen?.ultimo, "Foto");
+  const eventos: NuevoEvento[] = [];
+  const conTraza: EntornoChat = {
+    ...e,
+    trazar: (ev) => {
+      eventos.push(ev);
+      return Promise.resolve();
+    },
+  };
+  const v = await SIN_PROVEEDOR.validar({ media_type: "image/png", datos: FOTO_CHICA }, "");
+  await anotarValidacion(conTraza, "tecnico:t1", foto.valor.mensaje.id, v, AHORA);
+  assert.equal(eventos[0]?.reclamo_id, "REC-1001");
 });
 
 test("los textos del asistente no prometen nada", async () => {

@@ -82,7 +82,7 @@ function revision(foto) {
   if (!v) { caja.append(chip("curso", "Revisando la foto…")); return caja; }
   const r = REVISION[v.estado] || REVISION.sin_validar;
   caja.append(chip(r[0], r[1]));
-  caja.append(el("small", "", v.estado === "sin_validar" ? v.nota : "Inferido · queda para revisión de postventa"));
+  caja.append(el("small", "", v.estado === "sin_validar" ? v.nota.replace(/^sin validar: /, "") : "Inferido · queda para revisión de postventa"));
   return caja;
 }
 

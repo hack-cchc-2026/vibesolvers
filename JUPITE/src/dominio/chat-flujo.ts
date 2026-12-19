@@ -28,8 +28,23 @@ export interface EntornoChat {
   trazar: (e: NuevoEvento) => Promise<void>;
 }
 
-async function reclamoDe(e: EntornoChat, c: { actor: ActorChat; ref: string }) {
-  return c.actor === "cliente" ? e.reclamo(c.ref) : null;
+/** El id del reclamo de la conversación (el del cliente o el de la última ficha). */
+function reclamoIdDe(c: Conversacion): string | null {
+  if (c.actor === "cliente") return c.reclamo_id;
+  return c.mensajes.findLast((m) => m.documento)?.documento?.reclamo_id ?? null;
+}
+
+/**
+ * El reclamo de la conversación: el del cliente, o el de la última ficha que recibió el técnico o
+ * subcontratista (sus fotos del informe se revisan contra ese reclamo y quedan en su traza).
+ */
+async function reclamoDe(
+  e: EntornoChat,
+  c: { actor: ActorChat; ref: string; mensajes?: readonly Mensaje[] },
+) {
+  if (c.actor === "cliente") return e.reclamo(c.ref);
+  const ficha = c.mensajes?.findLast((m) => m.documento)?.documento;
+  return ficha ? e.reclamo(ficha.reclamo_id) : null;
 }
 
 /** Abre (o devuelve) la conversación; los técnicos y subcontratistas deben existir en el equipo. */
@@ -114,10 +129,10 @@ export async function anotarValidacion(
   await e.trazar({
     actor: v.estado === "sin_validar" && v.proveedor === "ninguno" ? "sistema" : "agente_ia",
     tipo: "validacion_foto",
-    reclamo_id: c?.reclamo_id ?? null,
+    reclamo_id: c ? reclamoIdDe(c) : null,
     resumen:
       v.estado === "sin_validar"
-        ? `Foto recibida por el chat (${c?.actor ?? "?"}), sin validar: ${v.nota}`
+        ? `Foto recibida por el chat (${c?.actor ?? "?"}): ${v.nota}`
         : `Revisión preliminar de una foto del chat (${c?.actor ?? "?"}): ${v.estado}; queda para revisión de postventa`,
     datos: {
       conversacion: c?.actor ?? null,
@@ -154,6 +169,7 @@ export async function mandarFicha(
   const doc: DocumentoAdjunto = {
     tipo: "ficha",
     visita_id: visita.id,
+    reclamo_id: visita.reclamo_id,
     titulo: `Ficha ${visita.id} · reclamo ${visita.reclamo_id}`,
     markdown: `/orden/${visita.id}.md`,
     imprimible: `/orden/${visita.id}`,

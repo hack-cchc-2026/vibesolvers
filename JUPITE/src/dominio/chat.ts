@@ -45,6 +45,7 @@ interface FotoAdjunta {
 export interface DocumentoAdjunto {
   tipo: "ficha";
   visita_id: string;
+  reclamo_id: string;
   titulo: string;
   /** La ficha en Markdown para descargar y la vista para imprimir o guardar como PDF. */
   markdown: string;
@@ -136,7 +137,7 @@ export function leerFoto(body: Record<string, unknown>): Resultado<FotoNueva> {
   if (datos.length > MAX_FOTO_BASE64)
     return {
       ok: false,
-      error: `La foto pesa ${Math.ceil(datos.length / 1024)} KB en base64 y el máximo es ${MAX_FOTO_BASE64 / 1000} KB: achícala antes de subirla`,
+      error: `La foto pesa ${Math.ceil(datos.length / 1000)} KB en base64 y el máximo es ${MAX_FOTO_BASE64 / 1000} KB: achícala antes de subirla`,
     };
   return {
     ok: true,

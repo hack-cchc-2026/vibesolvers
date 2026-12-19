@@ -54,6 +54,7 @@ export function paginaOrden(o: OrdenDeTrabajo): string {
   <button type="button" onclick="print()">Imprimir o guardar PDF</button>
   <a href="/api/orden/${escapar(o.orden)}.ics">Agregar al calendario (.ics)</a>
   <a href="/api/orden/${escapar(o.orden)}.json">Datos (JSON)</a>
+  <a href="/orden/${escapar(o.orden)}.md">Ficha en Markdown (.md)</a>
 </div>
 <div class="tarjeta"><table>
   ${fila("Cuándo", `${fecha(o.visita.inicio)} (ventana de 2 horas)`)}

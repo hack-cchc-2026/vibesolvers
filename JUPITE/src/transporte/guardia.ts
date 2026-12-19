@@ -78,7 +78,7 @@ export class Guardia {
           conversacion_id: conversacion,
           reclamo_id: sesion?.reclamos.at(-1) ?? null,
           regla: { id: cita, texto: d.motivo },
-          resumen: `${d.excepcion ? "Excepción" : d.bloqueada ? "Bloqueado" : "Aviso"} (${d.accion}) en ${nombreTool(d.tool)}: ${d.motivo} (${String(d.valor)} de ${String(d.tope)})${d.excepcion ? `. ${d.excepcion}` : ""}`,
+          resumen: `${d.excepcion ? "Excepción" : d.bloqueada ? "Bloqueado" : "Aviso"} (${d.accion}) en ${nombreTool(d.tool)}: ${d.motivo}${d.tope > 0 ? ` (${String(d.valor)} de ${String(d.tope)})` : ""}${d.excepcion ? `. ${d.excepcion}` : ""}`,
           datos: {
             accion: d.accion,
             motivo: d.motivo,

@@ -52,7 +52,7 @@ function filaSesion(s: Sesion): string {
         .slice(-6)
         .map(
           (d) =>
-            `<div><span class="chip ${CHIP[d.accion] ?? ""}">${escapar(d.accion)}</span> ${escapar(d.tool.slice(7))}: ${escapar(d.motivo)} <span class="gris">(${String(d.valor)} de ${String(d.tope)})</span>${d.bloqueada ? ` <b>bloqueada</b>` : ""}${d.excepcion ? `<br><span class="chip ok">${escapar(d.excepcion)}</span>` : ""}</div>`,
+            `<div><span class="chip ${CHIP[d.accion] ?? ""}">${escapar(d.accion)}</span> ${escapar(d.tool.slice(7))}: ${escapar(d.motivo)} ${d.tope > 0 ? `<span class="gris">(${String(d.valor)} de ${String(d.tope)})</span>` : ""}${d.bloqueada ? ` <b>bloqueada</b>` : ""}${d.excepcion ? `<br><span class="chip ok">${escapar(d.excepcion)}</span>` : ""}</div>`,
         )
         .join("")
     : `<span class="gris">sin decisiones: conversación normal</span>`;

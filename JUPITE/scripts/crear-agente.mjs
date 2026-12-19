@@ -100,7 +100,7 @@ function headersGateway(agente, secretoGatewayId) {
   };
 }
 
-const primerMensaje = `Hola, buenas, te habla ${config.nombreAgente}, de postventa de ${config.inmobiliaria}. Cuéntame, ¿qué pasó?`;
+const primerMensaje = `Hola, buenas, te habla ${config.nombreAgente}, asistente virtual de postventa de ${config.inmobiliaria}. Cuéntame, ¿qué pasó?`;
 
 const texto = (description) => ({ type: "string", description });
 const siNo = (description) => ({ type: "boolean", description });
@@ -271,7 +271,7 @@ const tools = [
   ),
   webhook(
     "solicitar_contacto_tecnico",
-    "Deja pedido que un técnico de la especialidad llame a la persona dentro de 72 horas para coordinar. Úsala cuando ninguna hora le sirve o prefiere que la llamen. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
+    "Deja registrada una solicitud para que un técnico de la especialidad contacte a la persona y coordine un horario (no promete plazo: el agente solo dice que quedó registrada y a quién quedó asignada). Úsala cuando ninguna hora le sirve o prefiere que la llamen. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
     "/tools/solicitar-contacto",
     {
       reclamo_id: texto("El reclamo_id del reclamo"),
@@ -280,14 +280,14 @@ const tools = [
         "Por qué la llaman y qué prefiere, por ejemplo 'ningún horario le sirve; prefiere miércoles en la tarde'",
       ),
       escalar: siNo(
-        "true solo si agendar_visita respondió escalada: true (nadie del equipo confirmó): la llama la jefatura de postventa",
+        "true solo si agendar_visita respondió escalada: true (nadie del equipo confirmó): la solicitud queda asignada a la jefatura de postventa",
       ),
     },
     ["reclamo_id", "telefono", "motivo"],
   ),
   webhook(
     "derivar_a_persona",
-    "Deja registrado que una persona del equipo de postventa llame al cliente dentro de 72 horas. Úsala cuando pide hablar con una persona o un jefe, cuando lo que pide está fuera de lo que puedes resolver, o cuando otra herramienta falló dos veces. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
+    "Deja registrada una solicitud de devolución de llamada de una persona del equipo de postventa (no promete plazo: el agente solo dice que quedó registrada). Úsala cuando pide hablar con una persona o un jefe, cuando lo que pide está fuera de lo que puedes resolver, o cuando otra herramienta falló dos veces. Antes, pide el teléfono y léelo de vuelta dígito por dígito.",
     "/tools/derivar-persona",
     {
       telefono: texto("Teléfono confirmado, por ejemplo '+56 9 8765 4321'"),

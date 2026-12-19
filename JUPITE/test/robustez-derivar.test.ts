@@ -8,7 +8,7 @@ import { almacenEnMemoria } from "./apoyo.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
 
-test("derivar_a_persona deja una devolución de llamada en 72 h, aunque no haya reclamo", async () => {
+test("derivar_a_persona registra una devolución de llamada sin prometer plazo, aunque no haya reclamo", async () => {
   const derivaciones = new Derivaciones(almacenEnMemoria());
   const r = await derivarAPersona(
     derivaciones,
@@ -17,13 +17,14 @@ test("derivar_a_persona deja una devolución de llamada en 72 h, aunque no haya 
   );
   assert.equal(r.ok, true);
   assert.equal(r.derivacion_id, "DER-1");
-  assert.equal(r.plazo, "2026-12-21T18:00:00.000Z");
-  assert.match(
-    aTexto(r.para_decir),
-    /\+56 9 8765 4321 dentro de 72 horas, a más tardar el lunes 21/,
-  );
+  // El vencimiento queda para el seguimiento interno (72 h), no se le dice al cliente.
+  assert.equal(r.seguimiento_interno_hasta, "2026-12-21T18:00:00.000Z");
+  assert.match(aTexto(r.para_decir), /Quedó registrada la solicitud de devolución de llamada/);
+  assert.match(aTexto(r.para_decir), /\+56 9 8765 4321/);
+  assert.doesNotMatch(aTexto(r.para_decir), /72|a más tardar|lunes 21|dentro de/);
   const [d] = await derivaciones.lista();
-  assert.equal(d?.reclamo_id, null);
+  assert.equal(d?.plazo, "2026-12-21T18:00:00.000Z");
+  assert.equal(d.reclamo_id, null);
   assert.equal(d.motivo, "pide hablar con la supervisora");
 });
 

@@ -223,7 +223,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
       <div class="equipo">${subcontratistas}</div>
       <div class="tabla"><table id="calendario"></table></div>
       <div class="titulo-reclamos">
-        <h2>Por contactar <small class="vacio">· un técnico llama dentro de 72 h</small></h2>
+        <h2>Por contactar <small class="vacio">· seguimiento interno de 72 h (al cliente no se le promete plazo)</small></h2>
         <button id="nuevo-contacto" type="button">+ Nuevo contacto</button>
       </div>
       <div id="contactos" class="reclamos"></div>

@@ -100,7 +100,8 @@ test("si no contesta en 20 segundos no se agenda y el agente ofrece otra cosa", 
   const fin = await terminarConfirmacion(agenda, c, body, mas(21));
   assert.equal(fin.ok, false);
   assert.match(aTexto(fin.para_decir), /Jorge no contestó/);
-  assert.match(aTexto(fin.para_decir), /72 horas/);
+  assert.match(aTexto(fin.para_decir), /solicitar_contacto_tecnico/);
+  assert.doesNotMatch(aTexto(fin.para_decir), /72|horas/);
   assert.equal((await agenda.estado(AHORA)).visitas.length, 0);
   // Contestar después de vencido no revive la llamada.
   assert.equal(

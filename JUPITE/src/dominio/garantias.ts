@@ -96,18 +96,21 @@ const RIESGOS_ALTA: readonly Riesgo[] = [
   "sin_seguridad",
 ];
 
-/** Qué hacer cuando la garantía no lo cubre por una señal de mal uso (lo dice el agente, sin juicio). */
+/**
+ * Qué hacer cuando, por una señal de mal uso, la garantía podría no cubrirlo (lo dice el agente,
+ * sin juicio). Es una evaluación preliminar: nunca un rechazo definitivo ni una culpa.
+ */
 const CONSEJO_MAL_USO: Readonly<Record<SenalMalUso, string>> = {
   no_ventila:
-    "es condensación: se soluciona ventilando 10 a 15 minutos al día, sobre todo después de ducharse y de cocinar, " +
+    "parece condensación: suele mejorar ventilando 10 a 15 minutos al día, sobre todo después de ducharse y de cocinar, " +
     "secando los vidrios en la mañana y limpiando la mancha con agua y un poco de cloro",
   intervencion_propietario:
-    "como esa parte fue intervenida después de la entrega, la garantía no la cubre; puede llamar a un especialista, " +
+    "como esa parte habría sido intervenida después de la entrega, podría no estar cubierta por la garantía; puede llamar a un especialista, " +
     "o la constructora le puede cotizar la reparación",
   falta_mantencion:
-    "corresponde a la mantención periódica de la vivienda, que está en el manual del propietario",
+    "según el manual del propietario, esto correspondería a la mantención periódica de la vivienda",
   dano_accidental:
-    "un daño por golpe o accidente no lo cubre la garantía; la constructora le puede cotizar la reparación",
+    "un daño por golpe o accidente podría no estar cubierto por la garantía; la constructora le puede cotizar la reparación",
 };
 
 const NOMBRE_MAL_USO: Readonly<Record<SenalMalUso, string>> = {
@@ -418,7 +421,7 @@ export function evaluarGarantia(
       "Fuera de plazo legal para reclamar → no corresponde reparación en garantía; la constructora puede cotizar la reparación",
     );
     consejo =
-      "ya pasó el plazo legal para reclamar por esta parte de la vivienda; la constructora le puede cotizar la reparación o recomendarle un especialista";
+      "según las fechas registradas, ya habría pasado el plazo legal para reclamar por esta parte de la vivienda; la constructora le puede cotizar la reparación o recomendarle un especialista";
   } else if (malUso.length) {
     responsable = { tipo: "propietario", nombre: "Propietario (uso o mantención)" };
     reglas.push(

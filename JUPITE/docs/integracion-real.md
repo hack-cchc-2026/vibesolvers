@@ -55,7 +55,7 @@ Tres niveles, según lo que tenga cada empresa:
 
 **Agente → subcontratista.** En vez de la página `/tecnico`, el Worker pide a ElevenLabs una **llamada saliente** (por Twilio) con el agente del técnico y las mismas variables que hoy (`pregunta`, `detalle`, `consulta_id`); el técnico contesta en su celular y la tool `responder_consulta` registra lo que dijo. Si no contesta en el plazo, el flujo ya implementado sigue igual: se ofrece a otro del equipo a la misma hora y, tras dos intentos, se escala a la jefatura (`docs/robustez.md`). Como respaldo para quien no puede hablar en el momento, un SMS/WhatsApp con dos respuestas («1 = voy», «2 = no puedo») que llegan a un webhook del Worker.
 
-**Si ElevenLabs no responde**, el número de Twilio tiene una *fallback URL* con un TwiML que dice un mensaje corto, graba nombre y teléfono, y el Worker los deja como devolución de llamada en 72 h (`derivar_a_persona` ya existe para eso).
+**Si ElevenLabs no responde**, el número de Twilio tiene una *fallback URL* con un TwiML que dice un mensaje corto, graba nombre y teléfono, y el Worker los deja como solicitud de devolución de llamada registrada, con un vencimiento de seguimiento interno y sin plazo prometido a la persona (`derivar_a_persona` ya existe para eso).
 
 ## 4. Qué documento recibe cada actor
 
@@ -64,7 +64,7 @@ Tres niveles, según lo que tenga cada empresa:
 | **Cliente** | Al agendar | Número de reclamo, fecha y ventana de la visita, quién va | SMS (o WhatsApp con plantilla aprobada), máx. 2 SMS | ✅ texto (`avisosDeRespuesta`) · 🔌 envío |
 | **Cliente** | Al quedar «por contactar» o derivado | Quién lo llama y hasta cuándo | SMS | 📄 |
 | **Subcontratista / técnico** | Al agendar | Orden de trabajo con ficha, dirección, garantía y contacto del cliente + invitación al calendario | Correo con `VIS-….ics` y `VIS-….json` adjuntos y enlace a la versión imprimible (`/orden/VIS-…`, guardable como PDF desde el navegador) | ✅ documentos · 🔌 envío |
-| **Jefatura de postventa** | Al escalar un caso | Caso, motivo, teléfono del cliente y plazo | Correo o WhatsApp; además el panel `/panel` y «Por contactar» en `/agenda` | ✅ texto · 🔌 envío |
+| **Jefatura de postventa** | Al escalar un caso | Caso, motivo, teléfono del cliente y vencimiento del seguimiento interno | Correo o WhatsApp; además el panel `/panel` y «Por contactar» en `/agenda` | ✅ texto · 🔌 envío |
 | **Constructora** | Semanal (o a pedido) | Reclamos por partida y responsable, estado y fechas | `/api/reporte.csv` (separado por «;» y con BOM para Excel con configuración chilena), **sin nombres ni teléfonos**; celdas con fórmulas neutralizadas | ✅ CSV · 📄 envío programado |
 
 **Cómo se ve en el demo.** Cada vez que una visita queda agendada o un caso se escala, los mensajes se generan de verdad y pasan por la interfaz `CanalSalida` (`src/dominio/salida.ts`). El adaptador del demo, `BandejaDemo`, **no envía nada**: los guarda para verlos en `/api/bandeja` (sin el contenido de los adjuntos, que se regeneran desde `/api/orden/…`). Los correos del equipo son de un dominio reservado (`.example`).

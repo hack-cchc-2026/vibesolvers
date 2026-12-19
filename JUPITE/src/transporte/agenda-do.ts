@@ -404,7 +404,7 @@ export class AgendaDO extends DurableObject<Env> {
     return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
   }
 
-  /** /tools/derivar-persona: una persona de postventa devuelve la llamada dentro de 72 h. */
+  /** /tools/derivar-persona: registra una solicitud de devolución de llamada de una persona de postventa (seguimiento interno, sin plazo prometido). */
   async derivar(body: Record<string, unknown>): Promise<RespuestaTool> {
     const r = await derivarAPersona(new Derivaciones(this.almacen()), body, new Date());
     await this.trazador().tool("/tools/derivar-persona", body, r, new Date());

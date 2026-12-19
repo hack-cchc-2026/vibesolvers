@@ -226,7 +226,7 @@ function pintar(datos) {
         ["Técnico", tec.nombre + " · " + tec.cargo + (tec.empresa ? " · " + tec.empresa : "")],
         ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : k.reclamo_id],
         ["Teléfono", k.telefono],
-        ["Llamar antes del", fechaHora(k.plazo) + " (72 h)"],
+        ["Seguimiento interno hasta", fechaHora(k.plazo) + " (72 h, no prometido al cliente)"],
         ["Motivo", k.motivo],
       ],
     });

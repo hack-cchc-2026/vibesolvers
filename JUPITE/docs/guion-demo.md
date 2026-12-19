@@ -30,7 +30,7 @@ Las mismas pantallas funcionan sin ElevenLabs y sin micrófono:
 
 1. **Falla la llamada del cliente** (sin internet, sin créditos, el micrófono no responde): en el PC abrir `/llamada?prueba` y tocar «Llamar». Reproduce una conversación guionada con el mismo caso (Pedro, humedad, depto 1204, miércoles a las 11) y hace en el Worker lo mismo que harían las tools: registra el reclamo y llama al técnico. Decirlo en voz alta: «esta es la conversación simulada; el registro, la agenda y la llamada al técnico son reales».
 2. **Falla la voz del técnico:** cuando suene `/tecnico`, tocar «Contestar» y luego **«Sí, puedo»** (o «No puedo»). La respuesta llega igual al agente y la visita se agenda.
-3. **El técnico no contesta a tiempo:** el timbre tiene plazo. Si vence, queda «Llamada perdida» y el agente propone a otro técnico libre a esa misma hora o que un técnico llame al cliente dentro de 72 horas; tras dos intentos sin confirmar, el caso se escala a la jefatura. Es un comportamiento previsto: se puede mostrar como tal.
+3. **El técnico no contesta a tiempo:** el timbre tiene plazo. Si vence, queda «Llamada perdida» y el agente propone a otro técnico libre a esa misma hora o dejar registrada una solicitud para que un técnico contacte al cliente (sin plazo prometido); tras dos intentos sin confirmar, el caso se escala a la jefatura. Es un comportamiento previsto: se puede mostrar como tal.
 4. **Para probar solo el teléfono del técnico:** en `/tecnico`, «📞 Llamada de prueba» hace sonar una visita de ejemplo sin cliente en línea.
 5. **Si todo falla:** mostrar las pruebas (`pnpm run check`) y recorrer el código de las reglas. *A confirmar por el equipo: grabar un video de respaldo de una llamada completa.*
 

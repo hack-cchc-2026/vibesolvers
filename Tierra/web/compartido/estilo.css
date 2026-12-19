@@ -476,9 +476,6 @@ video {
 
 /* ─── Planta */
 
-.planta {
-  position: relative;
-}
 .planta > svg {
   width: 100%;
   height: 100%;
@@ -486,7 +483,8 @@ video {
   touch-action: pan-y;
   user-select: none;
 }
-.planta.acercable > svg {
+/* Entera, un dedo mueve la página y los pines pueden asomarse al borde. Acercada, mueve la planta. */
+.planta.acercada > svg {
   overflow: hidden;
   touch-action: none;
 }
@@ -576,11 +574,9 @@ video {
   }
 }
 .planta .zoom {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
   display: flex;
-  flex-direction: column;
+  width: fit-content;
+  margin: 8px 0 0 auto;
   border: 1px solid var(--linea);
   border-radius: 10px;
   background: var(--superficie);
@@ -590,12 +586,12 @@ video {
   display: grid;
   place-items: center;
   width: 38px;
-  height: 38px;
+  height: 34px;
   border: 0;
   background: none;
 }
 .planta .zoom button + button {
-  border-top: 1px solid var(--linea);
+  border-left: 1px solid var(--linea);
 }
 .planta .zoom button:disabled {
   opacity: 0.4;

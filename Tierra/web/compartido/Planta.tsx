@@ -195,8 +195,9 @@ export function Planta(props: Props) {
   };
 
   const centro = { x: vista.x + vista.w / 2, y: vista.y + vista.h / 2 };
+  const entera = vista.w >= total.w;
   return (
-    <div className={`planta${acercable ? ' acercable' : ''}`}>
+    <div className={`planta${entera ? '' : ' acercada'}`}>
       <svg
         ref={svg}
         viewBox={`${vista.x} ${vista.y} ${vista.w} ${vista.h}`}
@@ -298,10 +299,10 @@ export function Planta(props: Props) {
           <button type="button" aria-label="Acercar" onClick={() => acercar(1.5, centro)}>
             <Plus size={18} aria-hidden />
           </button>
-          <button type="button" aria-label="Alejar" disabled={vista.w >= total.w} onClick={() => acercar(1 / 1.5, centro)}>
+          <button type="button" aria-label="Alejar" disabled={entera} onClick={() => acercar(1 / 1.5, centro)}>
             <Minus size={18} aria-hidden />
           </button>
-          <button type="button" aria-label="Ver todo" disabled={vista.w >= total.w} onClick={() => ponerVista(total)}>
+          <button type="button" aria-label="Ver todo" disabled={entera} onClick={() => ponerVista(total)}>
             <Maximize size={16} aria-hidden />
           </button>
         </div>

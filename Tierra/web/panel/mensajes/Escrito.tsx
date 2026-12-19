@@ -8,12 +8,15 @@ import { usePanel } from '../datos.ts';
 /** Desde cuánto se muestra solo el comienzo de algo que escribimos: los encargos listan cada punto. */
 const LARGO = 420;
 
+/** El enlace de la empresa es largo y solo le sirve a ella. */
+const sinEnlace = (texto: string) => texto.replace(/https?:\/\/\S+\/c#\S+/g, '(su enlace)');
+
 /** Lo que dice un mensaje, con sus archivos y el original tal como llegó. */
 export function Escrito({ mensaje: m }: { mensaje: Mensaje }) {
   const { direccion } = usePanel();
   const [completo, verCompleto] = useState(false);
   const propio = m.direccion === 'saliente';
-  const texto = propio ? m.texto : soloLoNuevo(m.texto);
+  const texto = propio ? sinEnlace(m.texto) : soloLoNuevo(m.texto);
   const cortado = propio && texto.length > LARGO && !completo;
   return (
     <>

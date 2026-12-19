@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import * as z from 'zod';
 import { type Almacen, NoExiste } from '../almacen/almacen.ts';
+import { resolverFalta } from '../casos/avisos.ts';
 import { FaltaAcceso, Rechazo } from '../casos/errores.ts';
 import type {
   Caso,
@@ -604,5 +605,6 @@ async function correr<T, C>(
     error,
   };
   almacen.guardar('decisiones', final, agente.nombre, 'decidir');
+  if (fin === 'ok') resolverFalta({ almacen }, 'A4', 'El modelo volvió a responder');
   return { fin, decision: final, texto: dicho.trim(), datos, error, falta };
 }

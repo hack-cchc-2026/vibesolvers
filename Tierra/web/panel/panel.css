@@ -448,19 +448,6 @@ li > .enlace {
 .mapa .planta > svg {
   max-height: inherit;
 }
-.mapa .planta .zoom {
-  position: static;
-  flex-direction: row;
-  width: fit-content;
-  margin: 8px 0 0 auto;
-}
-.mapa .planta .zoom button {
-  height: 32px;
-}
-.mapa .planta .zoom button + button {
-  border: 0;
-  border-left: 1px solid var(--linea);
-}
 .mapa header .apuntando {
   display: flex;
   align-items: center;
@@ -728,7 +715,7 @@ li > .enlace {
 }
 .casillas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
 }
 form > .boton.principal {
@@ -1093,7 +1080,12 @@ form > .boton.principal {
 }
 .adelanto svg {
   display: inline;
+  margin-right: 4px;
   vertical-align: -2px;
+}
+.buzon h2 {
+  margin-bottom: 8px;
+  font-size: 18px;
 }
 .caso {
   display: flex;

@@ -2,7 +2,14 @@ import { CircleCheck, Pencil, Plug, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { Requisito } from '../../src/casos/requisitos.ts';
 import { enPesos, UNIDADES, unitarioVigente } from '../../src/dominio/costos.ts';
-import { NOMBRE_CANAL, NOMBRE_METODO, NOMBRE_PARTIDA, NOMBRE_ROL, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
+import {
+  conMayuscula,
+  NOMBRE_CANAL,
+  NOMBRE_METODO,
+  NOMBRE_PARTIDA,
+  NOMBRE_ROL,
+  NOMBRE_SEVERIDAD,
+} from '../../src/dominio/nombres.ts';
 import { diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import type { Contraparte, Persona } from '../../src/dominio/tipos.ts';
 import { EditarContraparte } from './ajustes/EditarContraparte.tsx';
@@ -113,7 +120,7 @@ export function Ajustes() {
                   <td>{c.partidas.map((x) => NOMBRE_PARTIDA[x]).join(', ')}</td>
                   <td>{c.correo ?? <small>Falta</small>}</td>
                   <td>{c.whatsapp ?? <small>Falta</small>}</td>
-                  <td>{NOMBRE_CANAL[c.canalPreferido]}</td>
+                  <td>{conMayuscula(NOMBRE_CANAL[c.canalPreferido])}</td>
                   {manda && <Editar de={c.nombre} alTocar={() => editarContraparte(c)} />}
                 </tr>
               ))}

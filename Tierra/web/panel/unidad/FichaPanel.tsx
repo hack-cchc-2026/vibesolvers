@@ -8,7 +8,7 @@ import { useHacer, usePanel } from '../datos.ts';
 import { Historia } from '../Historia.tsx';
 import { CorregirCosto, CorregirHallazgo } from './Corregir.tsx';
 import { Descartar } from './Descartar.tsx';
-import { Enviado } from './Enviado.tsx';
+import { Enviado, Rechazo } from './Enviado.tsx';
 
 interface Props {
   unidad: VistaUnidad;
@@ -42,6 +42,7 @@ export function FichaPanel({ unidad: u, hallazgo: h, puedeCorregir, alMover }: P
           </div>
         </div>
       )}
+      {h.estado === 'rechazado' && <Rechazo unidad={u} hallazgo={h} />}
       <Ficha hallazgo={h} todos={u.hallazgos} conCosto={u.proyecto.pagaReparaciones}>
         {puedeCorregir && (
           <div className="acciones">

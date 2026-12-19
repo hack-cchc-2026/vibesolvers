@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { repartir } from '../../src/casos/coordinacion/reparto.ts';
 import { FaltaAcceso } from '../../src/casos/errores.ts';
+import type { VistaUnidad } from '../../src/casos/unidades.ts';
 import { llegaWhatsapp } from '../apoyo/canales.ts';
 import { anota, aprobado, enviado, GASFITERIA, HORA, MINUTO, SEGUNDO, TERMINACIONES } from '../apoyo/caso.ts';
 import { enTexto } from '../apoyo/expediente.ts';
@@ -392,6 +393,9 @@ describe('rechaza un punto', () => {
         caso: { unidad: 'casa-12', envio: v.id, hallazgo: 'HAL-0003' },
       },
     ]);
+    // El panel lo muestra en la misma ficha.
+    const { avisos } = (await (await v.pedir('GET', '/unidades/casa-12')).json()) as VistaUnidad;
+    expect(avisos.map((a) => a.caso.hallazgo)).toEqual(['HAL-0003']);
     // Mientras decide, no se le insiste.
     expect(v.tarea(`insistir:${v.id}`)).toMatchObject({ estado: 'hecha' });
   });
@@ -483,6 +487,9 @@ describe('las fechas tienen que calzar', () => {
     expect(v.enviados).toMatchObject([
       { canal: 'correo', texto: expect.stringContaining('¿Pueden el jueves 24?') },
     ]);
+    // El día lo escribe también el servidor, y ya no nombra el que no sirve.
+    expect(v.enviados[0]!.texto).toContain('Día que se propone: jueves 24 de diciembre.');
+    expect(v.enviados[0]!.texto).not.toContain('Agendado para');
     const { id } = v.envioA('CON-02');
     expect(v.envioA('CON-02')).toMatchObject({
       propuesta: { fecha: '2026-12-24', hallazgos: ['HAL-0001'] },
@@ -508,7 +515,10 @@ describe('las fechas tienen que calzar', () => {
     v.tocaA('gas');
     await v.porWhatsapp('vamos el jueves por los dos');
     await v.esperar(SEGUNDO);
-    expect(v.enviados.find((m) => m.canal === 'correo')!.para).toBe(TERMINACIONES.correo);
+    expect(v.enviados.find((m) => m.canal === 'correo')).toMatchObject({
+      para: TERMINACIONES.correo,
+      texto: expect.stringContaining('Día que se propone: lunes 28 de diciembre.'),
+    });
     // El viernes es Navidad: el primer día que sirve es el lunes.
     expect(v.envioA('CON-02').propuesta).toMatchObject({
       fecha: '2026-12-28',

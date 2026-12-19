@@ -6,7 +6,7 @@ import type { VistaCaso } from '../../../src/casos/coordinacion/vista.ts';
 import { cuandoVa } from '../../../src/dominio/calendario.ts';
 import { estaAbierto } from '../../../src/dominio/hallazgos.ts';
 import { esperaRespuesta } from '../../../src/dominio/mensajes.ts';
-import { NOMBRE_CANAL, NOMBRE_ESTADO, NOMBRE_MOTIVO } from '../../../src/dominio/nombres.ts';
+import { enLista, NOMBRE_CANAL, NOMBRE_ESTADO, NOMBRE_MOTIVO } from '../../../src/dominio/nombres.ts';
 import { diaEnPalabras } from '../../../src/dominio/tiempo.ts';
 import type { Aviso, Mensaje } from '../../../src/dominio/tipos.ts';
 import { aLas, haceCuanto } from '../../compartido/fechas.ts';
@@ -70,7 +70,12 @@ export function CasoAbierto({ id }: { id: string }) {
       {puntos.length > 0 && (
         <ul className="hallazgos">
           {puntos.map((x) => (
-            <Punto key={x.hallazgo.id} punto={x} unidad={unidad.id} />
+            <Punto
+              key={x.hallazgo.id}
+              punto={x}
+              unidad={unidad.id}
+              enDuda={envio.propuesta?.hallazgos.includes(x.hallazgo.id) ?? false}
+            />
           ))}
         </ul>
       )}
@@ -80,7 +85,7 @@ export function CasoAbierto({ id }: { id: string }) {
           m.direccion === 'entrante' ? (
             <Recibido key={m.id} mensaje={m} de={contraparte.nombre} ahora={caso.ahora} alAnotar={() => anotar(m.id)} />
           ) : (
-            <Enviado key={m.id} mensaje={m} ahora={caso.ahora} />
+            <Enviado key={m.id} mensaje={m} puntos={puntos} ahora={caso.ahora} />
           ),
         )}
       </ol>
@@ -99,7 +104,7 @@ function EnQueVa({ caso: { envio, abierto, insistirEl, ahora }, falta }: { caso:
   const partes = [
     envio.propuesta && `Se le propuso ir el ${diaEnPalabras(envio.propuesta.fecha)}`,
     abierto ? `Abrió su enlace ${haceCuanto(abierto, hoy)}` : envio.ultimoContacto && 'Todavía no abre su enlace',
-    falta && insistirEl && `Si no responde, se le escribe de nuevo ${aLas(insistirEl, hoy)}`,
+    falta && insistirEl && `Si no responde, se le insiste: ${aLas(insistirEl, hoy)}`,
   ].filter(Boolean);
   return partes.length > 0 && <small>{partes.join('. ')}.</small>;
 }
@@ -120,7 +125,14 @@ function Espera({ aviso: a, unidad }: { aviso: Aviso; unidad: string }) {
   );
 }
 
-function Punto({ punto: { numero, hallazgo: h, lugar, compromiso }, unidad }: { punto: PuntoDeCaso; unidad: string }) {
+interface PropsPunto {
+  punto: PuntoDeCaso;
+  unidad: string;
+  /** Se le propuso otro día y todavía no contesta. */
+  enDuda: boolean;
+}
+
+function Punto({ punto: { numero, hallazgo: h, lugar, compromiso }, unidad, enDuda }: PropsPunto) {
   const atrasado = compromiso?.estado === 'atrasado';
   return (
     <li>
@@ -131,7 +143,7 @@ function Punto({ punto: { numero, hallazgo: h, lugar, compromiso }, unidad }: { 
           <small>{lugar}</small>
         </span>
         {h.estado === 'comprometido' && compromiso ? (
-          <span className={`etiqueta ${atrasado ? 'grave' : 'bien'}`}>
+          <span className={`etiqueta ${atrasado ? 'grave' : enDuda ? 'leve' : 'bien'}`}>
             {atrasado ? `Iba el ${diaEnPalabras(compromiso.fecha)}` : cuandoVa(compromiso)}
           </span>
         ) : (
@@ -164,7 +176,7 @@ function Recibido({ mensaje: m, de, ahora, alAnotar }: PropsRecibido) {
       <header>
         <strong>{de}</strong>
         <small>
-          {NOMBRE_CANAL[m.canal]}, {haceCuanto(m.cuando, new Date(ahora))}
+          por {NOMBRE_CANAL[m.canal]}, {haceCuanto(m.cuando, new Date(ahora))}
         </small>
       </header>
       <div className="lados">
@@ -203,19 +215,25 @@ const AUTOR: Record<Mensaje['redactadoPor'], string> = {
   contraparte: '',
 };
 
-function Enviado({ mensaje: m, ahora }: { mensaje: Mensaje; ahora: string }) {
+function Enviado({ mensaje: m, puntos, ahora }: { mensaje: Mensaje; puntos: PuntoDeCaso[]; ahora: string }) {
   const { puede } = usePanel();
   const { hacer, ocupado } = useHacer();
+  const conFotos = puntos.filter((x) => m.fotosDe.includes(x.hallazgo.id)).map((x) => x.numero);
   return (
     <li className="enviado">
       <header>
         <strong>{m.motivo && NOMBRE_MOTIVO[m.motivo]}</strong>
         <small>
-          {AUTOR[m.redactadoPor]}, {NOMBRE_CANAL[m.canal]}, {haceCuanto(m.cuando, new Date(ahora))}
+          {AUTOR[m.redactadoPor]}, por {NOMBRE_CANAL[m.canal]}, {haceCuanto(m.cuando, new Date(ahora))}
         </small>
       </header>
       <div className="globo">
         <Escrito mensaje={m} />
+        {conFotos.length > 0 && (
+          <small>
+            Con las fotos {conFotos.length === 1 ? 'del punto' : 'de los puntos'} {enLista(conFotos)}
+          </small>
+        )}
         {m.estado === 'por_enviar' && <small>Por salir</small>}
         {m.estado === 'fallido' && (
           <div className="aviso grave">

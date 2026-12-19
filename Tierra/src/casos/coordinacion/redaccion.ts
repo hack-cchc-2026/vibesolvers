@@ -120,6 +120,7 @@ export async function iniciar(
       motivo,
       canal,
       lista: LISTA.includes(motivo) ? ids : [],
+      propuesta: motivo === 'proponer' ? fecha : null,
       fotosDe: CON_FOTOS.includes(motivo) ? ids : [],
     },
     'coordinador',

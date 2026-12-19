@@ -57,6 +57,13 @@ export function resolverAvisosDe(
   }
 }
 
+/** La cuenta que faltaba ya funciona. */
+export function resolverFalta(p: P, falta: string, como: string): void {
+  for (const aviso of p.almacen.buscar('avisos', { tipo: 'falta_acceso', falta, resuelto: null })) {
+    resolverAviso(p, aviso.id, 'sistema', como);
+  }
+}
+
 /** Un agente no pudo terminar: alguien tiene que saberlo y hacerlo a mano. */
 export function avisarFallo(
   p: P,

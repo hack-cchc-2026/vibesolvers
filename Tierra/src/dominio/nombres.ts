@@ -91,7 +91,11 @@ export const NOMBRE_CANTIDAD: Record<NonNullable<Hallazgo['origenCantidad']>, st
   responsable: 'la fijó el responsable',
 };
 
-export const NOMBRE_CANAL: Record<NombreCanal, string> = { correo: 'Correo', whatsapp: 'WhatsApp' };
+/** Como va dentro de una frase: «por correo». */
+export const NOMBRE_CANAL: Record<NombreCanal, string> = { correo: 'correo', whatsapp: 'WhatsApp' };
+
+/** Para lo que se lee suelto, como un botón. */
+export const conMayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 export const NOMBRE_BLOQUE: Record<Compromiso['bloque'], string> = {
   dia: 'Todo el día',
@@ -128,3 +132,11 @@ export function lugarEn(planta: Planta, h: Pick<Hallazgo, 'recinto' | 'elemento'
   if (recinto && elemento?.toLowerCase().includes(recinto.toLowerCase())) return elemento;
   return [recinto, elemento?.toLowerCase()].filter(Boolean).join(', ');
 }
+
+/** «2», «2 y 5», «2, 5 y 7» */
+export const enLista = (cosas: (string | number)[]) =>
+  cosas.length < 2 ? cosas.join('') : `${cosas.slice(0, -1).join(', ')} y ${cosas.at(-1)}`;
+
+/** «el punto 2», «los puntos 2 y 5» */
+export const losPuntos = (numeros: number[]) =>
+  `${numeros.length === 1 ? 'el punto' : 'los puntos'} ${enLista(numeros)}`;

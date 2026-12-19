@@ -16,6 +16,7 @@ function comoVa({ envio, puntos, sinFecha, avisos }: ResumenCaso): [texto: strin
   if (envio.estado === 'pendiente') return ['Por enviar', ''];
   if (envio.estado === 'fallido') return ['No salió', 'grave'];
   if (puntos === 0) return ['Sin puntos a su cargo', ''];
+  if (envio.propuesta) return ['Se le propuso otro día', 'leve'];
   if (sinFecha > 0) return [sinFecha === puntos ? 'Falta que responda' : `Falta fecha en ${sinFecha} de ${puntos}`, 'leve'];
   return [envio.estado === 'completo' ? 'Todo respondido' : 'Respondió', 'bien'];
 }

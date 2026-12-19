@@ -30,7 +30,10 @@ export function Descartar({ hallazgo: h, alCerrar }: { hallazgo: VistaHallazgo; 
         <label className="campo">
           <span>Por qué</span>
           <input autoFocus required maxLength={300} value={motivo} onChange={(e) => ponerMotivo(e.target.value)} />
-          <small>Queda en la traza junto a lo que había propuesto el agente.</small>
+          <small>
+            Queda en la traza junto a lo que había propuesto el agente.
+            {h.envio && ' A la empresa se le avisa que ya no tiene que repararlo.'}
+          </small>
         </label>
         <p className="etiquetas">
           {HABITUALES.map((x) => (

@@ -1,5 +1,5 @@
 import { ArrowLeft, CalendarCheck, MessageCircleReply } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 import type { VistaExterna } from '../../src/casos/coordinacion/externo.ts';
 import type { VistaHallazgo } from '../../src/casos/unidades.ts';
@@ -16,9 +16,35 @@ import './externo.css';
 /** El código viaja después del «#»: así no llega a ningún registro de servidor. */
 const codigoDelEnlace = () => decodeURIComponent(window.location.hash.slice(1));
 
+/** Abrir otro enlace en la misma pestaña solo cambia lo que va después del «#»: la página no se recarga. */
+function useCodigo(): string {
+  return useSyncExternalStore((alCambiar) => {
+    window.addEventListener('hashchange', alCambiar);
+    return () => window.removeEventListener('hashchange', alCambiar);
+  }, codigoDelEnlace);
+}
+
+/** El punto abierto queda en el historial: en el celular se vuelve a la lista con el botón de atrás. */
+function usePunto(): [string | null, abrir: (id: string) => void] {
+  const [punto, ponerPunto] = useState<string | null>(() => window.history.state?.punto ?? null);
+  useEffect(() => {
+    const alVolver = (e: PopStateEvent) => ponerPunto(e.state?.punto ?? null);
+    window.addEventListener('popstate', alVolver);
+    return () => window.removeEventListener('popstate', alVolver);
+  }, []);
+  return [
+    punto,
+    (id) => {
+      window.history.pushState({ punto: id }, '');
+      ponerPunto(id);
+      window.scrollTo(0, 0);
+    },
+  ];
+}
+
 /** Lo que abre una empresa con el enlace de sus mensajes: sus puntos, con las fotos y las mediciones. */
 export default function CasoExterno() {
-  const [codigo] = useState(codigoDelEnlace);
+  const codigo = useCodigo();
   const { data, error } = useSWR<VistaExterna, ErrorApi>(codigo && `/c/${codigo}/caso`, pedir);
   if (!codigo || error) {
     return (
@@ -31,11 +57,11 @@ export default function CasoExterno() {
       </main>
     );
   }
-  return data ? <Abierto caso={data} codigo={codigo} /> : null;
+  return data ? <Abierto key={codigo} caso={data} codigo={codigo} /> : null;
 }
 
 function Abierto({ caso: c, codigo }: { caso: VistaExterna; codigo: string }) {
-  const [elegido, elegir] = useState<string | null>(null);
+  const [elegido, abrir] = usePunto();
   const expuesto = useMemo((): Expuesto => {
     const base = `/api/c/${codigo}/caso`;
     return {
@@ -46,11 +72,6 @@ function Abierto({ caso: c, codigo }: { caso: VistaExterna; codigo: string }) {
     };
   }, [c, codigo]);
   const hallazgo = c.hallazgos.find((h) => h.id === elegido);
-
-  function abrir(id: string | null) {
-    elegir(id);
-    window.scrollTo(0, 0);
-  }
 
   return (
     <ContextoExpediente value={expuesto}>
@@ -70,7 +91,7 @@ function Abierto({ caso: c, codigo }: { caso: VistaExterna; codigo: string }) {
         </header>
         {hallazgo ? (
           <section className="tarjeta">
-            <button type="button" className="boton plano chico" onClick={() => abrir(null)}>
+            <button type="button" className="boton plano chico" onClick={() => window.history.back()}>
               <ArrowLeft size={16} aria-hidden /> Todos los puntos
             </button>
             <Ficha key={hallazgo.id} hallazgo={hallazgo} conCosto={c.conCostos} />

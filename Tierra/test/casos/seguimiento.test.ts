@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { VistaExterna } from '../../src/casos/coordinacion/externo.ts';
 import type { VistaCalendario, VistaCaso, VistaMensajes } from '../../src/casos/coordinacion/vista.ts';
 import type { Inicio } from '../../src/casos/inicio.ts';
+import type { DecisionAbierta } from '../../src/casos/traza.ts';
+import type { VistaUnidad } from '../../src/casos/unidades.ts';
 import { anota, enviado, GASFITERIA, HORA, SEGUNDO } from '../apoyo/caso.ts';
 import { enTexto } from '../apoyo/expediente.ts';
 import type { Paso, Pedido } from '../apoyo/modelo.ts';
@@ -150,6 +152,30 @@ describe('avisa que reparó', () => {
     expect(pedido.match(/"type":"image"/g)!.length).toBeGreaterThan(1);
     // El otro punto sigue con su día: se lo van a recordar.
     expect(v.tarea(`recordar:${v.id}:2026-12-23`)).toMatchObject({ estado: 'pendiente' });
+  });
+
+  test('la foto se ve junto al punto, en el panel y con el enlace, y se abre desde la traza', async () => {
+    const v = await conFoto(revisa(), dice('Gracias.'));
+    const foto = v.mensajes(v.id).find((m) => m.adjuntos.length > 0)!;
+    const ref = `${foto.id}/1`;
+    const adjuntos = [{ ref, tipo: 'image/jpeg', cuando: foto.cuando }];
+
+    const unidad = (await (await v.pedir('GET', '/unidades/casa-12')).json()) as VistaUnidad;
+    expect(unidad.adjuntos).toEqual(adjuntos);
+    expect(unidad.hallazgos.find((h) => h.id === 'HAL-0003')).toMatchObject({
+      envio: v.id,
+      evidencias: expect.arrayContaining([expect.objectContaining({ tipo: 'mensaje', ref, etapa: 'despues' })]),
+    });
+    expect((await v.pedir('GET', `/mensajes/${foto.id}/adjuntos/1`)).status).toBe(200);
+
+    const enlace = v.mensajes(v.id)[0]!.texto.match(/\/c#(\S+)/)![1]!;
+    const abrir = (camino: string) => v.navegador().pedir('GET', `/api/c/${enlace}${camino}`);
+    expect(((await (await abrir('/caso')).json()) as VistaExterna).adjuntos).toEqual(adjuntos);
+    expect((await abrir(`/caso/adjuntos/${ref}`)).status).toBe(200);
+
+    const camino = `/traza/decisiones/${foto.decision}`;
+    const { fuentes } = (await (await v.pedir('GET', camino)).json()) as DecisionAbierta;
+    expect(fuentes.find((f) => f.ref === ref)).toMatchObject({ tipo: 'mensaje', citada: true, clave: foto.adjuntos[0]!.clave });
   });
 
   test('con una foto que no alcanza se le dice qué falta y el punto sigue pendiente', async () => {

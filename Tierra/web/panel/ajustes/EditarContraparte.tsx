@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { NOMBRE_CANAL, NOMBRE_PARTIDA, PARTIDAS } from '../../../src/dominio/nombres.ts';
+import { conMayuscula, NOMBRE_CANAL, NOMBRE_PARTIDA, PARTIDAS } from '../../../src/dominio/nombres.ts';
 import type { Contraparte, NombreCanal } from '../../../src/dominio/tipos.ts';
 import { Hoja } from '../../compartido/Hoja.tsx';
 import { useHacer } from '../datos.ts';
@@ -91,7 +91,7 @@ export function EditarContraparte({ contraparte, alCerrar }: { contraparte: Cont
                   checked={datos.canalPreferido === c}
                   onChange={() => cambiar({ canalPreferido: c })}
                 />
-                <span>{NOMBRE_CANAL[c]}</span>
+                <span>{conMayuscula(NOMBRE_CANAL[c])}</span>
               </label>
             ))}
           </div>

@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Inicio as DatosInicio, Pendiente, VisitaEnMarcha } from '../../src/casos/inicio.ts';
 import { cuandoVa } from '../../src/dominio/calendario.ts';
+import { losPuntos } from '../../src/dominio/nombres.ts';
 import { diaDe, diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import { cuantoFalta, haceCuanto } from '../compartido/fechas.ts';
 import { useDatos, useHacer, usePanel } from './datos.ts';
@@ -97,8 +98,7 @@ export function Inicio() {
                     {x.unidad.nombre}, {cuantoFalta(x.fecha, hoy)}
                   </strong>
                   <p>
-                    {x.contraparte} va el {cuandoVa(x)} por {x.puntos.length === 1 ? 'el punto' : 'los puntos'}{' '}
-                    {x.puntos.join(', ')}
+                    {x.contraparte} va por {losPuntos(x.puntos)} el {cuandoVa(x)}
                   </p>
                 </div>
                 <span className="acciones">

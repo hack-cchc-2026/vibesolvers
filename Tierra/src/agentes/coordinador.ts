@@ -1,6 +1,6 @@
 import * as z from 'zod';
 import { agendaDe } from '../casos/coordinacion/agenda.ts';
-import { nombrarPuntos } from '../casos/coordinacion/cartas.ts';
+import { type Contenido, nombrarPuntos } from '../casos/coordinacion/cartas.ts';
 import { type CasoEnvio, casoDe, type PuntoDeCaso } from '../casos/coordinacion/caso.ts';
 import { comprometer, informarReparacion, rechazar } from '../casos/coordinacion/respuestas.ts';
 import { escribir } from '../casos/coordinacion/salida.ts';
@@ -277,7 +277,7 @@ async function contestar(
   motivo: Extract<MotivoMensaje, 'responder' | 'aclarar' | 'proponer'>,
   cuerpo: string,
   decision: string,
-  mas: { lista?: string[]; fotosDe?: string[] } = {},
+  mas: Pick<Contenido, 'lista' | 'propuesta' | 'fotosDe'> = {},
 ): Promise<void> {
   if (c.hecho.escribio) throw new Rechazo('Ya le contestaste. Termina aquí, sin más herramientas');
   const { expediente } = casoDe(c.p, c.envio);
@@ -337,7 +337,7 @@ const proponer_fecha = de({
       t.mover.some((m) => m.startsWith('propuesta:')),
     );
     if (choque) throw new Rechazo(`El ${diaEnPalabras(fecha)} tampoco sirve. ${comoQueda(c.p, c.envio)}`);
-    await contestar(c, 'proponer', texto, decision);
+    await contestar(c, 'proponer', texto, decision, { lista: ids, propuesta: fecha });
     const envio = almacen.exigir('envios', c.envio);
     const motivo = `Se le propuso el ${diaEnPalabras(fecha)}`;
     almacen.guardar(

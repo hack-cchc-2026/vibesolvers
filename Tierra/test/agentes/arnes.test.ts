@@ -8,6 +8,7 @@ import {
   herramientasDe,
   opcion,
 } from '../../src/agentes/arnes.ts';
+import { avisar } from '../../src/casos/avisos.ts';
 import { FaltaAcceso, Rechazo } from '../../src/casos/errores.ts';
 import type { Entrada } from '../../src/dominio/tipos.ts';
 import { modeloDePrueba, type Paso } from '../apoyo/modelo.ts';
@@ -278,6 +279,18 @@ describe('cuando algo sale mal, la fila queda igual', () => {
     const t = preparar({ estado: 529 }, { texto: 'Aquí estoy.' });
     const r = await t.arnes.correr(guia, t.encargo);
     expect(r).toMatchObject({ fin: 'ok', falta: null, texto: 'Aquí estoy.' });
+  });
+
+  it('cuando vuelve a responder se cierra el aviso de la clave, y solo ese', async () => {
+    const t = preparar({ estado: 401 }, { texto: 'Aquí estoy.' });
+    for (const falta of ['A4', 'A6']) {
+      avisar(t, { tipo: 'falta_acceso', titulo: 'Falta una cuenta', detalle: '', caso: {}, falta });
+    }
+    const abiertos = () => t.almacen.buscar('avisos', { resuelto: null }).map((a) => a.falta);
+    await t.arnes.correr(guia, t.encargo);
+    expect(abiertos()).toEqual(['A4', 'A6']);
+    await t.arnes.correr(guia, t.encargo);
+    expect(abiertos()).toEqual(['A6']);
   });
 
   it('sin clave no parte ni deja una fila que parezca una decisión', async () => {

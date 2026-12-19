@@ -1,4 +1,4 @@
-import { BellRing, MessagesSquare, Trash2, UserRoundCog } from 'lucide-react';
+import { BellRing, CircleAlert, MessagesSquare, Trash2, UserRoundCog } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'wouter';
 import type { VistaHallazgo, VistaUnidad } from '../../../src/casos/unidades.ts';
@@ -13,22 +13,27 @@ interface Props {
   hallazgo: VistaHallazgo;
 }
 
+/** Por qué no lo quiere reparar. Va antes de la ficha: se decide mirando el respaldo. */
+export function Rechazo({ unidad: u, hallazgo: h }: Props) {
+  const aviso = u.avisos.find((a) => a.tipo === 'rechazo' && a.caso.hallazgo === h.id);
+  return (
+    <div className="aviso media">
+      <CircleAlert size={18} aria-hidden />
+      <div>
+        <strong>{nombreDe(u.contrapartes, h.contraparte)} no lo quiere reparar</strong>
+        {aviso && <p>{aviso.detalle.replace(`${h.titulo}. `, '')}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** Lo que se puede decidir de un hallazgo que ya tiene quien lo repara. */
 export function Enviado({ unidad: u, hallazgo: h }: Props) {
   const { puede } = usePanel();
   const [abierto, abrir] = useState<'insistir' | 'reasignar' | 'descartar' | null>(null);
   const cerrar = () => abrir(null);
-  const rechazo = u.avisos.find((a) => a.tipo === 'rechazo' && a.caso.hallazgo === h.id);
   return (
     <>
-      {h.estado === 'rechazado' && (
-        <div className="aviso media">
-          <div>
-            <strong>{nombreDe(u.contrapartes, h.contraparte)} dice que no le corresponde</strong>
-            {rechazo && <p>{rechazo.detalle}</p>}
-          </div>
-        </div>
-      )}
       <div className="acciones">
         {puede('gestionar') && (
           <>

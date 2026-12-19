@@ -50,7 +50,8 @@ export function Aprobar({ unidad: u, expediente, elegir, alCerrar }: Props) {
     );
 
   async function aprobar() {
-    const aprobado = await hacer('POST', `/expedientes/${expediente.id}/aprobar`, { incluirCostos }, 'Expediente aprobado');
+    const hecho = van.length > 0 ? 'Aprobado. El Coordinador les está escribiendo' : 'Expediente aprobado';
+    const aprobado = await hacer('POST', `/expedientes/${expediente.id}/aprobar`, { incluirCostos }, hecho);
     if (aprobado) alCerrar();
   }
 
@@ -60,16 +61,17 @@ export function Aprobar({ unidad: u, expediente, elegir, alCerrar }: Props) {
       alCerrar={alCerrar}
       pie={
         <button type="button" className="boton principal" disabled={ocupado || !listo} onClick={aprobar}>
-          Aprobar
+          {van.length > 0 ? 'Aprobar y enviar' : 'Aprobar'}
         </button>
       }
     >
       <div className="columna">
         {pendientes('Falta confirmar o descartar', porConfirmar.map(idDe))}
         {pendientes('Falta decir quién repara', sinContraparte.map(idDe))}
-        {listo && (
+        {van.length === 0 && <p>No hay nada que reparar.</p>}
+        {listo && van.length > 0 && (
           <>
-            <p>Cada uno recibe solo lo que le toca:</p>
+            <p>A cada empresa se le escribe por su canal, solo con lo que le toca:</p>
             <ul className="reparto">
               {u.contrapartes.map((c) => {
                 const suyos = van.filter((h) => h.contraparte === c.id);

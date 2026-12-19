@@ -1,6 +1,6 @@
 import { cuandoVa } from '../../dominio/calendario.ts';
 import { enPesos } from '../../dominio/costos.ts';
-import { NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../dominio/nombres.ts';
+import { enLista, losPuntos, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../dominio/nombres.ts';
 import { diaEnPalabras } from '../../dominio/tiempo.ts';
 import type { MotivoMensaje, NombreCanal } from '../../dominio/tipos.ts';
 import type { Puertos } from '../puertos.ts';
@@ -16,12 +16,7 @@ type P = Pick<Puertos, 'almacen'>;
 
 // ─── Piezas
 
-export const enLista = (cosas: (string | number)[]) =>
-  cosas.length < 2 ? cosas.join('') : `${cosas.slice(0, -1).join(', ')} y ${cosas.at(-1)}`;
-
-/** «el punto 2», «los puntos 2 y 5» */
-export const nombrarPuntos = (puntos: Pick<PuntoDeCaso, 'numero'>[]) =>
-  `${puntos.length === 1 ? 'el punto' : 'los puntos'} ${enLista(puntos.map((x) => x.numero))}`;
+export const nombrarPuntos = (puntos: Pick<PuntoDeCaso, 'numero'>[]) => losPuntos(puntos.map((x) => x.numero));
 
 /** Dónde está un punto, qué tan grave es y hasta cuándo hay para repararlo. */
 export const datosDe = ({ hallazgo: h, lugar }: PuntoDeCaso): string =>
@@ -33,13 +28,17 @@ export const datosDe = ({ hallazgo: h, lugar }: PuntoDeCaso): string =>
     .filter(Boolean)
     .join(' ');
 
-/** Lo que se lista de un punto en un mensaje. El costo va solo si el responsable lo decidió. */
-function detalleDe(p: P, { expediente }: CasoEnvio, punto: PuntoDeCaso): string {
+/**
+ * Lo que se lista de un punto en un mensaje. Si se le propone otro día va ese, y no el que ya no sirve.
+ * El costo va solo si el responsable lo decidió.
+ */
+function detalleDe(p: P, { expediente }: CasoEnvio, punto: PuntoDeCaso, propuesta: string | null): string {
   const { hallazgo, compromiso } = punto;
+  const agendado = compromiso?.estado === 'vigente' && `Agendado para el ${cuandoVa(compromiso)}.`;
   const estimacion = expediente.incluirCostos ? p.almacen.uno('estimaciones', { hallazgo: hallazgo.id }) : null;
   return [
     datosDe(punto),
-    compromiso?.estado === 'vigente' && `Agendado para el ${cuandoVa(compromiso)}.`,
+    propuesta ? `Día que se propone: ${diaEnPalabras(propuesta)}.` : agendado,
     estimacion?.total && `Costo estimado: ${enPesos(estimacion.total)}.`,
   ]
     .filter(Boolean)
@@ -53,6 +52,8 @@ export interface Contenido {
   cuerpo: string;
   /** Hallazgos que se listan debajo. */
   lista?: string[];
+  /** Día que se propone para esos hallazgos. */
+  propuesta?: string | null;
   /** Hallazgos de los que va el respaldo, con sus fotos. */
   fotosDe?: string[];
 }
@@ -85,7 +86,10 @@ const filaHtml = ({ numero, hallazgo }: PuntoDeCaso, detalle: string) =>
 
 export function armarCarta(p: P, caso: CasoEnvio, c: Contenido, url: string, canal: NombreCanal): Carta {
   const { envio, unidad, proyecto } = caso;
-  const lista = puntosDe(p, caso, c.lista ?? []).map((x) => ({ x, detalle: detalleDe(p, caso, x) }));
+  const lista = puntosDe(p, caso, c.lista ?? []).map((x) => ({
+    x,
+    detalle: detalleDe(p, caso, x, c.propuesta ?? null),
+  }));
   const respaldo = puntosDe(p, caso, c.fotosDe ?? []).flatMap((x) => {
     const dicho = enPalabras(respaldoDe(p, x.hallazgo.id));
     return dicho ? [`Punto ${x.numero}: ${dicho}`] : [];

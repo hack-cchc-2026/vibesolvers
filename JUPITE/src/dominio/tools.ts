@@ -13,7 +13,7 @@ export type Tool = (
   ahora: Date,
 ) => Promise<RespuestaTool>;
 
-const registrarReclamo: Tool = async (agenda, body, ahora) => {
+const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaTool> => {
   // Un error de transcripción en el nombre, el proyecto o el depto arruina todo lo que sigue.
   if (!esVerdadero(body.datos_confirmados)) {
     throw new ErrorDeDatos(
@@ -21,8 +21,23 @@ const registrarReclamo: Tool = async (agenda, body, ahora) => {
         "y un resumen corto del problema, y pregunta si está todo bien. Cuando la persona diga que sí, llama de nuevo con datos_confirmados: true.",
     );
   }
-  const r = await agenda.registrarReclamo(body, ahora);
+  const { reclamo: r, repetido } = await agenda.registrar(body, ahora);
   const numero = r.id.replace("REC-", "");
+  if (repetido) {
+    return {
+      ok: true,
+      reclamo_id: r.id,
+      proyecto: r.proyecto,
+      unidad: r.unidad,
+      categoria: r.categoria,
+      urgencia: r.urgencia,
+      resuelto_en_llamada: r.resuelto_en_llamada,
+      repetido: true,
+      para_decir:
+        `Este reclamo ya estaba registrado en esta llamada con el número ${numero}; no se creó otro. ` +
+        "Sigue desde donde ibas, sin volver a pedir los datos.",
+    };
+  }
   return {
     ok: true,
     reclamo_id: r.id,
@@ -151,9 +166,12 @@ export async function iniciarConfirmacion(
       body.inicio,
       ahora,
     );
+    // Un reintento de la tool mientras el técnico sigue al teléfono se suma a esa misma llamada:
+    // crear otra la cortaría y la primera respuesta diría que no contestó.
+    const previa = await consultas.reutilizable(reclamo.id, tecnico.id, inicio, ahora);
     return {
       ok: true,
-      consulta: await consultas.crear({ tecnico, reclamo, inicio, agente }, ahora),
+      consulta: previa ?? (await consultas.crear({ tecnico, reclamo, inicio, agente }, ahora)),
     };
   } catch (e) {
     if (e instanceof ErrorDeDatos) return { ok: false, error: e.message };

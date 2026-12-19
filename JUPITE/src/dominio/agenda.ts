@@ -109,6 +109,18 @@ export class Agenda {
   }
 
   async registrarReclamo(datos: Record<string, unknown>, ahora: Date): Promise<Reclamo> {
+    return (await this.registrar(datos, ahora)).reclamo;
+  }
+
+  /**
+   * Registra el reclamo. Es idempotente por conversación: si la misma conversación ya registró
+   * uno para el mismo proyecto, unidad y categoría (ElevenLabs reintentó, o el agente la llamó
+   * dos veces), devuelve ese con `repetido: true` en vez de crear otro.
+   */
+  async registrar(
+    datos: Record<string, unknown>,
+    ahora: Date,
+  ): Promise<{ reclamo: Reclamo; repetido: boolean }> {
     const categoria = texto(datos.categoria).toLowerCase() as Categoria;
     const urgencia = texto(datos.urgencia).toLowerCase() as Urgencia;
     const campos = {
@@ -138,19 +150,33 @@ export class Agenda {
     const telefono = telefonoDicho ? normalizarTelefono(telefonoDicho) : null;
     if (telefonoDicho && !telefono)
       throw new ErrorDeDatos(`El teléfono «${telefonoDicho}» ${PEDIR_TELEFONO}`);
+    const conversacion = texto(datos.conversation_id, 100) || null;
+    const categoriaFinal = CATEGORIAS.includes(categoria) ? categoria : "otro";
+    const digitos = (u: string) => u.replace(/\D/g, "");
+    const previo = !conversacion
+      ? undefined
+      : (await this.reclamos()).find(
+          (r) =>
+            r.conversacion === conversacion &&
+            r.proyecto === proyecto &&
+            digitos(r.unidad) === digitos(campos.unidad) &&
+            r.categoria === categoriaFinal,
+        );
+    if (previo) return { reclamo: previo, repetido: true };
     const reclamo: Reclamo = {
       id: `REC-${await this.siguiente("seq_reclamo", 1001)}`,
       creado: ahora.toISOString(),
       ...campos,
       proyecto,
       telefono_contacto: telefono,
-      categoria: CATEGORIAS.includes(categoria) ? categoria : "otro",
+      categoria: categoriaFinal,
       urgencia: URGENCIAS.includes(urgencia) ? urgencia : "media",
       diagnostico: texto(datos.diagnostico, 800) || null,
       resuelto_en_llamada: esVerdadero(datos.resuelto_en_llamada),
+      conversacion,
     };
     await this.almacen.put("reclamos", [...(await this.reclamos()), reclamo]);
-    return reclamo;
+    return { reclamo, repetido: false };
   }
 
   async reclamo(id: unknown): Promise<Reclamo> {
@@ -357,6 +383,11 @@ export class Agenda {
     );
     const visitas = await this.visitas();
     const anteriores = visitas.filter((v) => v.reclamo_id === reclamo.id);
+    // La misma visita otra vez (un reintento de la tool): se devuelve la que ya estaba.
+    const igual = anteriores.find(
+      (v) => v.tecnico_id === tecnico.id && v.inicio === inicio.toISOString(),
+    );
+    if (igual) return { visita: igual, reclamo, tecnico, reagendada: false };
     const visita: Visita = {
       id: `VIS-${await this.siguiente("seq_visita", 501)}`,
       reclamo_id: reclamo.id,
@@ -390,7 +421,17 @@ export class Agenda {
     }
     const telefono = normalizarTelefono(dicho);
     if (!telefono) throw new ErrorDeDatos(`El teléfono «${dicho}» ${PEDIR_TELEFONO}`);
-    const contactos = (await this.contactos()).filter((c) => c.reclamo_id !== reclamo.id);
+    const todos = await this.contactos();
+    // El mismo pedido otra vez (un reintento de la tool): se devuelve el que ya estaba.
+    const igual = todos.find((c) => c.reclamo_id === reclamo.id && c.telefono === telefono);
+    const delEquipo = igual && this.catalogo.equipo.find((t) => t.id === igual.tecnico_id);
+    if (igual && delEquipo)
+      return {
+        contacto: igual,
+        tecnico: delEquipo,
+        plazo: fechaHablada(new Date(igual.plazo), ahora),
+      };
+    const contactos = todos.filter((c) => c.reclamo_id !== reclamo.id);
     const pendientes = (t: Tecnico) => contactos.filter((c) => c.tecnico_id === t.id).length;
     const [tecnico] = [...this.tecnicosPara(reclamo.categoria)].sort(
       (a, b) => pendientes(a) - pendientes(b),

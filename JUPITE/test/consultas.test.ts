@@ -35,15 +35,17 @@ async function preparar() {
   const agenda = new Agenda(almacen, CATALOGO);
   const consultas = new Consultas(almacen, CATALOGO);
   await agenda.registrarReclamo(RECLAMO, AHORA);
-  const [opcion] = (await agenda.disponibilidad("1001", "", AHORA)).opciones;
-  assert.ok(opcion);
+  const [opcion, segunda] = (await agenda.disponibilidad("1001", "", AHORA)).opciones;
+  assert.ok(opcion && segunda);
   const body = {
     reclamo_id: "1001",
     tecnico_id: opcion.tecnico_id,
     inicio: opcion.inicio,
     confirmado_por_cliente: true,
   };
-  return { agenda, consultas, body };
+  // Otra hora con el mismo técnico (la misma visita repetida retoma la llamada en curso).
+  const otraHora = { ...body, tecnico_id: segunda.tecnico_id, inicio: segunda.inicio };
+  return { agenda, consultas, body, otraHora };
 }
 
 test("sin /tecnico abierto, el técnico contesta solo y acepta", async () => {
@@ -293,10 +295,10 @@ test("/tecnico cuenta como abierto 8 segundos después de su último aviso, por 
 });
 
 test("una llamada nueva al mismo técnico corta la anterior que seguía sonando", async () => {
-  const { agenda, consultas, body } = await preparar();
+  const { agenda, consultas, body, otraHora } = await preparar();
   await consultas.enLinea(TODOS, AHORA);
   const primera = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
-  const segunda = await iniciarConfirmacion(agenda, consultas, body, mas(3), "Javi");
+  const segunda = await iniciarConfirmacion(agenda, consultas, otraHora, mas(3), "Javi");
   assert.ok(primera.ok && segunda.ok);
   assert.notEqual(primera.consulta.id, segunda.consulta.id);
   const lista = await consultas.lista(mas(4));
@@ -312,7 +314,7 @@ test("una llamada nueva al mismo técnico corta la anterior que seguía sonando"
 });
 
 test("responder_consulta registra lo que dijo el técnico y le dice al agente que siga hablando", async () => {
-  const { agenda, consultas, body } = await preparar();
+  const { agenda, consultas, body, otraHora } = await preparar();
   await consultas.enLinea(TODOS, AHORA);
   const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
   assert.ok(r.ok);
@@ -330,7 +332,7 @@ test("responder_consulta registra lo que dijo el técnico y le dice al agente qu
   assert.equal(guardada?.respuesta, "x".repeat(200));
 
   await consultas.enLinea(TODOS, mas(10));
-  const otra = await iniciarConfirmacion(agenda, consultas, body, mas(10), "Javi");
+  const otra = await iniciarConfirmacion(agenda, consultas, otraHora, mas(10), "Javi");
   assert.ok(otra.ok);
   await consultas.responder(otra.consulta.id, "contestar", mas(11));
   const no = await registrarRespuestaTecnico(consultas, { consulta_id: otra.consulta.id }, mas(12));

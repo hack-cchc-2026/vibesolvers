@@ -75,6 +75,12 @@ const primerMensaje = `Hola, buenas, te habla ${config.nombreAgente}, de postven
 
 const texto = (description) => ({ type: "string", description });
 const siNo = (description) => ({ type: "boolean", description });
+/** El id de la conversación, desde la variable de sistema de ElevenLabs: llave de idempotencia. */
+const idConversacion = {
+  type: "string",
+  dynamic_variable: "system__conversation_id",
+  description: "",
+};
 
 function webhook(name, description, ruta, properties, required, extra = {}) {
   return {
@@ -172,6 +178,8 @@ const tools = [
       telefono_contacto: texto(
         "Teléfono de contacto si el cliente lo dio y lo confirmaste; si no, déjalo vacío",
       ),
+      // Lo llena ElevenLabs (no el LLM): si la tool se reintenta, el Worker no crea otro reclamo.
+      conversation_id: idConversacion,
     },
     [
       "nombre_cliente",

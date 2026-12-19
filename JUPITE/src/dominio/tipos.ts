@@ -38,6 +38,8 @@ export interface Reclamo {
   diagnostico: string | null;
   /** Se arregló en la llamada (p. ej. apretar una llave): no necesita visita. */
   resuelto_en_llamada: boolean;
+  /** La conversación de ElevenLabs que lo registró: un reintento de la tool no crea otro reclamo. */
+  conversacion?: string | null;
 }
 
 /** Un técnico llama a la persona dentro del plazo para coordinar (cuando no le sirve ninguna hora). */

@@ -49,6 +49,8 @@ const SIMULADA_RESPONDE_MS = 10_000;
 const EN_LINEA_MS = 8_000;
 
 const MAX_CONSULTAS = 20;
+/** Un reintento de agendar_visita retoma la llamada al técnico de hace menos de esto. */
+const REUTILIZABLE_MS = 10 * 60_000;
 
 export function primerNombre(nombre: string): string {
   return nombre.split(" ")[0] ?? nombre;
@@ -204,6 +206,26 @@ export class Consultas {
     );
     await this.guardar([...previas, consulta]);
     return consulta;
+  }
+
+  /**
+   * La llamada al técnico por esta misma visita que se puede retomar: la que sigue sonando o en
+   * curso, o la que él ya aceptó hace poco (falta guardar la visita). Si no hay, null.
+   */
+  async reutilizable(
+    reclamoId: string,
+    tecnicoId: string,
+    inicio: Date,
+    ahora: Date,
+  ): Promise<Consulta | null> {
+    const misma = (await this.lista(ahora)).findLast(
+      (c) =>
+        c.reclamo_id === reclamoId &&
+        c.tecnico_id === tecnicoId &&
+        c.inicio === inicio.toISOString(),
+    );
+    if (!misma || ahora.getTime() - Date.parse(misma.creado) > REUTILIZABLE_MS) return null;
+    return !FINALES.includes(misma.estado) || misma.estado === "aceptada" ? misma : null;
   }
 
   /** Avanza una consulta según el reloj: contestación simulada y plazos vencidos. */

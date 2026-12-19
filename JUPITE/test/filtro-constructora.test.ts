@@ -258,7 +258,7 @@ test("la constructora acepta pero su técnico no tiene horas: seguimiento del ej
   assert.equal(aceptada?.estado, "aceptada");
   assert.ok(aceptada);
   const tras = await horaTrasAceptar(agenda, aceptada, AHORA);
-  assert.equal(tras.ok, false);
-  assert.match(tras.ok ? "" : tras.motivo, /no tiene horas disponibles: seguimiento del ejecutivo/);
+  if (tras.ok) assert.fail("no debía haber hora con ese técnico");
+  assert.match(tras.motivo, /no tiene horas disponibles: seguimiento del ejecutivo/);
   assert.equal((await agenda.estado(AHORA)).visitas.length, 0);
 });

@@ -86,7 +86,10 @@ export async function editarProtocolos(
   const protocolos: Protocolos = {
     responsable,
     destino,
-    cortar: body.cortar === true || body.cortar === "on" || body.cortar === "true",
+    // El formulario de /gobernanza manda la casilla como lista: marcada, trae un valor.
+    cortar: Array.isArray(body.cortar)
+      ? body.cortar.length > 0
+      : body.cortar === true || body.cortar === "on" || body.cortar === "true",
     frases: [...new Set(frases.map((f) => f.slice(0, 60)))],
     avisos_max: avisos,
   };

@@ -6,6 +6,7 @@
 import { CATALOGO } from "../datos/demo.ts";
 import type { Edificio } from "../dominio/edificios.ts";
 import { ACTORES, NOMBRE_ACTOR, type EstadoGobernanza, type Modo } from "../dominio/gobernanza.ts";
+import { PROTOCOLOS_INICIALES, type Protocolos } from "../dominio/protocolos.ts";
 import { citaRegla, type VersionRegla } from "../dominio/reglas.ts";
 import { cuentaComoEnviado, NOMBRE_ESTADO_SALIDA, type Enviado } from "../dominio/salida.ts";
 import { escapar } from "./comun.ts";
@@ -25,6 +26,8 @@ export interface DatosGobernanza {
   reglas: { vigente: VersionRegla; versiones: VersionRegla[] }[];
   bandeja: Enviado[];
   permisos: Readonly<Record<string, { actores: readonly string[]; motivo: boolean }>>;
+  /** Los protocolos de la llamada vigentes (crisis y loops), leídos de D1. */
+  protocolos?: Protocolos;
   /** Los edificios que se pueden habilitar en el piloto (los importados, o los del demo). */
   proyectos?: readonly string[];
   /** Los edificios y departamentos propios, leídos de D1. Solo cuentan fuera del demo. */
@@ -36,6 +39,7 @@ export interface DatosGobernanza {
 const API = "/api/gobernanza";
 const API_EDIFICIOS = "/api/edificios";
 const API_PERMISOS = "/api/permisos";
+const API_PROTOCOLOS = "/api/protocolos";
 const MOTIVO = `<input name="motivo" aria-label="Motivo (obligatorio)" placeholder="Motivo (obligatorio)" size="26">`;
 
 const ESTILOS_GOBERNANZA = `
@@ -75,17 +79,30 @@ const ESTILOS_GOBERNANZA = `
   .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; width: 7.5rem; }
   .permisos th[scope="row"] { font-weight: 400; text-align: left; }
   .permisos th:last-child, .permisos td:last-child { border-left: 1px solid var(--linea); }
-  .permisos input { appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin: 0; border: 1px solid var(--linea); border-radius: 0; cursor: pointer;
+  .permisos input, .protocolo .casilla input { appearance: none; -webkit-appearance: none; display: inline-block; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin: 0; border: 1px solid var(--linea); border-radius: 0; cursor: pointer;
     background: var(--superficie) center / 1rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bdb7cc' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");
     transition: background-color .12s, border-color .12s; }
-  .permisos input:checked { border-color: var(--acento); background-color: var(--acento-suave);
+  .permisos input:checked, .protocolo .casilla input:checked { border-color: var(--acento); background-color: var(--acento-suave);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b49e4' stroke-width='2.6' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
-  .permisos input:hover:not(:disabled) { border-color: var(--acento); }
-  .permisos input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .permisos input:hover:not(:disabled), .protocolo .casilla input:hover { border-color: var(--acento); }
+  .permisos input:focus-visible, .protocolo .casilla input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
   .permisos input:disabled { cursor: not-allowed; border-style: dashed; }
   .permisos tr:has(input:hover) { background: var(--tablero); }
   .permisos-form { display: block; }
   .guardar-permisos { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
+  .protocolos-form { display: block; }
+  .protocolos { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 4px; width: 100%; }
+  .protocolo { margin: 0; padding: 1rem 1.125rem 1.125rem; border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); display: grid; gap: .875rem; align-content: start; min-width: 0; }
+  .protocolo legend { float: left; width: 100%; padding: 0; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-family: var(--display); font-size: 1.0625rem; font-weight: 600; }
+  .protocolo legend .chip { font-family: inherit; font-size: .75rem; font-weight: 500; }
+  .protocolo > p { margin: 0; font-size: .875rem; color: var(--tinta-2); line-height: 1.5; }
+  .protocolo .campo { display: grid; gap: .3125rem; font-size: .8125rem; font-weight: 600; color: var(--tinta-2); }
+  .protocolo .campo input, .protocolo .campo textarea, .protocolo .campo select { width: 100%; font-weight: 400; color: var(--tinta); }
+  .protocolo .campo textarea { min-height: 6.5rem; resize: vertical; font-family: var(--mono); }
+  .protocolo .campo small { font-weight: 400; color: var(--tinta-3); }
+  .protocolo .casilla { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: center; font-size: .875rem; cursor: pointer; }
+  .protocolo .casilla input { flex: none; }
+  .protocolo .resumen { margin: 0; padding: .625rem .75rem; border-left: 2px solid var(--acento); background: var(--acento-suave); font-size: .875rem; color: var(--tinta); }
   .salidas { min-width: 44rem; }
   .cambios { min-width: 40rem; }
 `;
@@ -281,6 +298,42 @@ function tablaPermisos(permisos: DatosGobernanza["permisos"]): string {
   );
 }
 
+/**
+ * Los protocolos de la llamada: crisis y defensa contra loops, en un solo formulario con motivo.
+ * Motivo: los dos cortan la llamada, así que se guardan juntos y quedan juntos en el registro.
+ */
+function formularioProtocolos(p: Protocolos): string {
+  const avisos = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<option value="${String(n)}"${n === p.avisos_max ? " selected" : ""}>${String(n)} ${n === 1 ? "aviso" : "avisos"}</option>`,
+    )
+    .join("");
+  const veces = p.avisos_max === 1 ? "1 vez" : `${String(p.avisos_max)} veces`;
+  const crisis = `<fieldset class="protocolo">
+      <legend>Crisis <span class="chip mal">siempre activo</span></legend>
+      <p>Si quien llama habla de quitarse la vida, de un arma o de una persona herida, el agente da los números de emergencia y avisa de inmediato a esta persona.</p>
+      <label class="campo">A quién se avisa<input name="responsable" value="${escapar(p.responsable)}" placeholder="Director de postventa" maxlength="80" required></label>
+      <label class="campo">Teléfono o correo<input name="destino" value="${escapar(p.destino)}" placeholder="+56 9 1234 5678" maxlength="120"><small>Sin destino, la alerta queda en la bandeja y en Operación.</small></label>
+      <label class="casilla"><input type="checkbox" name="cortar" value="si" aria-label="Cortar la llamada después de dar los números de emergencia"${p.cortar ? " checked" : ""}><span>Cortar la llamada después de dar los números de emergencia</span></label>
+      <label class="campo">Frases propias que también lo activan<textarea name="frases" rows="4" placeholder="Una por línea">${escapar(p.frases.join("\n"))}</textarea><small>Se suman a las reglas fijas (suicidio, armas, heridos), que no se pueden quitar.</small></label>
+    </fieldset>`;
+  const loops = `<fieldset class="protocolo">
+      <legend>Defensa contra loops <span class="chip">siempre activo</span></legend>
+      <p>El servidor cuenta las frases que se repiten y las frases seguidas que se salen del tema de postventa. Cada vez, el agente recibe un aviso para volver al reclamo.</p>
+      <label class="campo">Avisos antes de cortar<select name="avisos_max">${avisos}</select></label>
+      <p class="resumen">Avisa hasta ${veces} y a la siguiente corta la llamada, con el motivo en la traza.</p>
+    </fieldset>`;
+  return formulario(
+    API_PROTOCOLOS,
+    "editar_protocolos",
+    `<div class="protocolos">${crisis}${loops}</div>
+    <div class="guardar-permisos">${MOTIVO}<button type="submit" class="primario">Guardar protocolos</button></div>`,
+    {},
+    "protocolos-form",
+  );
+}
+
 function tablaBandeja(bandeja: readonly Enviado[]): string {
   if (!bandeja.length) return `<p class="gris">Todavía no sale nada.</p>`;
   const filas = bandeja
@@ -358,6 +411,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     ${seccion("modo", "Modo de operación", "", modo(g))}
     ${seccion("edificios", "Edificios y departamentos", "", g.modo === "demo" ? edificiosDemo() : edificiosPropios(d.edificios ?? []))}
     ${seccion("permisos", "Permisos por actor", "El servidor revisa cada acción contra esta tabla, guardada en D1. Solo la jefatura la cambia, con motivo, y queda en el registro.", tablaPermisos(d.permisos))}
+    ${seccion("protocolos", "Protocolos de la llamada", "El servidor revisa cada frase de la llamada con estos protocolos. No se pueden apagar: la jefatura ajusta a quién se avisa y cuándo se corta, con motivo, y queda en el registro. Se guardan en D1.", formularioProtocolos(d.protocolos ?? PROTOCOLOS_INICIALES))}
     ${seccion("pausas", "Pausas", "Detienen también lo programado, que queda retenido hasta que la jefatura reanude.", pausas(g))}
     ${seccion("reglas", "Reglas versionadas", "Solo la jefatura publica. Cada versión guarda autor, fecha y motivo, y la anterior se puede restaurar.", d.reglas.map(regla).join(""))}
     ${seccion("salida", "Bandeja de salida", "Cada aviso se revisa otra vez justo antes de salir: modo, pausa, edificio y telefonía.", tablaBandeja(d.bandeja))}

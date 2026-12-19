@@ -81,7 +81,7 @@ function alerta(a: Alerta): string {
 function garantia(g: Panel["garantia"]): string {
   const partes = [
     ["Cubiertas por garantía", g.cubiertas, "#dc2626"],
-    ["Falla, garantía vencida", g.fueraDePlazo, "#9333ea"],
+    ["Falla, fuera de plazo legal", g.fueraDePlazo, "#9333ea"],
     ["Mal uso", g.malUso, "#2563eb"],
     ["Falta de mantención", g.mantencion, "#0891b2"],
   ] as const;

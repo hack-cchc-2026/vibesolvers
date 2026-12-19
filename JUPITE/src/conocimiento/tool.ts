@@ -15,6 +15,7 @@ const NOMBRE_TIPO_GARANTIA = {
   obra_gruesa: "estructura",
   instalaciones: "instalaciones y elementos constructivos",
   terminaciones: "terminaciones",
+  otras: "otras fallas no asimilables a las anteriores",
 } as const;
 
 /** «Manual de uso y mantención de la vivienda, versión 2022 (Cámara Chilena de la Construcción), ficha C-5, p. 32-33». */

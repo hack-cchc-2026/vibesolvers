@@ -41,7 +41,7 @@ Conversa, diagnostica, explica lo básico con el manual, prueba arreglos simples
 **¿Qué necesita para funcionar en una empresa real?**
 - Integración con el sistema de postventa o CRM/ERP de la inmobiliaria (reclamos, unidades, propietarios), en vez del Durable Object del demo.
 - Un número telefónico o troncal SIP conectado al agente (ElevenLabs lo soporta); en el demo se llama desde el navegador.
-- Datos reales por proyecto: fechas de recepción definitiva y de entrega de cada unidad, partidas y el subcontratista de cada una con su contacto, y el equipo técnico con sus agendas.
+- Datos reales por proyecto: fecha de recepción definitiva de cada proyecto y de inscripción en el Conservador de cada unidad (desde ahí corren los plazos del art. 18), partidas y el subcontratista de cada una con su contacto, y el equipo técnico con sus agendas.
 - El manual de uso y mantención de cada proyecto, para que las fichas reflejen lo que la inmobiliaria ya entrega.
 - Un piloto acotado (un proyecto, algunas semanas) que mida tiempo de primera respuesta, porcentaje resuelto en la llamada, acierto del agente según los cierres y la nota del 1 al 7, con la jefatura revisando conversaciones y reglas.
 

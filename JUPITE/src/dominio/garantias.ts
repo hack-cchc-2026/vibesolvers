@@ -3,13 +3,19 @@
 // es, si la garantía está vigente, quién responde y la urgencia. Cada paso deja una regla en
 // texto legible en `reglas`, para mostrarla en el panel y auditarla.
 //
-// Plazos: art. 18 de la Ley General de Urbanismo y Construcciones (DFL 458, texto de la Ley 20.016):
+// Plazos: art. 18 de la Ley General de Urbanismo y Construcciones (DFL 458, texto de la Ley 20.016).
+// Son plazos de prescripción: hasta cuándo el propietario puede reclamar por la falla.
 //   - 10 años: fallas o defectos que afecten la estructura soportante (obra gruesa);
 //   - 5 años: fallas de los elementos constructivos o de las instalaciones;
-//   - 3 años: fallas de las terminaciones o acabados.
+//   - 3 años: fallas de las terminaciones o acabados;
+//   - 5 años: fallas que no calzan con las anteriores ni se les asimilan («otras»).
 // Los de 10 y 5 años se cuentan desde la recepción definitiva de la obra por la Dirección de
 // Obras Municipales; el de 3 años, desde la inscripción del inmueble a nombre del comprador en el
-// Conservador de Bienes Raíces (aquí, la «entrega» de la unidad).
+// Conservador de Bienes Raíces (el campo `entrega` de cada unidad guarda esa fecha).
+//
+// Ante el propietario responde siempre la inmobiliaria, como propietario primer vendedor; la
+// constructora responde ante ella, también por sus subcontratistas. Que vaya el subcontratista de la
+// partida es una coordinación interna: por eso las reglas dicen «va a terreno», no «responde».
 //
 // El dominio no nombra a nadie: las partidas, las constructoras, las unidades y los
 // subcontratistas llegan en `DatosGarantia` (src/datos/garantias.ts en el Worker).
@@ -17,19 +23,21 @@
 import { normalizar, partesLocales } from "./tiempo.ts";
 import type { Categoria, Reclamo, Urgencia } from "./tipos.ts";
 
-export type TipoGarantia = "terminaciones" | "instalaciones" | "obra_gruesa";
+export type TipoGarantia = "terminaciones" | "instalaciones" | "obra_gruesa" | "otras";
 
-/** Años de garantía legal por tipo (art. 18 LGUC). */
+/** Años del plazo legal para reclamar, por tipo (art. 18 LGUC). */
 export const PLAZOS_ANIOS: Readonly<Record<TipoGarantia, number>> = {
   terminaciones: 3,
   instalaciones: 5,
   obra_gruesa: 10,
+  otras: 5,
 };
 
 const NOMBRE_TIPO: Readonly<Record<TipoGarantia, string>> = {
   terminaciones: "Terminaciones",
   instalaciones: "Instalaciones y elementos constructivos",
   obra_gruesa: "Estructura (obra gruesa)",
+  otras: "Otras fallas, no asimilables a las anteriores",
 };
 
 /** Lo que la persona reconoció en la llamada y que puede dejar el problema fuera de la garantía. */
@@ -331,17 +339,17 @@ function quienResponde(
   if (!partida || !contrato || !sub)
     return {
       responsable: constructora,
-      regla: `La partida no tiene subcontratista en este proyecto → responde la constructora ${proyecto.constructora.nombre}`,
+      regla: `La partida no tiene subcontratista en este proyecto → va a terreno la constructora ${proyecto.constructora.nombre}`,
     };
   if (!sub.activo)
     return {
       responsable: constructora,
-      regla: `El subcontratista ${sub.empresa} ya no opera → responde la constructora ${proyecto.constructora.nombre}`,
+      regla: `El subcontratista ${sub.empresa} ya no opera → va a terreno la constructora ${proyecto.constructora.nombre}`,
     };
   if (contrato.hasta && fecha > contrato.hasta)
     return {
       responsable: constructora,
-      regla: `El contrato de ${sub.empresa} cubría hasta ${contrato.hasta} → responde la constructora ${proyecto.constructora.nombre}`,
+      regla: `El contrato de ${sub.empresa} cubría hasta ${contrato.hasta} → va a terreno la constructora ${proyecto.constructora.nombre}`,
     };
   return {
     responsable: {
@@ -350,7 +358,7 @@ function quienResponde(
       contacto: `${sub.contacto.nombre}, ${sub.contacto.telefono}`,
       ...(sub.tecnico_id ? { tecnico_id: sub.tecnico_id } : {}),
     },
-    regla: `Responde el subcontratista de la partida: ${sub.empresa} (contacto: ${sub.contacto.nombre})`,
+    regla: `Va a terreno el subcontratista de la partida: ${sub.empresa} (contacto: ${sub.contacto.nombre})`,
   };
 }
 
@@ -373,7 +381,10 @@ export function evaluarGarantia(
   // Sin partida, se usa el plazo más largo y la constructora revisa: mejor ir de más que dejar a alguien sin respuesta.
   const tipo: TipoGarantia = partida?.tipo ?? "obra_gruesa";
   if (!partida)
-    reglas.push("Sin partida identificada: se aplica el plazo más largo y revisa la constructora");
+    reglas.push(
+      "Sin partida identificada: se aplica el plazo más largo y revisa la constructora; " +
+        "quien visite confirma la partida (si la falla no calza con ninguna categoría, el art. 18 da 5 años)",
+    );
   const plazoAnios = PLAZOS_ANIOS[tipo];
 
   const unidad = buscarUnidad(proyecto, entrada.unidad);
@@ -381,14 +392,14 @@ export function evaluarGarantia(
     tipo === "terminaciones" ? (unidad?.entrega ?? proyecto.entrega) : proyecto.recepcion;
   const desde =
     tipo === "terminaciones"
-      ? `la entrega de la unidad${unidad ? "" : " (fecha general del proyecto)"}`
+      ? `la inscripción en el Conservador de la unidad${unidad ? "" : " (fecha general del proyecto)"}`
       : "la recepción definitiva";
   const vence = sumarAnios(entrega, plazoAnios);
   const vigente = fecha <= vence;
   reglas.push(
     `${NOMBRE_TIPO[tipo]}: ${String(plazoAnios)} años desde ${desde} ${entrega} → ` +
       (vigente ? `vigente hasta ${vence}` : `venció el ${vence}`) +
-      " (art. 18 LGUC)",
+      " (plazo para reclamar, art. 18 LGUC)",
   );
 
   const { urgencia, regla: reglaUrgencia } = urgenciaPorReglas(tipo, entrada);
@@ -402,12 +413,12 @@ export function evaluarGarantia(
   let responsable: Responsable;
   let consejo: string | null = null;
   if (!vigente) {
-    responsable = { tipo: "propietario", nombre: "Propietario (garantía vencida)" };
+    responsable = { tipo: "propietario", nombre: "Propietario (fuera del plazo legal)" };
     reglas.push(
-      "Fuera de plazo → no lo cubre la garantía; la constructora puede cotizar la reparación",
+      "Fuera de plazo legal para reclamar → no corresponde reparación en garantía; la constructora puede cotizar la reparación",
     );
     consejo =
-      "la garantía legal de esta partida ya venció; la constructora le puede cotizar la reparación o recomendarle un especialista";
+      "ya pasó el plazo legal para reclamar por esta parte de la vivienda; la constructora le puede cotizar la reparación o recomendarle un especialista";
   } else if (malUso.length) {
     responsable = { tipo: "propietario", nombre: "Propietario (uso o mantención)" };
     reglas.push(
@@ -423,6 +434,9 @@ export function evaluarGarantia(
   } else {
     const r = quienResponde(partida, proyecto, datos, fecha);
     responsable = r.responsable;
+    reglas.push(
+      "Ante el propietario responde la inmobiliaria (primer vendedor); la constructora responde ante ella, también por sus subcontratistas (art. 18 LGUC)",
+    );
     reglas.push(r.regla);
   }
   reglas.push(reglaUrgencia);

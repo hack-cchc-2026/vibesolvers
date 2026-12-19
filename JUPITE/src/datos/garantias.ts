@@ -1,5 +1,5 @@
 // Datos inventados de garantía: las partidas de una vivienda con su tipo de garantía legal, y por
-// proyecto la constructora, las fechas de recepción y de entrega de las unidades y el
+// proyecto la constructora, la fecha de recepción definitiva, la de inscripción en el Conservador de cada unidad (campo `entrega`) y el
 // subcontratista que ejecutó cada partida. Empresas, personas y teléfonos son ficticios.
 // Las reglas que usan estos datos están en src/dominio/garantias.ts (art. 18 LGUC).
 //

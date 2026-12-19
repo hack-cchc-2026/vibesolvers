@@ -31,8 +31,13 @@ function evaluar(entrada: Partial<EntradaGarantia>, ahora = AHORA) {
   return d;
 }
 
-test("plazos legales: terminaciones 3, instalaciones 5, obra gruesa 10 años", () => {
-  assert.deepEqual(PLAZOS_ANIOS, { terminaciones: 3, instalaciones: 5, obra_gruesa: 10 });
+test("plazos legales: terminaciones 3, instalaciones 5, obra gruesa 10 y otras fallas 5 años", () => {
+  assert.deepEqual(PLAZOS_ANIOS, {
+    terminaciones: 3,
+    instalaciones: 5,
+    obra_gruesa: 10,
+    otras: 5,
+  });
 });
 
 test("sumarAnios: suma años y un 29 de febrero pasa al 28", () => {
@@ -41,7 +46,7 @@ test("sumarAnios: suma años y un 29 de febrero pasa al 28", () => {
   assert.equal(sumarAnios("2024-02-29", 4), "2028-02-29");
 });
 
-test("instalación vigente: responde el subcontratista de la partida, con su contacto", () => {
+test("instalación vigente: va el subcontratista de la partida, con su contacto", () => {
   const d = evaluar({
     partida: "griferia_sanitarios",
     descripcion: "Gotea la llave del lavamanos",
@@ -63,19 +68,21 @@ test("instalación vigente: responde el subcontratista de la partida, con su con
   assert.equal(d.consejo, null);
   assert.ok(
     d.reglas.includes(
-      "Instalaciones y elementos constructivos: 5 años desde la recepción definitiva 2023-03-10 → vigente hasta 2028-03-10 (art. 18 LGUC)",
+      "Instalaciones y elementos constructivos: 5 años desde la recepción definitiva 2023-03-10 → vigente hasta 2028-03-10 (plazo para reclamar, art. 18 LGUC)",
     ),
     d.reglas.join("\n"),
   );
   assert.ok(
     d.reglas.some((r) =>
-      r.startsWith("Responde el subcontratista de la partida: Gasfitería Los Aromos"),
+      r.startsWith("Va a terreno el subcontratista de la partida: Gasfitería Los Aromos"),
     ),
   );
+  // Ante el propietario responde la inmobiliaria; el subcontratista es coordinación interna.
+  assert.ok(d.reglas.some((r) => r.startsWith("Ante el propietario responde la inmobiliaria")));
 });
 
-test("terminaciones: corren desde la entrega de la unidad, no desde la recepción", () => {
-  // El 803 se entregó el 2023-05-12: la pintura venció en mayo de 2026.
+test("terminaciones: corren desde la inscripción en el Conservador, no desde la recepción", () => {
+  // El 803 se inscribió el 2023-05-12: el plazo para reclamar por la pintura venció en mayo de 2026.
   const vencida = evaluar({
     unidad: "depto 803",
     partida: "pinturas_revestimientos",
@@ -88,6 +95,8 @@ test("terminaciones: corren desde la entrega de la unidad, no desde la recepció
   assert.equal(correspondeVisita(vencida), false);
   assert.match(vencida.consejo ?? "", /cotizar/);
   assert.ok(vencida.reglas.some((r) => r.includes("venció el 2026-05-12")));
+  assert.ok(vencida.reglas.some((r) => r.includes("inscripción en el Conservador")));
+  assert.match(vencida.consejo ?? "", /plazo legal para reclamar/);
 
   // El 1501 se entregó en 2024: la misma pintura sigue en garantía.
   const vigente = evaluar({
@@ -222,7 +231,7 @@ test("fuera de plazo pesa más que el mal uso", () => {
     malUso: ["no_ventila"],
   });
   assert.equal(d.vigente, false);
-  assert.match(d.responsable.nombre, /vencida/);
+  assert.match(d.responsable.nombre, /fuera del plazo legal/);
 });
 
 test("partida por palabras de la descripción, por nombre o por categoría", () => {
@@ -321,4 +330,42 @@ test("la tool registrar_reclamo de crear-agente.mjs nombra las mismas partidas y
     assert.ok(script.includes(p.id), `falta la partida ${p.id}`);
   for (const s of [...SENALES_MAL_USO, ...RIESGOS])
     assert.ok(script.includes(s), `falta la señal ${s}`);
+});
+
+test("otras fallas: 5 años desde la recepción definitiva, aunque la unidad se haya inscrito después", () => {
+  const datos = {
+    ...DATOS_GARANTIA,
+    partidas: [
+      ...DATOS_GARANTIA.partidas,
+      {
+        id: "cierre_perimetral",
+        nombre: "Cierre perimetral",
+        tipo: "otras" as const,
+        palabras: ["reja perimetral"],
+        malUso: [],
+      },
+    ],
+  };
+  const d = evaluarGarantia(
+    {
+      proyecto: MIRADOR,
+      unidad: "depto 1501",
+      descripcion: "Se está soltando la reja perimetral",
+    },
+    datos,
+    AHORA,
+  );
+  assert.ok(d);
+  assert.equal(d.tipo, "otras");
+  assert.equal(d.plazoAnios, 5);
+  assert.equal(d.entrega, "2023-03-10"); // recepción definitiva, no la inscripción del 1501
+  assert.equal(d.vence, "2028-03-10");
+  assert.equal(d.urgencia, "media");
+});
+
+test("sin partida identificada: plazo más largo, y la regla recuerda el plazo residual de 5 años", () => {
+  const d = evaluar({ descripcion: "Algo raro en la casa" });
+  assert.equal(d.partida.id, "sin_identificar");
+  assert.equal(d.plazoAnios, 10);
+  assert.ok(d.reglas.some((r) => r.includes("el art. 18 da 5 años")));
 });

@@ -85,10 +85,10 @@ function mayuscula(texto: string): string {
 
 /** Lo que el agente dice según las reglas de garantía: quién va, o por qué no lo cubre. */
 function queDecirDeLaGarantia(d: DecisionGarantia): string {
-  const garantia = `${d.partida.nombre}, garantía de ${d.plazoAnios} años`;
+  const garantia = `${d.partida.nombre}, plazo legal de ${d.plazoAnios} años`;
   if (!d.vigente)
     return (
-      `Según las reglas de garantía, ${garantia}, venció el ${fechaLarga(d.vence)}, así que no corresponde visita en garantía. ` +
+      `Según las reglas de garantía, ${garantia}: el plazo para reclamar venció el ${fechaLarga(d.vence)}, así que no corresponde visita en garantía. ` +
       `Explícaselo con respeto, sin culpar a nadie: ${d.consejo ?? ""}. Dile que el reclamo queda registrado por si quiere cotizar. No busques horario ni agendes.`
     );
   if (!correspondeVisita(d))
@@ -99,7 +99,7 @@ function queDecirDeLaGarantia(d: DecisionGarantia): string {
     );
   const quien =
     d.responsable.tipo === "subcontratista"
-      ? `la visita la hace ${d.responsable.nombre}, la empresa que instaló esa partida` +
+      ? `la visita la hace ${d.responsable.nombre}, la empresa que instaló esa partida, y la inmobiliaria sigue a cargo del reclamo` +
         (d.responsable.contacto ? `; va ${primerNombre(d.responsable.contacto)}` : "")
       : `la visita la hace directamente el equipo de postventa de ${d.responsable.nombre}`;
   return (

@@ -127,6 +127,20 @@ export function holguras(ordenes, actividades) {
   return filas;
 }
 
+// Reglas que revisa el verificador. La lista queda en la traza de cada plan aceptado.
+export const REGLAS_PLAN = [
+  'Toda actividad tiene fechas',
+  'Ningún hito queda antes del fin de sus predecesoras',
+  'Inicio y fin caen en día hábil',
+  'La duración coincide con la del programa',
+  'No se mueve un trabajo terminado o en curso',
+  'Nada se adelanta respecto del programa vigente',
+  'Cada actividad parte después de que terminan sus predecesoras',
+  'Cada actividad parte después de que llega su material',
+  'Ninguna actividad cae en fechas en que el subcontratista no puede',
+  'Una misma cuadrilla no tiene dos trabajos a la vez',
+];
+
 /**
  * Verificación independiente de un plan: revisa cada regla por separado, sin reutilizar
  * el algoritmo que lo generó. Devuelve la lista de infracciones (vacía = plan válido).

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Holgura · Teléfono del subcontratista</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* Solo lo propio del teléfono simulado; colores, botones y chips vienen de styles.css. */
+    .tel-lienzo { flex: 1; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 420px); gap: 20px; justify-content: center; align-items: start; padding: 20px; overflow-y: auto; }
+    .tel { background: var(--tinta); color: #fff; border-radius: 34px; padding: 22px 18px 26px; min-height: 600px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 30px rgba(27, 36, 48, .18); }
+    .tel-top { display: flex; justify-content: space-between; font-size: 12px; opacity: .75; }
+    .tel-quien { text-align: center; margin-top: 18px; }
+    .tel-quien small { display: block; font-size: 12px; opacity: .7; letter-spacing: .06em; text-transform: uppercase; }
+    .tel-quien strong { display: block; font-size: 22px; margin-top: 6px; }
+    .tel-quien span { display: block; font-size: 13px; opacity: .75; margin-top: 2px; }
+    .tel-estado { text-align: center; font-size: 14px; color: var(--ambar); min-height: 20px; font-variant-numeric: tabular-nums; }
+    .tel-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .tel-sub { background: rgba(255, 255, 255, .08); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; min-height: 64px; }
+    .tel-sub small { display: block; font-size: 11px; opacity: .65; margin-bottom: 2px; }
+    .tel-manual { display: flex; flex-direction: column; gap: 8px; }
+    .tel [hidden] { display: none; }
+    .tel-manual textarea { min-height: 96px; resize: vertical; border-radius: 10px; border: 0; padding: 9px 10px; color: var(--tinta); }
+    .tel-botones { display: flex; justify-content: space-around; gap: 12px; }
+    .redondo { width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; color: #fff; font-weight: 700; font-size: 12px; }
+    .redondo.verde { background: var(--verde); }
+    .redondo.rojo { background: var(--rojo); }
+    .tel.sonando .tel-quien strong { animation: latido 1s ease-in-out infinite; }
+    @keyframes latido { 50% { opacity: .55; } }
+    .tel-lateral { display: flex; flex-direction: column; gap: 16px; }
+    .tel-lateral select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--linea); background: var(--tarjeta); }
+    .tel-transcripcion { max-height: 320px; overflow-y: auto; }
+    @media (max-width: 820px) { .tel-lienzo { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#1B2430"/>
+        <rect x="6" y="9" width="13" height="4" rx="2" fill="#F2B233"/>
+        <rect x="11" y="15" width="15" height="4" rx="2" fill="#fff"/>
+        <rect x="8" y="21" width="9" height="4" rx="2" fill="#fff" opacity=".45"/>
+      </svg>
+      <div>
+        <strong>Teléfono del subcontratista</strong>
+        <span id="obra">Holgura</span>
+      </div>
+    </div>
+    <div class="barra-der">
+      <span class="chip" id="modo">…</span>
+      <a class="btn sutil" href="/">Volver a Holgura</a>
+    </div>
+  </header>
+
+  <main class="tel-lienzo">
+    <section class="tel" id="tel" aria-live="polite">
+      <div class="tel-top"><span id="reloj"></span><span id="senal">●●●○</span></div>
+      <div class="tel-quien">
+        <small id="tel-titulo">Teléfono en espera</small>
+        <strong id="tel-nombre">—</strong>
+        <span id="tel-detalle">Activa el teléfono para recibir llamadas.</span>
+      </div>
+      <div class="tel-estado" id="tel-estado"></div>
+      <div class="tel-cuerpo">
+        <div class="tel-sub" id="tel-sub" hidden></div>
+        <div class="tel-manual" id="tel-manual" hidden>
+          <textarea id="respuesta" placeholder="Escribe lo que respondería el subcontratista, por ejemplo: «Del 12 al 16 de enero no podemos, estamos en otra obra; desde el 19 sí, con cuadrilla completa.»"></textarea>
+          <button class="btn primario" id="b-enviar">Responder y colgar</button>
+        </div>
+      </div>
+      <div class="tel-botones">
+        <button class="redondo rojo" id="b-rechazar" hidden>Rechazar</button>
+        <button class="redondo verde" id="b-contestar" hidden>Contestar</button>
+        <button class="redondo rojo" id="b-colgar" hidden>Colgar</button>
+      </div>
+      <button class="btn grande" id="b-activar">Activar teléfono</button>
+    </section>
+
+    <aside class="tel-lateral">
+      <section class="panel">
+        <h2>Quién contesta</h2>
+        <p class="ayuda">Este teléfono simula el de un subcontratista. Elige uno o deja «Cualquiera» para recibir todas las consultas de voz pendientes.</p>
+        <label class="campo">Subcontratista
+          <select id="contacto"><option value="">Cualquiera</option></select>
+        </label>
+        <p class="ayuda" id="explicacion"></p>
+      </section>
+      <section class="panel">
+        <h2>Esta llamada</h2>
+        <div class="tel-transcripcion" id="transcripcion"><p class="vacio">Sin llamada en curso.</p></div>
+      </section>
+      <section class="panel">
+        <h2>Llamadas recientes</h2>
+        <div id="historial"><p class="vacio">Todavía ninguna.</p></div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="telefono.js"></script>
+</body>
+</html>

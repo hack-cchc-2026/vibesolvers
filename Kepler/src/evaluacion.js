@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const E = await import('./estado.js');
+const { dirRuntime } = await import('./almacen-node.js');
 const { recibirCorreo } = await import('./agente.js');
 const { aprobar } = await import('./herramientas.js');
 const { mundo } = await import('./canales.js');
@@ -37,7 +38,7 @@ function azar(semilla) {
 }
 
 const SUBS = ['sub_cristales', 'sub_tabiques', 'sub_pinturas', 'sub_pisos', 'sub_electro', 'sub_montajes'];
-const FALLAS = ['ninguna', 'ninguna', 'ninguna', 'whatsapp_caido', 'erp_caido', 'mudo_hasta_llamada', 'mudo_todos'];
+const FALLAS = ['ninguna', 'ninguna', 'ninguna', 'whatsapp_caido', 'erp_caido', 'mudo_hasta_llamada', 'mudo_todos', 'respuesta_ambigua', 'objeta_fechas'];
 const choca = (sub, b) => ACTIVIDADES.some((a) => a.sub === sub && a.inicio <= b.hasta && a.fin >= b.desde);
 
 function generar(rnd) {
@@ -66,7 +67,8 @@ function generar(rnd) {
     }
   }
   const falla = FALLAS[entre(0, FALLAS.length - 1)];
-  return { atraso, nueva, agenda, opciones, falla, mudo: falla.startsWith('mudo') ? SUBS[entre(0, SUBS.length - 1)] : null };
+  const elegido = SUBS[entre(0, SUBS.length - 1)];
+  return { atraso, nueva, agenda, opciones, falla, mudo: falla.startsWith('mudo') ? elegido : null, ambiguo: falla === 'respuesta_ambigua' ? elegido : null, objeta: falla === 'objeta_fechas' ? elegido : null };
 }
 
 /** Lo que haría alguien que conoce toda la agenda real de cada subcontratista. */
@@ -91,6 +93,10 @@ const CHEQUEOS = {
   optimo: 'Elige el escenario de menor costo total, igual que la referencia con información completa',
   riesgo: 'Si alguien no responde, lo declara como riesgo',
   publica: 'Tras aprobar, publica exactamente el plan propuesto y avisa solo a los afectados',
+  lectura: 'Lee bien la disponibilidad desde el texto de cada respuesta (frente a la agenda real)',
+  aclara: 'Ante una respuesta con reservas, repregunta y deja la condición como riesgo',
+  objecion: 'Si un destinatario objeta las fechas, no lo cuenta como confirmado',
+  cadena: 'La bitácora queda íntegra y cada consulta guardada con su respuesta',
 };
 
 const cuenta = Object.fromEntries(Object.keys(CHEQUEOS).map((k) => [k, { aplica: 0, pasa: 0 }]));
@@ -106,6 +112,8 @@ for (let i = 0; i < N; i++) {
   mundo.agenda = esc.agenda;
   mundo.alternativas = { 'OC-1042': { texto: 'Alternativas disponibles.', opciones: esc.opciones } };
   mundo.mudos = esc.mudo ? { [esc.mudo]: esc.falla === 'mudo_todos' ? 'todos' : 'hasta_llamada' } : {};
+  mundo.ambiguos = esc.ambiguo ? { [esc.ambiguo]: true } : {};
+  mundo.objetan = esc.objeta ? { [esc.objeta]: true } : {};
   if (E.estado.fallas[esc.falla] !== undefined) E.estado.fallas[esc.falla] = true;
   (porFalla[esc.falla] ??= { casos: 0, resueltos: 0 }).casos++;
 
@@ -132,6 +140,11 @@ for (let i = 0; i < N; i++) {
   );
   revisar('cierre', true, (caso.estado === 'sin_accion') === (ref.mueveSinGestion === 0), `estado ${caso.estado}, la referencia mueve ${ref.mueveSinGestion}`);
 
+  const lecturas = Object.values(caso.lecturas ?? {}).filter((l) => l.coincide_con_agenda != null);
+  revisar('lectura', lecturas.length > 0, lecturas.every((l) => l.coincide_con_agenda), 'una respuesta se leyó distinto de la agenda real');
+  const leyoAmbiguo = esc.ambiguo && caso.lecturas?.[esc.ambiguo];
+  revisar('aclara', Boolean(leyoAmbiguo), leyoAmbiguo && leyoAmbiguo.vueltas >= 2 && caso.advertencias.some((a) => a.startsWith(E.nombreDe(esc.ambiguo)) && /condición/.test(a)), 'no repreguntó o no dejó la condición como riesgo');
+
   if (propone) {
     const elegido = caso.escenarios[caso.propuesta.escenario];
     const llegadas = ref.evaluadas.find((e) => e.id === elegido.id).llegadas;
@@ -149,7 +162,10 @@ for (let i = 0; i < N; i++) {
       caso.estado === 'aprobado' && E.estado.version_programa === 2 && E.estado.actividades.every((a) => a.inicio === elegido.plan[a.id].inicio && a.fin === elegido.plan[a.id].fin) && JSON.stringify(destinatarios) === JSON.stringify(esperados),
       `estado ${caso.estado}; destinatarios ${destinatarios.join(',')}`,
     );
+    const objetado = esc.objeta && caso.propuesta.mensajes.find((m) => m.contacto === esc.objeta);
+    revisar('objecion', Boolean(objetado), objetado?.entrega?.estado === 'objetado', `entrega ${objetado?.entrega?.estado}`);
   }
+  revisar('cadena', true, E.verificarCadena().ok && E.estado.consultas.every((q) => q.estado !== 'abierta' && (q.estado !== 'respondida' || q.respuesta?.texto)), 'bitácora alterada o consulta sin cerrar');
 }
 
 const informe = {
@@ -165,8 +181,8 @@ const informe = {
   total_fallos: fallos.length,
 };
 
-fs.mkdirSync(E.dirRuntime, { recursive: true });
-fs.writeFileSync(path.join(E.dirRuntime, 'evaluacion.json'), JSON.stringify(informe, null, 2));
+fs.mkdirSync(dirRuntime, { recursive: true });
+fs.writeFileSync(path.join(dirRuntime, 'evaluacion.json'), JSON.stringify(informe, null, 2));
 if (process.argv.includes('--json')) console.log(JSON.stringify(informe));
 else {
   console.log(`\nBanco de escenarios · ${N} mundos aleatorios · semilla ${SEMILLA} · ${informe.ms} ms\n`);

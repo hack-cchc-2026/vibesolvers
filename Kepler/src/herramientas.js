@@ -6,10 +6,12 @@
 // el programa: eso lo ejecuta el sistema solo cuando el administrador aprueba (ver aprobar()).
 
 import { estado, contacto, nombreDe, registrar, notificar } from './estado.js';
-import { programar, cambios, llegadasDe, holguras, verificarPlan } from './motor.js';
+import { programar as programarObra, cambios, llegadasDe, holguras, verificarPlan, REGLAS_PLAN } from './motor.js';
 import { difHabiles, legible, rango } from './fechas.js';
-import { contactar, simularProveedor, simularDisponibilidad, simularAcuse, CANALES } from './canales.js';
-import { leerBloqueos } from './integracion.js';
+import { contactar, simularProveedor, simularDisponibilidad, simularAcuse, alRespuestaTardia, CANALES } from './canales.js';
+import { leerDisponibilidad, leerAcuse, leerConModelo, necesitaAclarar, repregunta } from './interprete.js';
+import { programar, alVencer } from './reloj.js';
+import { cfg } from './config.js';
 
 export const pesos = (n) => '$' + Math.round(n).toLocaleString('es-CL');
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -24,6 +26,69 @@ function orden(id) {
   return oc;
 }
 const hito = () => estado.actividades.find((a) => a.tipo === 'hito');
+const pasada = (caso) => `p${caso.pasada ?? 1}`; // las consultas de un reanálisis no reutilizan las del anterior
+const usaModelo = (caso) => caso.modo === 'llm' && !estado.fallas.modelo_caido;
+
+/** Traza de una llamada al modelo hecha por un agente auxiliar (intérprete, normalizador). */
+export const pasoModelo = (caso) => (p) => {
+  caso.pasos.push({ n: caso.pasos.length + 1, ...p });
+  notificar();
+};
+
+/** Aviso al administrador: siempre queda en la bitácora y, si tiene contacto configurado, se le envía. */
+export function avisarAdministrador(caso, asunto, texto) {
+  registrar('sistema', `Aviso al administrador: ${asunto}`, texto, caso?.id ?? null, { etapa: 'E7' });
+  const correo = cfg.env('HOLGURA_ADMIN_CORREO');
+  const telefono = cfg.env('HOLGURA_ADMIN_TELEFONO');
+  if (!correo && !telefono) return;
+  const admin = { id: 'admin', tipo: 'interno', nombre: estado.obra.administrador, correo, telefono, canales: [telefono && 'whatsapp', correo && 'correo'].filter(Boolean) };
+  contactar(caso?.id ?? null, admin, `${estado.obra.nombre} · ${asunto}. ${texto}`, { tipo: 'aviso_admin', esperar: false }).catch(() => {});
+}
+
+// Una respuesta que llega después del plazo no se pierde: queda como riesgo en la propuesta.
+alRespuestaTardia((q, c) => {
+  const caso = estado.casos.find((x) => x.id === q.caso);
+  if (!caso || !['analizando', 'pendiente_aprobacion'].includes(caso.estado)) return;
+  const nota = `${c?.nombre ?? q.contacto}: respondió después del plazo ("${q.respuesta_tardia.texto.slice(0, 160)}"). Vuelve a analizar el caso para considerar su respuesta.`;
+  advertir(caso, nota);
+  if (caso.propuesta && !caso.propuesta.riesgos.includes(nota)) caso.propuesta.riesgos.push(nota);
+  avisarAdministrador(caso, 'respuesta fuera de plazo', nota);
+});
+
+// Si la propuesta lleva horas sin decisión, se le recuerda al administrador (una vez).
+alVencer('recordar_aprobacion', ({ caso: id, creada }) => {
+  const caso = estado.casos.find((x) => x.id === id);
+  if (caso?.estado === 'pendiente_aprobacion' && caso.propuesta?.creada === creada) avisarAdministrador(caso, 'propuesta sin decidir', `La propuesta del caso ${caso.id} sigue esperando tu decisión.`);
+});
+
+/**
+ * Lee una respuesta de disponibilidad: primero por reglas; si no alcanza y hay modelo, con el
+ * agente intérprete. Las contrapartes simuladas traen además su agenda estructurada, que se
+ * usa solo para medir si la lectura fue correcta.
+ */
+async function leerRespuesta(caso, r, { pregunta, desde, hasta }) {
+  let lectura = leerDisponibilidad(r.respuesta.texto, { hoy: estado.hoy, desde });
+  if (necesitaAclarar(lectura) && usaModelo(caso)) {
+    try {
+      const m = await leerConModelo('disponibilidad', { pregunta, texto: r.respuesta.texto, hoy: estado.hoy, desde, hasta }, { alPaso: pasoModelo(caso) });
+      if (m.entendido && m.confianza > lectura.confianza) lectura = m;
+      else if (m.repregunta) lectura = { ...lectura, repregunta: m.repregunta };
+    } catch (e) {
+      registrar('sistema', 'El intérprete no estuvo disponible', `${e.message} Se sigue con la lectura por reglas.`, caso.id, { etapa: 'E5' });
+    }
+  }
+  if (r.respuesta.bloqueos) lectura.coincide_con_agenda = lectura.entendido && JSON.stringify(lectura.bloqueos) === JSON.stringify(ordenar(r.respuesta.bloqueos));
+  return lectura;
+}
+function ordenar(bloqueos) {
+  const out = [];
+  for (const b of [...bloqueos].sort((a, z) => (a.desde < z.desde ? -1 : 1))) {
+    const u = out.at(-1);
+    if (u && b.desde <= u.hasta) u.hasta = b.hasta > u.hasta ? b.hasta : u.hasta;
+    else out.push({ desde: b.desde, hasta: b.hasta });
+  }
+  return out;
+}
 const advertir = (caso, texto) => {
   if (!caso.advertencias.includes(texto)) caso.advertencias.push(texto);
 };
@@ -35,7 +100,7 @@ function evaluar(caso, llegadasOc, costo) {
   const oc = orden(caso.oc);
   const llegadas = llegadasDe(estado.ordenes);
   for (const [lote, fecha] of Object.entries(llegadasOc)) llegadas[`${oc.id}:${lote}`] = fecha;
-  const { plan } = programar({ actividades: estado.actividades, llegadas, bloqueos: caso.bloqueos, hoy: estado.hoy });
+  const { plan } = programarObra({ actividades: estado.actividades, llegadas, bloqueos: caso.bloqueos, hoy: estado.hoy });
   const faltas = verificarPlan({ actividades: estado.actividades, plan, llegadas, bloqueos: caso.bloqueos });
   if (faltas.length) throw new Error(`El motor produjo un plan inválido y se descartó: ${faltas.join('; ')}`);
   const movidas = cambios(estado.actividades, plan);
@@ -56,6 +121,14 @@ function evaluar(caso, llegadasOc, costo) {
       : null,
     multa_estimada: multa,
     costo_total: costo + multa,
+    // Con qué datos y reglas se calculó: permite reconstruir el cálculo en una auditoría.
+    calculo: {
+      version_programa: estado.version_programa,
+      hoy: estado.hoy,
+      parametros: { multa_uf_dia: estado.obra.multa_uf_dia, uf_referencial: estado.obra.uf_referencial },
+      bloqueos_usados: Object.keys(caso.bloqueos).length,
+      verificacion: { reglas: REGLAS_PLAN.length, faltas: 0 },
+    },
   };
 }
 
@@ -131,13 +204,15 @@ export const IMPLEMENTACION = {
     const resumen = ev.cambios.length
       ? `${plural(n, 'actividad afectada', 'actividades afectadas')} de ${plural(ev.subcontratistas.length, 'subcontratista', 'subcontratistas')}.${ev.hito ? ` El hito pasaría del ${legible(ev.hito.vigente)} al ${legible(ev.hito.nueva)}${ev.hito.atraso_dias ? ` (${dias(ev.hito.atraso_dias)} sobre la fecha contractual)` : ' (dentro de la fecha contractual)'}${preliminar ? ', si todos tuvieran disponibilidad' : ''}.` : ''}`
       : 'El atraso no mueve ninguna actividad: lo absorbe la holgura del programa.';
-    return { datos, resumen };
+    const registro = { oc: oc.id, llegadas: ev.llegadas, actividades_afectadas: ev.cambios.length, subcontratistas: ev.subcontratistas, corrimiento_maximo_dias: Math.max(0, ...ev.cambios.map((c) => c.dias_corrimiento)), hito: ev.hito, multa_estimada: ev.multa_estimada, preliminar, ...ev.calculo };
+    return { datos, resumen, registro };
   },
 
   async consultar_proveedor(caso, { oc_id, pregunta }) {
     const oc = orden(oc_id);
     const prov = contacto(oc.proveedor);
-    const r = await contactar(caso.id, prov, pregunta, { tipo: 'consulta', simular: () => simularProveedor(oc.id) });
+    const clave = `${pasada(caso)}:prov:${oc.id}`;
+    let r = await contactar(caso.id, prov, pregunta, { tipo: 'consulta', clave, simular: () => simularProveedor(oc.id) });
     if (r.estado !== 'respondida') {
       caso.opciones_proveedor = [];
       advertir(caso, `${prov.nombre} no respondió la consulta por alternativas. Conviene llamarlo: podría haber una entrega parcial o exprés que no se evaluó.`);
@@ -147,10 +222,37 @@ export const IMPLEMENTACION = {
         detalle: { intentos: r.intentos },
       };
     }
-    caso.opciones_proveedor = r.respuesta.opciones ?? [];
-    if (!r.respuesta.opciones) advertir(caso, `La respuesta de ${prov.nombre} no pudo leerse como alternativas con fecha y costo. Revísala en Mensajes.`);
+    // Una respuesta real llega en texto libre: la lee el intérprete y, si falta un dato, repregunta.
+    let opciones = r.respuesta.opciones ?? null;
+    let metodo = opciones ? 'simulado' : null;
+    const problemas = [];
+    for (let vuelta = 1; !opciones && usaModelo(caso) && vuelta <= cfg.maxVueltas; vuelta++) {
+      let m;
+      try {
+        m = await leerConModelo('alternativas', { pregunta, texto: r.respuesta.texto, hoy: estado.hoy, lotes: oc.lotes }, { alPaso: pasoModelo(caso) });
+      } catch (e) {
+        registrar('sistema', 'El intérprete no estuvo disponible', e.message, caso.id, { etapa: 'E5' });
+        break;
+      }
+      problemas.push(...m.problemas);
+      if (m.confianza >= cfg.confianzaMinima || !m.repregunta || vuelta === cfg.maxVueltas) {
+        if (m.confianza >= cfg.confianzaMinima) {
+          opciones = m.opciones;
+          metodo = 'agente';
+        }
+        break;
+      }
+      const r2 = await contactar(caso.id, prov, m.repregunta, { tipo: 'aclaracion', clave: `${clave}:v${vuelta + 1}`, canales: [r.canal] });
+      if (r2.estado !== 'respondida') break;
+      r = r2;
+    }
+    caso.opciones_proveedor = opciones ?? [];
+    if (!opciones) advertir(caso, `La respuesta de ${prov.nombre} no pudo leerse como alternativas con fecha y costo. Revísala en Mensajes.`);
+    if (metodo === 'agente') advertir(caso, `Las alternativas de ${prov.nombre} las leyó el agente desde un mensaje en texto libre. Revísalas en Mensajes antes de aceptar un costo.`);
+    for (const p of new Set(problemas)) advertir(caso, `${prov.nombre} mencionó: ${p}`);
     const ops = caso.opciones_proveedor;
     return {
+      registro: { consulta: r.consulta, canal: r.canal, alternativas: ops.length, lectura: metodo ?? 'no_leida' },
       datos: { proveedor: prov.nombre, respondio: true, canal: r.canal, respuesta: r.respuesta.texto, opciones: ops },
       resumen:
         (ops.length
@@ -168,7 +270,11 @@ export const IMPLEMENTACION = {
     if (!/^\d{4}-\d\d-\d\d$/.test(desde) || !/^\d{4}-\d\d-\d\d$/.test(hasta) || desde > hasta) {
       throw new Error('Rango inválido: usa fechas AAAA-MM-DD con "desde" anterior o igual a "hasta".');
     }
-    const r = await contactar(caso.id, sub, texto, { tipo: 'consulta', simular: () => simularDisponibilidad(sub.id, desde, hasta) });
+    // Si a este subcontratista ya se le preguntó por un período que cubre este, vale esa respuesta.
+    const previa = (caso.periodos ??= []).find((p) => p.pasada === pasada(caso) && p.sub === sub.id && p.desde <= desde && p.hasta >= hasta);
+    const clave = previa?.clave ?? `${pasada(caso)}:disp:${sub.id}:${desde}:${hasta}`;
+    if (!previa) caso.periodos.push({ pasada: pasada(caso), sub: sub.id, desde, hasta, clave });
+    const r = await contactar(caso.id, sub, texto, { tipo: 'consulta', clave, simular: () => simularDisponibilidad(sub.id, desde, hasta) });
     if (!caso.consultados.includes(sub.id)) caso.consultados.push(sub.id);
     const pendiente = (motivo) => {
       if (!caso.sin_respuesta.includes(sub.id)) caso.sin_respuesta.push(sub.id);
@@ -177,36 +283,66 @@ export const IMPLEMENTACION = {
 
     if (r.estado !== 'respondida') {
       pendiente(`no respondió por ${sub.canales.map((c) => CANALES[c].nombre).join(', ')}.`);
+      avisarAdministrador(caso, 'subcontratista sin respuesta', `${sub.nombre} no respondió por ningún canal. Teléfono: ${sub.telefono}.`);
       return {
+        registro: { consulta: r.consulta, respondio: false, canales: r.intentos.map((i) => i.canal) },
         datos: { subcontratista: sub.nombre, respondio: false, nota: 'Sin respuesta en ningún canal. El motor lo supone disponible y la propuesta lo marcará como riesgo.' },
         resumen: `${sub.nombre} no respondió por ningún canal. Queda como riesgo para el administrador.`,
         detalle: { intentos: r.intentos },
       };
     }
 
-    const bloqueos = r.respuesta.bloqueos ?? leerBloqueos(r.respuesta.texto, estado.hoy);
-    if (!bloqueos) {
+    // Conversación: si la respuesta no alcanza para decidir, se repregunta por el mismo canal.
+    let lectura = await leerRespuesta(caso, r, { pregunta: texto, desde, hasta });
+    let ultimoTexto = r.respuesta.texto;
+    const condiciones = new Set(lectura.condiciones);
+    const problemas = new Set(lectura.problemas);
+    let vueltas = 1;
+    while (necesitaAclarar(lectura) && vueltas < cfg.maxVueltas) {
+      const otra = repregunta(lectura);
+      const r2 = await contactar(caso.id, sub, otra, { tipo: 'aclaracion', clave: `${clave}:v${vueltas + 1}`, canales: [r.canal], simular: () => simularDisponibilidad(sub.id, desde, hasta, { aclaracion: true }) });
+      vueltas++;
+      if (r2.estado !== 'respondida') break;
+      ultimoTexto = r2.respuesta.texto;
+      const l2 = await leerRespuesta(caso, r2, { pregunta: otra, desde, hasta });
+      for (const c of l2.condiciones) condiciones.add(c);
+      for (const p of l2.problemas) problemas.add(p);
+      if (l2.entendido || !lectura.entendido) lectura = l2; // la aclaración manda, salvo que no se entienda
+    }
+    (caso.lecturas ??= {})[sub.id] = { metodo: lectura.metodo, confianza: lectura.confianza, vueltas, entendido: lectura.entendido, condiciones: [...condiciones], coincide_con_agenda: lectura.coincide_con_agenda ?? null };
+    const registro = { consulta: r.consulta, canal: r.canal, respondio: true, ...caso.lecturas[sub.id], no_disponible: lectura.bloqueos };
+    const dijo = vueltas > 1 ? ` Tras ${plural(vueltas, 'mensaje', 'mensajes')} de ida y vuelta.` : '';
+
+    if (!lectura.entendido) {
       pendiente('respondió, pero no se pudieron leer fechas en su mensaje.');
       return {
+        registro,
         datos: {
           subcontratista: sub.nombre,
           respondio: true,
-          respuesta: r.respuesta.texto,
+          respuesta: ultimoTexto,
           requiere_interpretacion: true,
-          nota: 'No se pudieron leer fechas. Si el texto las indica con claridad, regístralas con registrar_bloqueos.',
+          nota: 'No se pudieron leer fechas, ni siquiera tras repreguntar. Si el texto las indica con claridad, regístralas con registrar_bloqueos.',
         },
-        resumen: `${sub.nombre} respondió por ${via(r)}, pero su mensaje no se pudo leer como fechas.`,
-        detalle: { intentos: r.intentos },
+        resumen: `${sub.nombre} respondió por ${via(r)}, pero su mensaje no se pudo leer como fechas.${dijo}`,
+        detalle: { intentos: r.intentos, vueltas },
       };
     }
-    caso.bloqueos[sub.id] = bloqueos;
+    caso.bloqueos[sub.id] = lectura.bloqueos;
     caso.sin_respuesta = caso.sin_respuesta.filter((s) => s !== sub.id);
+    // Un "sí, pero…" nunca se toma como un sí: la condición llega al administrador.
+    if (necesitaAclarar(lectura)) pendiente(`respondió con una condición que no quedó aclarada (${[...condiciones].join(', ') || 'respuesta poco clara'}).`);
+    else if (condiciones.size) advertir(caso, `${sub.nombre}: mencionó una condición (${[...condiciones].join(', ')}). Confírmala antes de aprobar.`);
+    for (const p of problemas) advertir(caso, `${sub.nombre}: mencionó un problema: ${p}`);
+    if (lectura.metodo === 'agente') advertir(caso, `Las fechas de ${sub.nombre} las interpretó el agente desde un mensaje en texto libre. Revísalas en Mensajes.`);
+    const bloqueos = lectura.bloqueos;
     return {
-      datos: { subcontratista: sub.nombre, respondio: true, canal: r.canal, respuesta: r.respuesta.texto, no_disponible: bloqueos },
+      registro,
+      datos: { subcontratista: sub.nombre, respondio: true, canal: r.canal, respuesta: ultimoTexto, no_disponible: bloqueos, condiciones: [...condiciones], problemas: [...problemas] },
       resumen:
         (bloqueos.length ? `${sub.nombre} no puede del ${bloqueos.map((b) => rango(b.desde, b.hasta)).join(' ni del ')}.` : `${sub.nombre} tiene disponibilidad en todo el período.`) +
-        ` Respondió por ${via(r)}${escalado(r)}.`,
-      detalle: { intentos: r.intentos },
+        ` Respondió por ${via(r)}${escalado(r)}.${dijo}${condiciones.size ? ` Condición: ${[...condiciones].join(', ')}.` : ''}`,
+      detalle: { intentos: r.intentos, vueltas },
     };
   },
 
@@ -218,7 +354,8 @@ export const IMPLEMENTACION = {
     caso.sin_respuesta = caso.sin_respuesta.filter((s) => s !== sub.id);
     caso.advertencias = caso.advertencias.filter((a) => !a.startsWith(`${sub.nombre}:`));
     advertir(caso, `Las fechas de ${sub.nombre} las interpretó el agente desde un mensaje en texto libre. Revísalas en Mensajes.`);
-    return { datos: { registrado: true }, resumen: `Registró ${plural(no_disponible.length, 'período', 'períodos')} sin disponibilidad de ${sub.nombre}, leídos de su mensaje.` };
+    (caso.lecturas ??= {})[sub.id] = { ...(caso.lecturas[sub.id] ?? {}), metodo: 'agente', entendido: true };
+    return { registro: { subcontratista: sub.id, no_disponible, metodo: 'agente' }, datos: { registrado: true }, resumen: `Registró ${plural(no_disponible.length, 'período', 'períodos')} sin disponibilidad de ${sub.nombre}, leídos de su mensaje.` };
   },
 
   async simular_escenario(caso, { opcion_id }) {
@@ -236,6 +373,7 @@ export const IMPLEMENTACION = {
     const esc = { id: base.id, nombre: base.nombre, descripcion: base.descripcion, ...ev };
     caso.escenarios[esc.id] = esc;
     return {
+      registro: { escenario: esc.id, llegadas: esc.llegadas, costo_directo: esc.costo, multa_estimada: esc.multa_estimada, costo_total: esc.costo_total, hito: esc.hito, actividades_que_cambian: esc.cambios.length, sin_consultar: esc.sin_consultar, sin_confirmar: esc.sin_confirmar, ...esc.calculo },
       datos: {
         escenario: esc.id,
         nombre: esc.nombre,
@@ -271,16 +409,23 @@ export const IMPLEMENTACION = {
       ahorro_vs_no_gestionar: (caso.escenarios.sin_gestion?.costo_total ?? esc.costo_total) - esc.costo_total,
     };
     caso.estado = 'pendiente_aprobacion';
+    avisarAdministrador(caso, 'propuesta lista', `Hay una propuesta de reprogramación esperando tu decisión: "${esc.nombre}"${caso.propuesta.riesgos.length ? `, con ${plural(caso.propuesta.riesgos.length, 'riesgo', 'riesgos')} por revisar` : ''}.`);
+    if (cfg.plazosReales) programar('recordar_aprobacion', Date.now() + 4 * 3600000, { caso: caso.id, creada: caso.propuesta.creada });
     return {
+      registro: { ...caso.evaluacion, riesgos: caso.propuesta.riesgos.length, destinatarios: caso.propuesta.mensajes.map((m) => m.contacto) },
       datos: { estado: 'pendiente_aprobacion', nota: 'La propuesta quedó a la espera del administrador de obra. Nada se ha comunicado.' },
       resumen: `Propone "${esc.nombre}"${caso.evaluacion.coincide ? '' : ` (no es la de menor costo total: ${pesos(caso.evaluacion.sobrecosto)} sobre "${referencia.nombre}")`}. Queda a la espera del administrador; nada se ha comunicado.`,
     };
   },
 
   async cerrar_sin_accion(caso, { motivo }) {
+    // El cierre lo decide una regla, no quien lo pide: solo se cierra si el motor confirma que nada se mueve.
+    if (!caso.impacto) throw new Error('Analiza el impacto con analizar_impacto antes de cerrar el caso.');
+    if (caso.impacto.cambios.length) throw new Error(`El atraso mueve ${plural(caso.impacto.cambios.length, 'actividad', 'actividades')}: no se puede cerrar sin acción. Consulta, simula y propón una reprogramación.`);
+    const lotes = holguras(estado.ordenes, estado.actividades).filter((l) => l.oc === caso.oc);
     caso.estado = 'sin_accion';
     caso.cierre = motivo;
-    return { datos: { estado: 'sin_accion' }, resumen: motivo };
+    return { registro: { regla: 'sin_actividades_afectadas', actividades_afectadas: 0, holgura_minima_dias: lotes.length ? Math.min(...lotes.map((l) => l.holgura_dias)) : null }, datos: { estado: 'sin_accion' }, resumen: motivo };
   },
 };
 
@@ -325,19 +470,32 @@ export function construirPropuesta(caso, esc, justificacion, textos, autor) {
 
   // Un riesgo por subcontratista sin respuesta solo importa si este escenario lo mueve.
   const ajenos = caso.sin_respuesta.filter((s) => !esc.subcontratistas.includes(s)).map(nombreDe);
-  const riesgos = caso.advertencias.filter((a) => !ajenos.some((n) => a.startsWith(`${n}:`)));
+  const riesgos = [...(caso.advertencias_entrada ?? []), ...caso.advertencias.filter((a) => !ajenos.some((n) => a.startsWith(`${n}:`)))];
   return { escenario: esc.id, justificacion, autor, creada: new Date().toISOString(), huella: huella(), riesgos, mensajes };
 }
 
 async function despachar(caso, m) {
   const c = contacto(m.contacto);
   const cuerpo = [m.texto, ...m.detalle.map((d) => '• ' + d)].join('\n');
-  const r = await contactar(caso.id, c, cuerpo, { tipo: 'reprogramacion', simular: () => simularAcuse(c) });
+  if (!m.enviando) {
+    m.envios = (m.envios ?? 0) + 1;
+    m.enviando = true; // si el servicio se reinicia a mitad del envío, se retoma el mismo, no se duplica
+  }
+  const r = await contactar(caso.id, c, cuerpo, { tipo: 'reprogramacion', clave: `${pasada(caso)}:repro:${c.id}:${m.envios}`, simular: () => simularAcuse(c) });
+  m.enviando = false;
+  // Un acuse no es una confirmación: si el destinatario dice que no puede, queda como objeción.
+  const acepta = r.estado === 'respondida' ? leerAcuse(r.respuesta.texto) : null;
   m.entrega = {
-    estado: r.estado === 'respondida' ? 'confirmado' : r.estado === 'sin_respuesta' ? 'sin_acuse' : 'fallido',
+    estado: r.estado === 'respondida' ? (acepta === false ? 'objetado' : 'confirmado') : r.estado === 'sin_respuesta' ? 'sin_acuse' : 'fallido',
     canal: r.canal,
     intentos: r.intentos.length,
+    consulta: r.consulta,
+    ...(r.estado === 'respondida' ? { acuse: r.respuesta.texto.slice(0, 300), acuse_claro: acepta !== null } : {}),
   };
+  if (acepta === false) {
+    registrar(c.nombre, 'Objetó las nuevas fechas', `"${r.respuesta.texto.slice(0, 300)}"`, caso.id, { etapa: 'E8', datos: { consulta: r.consulta } });
+    avisarAdministrador(caso, 'objeción a la reprogramación', `${c.nombre} respondió que no puede en las fechas comunicadas. Teléfono: ${c.telefono}.`);
+  }
   notificar();
 }
 
@@ -346,26 +504,34 @@ async function comunicar(caso, pendientes) {
   const por = (e) => caso.propuesta.mensajes.filter((m) => m.entrega?.estado === e);
   const fallidos = por('fallido');
   const sinAcuse = por('sin_acuse');
+  const objetados = por('objetado');
   registrar(
     'sistema',
     fallidos.length ? 'Comunicó la reprogramación con fallas' : 'Comunicó la reprogramación',
     `${plural(por('confirmado').length, 'destinatario confirmó', 'destinatarios confirmaron')} recepción` +
+      (objetados.length ? `; OBJETARON las fechas: ${objetados.map((m) => nombreDe(m.contacto)).join(', ')}` : '') +
       (sinAcuse.length ? `; sin acuse: ${sinAcuse.map((m) => nombreDe(m.contacto)).join(', ')}` : '') +
       (fallidos.length ? `; NO entregado a: ${fallidos.map((m) => nombreDe(m.contacto)).join(', ')}. Queda pendiente de reenvío` : '') +
       '.',
     caso.id,
+    { etapa: 'E8', datos: { version_programa: estado.version_programa, entregas: Object.fromEntries(caso.propuesta.mensajes.map((m) => [m.contacto, m.entrega?.estado ?? 'pendiente'])) } },
   );
   caso.estado = 'aprobado';
   caso.resuelto = new Date().toISOString();
   notificar();
 }
 
+/** Tras un reinicio a mitad de la comunicación: avisa solo a quienes faltaban. */
+export function retomarComunicacion(caso) {
+  return comunicar(caso, caso.propuesta.mensajes.filter((m) => !m.entrega || m.enviando));
+}
+
 /** Lo único que comunica y cambia el programa. Solo se llama desde la acción del administrador. */
-export function aprobar(caso, ediciones = []) {
+export function aprobar(caso, ediciones = [], quien = estado.obra.administrador) {
   if (caso.estado !== 'pendiente_aprobacion') throw new Error('El caso no tiene una propuesta pendiente.');
   const esc = caso.escenarios[caso.propuesta.escenario];
   const oc = orden(caso.oc);
-  const admin = estado.obra.administrador;
+  const admin = quien;
 
   // La propuesta se calculó sobre un programa y unas fechas. Si cambiaron, ya no vale.
   if (caso.propuesta.huella !== huella()) {
@@ -383,6 +549,7 @@ export function aprobar(caso, ediciones = []) {
   for (const m of caso.propuesta.mensajes) {
     const nuevo = ediciones.find((e) => e.contacto === m.contacto)?.texto?.trim();
     if (nuevo && nuevo !== m.texto) {
+      m.texto_original ??= m.texto; // lo que redactó el agente no se pierde al editar
       m.texto = nuevo;
       m.editado = true;
       editados++;
@@ -391,8 +558,9 @@ export function aprobar(caso, ediciones = []) {
   caso.decision = {
     resultado: caso.propuesta.autor !== 'agente' ? 'cambio_alternativa' : editados ? 'aprobada_con_ediciones' : 'aprobada_sin_cambios',
     ms_espera: Date.now() - Date.parse(caso.propuesta.creada),
+    quien: admin,
   };
-  registrar(admin, 'Aprobó la reprogramación', `"${esc.nombre}"${editados ? `, con ${plural(editados, 'mensaje editado', 'mensajes editados')}` : ''}${caso.propuesta.riesgos.length ? `. Aceptó ${plural(caso.propuesta.riesgos.length, 'riesgo señalado', 'riesgos señalados')}` : ''}.`, caso.id);
+  registrar(admin, 'Aprobó la reprogramación', `"${esc.nombre}"${editados ? `, con ${plural(editados, 'mensaje editado', 'mensajes editados')}` : ''}${caso.propuesta.riesgos.length ? `. Aceptó ${plural(caso.propuesta.riesgos.length, 'riesgo señalado', 'riesgos señalados')}` : ''}.`, caso.id, { etapa: 'E7', datos: { ...caso.decision, escenario: esc.id, costo_directo: esc.costo, editados, riesgos_aceptados: caso.propuesta.riesgos.length } });
 
   for (const a of estado.actividades) {
     a.inicio = esc.plan[a.id].inicio;
@@ -400,7 +568,7 @@ export function aprobar(caso, ediciones = []) {
   }
   for (const l of oc.lotes) l.eta = esc.llegadas[l.id];
   estado.version_programa++;
-  registrar('sistema', `Publicó el programa versión ${estado.version_programa}`, `${plural(esc.cambios.length, 'fecha actualizada', 'fechas actualizadas')}. Plan verificado antes de publicar.`, caso.id);
+  registrar('sistema', `Publicó el programa versión ${estado.version_programa}`, `${plural(esc.cambios.length, 'fecha actualizada', 'fechas actualizadas')}. Plan verificado antes de publicar.`, caso.id, { etapa: 'E8', datos: { version_programa: estado.version_programa, fechas_actualizadas: esc.cambios.length, verificacion: { reglas: REGLAS_PLAN.length, faltas: 0 } } });
 
   caso.estado = 'comunicando';
   notificar();
@@ -408,24 +576,26 @@ export function aprobar(caso, ediciones = []) {
 }
 
 /** Reenvía solo lo que no se entregó: nadie recibe dos veces el mismo mensaje. */
-export function reenviar(caso) {
+export function reenviar(caso, quien = estado.obra.administrador) {
   const fallidos = caso.propuesta?.mensajes.filter((m) => m.entrega?.estado === 'fallido') ?? [];
   if (caso.estado !== 'aprobado' || !fallidos.length) throw new Error('No hay mensajes pendientes de reenvío.');
-  registrar(estado.obra.administrador, 'Pidió reenviar', `${plural(fallidos.length, 'mensaje no entregado', 'mensajes no entregados')}.`, caso.id);
+  registrar(quien, 'Pidió reenviar', `${plural(fallidos.length, 'mensaje no entregado', 'mensajes no entregados')}.`, caso.id);
   caso.estado = 'comunicando';
   return comunicar(caso, fallidos);
 }
 
-export function rechazar(caso, motivo) {
+export const MOTIVOS_RECHAZO = { costo: 'El costo no es aceptable', fechas: 'Las fechas no sirven', datos: 'Los datos están desactualizados o son incorrectos', negociar: 'Prefiere negociar directamente', otro: 'Otro motivo' };
+
+export function rechazar(caso, motivo, quien = estado.obra.administrador, categoria = 'otro') {
   if (caso.estado !== 'pendiente_aprobacion') throw new Error('El caso no tiene una propuesta pendiente.');
   caso.estado = 'rechazado';
   caso.cierre = motivo || 'Sin motivo indicado.';
   caso.resuelto = new Date().toISOString();
-  caso.decision = { resultado: 'rechazada', ms_espera: Date.now() - Date.parse(caso.propuesta.creada) };
-  registrar(estado.obra.administrador, 'Rechazó la propuesta', `${caso.cierre} No se comunicó nada y el programa no cambió.`, caso.id);
+  caso.decision = { resultado: 'rechazada', ms_espera: Date.now() - Date.parse(caso.propuesta.creada), quien, categoria: categoria in MOTIVOS_RECHAZO ? categoria : 'otro' };
+  registrar(quien, 'Rechazó la propuesta', `${caso.cierre} No se comunicó nada y el programa no cambió.`, caso.id, { etapa: 'E7', datos: caso.decision });
 }
 
-export function elegirAlternativa(caso, escenarioId) {
+export function elegirAlternativa(caso, escenarioId, quien = estado.obra.administrador) {
   if (caso.estado !== 'pendiente_aprobacion') throw new Error('El caso no tiene una propuesta pendiente.');
   const esc = caso.escenarios[escenarioId];
   if (!esc) throw new Error('Ese escenario no fue simulado.');
@@ -434,7 +604,7 @@ export function elegirAlternativa(caso, escenarioId) {
     rec?.escenario === esc.id
       ? structuredClone(rec)
       : construirPropuesta(caso, esc, `El administrador pidió preparar esta alternativa.${rec ? ` El agente recomendaba "${caso.escenarios[rec.escenario].nombre}".` : ''}`, [], 'administrador');
-  registrar(estado.obra.administrador, 'Cambió la alternativa', `Pidió preparar "${esc.nombre}".`, caso.id);
+  registrar(quien, 'Cambió la alternativa', `Pidió preparar "${esc.nombre}".`, caso.id);
 }
 
 // Definiciones para el modelo (modo LLM).

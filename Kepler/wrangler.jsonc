@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "holgura",
+  // Si tienes varias cuentas de Cloudflare, agrega "account_id".
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: node:events, node:crypto, Buffer y process.env (poblado desde vars y secretos).
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // La página (public/) la sirve Static Assets; el Worker corre primero para poner cabeceras de seguridad.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // Un solo Durable Object aloja la obra completa. SQLite: el único backend del plan gratuito.
+  "durable_objects": { "bindings": [{ "name": "OBRA", "class_name": "ObraDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ObraDO"] }],
+  // Respaldo de las alarmas del Durable Object. El plan gratuito admite 5 crons por cuenta.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // nodemailer (SMTP) no corre en Workers: se reemplaza por un módulo que avisa con claridad.
+  "alias": { "nodemailer": "./worker/sin-smtp.js" },
+  "vars": {
+    // "0" deshabilita /api/fallas y /api/reiniciar (acciones de demostración).
+    "HOLGURA_DEMO": "1",
+    // "real" envía por Twilio; vacío = canales simulados.
+    "HOLGURA_CANALES": "",
+    // URL pública del Worker (https://holgura.<tu-subdominio>.workers.dev), para firmar y recibir webhooks.
+    "HOLGURA_URL_PUBLICA": "",
+    // Cloudflare Access (recomendado): nombre del equipo de Zero Trust y AUD de la aplicación.
+    "HOLGURA_ACCESS_EQUIPO": "",
+    "HOLGURA_ACCESS_AUD": "",
+    // Correos autorizados, separados por coma (para la sesión con clave).
+    "HOLGURA_ADMINISTRADORES": ""
+  }
+  // Secretos (`npx wrangler secret put NOMBRE`; en local, .dev.vars):
+  // HOLGURA_ADMIN_CLAVE, HOLGURA_SESION_SECRETO, HOLGURA_WEBHOOK_SECRETO, ANTHROPIC_API_KEY,
+  // TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM, TWILIO_VOICE_FROM.
+}

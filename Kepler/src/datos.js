@@ -12,8 +12,9 @@ export const OBRA = {
 };
 
 // Cada contacto tiene sus canales en orden de preferencia: si uno falla o no responde, se escala al siguiente.
-const c = (id, tipo, nombre, rubro, canales, n) => ({
+const c = (id, tipo, nombre, rubro, canales, n, remitentes) => ({
   id, tipo, nombre, rubro, canales,
+  ...(remitentes ? { remitentes } : {}), // quiénes pueden avisar a nombre de este proveedor
   telefono: `+56 9 5555 01${n}`, // numeración ficticia
   correo: `${id.replace(/^[a-z]+_/, '')}@ejemplo.cl`,
 });
@@ -21,8 +22,8 @@ const WCL = ['whatsapp', 'correo', 'llamada'];
 const CWL = ['correo', 'whatsapp', 'llamada'];
 
 export const CONTACTOS = [
-  c('prov_alupac', 'proveedor', 'Aluminios Pacífico', 'Ventanas termopanel', CWL, '01'),
-  c('prov_itata', 'proveedor', 'Maderas Itata', 'Muebles de cocina', CWL, '02'),
+  c('prov_alupac', 'proveedor', 'Aluminios Pacífico', 'Ventanas termopanel', CWL, '01', ['@alupac.ejemplo.cl']),
+  c('prov_itata', 'proveedor', 'Maderas Itata', 'Muebles de cocina', CWL, '02', ['@itata.ejemplo.cl']),
   c('sub_cristales', 'subcontratista', 'Cristales del Sur', 'Instalación de ventanas', WCL, '11'),
   c('sub_tabiques', 'subcontratista', 'Tabiques Maipo', 'Tabiquería y yeso-cartón', WCL, '12'),
   c('sub_pinturas', 'subcontratista', 'Pinturas Ríos', 'Pintura', WCL, '13'),

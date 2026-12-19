@@ -55,22 +55,32 @@ export function leerCorreoProveedor({ asunto = '', texto = '' }, ordenes, hoy) {
   return { oc: oc.id, fecha };
 }
 
-/**
- * Lee una respuesta de disponibilidad en texto libre.
- * @returns períodos sin disponibilidad, [] si está disponible, o null si no se entiende.
- */
-export function leerBloqueos(texto, hoy) {
-  const t = sinTildes(String(texto).toLowerCase()).trim();
-  if (t === '1') return []; // llamada: "marque 1 si tiene disponibilidad en todo el período"
-  const bloqueos = [];
+export const plano = (t) => sinTildes(String(t ?? '').toLowerCase());
+
+/** Rangos "del 12 al 20 de enero" mencionados en un texto, con su posición en el texto sin tildes. */
+export function rangosEn(texto, hoy) {
+  const t = plano(texto);
+  const out = [];
   for (const x of t.matchAll(/(?:del?|desde el)\s+(?:[a-z]{3}\s+)?(\d{1,2})(?:\s+(?:de\s+)?([a-z]{3,10}))?\s+(?:al|hasta el)\s+(?:[a-z]{3}\s+)?(\d{1,2})\s+(?:de\s+)?([a-z]{3,10})/g)) {
     const mf = MESES[x[4]];
     const mi = MESES[x[2]] ?? mf;
     if (!mf) continue;
     const hasta = fechasEn(`${x[3]} de ${x[4]}`, hoy)[0]?.fecha;
     const desde = hasta && armar(mi > mf ? Number(hasta.slice(0, 4)) - 1 : hasta.slice(0, 4), mi, x[1]);
-    if (desde && hasta && desde <= hasta) bloqueos.push({ desde, hasta });
+    if (desde && hasta && desde <= hasta) out.push({ desde, hasta, i: x.index, f: x.index + x[0].length });
   }
+  return out;
+}
+
+/**
+ * Lee una respuesta de disponibilidad en texto libre (solo rangos y sí/no).
+ * La lectura completa, con días sueltos, condiciones y confianza, está en src/interprete.js.
+ * @returns períodos sin disponibilidad, [] si está disponible, o null si no se entiende.
+ */
+export function leerBloqueos(texto, hoy) {
+  const t = plano(texto).trim();
+  if (t === '1') return []; // llamada: "marque 1 si tiene disponibilidad en todo el período"
+  const bloqueos = rangosEn(texto, hoy).map(({ desde, hasta }) => ({ desde, hasta }));
   if (bloqueos.length) return bloqueos;
   if (/\bno\b|imposible|complicad|ocupad/.test(t)) return null; // dice que no, pero sin fechas legibles
   if (/\bsi\b|disponib|confirm|sin problema|podemos|\bok\b|de acuerdo|dale/.test(t)) return [];

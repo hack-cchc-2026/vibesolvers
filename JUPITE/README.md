@@ -45,7 +45,7 @@ Conversa, diagnostica, explica lo básico con el manual, prueba arreglos simples
 - El manual de uso y mantención de cada proyecto, para que las fichas reflejen lo que la inmobiliaria ya entrega.
 - Un piloto acotado (un proyecto, algunas semanas) que mida tiempo de primera respuesta, porcentaje resuelto en la llamada, acierto del agente según los cierres y la nota del 1 al 7, con la jefatura revisando conversaciones y reglas.
 
-El detalle pieza por pieza (de dónde sale cada dato, en qué formato, qué ya está detrás de una interfaz con adaptador de demo, permisos por actor y datos personales según la Ley 19.628) está en [`docs/integracion-real.md`](docs/integracion-real.md).
+Qué hace una inmobiliaria para implementarlo el lunes (instalación por cliente con `pnpm run alta`, catálogo por CSV, acceso por rol, número y costos) está en [`docs/producto.md`](docs/producto.md). El detalle pieza por pieza (de dónde sale cada dato, en qué formato, qué ya está detrás de una interfaz con adaptador de demo, permisos por actor y datos personales según la Ley 19.628) está en [`docs/integracion-real.md`](docs/integracion-real.md).
 
 ## Cómo funciona
 
@@ -165,6 +165,7 @@ Los enlaces están en `src/conocimiento/tipos.ts`. Las fichas son un resumen esc
 - [Lámina de valor de uso](docs/lamina-valor.md) ([versión para proyectar](docs/lamina-valor.html)).
 - [Guion de la demo](docs/guion-demo.md).
 - [Robustez](docs/robustez.md): qué pasa cuando falla cada pieza.
+- [**JUPITE como producto**](docs/producto.md): qué hace una inmobiliaria para usarlo el lunes. Arquitectura, costos, acceso, telefonía y WhatsApp, carga de datos, operación diaria, mantenimiento y qué está operativo, simulado, por configurar o pendiente.
 - [Integración en una empresa real](docs/integracion-real.md): datos, calendario, telefonía, documentos por actor, permisos y datos personales.
 - [Trazabilidad y costos](docs/trazabilidad.md): quién decidió qué en cada reclamo, con qué regla y cuánto costó (`/traza`), y cómo activar AI Gateway y el webhook post-llamada.
 - [`CLAUDE.md`](CLAUDE.md): estructura del código y convenciones.

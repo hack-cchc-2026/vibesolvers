@@ -6,6 +6,9 @@
 //                                prompt, voz y LLM); guarda los ids en .agente.json
 //   pnpm run agente -- --forzar  crea todo de nuevo, con ids nuevos
 //   pnpm run agente -- --mostrar imprime lo que enviaría, sin llamar a ElevenLabs
+//   pnpm run agente -- --cliente altamira   usa clientes/altamira/.env y guarda los ids en
+//                                clientes/altamira/.agente.json (una instalación por inmobiliaria;
+//                                ver scripts/alta-cliente.mjs y docs/producto.md)
 //
 // Con LLM=claude-… y ANTHROPIC_API_KEY, el agente piensa con Claude usando tu key: se guarda
 // como secreto en ElevenLabs y se usa el endpoint de Anthropic compatible con OpenAI. Sin la
@@ -19,11 +22,25 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
-const archivoEnv = join(raiz, ".env");
-const archivoAgente = join(raiz, ".agente.json");
+const argv = process.argv.slice(2);
+// Con --cliente <id>, la configuración y los ids son los de esa inmobiliaria (clientes/<id>/).
+const cliente = argv.includes("--cliente") ? (argv[argv.indexOf("--cliente") + 1] ?? "") : "";
+if (argv.includes("--cliente") && !/^[a-z0-9][a-z0-9-]{1,30}$/.test(cliente)) {
+  console.error("--cliente necesita un id en minúsculas, como altamira (ver clientes/).");
+  process.exit(1);
+}
+const carpeta = cliente ? join(raiz, "clientes", cliente) : raiz;
+const archivoEnv = join(carpeta, ".env");
+const archivoAgente = join(carpeta, ".agente.json");
+if (cliente && !existsSync(archivoEnv)) {
+  console.error(
+    `No existe clientes/${cliente}/.env: créalo con pnpm run alta -- ${cliente} "Nombre".`,
+  );
+  process.exit(1);
+}
 if (existsSync(archivoEnv)) process.loadEnvFile(archivoEnv);
 
-const args = new Set(process.argv.slice(2));
+const args = new Set(argv);
 const mostrar = args.has("--mostrar");
 const forzar = args.has("--forzar");
 
@@ -645,7 +662,7 @@ if (agenteTecnico) {
     conversation_config: configTecnico,
   }));
   console.log(
-    `Agente del técnico creado: ${agenteTecnico}. Ponlo en TECNICO_AGENT_ID de wrangler.jsonc y despliega.`,
+    `Agente del técnico creado: ${agenteTecnico}. Ponlo en TECNICO_AGENT_ID de ${cliente ? `clientes/${cliente}/` : ""}wrangler.jsonc y despliega.`,
   );
 }
 console.log(

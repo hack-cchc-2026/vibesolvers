@@ -7,43 +7,44 @@ import type { Cierre } from "../dominio/cierre.ts";
 import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
 import type { Patrones } from "../dominio/patrones.ts";
 import type { Retenciones } from "../dominio/retenciones.ts";
-import { ESTILOS, escapar } from "./comun.ts";
+import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
+import { navegacion } from "./operacion.ts";
 import { ESTILOS_PATRONES, seccionPatrones } from "./patrones.ts";
 import { ESTILOS_RETENCIONES, seccionRetenciones } from "./retenciones.ts";
 
 const ESTILOS_PANEL = `
-  body { max-width: 1280px; font-size: 16px; }
-  .nav { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-bottom: 16px; }
-  h2 { font-size: 19px; margin: 26px 0 10px; }
-  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
-  .cifra { border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
-  .cifra b { display: block; font-size: 30px; line-height: 1.15; font-variant-numeric: tabular-nums; }
-  .cifra span { font-size: 14px; opacity: .75; }
-  .alerta { border: 1px solid var(--borde); border-left: 6px solid var(--color); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
-  .alerta.retencion { --color: #dc2626; }
-  .alerta.revision { --color: #f59e0b; }
-  .alerta.uso { --color: #2563eb; }
-  .alerta strong { font-size: 18px; }
-  .alerta .accion { font-weight: 600; margin-top: 2px; }
-  .alerta .regla { font-size: 13px; opacity: .65; margin-top: 4px; }
-  .etiqueta { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--color); margin-right: 6px; }
+  body { max-width: 1180px; }
+  .seccion { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--sombra); }
+  .seccion > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .seccion > header h2 { margin: 0; font-size: 18px; }
+  .seccion > header .etiqueta-seccion { margin-left: auto; }
+  .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .dos .seccion { margin-bottom: 0; }
+  .decisiones { display: grid; gap: 10px; }
+  .alerta { --color: var(--tinta-3); position: relative; border: 1px solid var(--linea); border-radius: var(--radio-chico); padding: 12px 16px 12px 18px; background: var(--superficie-2); }
+  .alerta::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--color); }
+  .alerta.retencion { --color: var(--error); }
+  .alerta.revision { --color: var(--aviso); }
+  .alerta.uso { --color: var(--info); }
+  .alerta strong { font-size: 15px; font-weight: 600; }
+  .alerta .accion { margin-top: 3px; color: var(--tinta); }
+  .alerta .regla { font-size: 12.5px; color: var(--tinta-3); margin-top: 4px; }
+  .etiqueta { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--color); margin-right: 8px; }
   .tabla { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 15px; }
-  th, td { border: 1px solid var(--borde); padding: 7px 10px; text-align: left; vertical-align: top; }
-  th { background: var(--suave); }
-  td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  .barra { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--borde); margin: 8px 0 6px; }
-  .barra div { display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 600; min-width: 0; }
-  .leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
-  .leyenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-  .tachado { text-decoration: line-through; opacity: .6; }
-  .encuesta { display: grid; grid-template-columns: minmax(240px, 420px) 1fr; gap: 10px 28px; align-items: start; }
-  @media (max-width: 700px) { .encuesta { grid-template-columns: 1fr; } }
+  .barra-apilada { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--tablero); margin: 6px 0 14px; gap: 2px; }
+  .barra-apilada div { min-width: 0; }
+  .leyenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 18px; font-size: 13.5px; color: var(--tinta-2); }
+  .leyenda b { font: 700 14px var(--mono); color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .leyenda i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+  .tachado { text-decoration: line-through; color: var(--tinta-3); }
+  .encuesta { display: grid; grid-template-columns: minmax(200px, 1fr) 1fr; gap: 10px 28px; align-items: start; }
+  @media (max-width: 700px) { .encuesta, .dos { grid-template-columns: 1fr; } }
   .encuesta p { margin: 0 0 8px; }
-  .nota-fila { display: grid; grid-template-columns: 18px 1fr 30px; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-  .nota-barra { height: 16px; background: var(--suave); border-radius: 4px; overflow: hidden; }
-  .nota-barra div { height: 100%; background: #16a34a; }
-  .pie { font-size: 13px; opacity: .6; margin-top: 28px; }
+  .nota-fila { display: grid; grid-template-columns: 14px 1fr 26px; gap: 10px; align-items: center; font: 12px var(--mono); color: var(--tinta-2); margin-bottom: 5px; }
+  .nota-barra { height: 8px; background: var(--tablero); border-radius: 999px; overflow: hidden; }
+  .nota-barra div { height: 100%; background: var(--acento); border-radius: 999px; }
+  .grande { font: 700 26px var(--mono); letter-spacing: -.8px; }
+  .pie { font-size: 12.5px; color: var(--tinta-3); margin-top: 28px; }
 `;
 
 const ETIQUETA: Record<Nivel, string> = {
@@ -80,23 +81,26 @@ function alerta(a: Alerta): string {
 
 function garantia(g: Panel["garantia"]): string {
   const partes = [
-    ["Cubiertas por garantía", g.cubiertas, "#dc2626"],
-    ["Falla, fuera de plazo legal", g.fueraDePlazo, "#9333ea"],
-    ["Mal uso", g.malUso, "#2563eb"],
-    ["Falta de mantención", g.mantencion, "#0891b2"],
+    ["Cubiertas por garantía", g.cubiertas, "#e06666"],
+    ["Falla, fuera de plazo legal", g.fueraDePlazo, "#a07bd6"],
+    ["Mal uso", g.malUso, "#5b8def"],
+    ["Falta de mantención", g.mantencion, "#2fb3b3"],
   ] as const;
   const total = partes.reduce((s, [, n]) => s + n, 0);
   const barra = partes
     .filter(([, n]) => n > 0)
     .map(
       ([, n, color]) =>
-        `<div style="width:${(n * 100) / total}%;background:${color}">${pct(n, total)}</div>`,
+        `<div title="${pct(n, total)}" style="width:${(n * 100) / total}%;background:${color}"></div>`,
     )
     .join("");
   const leyenda = partes
-    .map(([t, n, color]) => `<span><i style="background:${color}"></i>${t}: <b>${n}</b></span>`)
+    .map(
+      ([t, n, color]) =>
+        `<span><i style="background:${color}"></i>${t} <b>${n}</b> <small>/ ${total}</small></span>`,
+    )
     .join("");
-  return `<div class="barra">${barra}</div><div class="leyenda">${leyenda}<span>Visitas sin cerrar: <b>${g.sinCerrar}</b></span></div>`;
+  return `<div class="barra-apilada">${barra}</div><div class="leyenda">${leyenda}<span><i style="background:var(--linea-fuerte)"></i>Visitas sin cerrar <b>${g.sinCerrar}</b></span></div>`;
 }
 
 /** «5,6 / 7» o «—». */
@@ -115,7 +119,7 @@ function encuesta(e: Panel["encuesta"]): string {
   return `<div class="encuesta">
     <div>${filas}</div>
     <div>
-      <p><b>${nota(e)}</b> de promedio en ${String(e.n)} respuestas.</p>
+      <p><span class="grande">${nota(e)}</span><br><span class="gris">promedio · ${String(e.n)} respuestas</span></p>
       <p>Resueltos en la llamada: <b>${nota(e.resueltosEnLlamada)}</b> (${String(e.resueltosEnLlamada.n)}) · Con visita: <b>${nota(e.conVisita)}</b> (${String(e.conVisita.n)})</p>
       <p class="gris">«Del 1 al 7, ¿qué tan útil te fue esta llamada?»: la pregunta el agente al final o la marca la persona en /llamada al colgar.</p>
     </div>
@@ -171,53 +175,59 @@ export function paginaPanel(
           .join(", ")}</td></tr>`,
     )
     .join("");
+  const kpi = (rotulo: string, valor: string, detalle: string) =>
+    `<div class="kpi"><div class="rotulo">${rotulo}</div><div class="valor">${valor}</div><div class="detalle">${detalle}</div></div>`;
+  const seccion = (titulo: string, contenido: string, etiqueta = "") =>
+    `<section class="seccion"><header><h2>${titulo}</h2>${etiqueta ? `<span class="etiqueta-seccion">${etiqueta}</span>` : ""}</header>${contenido}</section>`;
   return `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="20">
-<title>Panel de la constructora · ${escapar(inmobiliaria)}</title>
-<style>${ESTILOS}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}</style>
+<title>Panel de postventa · ${escapar(inmobiliaria)}</title>
+<style>${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}</style>
 </head>
 <body>
-  <h1>Panel de la constructora · postventa ${escapar(inmobiliaria)}</h1>
-  <p class="sub">Lo que dejan los reclamos para decidir: qué retener, a quién pedir revisión y con quién trabajar en el próximo proyecto. Cuenta lo que corrigió el técnico al cerrar, no lo que supuso el agente.</p>
-  <div class="nav"><a href="/">Inicio</a><a href="/agenda">Agenda</a><a href="/cierre">Cierre de visitas</a></div>
+  ${navegacion("/panel")}
+  <p class="kicker">${escapar(inmobiliaria)} · postventa</p>
+  <h1>Panel de postventa</h1>
+  <p class="sub">Qué retener, a quién pedir revisión y con quién trabajar en el próximo proyecto. Cuenta lo que corrigió el técnico al cerrar, no lo que supuso el agente.</p>
 
-  <div class="cifras">
-    <div class="cifra"><b>${p.total}</b><span>reclamos (${p.enVivo} de la demo en vivo)</span></div>
-    <div class="cifra"><b>${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)}</b><span>resueltos en la llamada, sin visita (${p.resueltosEnLlamada.n} de ${p.resueltosEnLlamada.deVoz} por voz)</span></div>
-    <div class="cifra"><b>${duracion(p.primeraRespuesta.voz)}</b><span>primera respuesta con el agente (antes, por correo: ${duracion(p.primeraRespuesta.correo)})</span></div>
-    <div class="cifra"><b>${nota(p.encuesta)}</b><span>nota de la llamada según los clientes (${String(p.encuesta.n)} respuestas)</span></div>
-    <div class="cifra"><b>${pct(p.acierto.n, p.acierto.de)}</b><span>acierto del agente: el técnico corrigió ${p.acierto.de - p.acierto.n} de ${p.acierto.de} cierres</span></div>
+  <div class="kpis">
+    ${kpi("Reclamos", String(p.total), `${String(p.enVivo)} de la demo en vivo`)}
+    ${kpi("Resueltos en la llamada", `${String(p.resueltosEnLlamada.n)}<small> / ${String(p.resueltosEnLlamada.deVoz)}</small>`, `${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)} de los atendidos por voz, sin visita`)}
+    ${kpi("Primera respuesta", duracion(p.primeraRespuesta.voz), `antes, por correo: ${duracion(p.primeraRespuesta.correo)}`)}
+    ${kpi("Nota de la llamada", nota(p.encuesta), `${String(p.encuesta.n)} respuestas de clientes`)}
+    ${kpi("Acierto del agente", `${String(p.acierto.n)}<small> / ${String(p.acierto.de)}</small>`, `${pct(p.acierto.n, p.acierto.de)} de los cierres sin corrección del técnico`)}
   </div>
 
   ${retenciones ? seccionRetenciones(retenciones) : ""}
 
-  <h2>Decisiones sugeridas</h2>
-  ${alertas}
+  ${seccion("Decisiones sugeridas", `<div class="decisiones">${alertas}</div>`, "reglas en src/dominio/panel.ts")}
 
-  <h2>Garantía vs. mal uso <small class="gris">(visitas cerradas)</small></h2>
-  ${garantia(p.garantia)}
+  <div class="dos">
+    ${seccion("Garantía vs. mal uso", garantia(p.garantia), "visitas cerradas")}
+    ${seccion("Encuesta al final de la llamada", encuesta(p.encuesta), "1 a 7")}
+  </div>
 
-  <h2>Encuesta al final de la llamada</h2>
-  ${encuesta(p.encuesta)}
-
-  <h2>Por subcontratista</h2>
-  <div class="tabla"><table>
-    <tr><th>Subcontratista</th><th>Partidas</th><th>Proyectos</th><th>Reclamos</th><th>Fallas de construcción</th><th>Mal uso / mantención</th><th>Corregidas por el técnico</th><th>Qué hacer</th></tr>
+  ${seccion(
+    "Por subcontratista",
+    `<div class="tabla"><table>
+    <tr><th>Subcontratista</th><th>Partidas</th><th class="n">Proyectos</th><th class="n">Reclamos</th><th class="n">Fallas de construcción</th><th class="n">Mal uso / mantención</th><th class="n">Corregidas</th><th>Qué hacer</th></tr>
     ${subs}
-  </table></div>
+  </table></div>`,
+  )}
 
-  <h2>Por proyecto</h2>
-  <div class="tabla"><table>
-    <tr><th>Proyecto</th><th>Reclamos</th><th>Resueltos en la llamada</th><th>Fallas de construcción</th><th>Nota de la llamada</th><th>Partidas con más reclamos</th></tr>
+  ${seccion(
+    "Por proyecto",
+    `<div class="tabla"><table>
+    <tr><th>Proyecto</th><th class="n">Reclamos</th><th class="n">Resueltos en la llamada</th><th class="n">Fallas de construcción</th><th class="n">Nota</th><th>Partidas con más reclamos</th></tr>
     ${proyectos}
-  </table></div>
+  </table></div>`,
+  )}
 
-  <h2>Cierres de la demo en vivo</h2>
-  ${correcciones(cierres)}
+  ${seccion("Cierres de la demo en vivo", correcciones(cierres), "agente → técnico")}
 
   ${patrones ? seccionPatrones(patrones) : ""}
 

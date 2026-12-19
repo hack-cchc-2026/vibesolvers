@@ -7,14 +7,17 @@ import type { Patrones } from "../dominio/patrones.ts";
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_PATRONES = `
-  .patrones .alerta.foco { --color: #ea580c; }
-  .patrones .alerta.concentracion { --color: #7c3aed; }
-  .patrones .alerta.tendencia { --color: #0891b2; }
-  .patrones .alerta.repetida { --color: #ca8a04; }
-  .patrones .alerta.dotacion { --color: #16a34a; }
-  .patrones .alerta strong { font-size: 16px; }
-  .patrones td.alto { font-weight: 700; background: color-mix(in srgb, #7c3aed 12%, transparent); }
-  .patrones .sube { color: #dc2626; font-weight: 700; }
+  .patrones { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 24px; margin-bottom: 16px; box-shadow: var(--sombra); }
+  .patrones h2 { margin-top: 0; }
+  .patrones h2 + .sub { margin-bottom: 14px; }
+  .patrones .alerta { margin-bottom: 8px; }
+  .patrones .alerta.foco { --color: var(--error); }
+  .patrones .alerta.concentracion { --color: var(--acento); }
+  .patrones .alerta.tendencia { --color: var(--info); }
+  .patrones .alerta.repetida { --color: var(--aviso); }
+  .patrones .alerta.dotacion { --color: var(--ok); }
+  .patrones td.alto { font-weight: 700; background: color-mix(in srgb, var(--acento) 10%, transparent); }
+  .patrones .sube { color: var(--error); font-weight: 700; }
   .patrones ul { margin: 4px 0; padding-left: 18px; }
 `;
 

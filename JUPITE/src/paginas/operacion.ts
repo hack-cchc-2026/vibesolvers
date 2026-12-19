@@ -9,35 +9,12 @@ import {
   type ActorGobernanza,
   type EstadoGobernanza,
 } from "../dominio/gobernanza.ts";
-import { ESTILOS, escapar } from "./comun.ts";
+import { ESTILOS, ESTILOS_COMPONENTES, escapar } from "./comun.ts";
 import { scriptOperacion } from "./operacion-script.ts";
 
 const ESTILOS_OPERACION = `
   ${ESTILOS}
-  .nav { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-bottom: 14px; }
-  .barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; border: 1px solid var(--borde); background: var(--suave); }
-  .barra.observacion { border-color: #f59e0b; background: #f59e0b1a; }
-  .barra.piloto { border-color: #2563eb; background: #2563eb1a; }
-  .barra .pausa { color: #dc2626; font-weight: 700; }
-  .chip { font-size: 12px; font-weight: 600; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--borde); white-space: nowrap; }
-  .chip.ok { background: #16a34a26; border-color: #16a34a; }
-  .chip.alerta { background: #f59e0b26; border-color: #f59e0b; }
-  .chip.mal { background: #ef444426; border-color: #ef4444; }
-  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
-  th, td { border: 1px solid var(--borde); padding: 5px 8px; text-align: left; vertical-align: top; }
-  th { background: var(--suave); }
-  .gris { opacity: .7; font-size: 13.5px; }
-  form.linea { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
-  select, input, textarea, button { font: inherit; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--borde); background: var(--suave); color: inherit; }
-  button { cursor: pointer; }
-  .primario { background: #16a34a; color: #fff; border-color: #16a34a; font-weight: 600; }
-  .peligro { background: #dc2626; color: #fff; border-color: #dc2626; font-weight: 600; }
-  .error { color: #dc2626; font-weight: 600; }
-  details summary { cursor: pointer; font-weight: 600; }
-  .grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
-  dl.campos { display: grid; grid-template-columns: 150px 1fr; gap: 3px 12px; margin: 8px 0; font-size: 13.5px; }
-  dl.campos dt { font-weight: 600; opacity: .8; }
-  dl.campos dd { margin: 0; }
+  ${ESTILOS_COMPONENTES}
 `;
 
 export function fechaCorta(iso: string | null | undefined): string {
@@ -62,6 +39,11 @@ const NAV = [
   ["/traza", "Traza"],
 ] as const;
 
+/** La navegación superior: pastillas, con la página actual marcada. */
+export function navegacion(actual: string): string {
+  return `<nav class="nav">${NAV.map(([href, t]) => `<a href="${href}"${href === actual ? ' aria-current="page"' : ""}>${t}</a>`).join("")}<span class="nav-demo">Datos ficticios</span></nav>`;
+}
+
 /** La barra de arriba: el modo, si hay pausa global, y el selector del actor. */
 export function cabecera(
   titulo: string,
@@ -76,9 +58,9 @@ export function cabecera(
       `<option value="${a}"${a === actorPorDefecto ? " selected" : ""}>${escapar(NOMBRE_ACTOR[a])}</option>`,
   ).join("");
   return `
-  <div class="nav">${NAV.map(([href, t]) => `<a href="${href}">${t}</a>`).join("")}</div>
+  ${navegacion(`/${pagina}`)}
+  <p class="kicker">${escapar(inmobiliaria)} · postventa</p>
   <h1>${escapar(titulo)}</h1>
-  <p class="sub">${escapar(inmobiliaria)} · datos ficticios del demo</p>
   <div class="barra ${g.modo}">
     <strong>Modo ${escapar(g.modo)}</strong><span class="gris">${escapar(NOMBRE_MODO[g.modo])}</span>
     ${global ? `<span class="pausa">⏸ Pausa global: ${escapar(global.motivo)}</span>` : ""}

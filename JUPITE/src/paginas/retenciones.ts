@@ -7,16 +7,21 @@ import { clp, type EstadoContrato, type Retenciones } from "../dominio/retencion
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_RETENCIONES = `
-  .retenciones .lema { font-size: 17px; margin: 0 0 12px; }
-  .retenciones .alerta.retener { --color: #ea580c; }
-  .retenciones .alerta.retener_y_cobrar, .retenciones .alerta.cobrar { --color: #dc2626; }
-  .retenciones .alerta.liberar { --color: #16a34a; }
-  .retenciones .alerta.nada { --color: #8888; }
-  .retenciones .alerta strong { font-size: 19px; }
-  .retenciones .alerta .regla { font-size: 14px; }
+  .retenciones { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 20px 24px; margin: 22px 0 16px; box-shadow: var(--sombra); }
+  .retenciones h2 { margin-top: 0; }
+  .retenciones .lema { font-size: 15px; color: var(--tinta-2); margin: 0 0 14px; }
+  .retenciones .alerta { margin-bottom: 8px; }
+  .retenciones .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .retenciones .cifra { background: var(--tablero); border-radius: var(--radio-chico); padding: 12px 14px; }
+  .retenciones .cifra b { display: block; font: 700 21px/1.2 var(--mono); letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .retenciones .cifra span { font-size: 12.5px; color: var(--tinta-2); }
+  .retenciones .alerta.retener { --color: var(--aviso); }
+  .retenciones .alerta.retener_y_cobrar, .retenciones .alerta.cobrar { --color: var(--error); }
+  .retenciones .alerta.liberar { --color: var(--ok); }
+  .retenciones .alerta.nada { --color: var(--tinta-3); }
   .retenciones .liberar-lista { font-size: 15px; margin: 4px 0 14px; }
   .retenciones td.dec, .retenciones td.n { white-space: nowrap; }
-  .retenciones .cobra { color: #dc2626; font-weight: 700; }
+  .retenciones .cobra { color: var(--error); font-weight: 700; }
 `;
 
 type Tipo = EstadoContrato["decision"]["tipo"];

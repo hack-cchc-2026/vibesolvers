@@ -172,7 +172,12 @@ export class Trazador {
 
   /** Un evento suelto desde otro módulo (garantías, panel, etc.), con la misma protección. */
   async evento(nuevo: NuevoEvento, ahora: Date) {
-    await this.seguro(() => this.anotar([nuevo], ahora), ahora);
+    await this.seguro(async () => {
+      // Sin otra causa conocida, lo disparó lo último que pasó en ese reclamo.
+      const reclamo = nuevo.reclamo_id;
+      const previo = reclamo ? await this.traza.ultimo((e) => e.reclamo_id === reclamo) : null;
+      await this.anotar([nuevo], ahora, { causa: previo?.id ?? null });
+    }, ahora);
   }
 
   /** El cierre de una visita: confirma o corrige lo que dijo el agente. */

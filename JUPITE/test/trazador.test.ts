@@ -198,6 +198,25 @@ test("el flujo completo deja una cadena que se puede seguir hacia atrás, con co
   assert.ok(!html.includes("${"));
 });
 
+test("un evento suelto queda disparado por lo último que pasó en su reclamo", async () => {
+  const t = new Trazador(almacenEnMemoria(), PRECIOS_POR_DEFECTO);
+  await t.evento(
+    { actor: "sistema", tipo: "reclamo_registrado", reclamo_id: "REC-7", resumen: "a" },
+    AHORA,
+  );
+  await t.evento(
+    { actor: "sistema", tipo: "cierre", reclamo_id: "REC-8", resumen: "otro" },
+    mas(1),
+  );
+  await t.evento(
+    { actor: "agente_ia", tipo: "llamada_subcontratista", reclamo_id: "REC-7", resumen: "b" },
+    mas(2),
+  );
+  const eventos = await t.traza.todos();
+  assert.equal(eventos[2]?.disparado_por, eventos[0]?.id);
+  assert.equal(eventos[1]?.disparado_por, null);
+});
+
 test("si anotar falla, el flujo sigue y la falla queda a la vista", async () => {
   const almacen = almacenEnMemoria();
   const roto = {

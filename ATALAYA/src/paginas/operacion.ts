@@ -10,6 +10,7 @@ import {
   type ActorGobernanza,
   type EstadoGobernanza,
 } from "../dominio/gobernanza.ts";
+import type { Tarea } from "../dominio/tareas.ts";
 import { escapar } from "./comun.ts";
 import { encabezado, paginaConMarco } from "./marco.ts";
 import { scriptOperacion } from "./operacion-script.ts";
@@ -22,7 +23,54 @@ const ESTILOS_OPERACION = `
   .pausa-global { display: flex; gap: .75rem; align-items: baseline; flex-wrap: wrap; border: 1px solid color-mix(in srgb, var(--error) 45%, var(--linea)); background: color-mix(in srgb, var(--error) 7%, var(--superficie));
     border-radius: var(--radio-chico); padding: .625rem 1rem; margin-bottom: 1.25rem; font-size: .9rem; }
   .pausa-global b { color: var(--error); }
-  @media (max-width: 700px) { .control { justify-items: start; } }
+  .seccion { margin-top: 2.75rem; scroll-margin-top: 1.5rem; }
+  .seccion > h2 { margin: 0 0 .375rem; font-size: 1.5rem; }
+  .seccion > .sub { margin: 0 0 1.125rem; max-width: 72ch; color: var(--tinta-2); }
+  .recuadro { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: .375rem 1.25rem; overflow-x: auto; }
+  .recuadro tr:last-child > td { border-bottom: 0; }
+  .atencion { list-style: none; margin: 0 0 2rem; padding: 0 1.25rem; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
+  .atencion li { display: grid; grid-template-columns: minmax(8.5rem, auto) minmax(0, 1fr) auto; gap: .375rem 1rem; align-items: center; padding: .75rem 0; border-top: 1px solid var(--linea); }
+  .atencion li:first-child { border-top: 0; }
+  .atencion .chip { justify-self: start; }
+  .atencion small { display: block; font-size: .84375rem; color: var(--tinta-2); }
+  .al-dia { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin: 0 0 2rem; color: var(--tinta-2); }
+  .expediente { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; scroll-margin-top: 1.5rem; }
+  .expediente:target { border-color: var(--acento); }
+  .expediente > header { display: flex; gap: .25rem .875rem; align-items: baseline; flex-wrap: wrap; }
+  .expediente > header h2 { margin: 0; font-size: 1.25rem; }
+  .expediente > header .cuando { margin-left: auto; font-size: .84375rem; color: var(--tinta-2); }
+  .expediente h3 { margin: 1.375rem 0 .25rem; font-size: 1rem; }
+  .expediente h3 + .gris { margin: 0 0 .75rem; }
+  .expediente > details { margin-top: .875rem; }
+  .estado-general { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.25rem 2rem; margin: 0 0 .5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--linea); }
+  .estado-general dt { font-size: .8125rem; color: var(--tinta-2); }
+  .estado-general dd { margin: .125rem 0 0; font: 700 1.25rem/1.3 var(--display); letter-spacing: -.015em; }
+  .estado-general small { display: block; font: 400 .8125rem/1.45 var(--texto); letter-spacing: 0; color: var(--tinta-2); margin-top: .125rem; }
+  .linea-tiempo { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+  .linea-tiempo li { display: grid; grid-template-columns: 10.5rem 11rem minmax(0, 1fr); gap: 0 1rem; padding: .4375rem 0; border-top: 1px solid var(--linea); }
+  .linea-tiempo time, .linea-tiempo .quien { color: var(--tinta-2); }
+  .pasos-pendientes { margin: 1rem 0 0; padding: .75rem 1rem; list-style: none; background: var(--tablero); border-radius: var(--radio-chico); font-size: .9rem; }
+  .pasos-pendientes li + li { margin-top: .5rem; }
+  .pasos-pendientes small { display: block; font-size: .8125rem; color: var(--tinta-2); }
+  .plegable > summary { display: flex; gap: .25rem .75rem; flex-wrap: wrap; align-items: center; list-style: none; }
+  .plegable > summary::-webkit-details-marker { display: none; }
+  .plegable > summary::before { content: ""; width: .4rem; height: .4rem; flex: none; border: solid var(--tinta-3); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+  .plegable[open] > summary::before { transform: rotate(45deg); }
+  .prueba-demo { margin-top: 2.75rem; border-top: 1px solid var(--linea); padding-top: 1.25rem; }
+  .prueba-demo > summary { font: 700 1.0625rem/1.3 var(--display); }
+  .incrustada .prueba-demo { display: none; }
+  @media (max-width: 700px) {
+    .control { justify-items: start; }
+    .seccion { margin-top: 2.25rem; }
+    .expediente { padding: 1rem; }
+    .expediente > header .cuando { margin-left: 0; width: 100%; }
+    .atencion { padding: 0 1rem; }
+    .atencion li { grid-template-columns: minmax(0, 1fr) auto; }
+    .atencion li > .chip { grid-column: 1 / -1; }
+    .recuadro { padding: .25rem 1rem; }
+    .linea-tiempo li { grid-template-columns: 1fr 1fr; }
+    .linea-tiempo li > :last-child { grid-column: 1 / -1; }
+  }
 `;
 
 export function fechaCorta(iso: string | null | undefined): string {
@@ -62,6 +110,78 @@ export function cabecera(
   </div>`;
   return `${encabezado(titulo, descripcion, lado)}
   ${global ? `<div class="pausa-global" role="status"><b>Pausa global activa</b><span>${escapar(global.motivo)}. Las salidas quedan retenidas hasta reanudar en <a href="/gobernanza">Gobernanza</a>.</span></div>` : ""}`;
+}
+
+/** El estado de un vistazo: rótulo, valor y un detalle que lo explica (ya escapados). */
+export function estadoGeneral(datos: readonly (readonly [string, string, string])[]): string {
+  return `<dl class="estado-general">${datos
+    .map(
+      ([rotulo, valor, detalle]) =>
+        `<div><dt>${rotulo}</dt><dd>${valor}<small>${detalle}</small></dd></div>`,
+    )
+    .join("")}</dl>`;
+}
+
+/** Una sección de la página: título, una línea que la explica y el contenido. */
+export function seccion(id: string, titulo: string, sub: string, cuerpo: string): string {
+  return `<section class="seccion" id="${id}"><h2>${titulo}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}${cuerpo}</section>`;
+}
+
+export interface Pendiente {
+  chip: string;
+  clase: "alerta" | "mal" | "curso";
+  /** Texto ya escapado. */
+  texto: string;
+  detalle?: string;
+  href: string;
+  enlace: string;
+}
+
+/** Lo que espera a una persona, primero en la página. Sin pendientes lo dice. */
+export function porAtender(lista: readonly Pendiente[], alDia: string): string {
+  if (!lista.length)
+    return `<p class="al-dia"><span class="chip ok">Al día</span> ${escapar(alDia)}</p>`;
+  return `<ul class="atencion" aria-label="Requiere tu atención">${lista
+    .map(
+      (p) =>
+        `<li><span class="chip ${p.clase}">${p.chip}</span><span>${p.texto}${p.detalle ? `<small>${p.detalle}</small>` : ""}</span><a class="boton" href="${escapar(p.href)}">${p.enlace}</a></li>`,
+    )
+    .join("")}</ul>`;
+}
+
+const NOMBRES: Readonly<Partial<Record<string, string>>> = {
+  ...NOMBRE_ACTOR,
+  sistema: "Sistema",
+  regla: "Regla automática",
+};
+
+/** El nombre para mostrar de un actor; lo que no es un actor conocido queda como viene. */
+export const nombreActor = (actor: string): string => NOMBRES[actor] ?? actor;
+
+/** El historial de un caso, lo más reciente primero. */
+export function historial(
+  pasos: readonly { hora: string; actor: string; detalle: string }[],
+): string {
+  return `<details><summary>Historial (${String(pasos.length)})</summary><ol class="linea-tiempo">${[
+    ...pasos,
+  ]
+    .reverse()
+    .map(
+      (p) =>
+        `<li><time>${fechaCorta(p.hora)}</time><span class="quien">${escapar(nombreActor(p.actor))}</span><span>${escapar(p.detalle)}</span></li>`,
+    )
+    .join("")}</ol></details>`;
+}
+
+/** Los seguimientos abiertos de un caso, con su responsable y su plazo. */
+export function pasosPendientes(tareas: readonly Tarea[]): string {
+  if (!tareas.length) return "";
+  return `<ul class="pasos-pendientes" aria-label="Siguiente paso">${tareas
+    .map(
+      (t) =>
+        `<li>${escapar(t.siguiente_paso)}<small>${escapar(nombreActor(t.responsable))}, vence ${fechaCorta(t.vence)}</small></li>`,
+    )
+    .join("")}</ul>`;
 }
 
 /** Una página de operación: el marco con el menú y el script que envía los formularios. */

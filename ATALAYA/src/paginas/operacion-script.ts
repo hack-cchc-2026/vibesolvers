@@ -43,6 +43,7 @@ function leerFormulario(form) {
       if (el.checked) cuerpo[el.name].push(el.value);
       continue;
     }
+    if (el.type === "radio" && !el.checked) continue;
     const partes = el.name.split(".");
     if (partes.length === 2) {
       cuerpo[partes[0]] = cuerpo[partes[0]] || {};

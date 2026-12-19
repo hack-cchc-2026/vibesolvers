@@ -6,24 +6,34 @@ import { type ErrorApi, pedir, type Pedido } from '../compartido/api.ts';
 
 export type Proyecto = Yo['proyectos'][number];
 
-interface EnPanel {
-  proyecto: Proyecto;
-  /** Muestra un mensaje breve abajo. */
-  mostrar(texto: string, tono?: 'bien' | 'grave'): void;
-}
+/** Muestra un mensaje breve abajo. */
+type Mostrar = (texto: string, tono?: 'bien' | 'grave') => void;
 
-export const ContextoPanel = createContext<EnPanel | null>(null);
-
-export function usePanel() {
-  const { proyecto, mostrar } = useContext(ContextoPanel)!;
+/** Lo que usan todas las pantallas del proyecto abierto. */
+export function armarPanel(proyecto: Proyecto, mostrar: Mostrar) {
+  const direccion = (camino: string) => `/api/p/${proyecto.proyecto}${camino}`;
   return {
     proyecto,
     mostrar,
     puede: (permiso: Permiso) => puede(proyecto.rol, [permiso]),
     /** Dirección de algo del proyecto, para una imagen o una descarga. */
-    direccion: (camino: string) => `/api/p/${proyecto.proyecto}${camino}`,
+    direccion,
+    /** De un archivo de una visita. Se guardan por proyecto e inspección, y así se revisa el permiso. */
+    archivo(clave: string) {
+      const [, inspeccion, ...resto] = clave.split('/');
+      return direccion(`/inspecciones/${inspeccion}/archivos/${resto.join('/')}`);
+    },
+    /** De un archivo que mandó una contraparte: «MEN-0004/1» es el primero de ese mensaje. */
+    adjunto(ref: string) {
+      const [mensaje, n] = ref.split('/');
+      return direccion(`/mensajes/${mensaje}/adjuntos/${n}`);
+    },
   };
 }
+
+export const ContextoPanel = createContext<ReturnType<typeof armarPanel> | null>(null);
+
+export const usePanel = () => useContext(ContextoPanel)!;
 
 /** Datos del proyecto. Se piden solos de nuevo cuando algo cambia en el servidor. */
 export function useDatos<T>(camino: string | null): { data?: T; error?: ErrorApi; mutate: KeyedMutator<T> } {

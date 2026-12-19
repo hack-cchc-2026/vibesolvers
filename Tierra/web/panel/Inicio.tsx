@@ -5,6 +5,7 @@ import {
   CalendarX,
   ChevronRight,
   ClipboardCheck,
+  DoorOpen,
   Hand,
   KeyRound,
   type LucideIcon,
@@ -20,6 +21,7 @@ import {
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { Inicio as DatosInicio, Pendiente, VisitaEnMarcha } from '../../src/casos/inicio.ts';
+import { cuandoVa } from '../../src/dominio/calendario.ts';
 import { diaDe, diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import { cuantoFalta, haceCuanto } from '../compartido/fechas.ts';
 import { useDatos, useHacer, usePanel } from './datos.ts';
@@ -44,8 +46,11 @@ const CASO: Record<Pendiente['tipo'], { Icono: LucideIcon; tono: string; boton: 
 /** Dónde se resuelve cada cosa. */
 function destinoDe({ tipo, caso }: Pendiente): string | null {
   if (tipo === 'falta_acceso') return '/ajustes';
-  if (!caso.unidad) return null;
-  return `/unidad/${caso.unidad}${caso.hallazgo ? `?hallazgo=${caso.hallazgo}` : ''}`;
+  if (tipo === 'sin_asignar') return `/mensajes?mensaje=${caso.mensaje}`;
+  if (tipo === 'tope') return '/calendario';
+  if (caso.hallazgo) return `/unidad/${caso.unidad}?hallazgo=${caso.hallazgo}`;
+  if (caso.envio) return `/mensajes?caso=${caso.envio}`;
+  return caso.unidad ? `/unidad/${caso.unidad}` : null;
 }
 
 export function Inicio() {
@@ -53,7 +58,7 @@ export function Inicio() {
   const { puede } = usePanel();
   const [programando, ponerProgramando] = useState(false);
   if (!data) return <Cargando error={error} />;
-  const { bandeja, visitas, unidades, ahora } = data;
+  const { bandeja, visitas, unidades, porAbrir, ahora } = data;
   const hoy = diaDe(new Date(ahora));
   return (
     <div className="pagina">
@@ -79,6 +84,33 @@ export function Inicio() {
           </ul>
         )}
       </section>
+
+      {porAbrir.length > 0 && (
+        <section>
+          <h2>Hay que abrirles la vivienda</h2>
+          <ul className="bandeja">
+            {porAbrir.map((x) => (
+              <li key={`${x.envio}${x.fecha}${x.bloque}`}>
+                <DoorOpen size={20} aria-hidden />
+                <div>
+                  <strong>
+                    {x.unidad.nombre}, {cuantoFalta(x.fecha, hoy)}
+                  </strong>
+                  <p>
+                    {x.contraparte} va el {cuandoVa(x)} por {x.puntos.length === 1 ? 'el punto' : 'los puntos'}{' '}
+                    {x.puntos.join(', ')}
+                  </p>
+                </div>
+                <span className="acciones">
+                  <Link href="/calendario" className="boton chico">
+                    Calendario
+                  </Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {visitas.length > 0 && (
         <section>

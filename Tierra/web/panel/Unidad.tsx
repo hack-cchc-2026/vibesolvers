@@ -28,7 +28,7 @@ export function Unidad({ id }: { id: string }) {
 }
 
 function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
-  const { direccion, puede } = usePanel();
+  const { archivo, adjunto, puede } = usePanel();
   const { hacer } = useHacer();
   const [busqueda, buscar] = useSearchParams();
   const [apuntando, apuntar] = useState<Apuntando>(null);
@@ -38,17 +38,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
   const elegido = u.hallazgos.find((h) => h.id === busqueda.get('hallazgo')) ?? null;
   const elegir = (id: string | null) => buscar(id ? { hallazgo: id } : {}, { replace: elegido !== null });
 
-  const expuesto = useMemo(
-    (): Expuesto => ({
-      ...u,
-      // Los archivos se guardan por proyecto e inspección, y así se revisa el permiso.
-      archivo(clave) {
-        const [, inspeccion, ...resto] = clave.split('/');
-        return direccion(`/inspecciones/${inspeccion}/archivos/${resto.join('/')}`);
-      },
-    }),
-    [u, direccion],
-  );
+  const expuesto = useMemo((): Expuesto => ({ ...u, archivo, adjunto }), [u, archivo, adjunto]);
 
   useEffect(() => {
     if (!apuntando) return;

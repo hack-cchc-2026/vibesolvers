@@ -1,7 +1,8 @@
+import { cuandoVa } from '../../dominio/calendario.ts';
 import { enPesos } from '../../dominio/costos.ts';
 import { NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../dominio/nombres.ts';
 import { diaEnPalabras } from '../../dominio/tiempo.ts';
-import type { Compromiso, MotivoMensaje, NombreCanal } from '../../dominio/tipos.ts';
+import type { MotivoMensaje, NombreCanal } from '../../dominio/tipos.ts';
 import type { Puertos } from '../puertos.ts';
 import { type CasoEnvio, type PuntoDeCaso, puntosDe } from './caso.ts';
 import { enPalabras, respaldoDe } from './respaldo.ts';
@@ -14,15 +15,6 @@ import { enPalabras, respaldoDe } from './respaldo.ts';
 type P = Pick<Puertos, 'almacen'>;
 
 // ─── Piezas
-
-const BLOQUE: Record<Compromiso['bloque'], string> = {
-  manana: 'en la mañana',
-  tarde: 'en la tarde',
-  dia: 'durante el día',
-};
-
-export const cuandoVa = (c: Pick<Compromiso, 'fecha' | 'bloque'>) =>
-  `${diaEnPalabras(c.fecha)}${c.bloque === 'dia' ? '' : `, ${BLOQUE[c.bloque]}`}`;
 
 export const enLista = (cosas: (string | number)[]) =>
   cosas.length < 2 ? cosas.join('') : `${cosas.slice(0, -1).join(', ')} y ${cosas.at(-1)}`;

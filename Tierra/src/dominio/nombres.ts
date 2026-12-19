@@ -1,13 +1,16 @@
 import type { EstadoUnidad } from './cierre.ts';
 import type {
+  Compromiso,
   EstadoHallazgo,
   EstadoPunto,
   Hallazgo,
   Metodo,
+  MotivoMensaje,
   NombreAgente,
   NombreCanal,
   OrigenHallazgo,
   Partida,
+  Planta,
   Rol,
   Severidad,
   TipoMedicion,
@@ -90,6 +93,26 @@ export const NOMBRE_CANTIDAD: Record<NonNullable<Hallazgo['origenCantidad']>, st
 
 export const NOMBRE_CANAL: Record<NombreCanal, string> = { correo: 'Correo', whatsapp: 'WhatsApp' };
 
+export const NOMBRE_BLOQUE: Record<Compromiso['bloque'], string> = {
+  dia: 'Todo el día',
+  manana: 'En la mañana',
+  tarde: 'En la tarde',
+};
+
+/** Para qué se le escribió a quien repara. */
+export const NOMBRE_MOTIVO: Record<MotivoMensaje, string> = {
+  primero: 'Encargo',
+  insistir: 'Insistencia',
+  sostener: 'Se mantiene un punto',
+  retirar: 'Se retira un punto',
+  proponer: 'Propuesta de fecha',
+  recordar: 'Recordatorio',
+  atraso: 'Pregunta por un atraso',
+  reabrir: 'Algo no quedó bien',
+  responder: 'Respuesta',
+  aclarar: 'Pide aclarar algo',
+};
+
 export const NOMBRE_ROL: Record<Rol, string> = {
   administrador: 'Administrador',
   responsable: 'Responsable',
@@ -97,3 +120,11 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   auditor: 'Auditor',
   contraparte: 'Contraparte',
 };
+
+/** «Baño, lavamanos», o solo «Puerta del baño», que ya dice dónde está. */
+export function lugarEn(planta: Planta, h: Pick<Hallazgo, 'recinto' | 'elemento'>): string {
+  const recinto = planta.recintos.find((r) => r.id === h.recinto)?.nombre;
+  const elemento = planta.elementos.find((e) => e.id === h.elemento)?.nombre;
+  if (recinto && elemento?.toLowerCase().includes(recinto.toLowerCase())) return elemento;
+  return [recinto, elemento?.toLowerCase()].filter(Boolean).join(', ');
+}

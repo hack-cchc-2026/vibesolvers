@@ -1,7 +1,8 @@
 import { Ban, CalendarCheck, CalendarClock, Hammer, PlayCircle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { VistaHallazgo } from '../../src/casos/unidades.ts';
-import { NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
+import { cuandoVa } from '../../src/dominio/calendario.ts';
+import { lugarEn, NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import { diaEnPalabras, minutoSegundo } from '../../src/dominio/tiempo.ts';
 import { nombreDe, useExpediente } from './contexto.ts';
 import { Costo } from './Costo.tsx';
@@ -9,8 +10,6 @@ import { Galeria } from './Galeria.tsx';
 import { Medida } from './Medida.tsx';
 import { type Marca, Video } from './Video.tsx';
 import './expediente.css';
-
-const BLOQUE = { manana: 'en la mañana', tarde: 'en la tarde', dia: '' };
 
 interface Props {
   hallazgo: VistaHallazgo;
@@ -29,7 +28,6 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
   const medidas = h.evidencias.flatMap((e) => (e.tipo === 'medicion' ? (mediciones.find((m) => m.id === e.ref) ?? []) : []));
   const notas = h.evidencias.filter((e) => e.tipo === 'nota');
   const enVideo = h.evidencias.find((e) => e.tipo === 'tramo' && e.etapa === 'antes');
-  const elemento = planta.elementos.find((e) => e.id === h.elemento);
   const marcas = todos.flatMap((x): Marca[] =>
     x.ms !== null && x.inspeccion === h.inspeccion && x.estado !== 'descartado'
       ? [{ ms: x.ms, titulo: x.titulo, tono: x.severidad }]
@@ -41,10 +39,7 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
         <span className="numero-pin">{h.numero ?? '×'}</span>
         <div>
           <h2>{h.titulo}</h2>
-          <p>
-            {nombreDe(planta.recintos, h.recinto)}
-            {elemento && `, ${elemento.nombre.toLowerCase()}`}
-          </p>
+          <p>{lugarEn(planta, h)}</p>
         </div>
       </header>
 
@@ -103,7 +98,7 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
               <CalendarCheck size={16} aria-hidden /> Fecha comprometida
             </dt>
             <dd>
-              {diaEnPalabras(h.compromiso.fecha)} {BLOQUE[h.compromiso.bloque]}
+              {cuandoVa(h.compromiso)}
               {h.compromiso.estado === 'atrasado' && <small>atrasada</small>}
             </dd>
           </div>

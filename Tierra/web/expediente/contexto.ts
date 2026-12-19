@@ -3,9 +3,14 @@ import type { VistaUnidad } from '../../src/casos/unidades.ts';
 
 /** Lo que hace falta para mostrar un hallazgo. A una contraparte le llega solo su parte. */
 export interface Expuesto
-  extends Pick<VistaUnidad, 'planta' | 'capturas' | 'cuadros' | 'mediciones' | 'tramos' | 'puntos' | 'contrapartes' | 'costos'> {
-  /** Dónde pedir un archivo privado. */
+  extends Pick<
+    VistaUnidad,
+    'planta' | 'capturas' | 'cuadros' | 'mediciones' | 'tramos' | 'adjuntos' | 'puntos' | 'contrapartes' | 'costos'
+  > {
+  /** Dónde pedir un archivo privado de la visita. */
   archivo(clave: string): string;
+  /** Dónde pedir un archivo que mandó quien repara. */
+  adjunto(ref: string): string;
 }
 
 export const ContextoExpediente = createContext<Expuesto | null>(null);

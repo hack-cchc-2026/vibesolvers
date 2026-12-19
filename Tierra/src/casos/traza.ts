@@ -135,8 +135,14 @@ function abrirFuente({ almacen }: P, e: Entrada): Pick<Fuente, 'texto' | 'clave'
       return { ...nada, clave: almacen.leer('cuadros', e.ref)?.clave ?? null };
     case 'turno':
       return { ...nada, texto: almacen.leer('turnos', e.ref)?.texto ?? null };
-    case 'mensaje':
-      return { ...nada, texto: almacen.leer('mensajes', e.ref)?.texto ?? null };
+    case 'mensaje': {
+      const [id, n] = e.ref.split('/');
+      const m = almacen.leer('mensajes', id!);
+      if (!n) return { ...nada, texto: m?.texto ?? null };
+      // Uno de sus archivos: la imagen se muestra, y de un audio se lee lo que dice.
+      const a = m?.adjuntos[Number(n) - 1];
+      return { texto: a?.transcripcion ?? null, clave: a?.tipo.startsWith('image/') ? a.clave : null };
+    }
     case 'hallazgo':
       return { ...nada, texto: almacen.leer('hallazgos', e.ref)?.descripcion ?? null };
     case 'punto': {

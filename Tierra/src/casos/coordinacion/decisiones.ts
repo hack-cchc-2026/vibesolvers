@@ -1,4 +1,5 @@
 import { programar } from '../../almacen/tareas.ts';
+import { cuandoVa } from '../../dominio/calendario.ts';
 import type { Compromiso, Envio, Hallazgo, Mensaje } from '../../dominio/tipos.ts';
 import { resolverAvisosDe } from '../avisos.ts';
 import { descartarPropuesta, resolverCampo } from '../desenlaces.ts';
@@ -6,7 +7,7 @@ import { Rechazo } from '../errores.ts';
 import { moverHallazgo } from '../hallazgos.ts';
 import type { Puertos } from '../puertos.ts';
 import { decidirHallazgo, type DecisionHallazgo } from '../revision.ts';
-import { cuandoVa, nombrarPuntos } from './cartas.ts';
+import { nombrarPuntos } from './cartas.ts';
 import { casoDe, espera, type PuntoDeCaso } from './caso.ts';
 import { comprometer, informarReparacion, ponerAlDia, rechazar, soltar } from './respuestas.ts';
 import { escribir } from './salida.ts';

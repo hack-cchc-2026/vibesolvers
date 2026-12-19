@@ -2,21 +2,24 @@ import { PlayCircle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { minutoSegundo } from '../../src/dominio/tiempo.ts';
 import type { Evidencia } from '../../src/dominio/tipos.ts';
+import { diaCorto } from '../compartido/fechas.ts';
 import { Foto } from '../compartido/Foto.tsx';
 import { Hoja } from '../compartido/Hoja.tsx';
 import { nombreDe, useExpediente } from './contexto.ts';
 
-/** Una imagen que respalda un hallazgo: una foto que tomó el inspector, o un cuadro del video. */
+/** Una imagen que respalda un hallazgo: de la visita, o la que mandó quien lo reparó. */
 interface Imagen {
   id: string;
   etapa: Evidencia['etapa'];
-  ms: number;
+  /** En qué momento de la visita se tomó. Nulo si la mandaron después. */
+  ms: number | null;
   pie: string;
+  cuando: string;
   dibujar(entera: boolean): ReactNode;
 }
 
 function useImagenes(evidencias: Evidencia[]): Imagen[] {
-  const { capturas, cuadros, planta, archivo } = useExpediente();
+  const { capturas, cuadros, adjuntos, planta, archivo, adjunto } = useExpediente();
   return evidencias.flatMap((e): Imagen[] => {
     if (e.tipo === 'captura') {
       const c = capturas.find((x) => x.id === e.ref);
@@ -26,8 +29,23 @@ function useImagenes(evidencias: Evidencia[]): Imagen[] {
           id: c.id,
           etapa: c.etapa,
           ms: c.ms,
+          cuando: minutoSegundo(c.ms),
           pie: c.areaM2 ? 'Foto con el daño medido' : c.marca ? 'Foto con el daño marcado' : 'Foto',
           dibujar: (entera) => <Foto captura={c} imagen={archivo(c.clave)} entera={entera} titulo="Foto del daño" />,
+        },
+      ];
+    }
+    if (e.tipo === 'mensaje') {
+      const a = adjuntos.find((x) => x.ref === e.ref);
+      if (!a?.tipo.startsWith('image/')) return [];
+      return [
+        {
+          id: a.ref,
+          etapa: e.etapa,
+          ms: null,
+          cuando: diaCorto(a.cuando),
+          pie: 'La mandó quien repara',
+          dibujar: () => <img src={adjunto(a.ref)} alt="Cómo quedó, según quien lo reparó" loading="lazy" />,
         },
       ];
     }
@@ -40,6 +58,7 @@ function useImagenes(evidencias: Evidencia[]): Imagen[] {
         id: c.id,
         etapa: e.etapa,
         ms: c.ms,
+        cuando: minutoSegundo(c.ms),
         pie: donde ? `Video, ${donde}` : 'Video',
         dibujar: () => <img src={archivo(c.clave)} alt={`Cuadro del video${donde ? ` en ${donde}` : ''}`} loading="lazy" />,
       },
@@ -64,7 +83,7 @@ export function Galeria({ evidencias, alVerVideo }: Props) {
         <button key={i.id} type="button" onClick={() => ponerAbierta(i)} aria-label={`Ampliar: ${i.pie}`}>
           {i.dibujar(false)}
           <span>
-            {i.pie} <b className="dato">{minutoSegundo(i.ms)}</b>
+            {i.pie} <b className="dato">{i.cuando}</b>
           </span>
         </button>
       ))}
@@ -93,16 +112,17 @@ export function Galeria({ evidencias, alVerVideo }: Props) {
           alCerrar={() => ponerAbierta(null)}
           pie={
             alVerVideo &&
-            abierta.etapa === 'antes' && (
+            abierta.etapa === 'antes' &&
+            abierta.ms !== null && (
               <button
                 type="button"
                 className="boton"
                 onClick={() => {
-                  alVerVideo(abierta.ms);
+                  alVerVideo(abierta.ms!);
                   ponerAbierta(null);
                 }}
               >
-                <PlayCircle size={18} aria-hidden /> Ver ese momento, minuto {minutoSegundo(abierta.ms)}
+                <PlayCircle size={18} aria-hidden /> Ver ese momento, minuto {abierta.cuando}
               </button>
             )
           }

@@ -1,13 +1,13 @@
 import * as z from 'zod';
 import { agendaDe } from '../casos/coordinacion/agenda.ts';
-import { cuandoVa, nombrarPuntos } from '../casos/coordinacion/cartas.ts';
+import { nombrarPuntos } from '../casos/coordinacion/cartas.ts';
 import { type CasoEnvio, casoDe, type PuntoDeCaso } from '../casos/coordinacion/caso.ts';
 import { comprometer, informarReparacion, rechazar } from '../casos/coordinacion/respuestas.ts';
 import { escribir } from '../casos/coordinacion/salida.ts';
 import { proponerCampos } from '../casos/desenlaces.ts';
 import { Rechazo } from '../casos/errores.ts';
 import type { Puertos } from '../casos/puertos.ts';
-import { revisarCalendario } from '../dominio/calendario.ts';
+import { cuandoVa, revisarCalendario } from '../dominio/calendario.ts';
 import { reparoDeTexto, sinContestar } from '../dominio/mensajes.ts';
 import { NOMBRE_ESTADO } from '../dominio/nombres.ts';
 import { diaDe, diaEnPalabras, esDia } from '../dominio/tiempo.ts';

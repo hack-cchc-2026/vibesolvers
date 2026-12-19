@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, House, LogOut, Settings, Waypoints } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, House, LogOut, MessagesSquare, Settings, Waypoints } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { Link, Redirect, Route, Switch, useLocation } from 'wouter';
@@ -8,10 +8,12 @@ import { Marca } from '../compartido/Marca.tsx';
 import { escuchar } from '../compartido/vivo.ts';
 import { salir, type Yo } from '../entrada/Portada.tsx';
 import { Ajustes } from './Ajustes.tsx';
-import { ContextoPanel, llegoCuadro, type Proyecto, refrescar } from './datos.ts';
+import { Calendario } from './Calendario.tsx';
+import { armarPanel, ContextoPanel, llegoCuadro, type Proyecto, refrescar } from './datos.ts';
 import { EnVivo } from './EnVivo.tsx';
 import { Gestion } from './Gestion.tsx';
 import { Inicio } from './Inicio.tsx';
+import { Mensajes } from './Mensajes.tsx';
 import { MisInspecciones } from './MisInspecciones.tsx';
 import { Traza } from './Traza.tsx';
 import { Unidad } from './Unidad.tsx';
@@ -38,6 +40,8 @@ export default function Panel({ proyecto: id }: { proyecto: string }) {
 
 const PAGINAS = [
   { a: '/', nombre: 'Inicio', Icono: House },
+  { a: '/mensajes', nombre: 'Mensajes', Icono: MessagesSquare },
+  { a: '/calendario', nombre: 'Calendario', Icono: CalendarDays },
   { a: '/traza', nombre: 'Traza', Icono: Waypoints },
   { a: '/gestion', nombre: 'Gestión', Icono: ChartNoAxesColumn },
   { a: '/ajustes', nombre: 'Ajustes', Icono: Settings },
@@ -92,7 +96,7 @@ function Trabajo({ proyecto }: { proyecto: Proyecto }) {
     (texto: string, tono: 'bien' | 'grave' = 'bien') => ponerMensaje((m) => ({ texto, tono, n: (m?.n ?? 0) + 1 })),
     [],
   );
-  const enPanel = useMemo(() => ({ proyecto, mostrar }), [proyecto, mostrar]);
+  const enPanel = useMemo(() => armarPanel(proyecto, mostrar), [proyecto, mostrar]);
 
   return (
     <ContextoPanel value={enPanel}>
@@ -130,6 +134,8 @@ function Trabajo({ proyecto }: { proyecto: Proyecto }) {
             <Route path="/" component={Inicio} />
             <Route path="/unidad/:id">{({ id }) => <Unidad key={id} id={id} />}</Route>
             <Route path="/vivo/:id">{({ id }) => <EnVivo key={id} id={id} />}</Route>
+            <Route path="/mensajes" component={Mensajes} />
+            <Route path="/calendario" component={Calendario} />
             <Route path="/traza" component={Traza} />
             <Route path="/gestion" component={Gestion} />
             <Route path="/ajustes" component={Ajustes} />

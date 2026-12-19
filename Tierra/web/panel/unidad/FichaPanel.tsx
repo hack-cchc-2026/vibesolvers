@@ -1,12 +1,14 @@
 import { Check, Eye, History, MapPin, PenLine, Receipt, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import type { VistaHallazgo, VistaUnidad } from '../../../src/casos/unidades.ts';
+import { estaEnviado } from '../../../src/dominio/hallazgos.ts';
 import { NOMBRE_ORIGEN } from '../../../src/dominio/nombres.ts';
 import { Ficha } from '../../expediente/Ficha.tsx';
 import { useHacer, usePanel } from '../datos.ts';
 import { Historia } from '../Historia.tsx';
 import { CorregirCosto, CorregirHallazgo } from './Corregir.tsx';
 import { Descartar } from './Descartar.tsx';
+import { Enviado } from './Enviado.tsx';
 
 interface Props {
   unidad: VistaUnidad;
@@ -77,6 +79,8 @@ export function FichaPanel({ unidad: u, hallazgo: h, puedeCorregir, alMover }: P
             )}
           </div>
         )}
+        {/* Si el mensaje no pudo salir, el hallazgo sigue registrado, pero ya es de un caso. */}
+        {(estaEnviado(h) || h.envio) && <Enviado unidad={u} hallazgo={h} />}
         <div className="acciones">
           {puede('gestionar') && u.proyecto.pagaReparaciones && h.estado !== 'descartado' && (
             <button type="button" className="boton plano chico" onClick={() => abrir('costo')}>

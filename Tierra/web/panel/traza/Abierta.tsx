@@ -19,15 +19,12 @@ export function Abierta({ id }: { id: string }) {
   const { data, error } = useDatos<DecisionAbierta>(`/traza/decisiones/${id}`);
   const decir = useValores();
   const [momento, ponerMomento] = useState<number | null>(null);
-  const { direccion } = usePanel();
+  const { archivo, adjunto } = usePanel();
   if (!data) return <Cargando error={error} />;
   const { decision: d, fuentes, desenlaces, tramos } = data;
   const citadas = fuentes.filter((f) => f.citada);
   const otras = fuentes.filter((f) => !f.citada);
-  const archivo = (clave: string) => {
-    const [, inspeccion, ...resto] = clave.split('/');
-    return direccion(`/inspecciones/${inspeccion}/archivos/${resto.join('/')}`);
-  };
+  const imagen = (f: Fuente) => (f.tipo === 'mensaje' ? adjunto(f.ref) : archivo(f.clave!));
   const alVer = tramos.length > 0 ? ponerMomento : undefined;
   return (
     <article className="tarjeta decision">
@@ -64,7 +61,7 @@ export function Abierta({ id }: { id: string }) {
       {citadas.length > 0 && (
         <section>
           <h3>En qué se basó</h3>
-          <Fuentes fuentes={citadas} archivo={archivo} alVer={alVer} />
+          <Fuentes fuentes={citadas} imagen={imagen} alVer={alVer} />
         </section>
       )}
       {d.citasRechazadas.length > 0 && (
@@ -80,7 +77,7 @@ export function Abierta({ id }: { id: string }) {
           <summary>
             {citadas.length > 0 ? 'Lo demás que tenía a la vista' : 'Lo que tenía a la vista'} ({otras.length})
           </summary>
-          <Fuentes fuentes={otras} archivo={archivo} alVer={alVer} />
+          <Fuentes fuentes={otras} imagen={imagen} alVer={alVer} />
         </details>
       )}
       {d.herramientas.length > 0 && (
@@ -99,6 +96,7 @@ export function Abierta({ id }: { id: string }) {
 }
 
 function Sobre({ caso }: { caso: Caso }) {
+  if (caso.envio) return <Link href={`/mensajes?caso=${caso.envio}`}>Ver la conversación</Link>;
   if (!caso.unidad) return null;
   return (
     <Link href={`/unidad/${caso.unidad}${caso.hallazgo ? `?hallazgo=${caso.hallazgo}` : ''}`}>
@@ -109,11 +107,12 @@ function Sobre({ caso }: { caso: Caso }) {
 
 interface PropsFuentes {
   fuentes: Fuente[];
-  archivo(clave: string): string;
+  /** Dónde está la imagen de una fuente que la tiene. */
+  imagen(f: Fuente): string;
   alVer: ((ms: number) => void) | undefined;
 }
 
-function Fuentes({ fuentes, archivo, alVer }: PropsFuentes) {
+function Fuentes({ fuentes, imagen, alVer }: PropsFuentes) {
   const [grande, ponerGrande] = useState<Fuente | null>(null);
   return (
     <>
@@ -122,7 +121,7 @@ function Fuentes({ fuentes, archivo, alVer }: PropsFuentes) {
           <li key={f.ref} className={f.clave ? 'con-imagen' : ''}>
             {f.clave && (
               <button type="button" onClick={() => ponerGrande(f)} aria-label={`Ampliar ${f.detalle}`}>
-                <img src={archivo(f.clave)} alt="" loading="lazy" />
+                <img src={imagen(f)} alt="" loading="lazy" />
               </button>
             )}
             <div>
@@ -147,7 +146,7 @@ function Fuentes({ fuentes, archivo, alVer }: PropsFuentes) {
       {grande?.clave && (
         <Hoja titulo={grande.detalle} ancha alCerrar={() => ponerGrande(null)}>
           <div className="ampliada">
-            <img src={archivo(grande.clave)} alt={grande.detalle} />
+            <img src={imagen(grande)} alt={grande.detalle} />
           </div>
         </Hoja>
       )}

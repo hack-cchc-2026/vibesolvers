@@ -12,7 +12,19 @@ import { casoDe } from './caso.ts';
 type P = Pick<Puertos, 'almacen'>;
 
 export interface VistaExterna
-  extends Pick<VistaUnidad, 'ahora' | 'planta' | 'capturas' | 'cuadros' | 'mediciones' | 'tramos' | 'puntos' | 'contrapartes' | 'costos'> {
+  extends Pick<
+    VistaUnidad,
+    | 'ahora'
+    | 'planta'
+    | 'capturas'
+    | 'cuadros'
+    | 'mediciones'
+    | 'tramos'
+    | 'adjuntos'
+    | 'puntos'
+    | 'contrapartes'
+    | 'costos'
+  > {
   proyecto: Pick<Proyecto, 'nombre' | 'organizacion'>;
   unidad: { nombre: string; entregaEl: string | null };
   contraparte: string;
@@ -64,6 +76,7 @@ export function verCasoExterno(p: P, envio: string): VistaExterna {
     cuadros: v.cuadros.filter((c) => citado('cuadro', c.id)),
     mediciones: v.mediciones.filter((m) => citado('medicion', m.id)),
     tramos: v.tramos.filter((t) => evidencias.some((e) => e.tipo === 'tramo' && seVeEn(t, e))),
+    adjuntos: v.adjuntos.filter((a) => citado('mensaje', a.ref)),
     puntos: v.puntos.filter((x) => hallazgos.some((h) => h.punto === x.id)),
     contrapartes: [caso.contraparte],
     costos: v.costos.filter((c) => hallazgos.some((h) => h.estimacion?.fila === c.id)),

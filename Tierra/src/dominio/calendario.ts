@@ -17,6 +17,10 @@ export const ORDEN_PARTIDA: Record<Partida, number> = {
   pisos: 6,
 };
 
+/** «miércoles 23 de diciembre, en la mañana» */
+export const cuandoVa = ({ fecha, bloque }: Pick<Compromiso, 'fecha' | 'bloque'>) =>
+  `${diaEnPalabras(fecha)}${{ manana: ', en la mañana', tarde: ', en la tarde', dia: '' }[bloque]}`;
+
 export interface Tope {
   tipo: 'mismo_dia' | 'orden' | 'no_habil' | 'despues_de_entrega';
   /** Compromisos que habría que mover. */

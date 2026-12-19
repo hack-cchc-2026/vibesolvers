@@ -3,6 +3,7 @@ import { recintoEn } from '../dominio/geometria.ts';
 import { motivosDeRevision, numerar, ordenarHallazgos } from '../dominio/hallazgos.ts';
 import { cobertura, type Cobertura } from '../dominio/plan.ts';
 import type {
+  Aviso,
   Captura,
   Compromiso,
   Contraparte,
@@ -37,6 +38,16 @@ export interface VistaHallazgo extends Hallazgo {
   evidencias: Evidencia[];
   estimacion: Estimacion | null;
   compromiso: Compromiso | null;
+  /** El caso en que se le envió a quien repara. */
+  envio: string | null;
+}
+
+/** Un archivo que mandó quien repara y que muestra cómo quedó. */
+export interface AdjuntoCitado {
+  /** Como se cita: el mensaje y su lugar en él. */
+  ref: string;
+  tipo: string;
+  cuando: string;
 }
 
 export interface VistaUnidad {
@@ -50,11 +61,14 @@ export interface VistaUnidad {
   /** El vigente. Los anteriores quedan en la traza. */
   expediente: Expediente | null;
   hallazgos: VistaHallazgo[];
+  /** Lo que espera una decisión sobre algo ya enviado a reparar. */
+  avisos: Aviso[];
   capturas: Captura[];
   /** Solo los cuadros que respaldan un hallazgo. */
   cuadros: Cuadro[];
   mediciones: Medicion[];
   tramos: Tramo[];
+  adjuntos: AdjuntoCitado[];
   puntos: PuntoRevision[];
   contrapartes: Contraparte[];
   costos: FilaCosto[];
@@ -66,7 +80,14 @@ function confianzaDe(p: P, hallazgo: string) {
   return (propuesta?.decision && p.almacen.leer('decisiones', propuesta.decision)?.confianza) || null;
 }
 
-function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): VistaHallazgo {
+function adjuntoDe({ almacen }: P, ref: string): AdjuntoCitado[] {
+  const [mensaje, n] = ref.split('/');
+  const m = almacen.leer('mensajes', mensaje!);
+  const adjunto = m?.adjuntos[Number(n) - 1];
+  return adjunto?.clave ? [{ ref, tipo: adjunto.tipo, cuando: m!.cuando }] : [];
+}
+
+function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): Omit<VistaHallazgo, 'envio'> {
   const { almacen } = p;
   const evidencias = almacen.buscar('evidencias', { hallazgo: h.id });
   const estimacion = almacen.uno('estimaciones', { hallazgo: h.id });
@@ -114,9 +135,15 @@ export function verUnidad(p: P, id: string): VistaUnidad {
   const planta = almacen.exigir('plantas', unidad.planta);
   const { inspecciones, expedientes, hallazgos, estado } = situacionDe(p, unidad);
   const numeros = numerosDe(p, id);
-  const vistas = ordenarHallazgos(hallazgos).map((h) => verHallazgo(p, h, planta, numeros.get(h.id) ?? null));
+  const envios = almacen.buscar('envios').filter((e) => e.unidad === id);
+  const vistas = ordenarHallazgos(hallazgos).map((h) => ({
+    ...verHallazgo(p, h, planta, numeros.get(h.id) ?? null),
+    envio: envios.find((e) => e.hallazgos.includes(h.id))?.id ?? null,
+  }));
   const deLaVisita = { inspeccion: inspecciones.map((i) => i.id) };
-  const citados = new Set(vistas.flatMap((h) => h.evidencias.filter((e) => e.tipo === 'cuadro').map((e) => e.ref)));
+  const citados = (tipo: Evidencia['tipo']) => [
+    ...new Set(vistas.flatMap((h) => h.evidencias.filter((e) => e.tipo === tipo).map((e) => e.ref))),
+  ];
   const { nombre, organizacion, pagaReparaciones, id: proyecto } = proyectoDe(p);
   return {
     ahora: almacen.ahora().toISOString(),
@@ -131,10 +158,12 @@ export function verUnidad(p: P, id: string): VistaUnidad {
     })),
     expediente: expedientes.at(-1) ?? null,
     hallazgos: vistas.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity)),
+    avisos: almacen.buscar('avisos', { resuelto: null }).filter((a) => a.caso.unidad === id),
     capturas: almacen.buscar('capturas', deLaVisita),
-    cuadros: [...citados].map((c) => almacen.exigir('cuadros', c)),
+    cuadros: citados('cuadro').map((c) => almacen.exigir('cuadros', c)),
     mediciones: almacen.buscar('mediciones', deLaVisita),
     tramos: almacen.buscar('tramos', deLaVisita),
+    adjuntos: citados('mensaje').flatMap((ref) => adjuntoDe(p, ref)),
     puntos: almacen.buscar('puntos'),
     contrapartes: almacen.buscar('contrapartes'),
     costos: pagaReparaciones ? almacen.buscar('costos') : [],

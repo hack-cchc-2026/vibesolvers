@@ -9,14 +9,17 @@ const hora = (instante: Date) => {
 
 /** «hace 4 min», «hoy 09:12», «ayer 18:30» o «lunes 21 de diciembre, 18:30». */
 export function haceCuanto(iso: string, ahora = new Date()): string {
-  const cuando = new Date(iso);
-  const minutos = Math.floor((ahora.getTime() - cuando.getTime()) / 60_000);
+  const minutos = Math.floor((ahora.getTime() - Date.parse(iso)) / 60_000);
   if (minutos < 1) return 'recién';
-  if (minutos < 60) return `hace ${minutos} min`;
+  return minutos < 60 ? `hace ${minutos} min` : aLas(iso, ahora);
+}
+
+/** «hoy 09:12», «mañana 18:30» o «lunes 21 de diciembre, 18:30». Sirve también para lo que viene. */
+export function aLas(iso: string, ahora = new Date()): string {
+  const cuando = new Date(iso);
   const [dia, hoy] = [diaDe(cuando), diaDe(ahora)];
-  if (dia === hoy) return `hoy ${hora(cuando)}`;
-  if (dia === sumarDias(hoy, -1)) return `ayer ${hora(cuando)}`;
-  return `${diaEnPalabras(dia)}, ${hora(cuando)}`;
+  const cerca = { [sumarDias(hoy, -1)]: 'ayer', [hoy]: 'hoy', [sumarDias(hoy, 1)]: 'mañana' }[dia];
+  return `${cerca ?? `${diaEnPalabras(dia)},`} ${hora(cuando)}`;
 }
 
 const completa = new Intl.DateTimeFormat('es-CL', {
@@ -28,6 +31,11 @@ const completa = new Intl.DateTimeFormat('es-CL', {
   second: '2-digit',
   hourCycle: 'h23',
 });
+
+const corta = new Intl.DateTimeFormat('es-CL', { timeZone: ZONA, day: 'numeric', month: 'short' });
+
+/** «19 dic» */
+export const diaCorto = (iso: string) => corta.format(new Date(iso)).replace('.', '');
 
 /** «19 dic, 08:05:32» */
 export const alSegundo = (iso: string) => completa.format(new Date(iso)).replace('.', '');

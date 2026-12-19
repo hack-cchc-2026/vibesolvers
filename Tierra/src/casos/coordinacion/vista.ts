@@ -1,12 +1,13 @@
 import type { Tope } from '../../dominio/calendario.ts';
 import { estaEnviado } from '../../dominio/hallazgos.ts';
 import { sinContestar } from '../../dominio/mensajes.ts';
+import { lugarEn } from '../../dominio/nombres.ts';
 import { diaDe, sumarHabiles } from '../../dominio/tiempo.ts';
 import type { Aviso, Compromiso, Contraparte, Envio, Hallazgo, Mensaje, Unidad } from '../../dominio/tipos.ts';
 import type { Puertos } from '../puertos.ts';
 import { numerosDe } from '../unidades.ts';
 import { agendaDe } from './agenda.ts';
-import { casoDe, lugarEn, type PuntoDeCaso } from './caso.ts';
+import { casoDe, type PuntoDeCaso } from './caso.ts';
 
 /** Lo que muestra el panel sobre lo conversado con las contrapartes y los días que dieron. */
 

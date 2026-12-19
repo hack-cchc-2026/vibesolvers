@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { enPesos } from '../../src/dominio/costos.ts';
-import { NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
+import { NOMBRE_BLOQUE, NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import { diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import type { Contraparte, FilaCosto, Persona, Planta, Proyecto, PuntoRevision } from '../../src/dominio/tipos.ts';
 import { useDatos } from './datos.ts';
@@ -35,8 +35,10 @@ export const NOMBRE_CAMPO: Record<string, string> = {
   estado: 'Estado',
   bloqueaEntrega: 'Bloquea la entrega',
   plazoObjetivo: 'Plazo',
+  respuesta: 'Qué respondió',
   fecha: 'Fecha',
   bloque: 'Horario',
+  evidencia: 'La reparación en la foto',
   motivoDescarte: 'Motivo',
   revisar: 'Por revisar',
 };
@@ -66,9 +68,21 @@ const QUE: Record<string, string> = {
   'estimaciones.fijar monto': 'fijó el costo a mano',
   'estimaciones.anotar costo real': 'anotó lo que costó',
   'compromisos.comprometer': 'registró el compromiso',
+  'compromisos.reemplazar': 'dejó sin efecto esa fecha',
+  'compromisos.cumplir': 'dio la fecha por cumplida',
+  'compromisos.atrasar': 'la marcó como atrasada: pasó el día y nadie avisó',
 };
 
 export const quePaso = (tabla: string, que: string) => QUE[`${tabla}.${que}`] ?? que.replaceAll('_', ' ');
+
+/** Los campos que solo admiten algunos valores. */
+const VALORES: Record<string, Record<string, string>> = {
+  partida: NOMBRE_PARTIDA,
+  severidad: NOMBRE_SEVERIDAD,
+  estado: NOMBRE_ESTADO,
+  bloque: NOMBRE_BLOQUE,
+  respuesta: { acepta: 'Va a repararlo', rechaza: 'No le corresponde', pide_informacion: 'Pide información' },
+};
 
 const decimales = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 2 });
 
@@ -87,11 +101,8 @@ export function useValores(): (campo: string, valor: unknown) => string {
       if (Array.isArray(valor)) return valor.length > 0 ? valor.join('. ') : 'nada';
       if (typeof valor === 'number') return /total|unitario|costo/i.test(campo) ? enPesos(valor) : decimales(valor);
       const texto = String(valor);
-      if (campo === 'partida') return NOMBRE_PARTIDA[texto as keyof typeof NOMBRE_PARTIDA] ?? texto;
-      if (campo === 'severidad') return NOMBRE_SEVERIDAD[texto as keyof typeof NOMBRE_SEVERIDAD] ?? texto;
-      if (campo === 'estado') return NOMBRE_ESTADO[texto as keyof typeof NOMBRE_ESTADO] ?? texto;
       if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) return diaEnPalabras(texto);
-      return nombres.get(texto) ?? texto;
+      return VALORES[campo]?.[texto] ?? nombres.get(texto) ?? texto;
     };
   }, [data]);
 }

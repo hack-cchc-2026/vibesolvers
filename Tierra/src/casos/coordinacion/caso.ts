@@ -1,5 +1,6 @@
 import { firmar } from '../../acceso/firmas.ts';
 import { esperaRespuesta } from '../../dominio/mensajes.ts';
+import { lugarEn } from '../../dominio/nombres.ts';
 import type {
   Compromiso,
   Contraparte,
@@ -7,7 +8,6 @@ import type {
   Envio,
   Expediente,
   Hallazgo,
-  Planta,
   Proyecto,
   Unidad,
 } from '../../dominio/tipos.ts';
@@ -34,14 +34,6 @@ export interface CasoEnvio {
   expediente: Expediente;
   contraparte: Contraparte;
   puntos: PuntoDeCaso[];
-}
-
-export function lugarEn(planta: Planta, h: Pick<Hallazgo, 'recinto' | 'elemento'>): string {
-  const recinto = planta.recintos.find((r) => r.id === h.recinto)?.nombre;
-  const elemento = planta.elementos.find((e) => e.id === h.elemento)?.nombre;
-  // «Puerta del baño» ya dice dónde está.
-  if (recinto && elemento?.toLowerCase().includes(recinto.toLowerCase())) return elemento;
-  return [recinto, elemento?.toLowerCase()].filter(Boolean).join(', ');
 }
 
 /** Puntos de una unidad, en el orden en que los conoce quien repara. */

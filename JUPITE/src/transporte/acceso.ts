@@ -38,7 +38,12 @@ export const ENCABEZADO_ENLACE = "x-jupite-enlace";
 
 /** Rutas con su propia protección (o sin datos, como /salud): no pasan por Access. */
 function rutaLibre(ruta: string): boolean {
-  return ruta.startsWith("/tools/") || ruta === "/webhooks/elevenlabs" || ruta === "/salud";
+  return (
+    ruta.startsWith("/tools/") ||
+    ruta === "/webhooks/elevenlabs" ||
+    ruta === "/webhooks/twilio" ||
+    ruta === "/salud"
+  );
 }
 
 interface Identidad {

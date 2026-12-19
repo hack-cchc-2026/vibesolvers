@@ -40,6 +40,7 @@ Estas rutas no pueden pedir una cuenta: ElevenLabs no tiene sesión en Access, y
 | --- | --- | --- |
 | `/tools/*` | Las tools del agente de ElevenLabs | `TOOLS_SECRET` (encabezado `x-tools-secret`) |
 | `/webhooks/elevenlabs` | El webhook post-llamada | Firma HMAC con `ELEVENLABS_WEBHOOK_SECRET` |
+| `/webhooks/twilio` | SMS y WhatsApp entrantes (`docs/mensajeria.md`) | Firma `X-Twilio-Signature` con `TWILIO_AUTH_TOKEN` |
 | `/salud` | El monitor externo de disponibilidad (`docs/producto.md`, sección 10) | Nada que proteger: solo dice modo, catálogo, pausa global y próxima tarea, sin datos de nadie |
 | `/orden/*` y `/api/orden/*` | La orden del subcontratista | Enlace firmado de esa orden |
 | `/chat/tecnico` y `/chat/cliente` | El chat del técnico externo y del cliente | Enlace firmado de esa conversación |

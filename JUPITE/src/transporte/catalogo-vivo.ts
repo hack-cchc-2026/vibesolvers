@@ -50,7 +50,11 @@ export class CatalogoVivo {
   }
 
   /** Lo que muestra /activacion: requisitos evaluados, importaciones y el catálogo vigente. */
-  async vistaActivacion(almacen: Almacen, acceso?: EntradaRequisitos["acceso"]) {
+  async vistaActivacion(
+    almacen: Almacen,
+    acceso?: EntradaRequisitos["acceso"],
+    mensajeria?: EntradaRequisitos["mensajeria"],
+  ) {
     const gobernanza = await new Gobernanza(almacen).estado();
     const importaciones = await importacionesDe(almacen).estado();
     const importado = Object.fromEntries(
@@ -60,7 +64,12 @@ export class CatalogoVivo {
       gobernanza,
       importaciones,
       catalogo: await this.vigente(almacen),
-      requisitos: evaluarRequisitos({ gobernanza, importado, ...(acceso ? { acceso } : {}) }),
+      requisitos: evaluarRequisitos({
+        gobernanza,
+        importado,
+        ...(acceso ? { acceso } : {}),
+        mensajeria: mensajeria ?? null,
+      }),
     };
   }
 

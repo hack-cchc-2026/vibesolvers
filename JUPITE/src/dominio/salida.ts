@@ -1,15 +1,27 @@
 // Por dónde salen los mensajes a cada actor (SMS/WhatsApp al cliente, correo con la orden y el
-// .ics al subcontratista, aviso a la jefatura, solicitud a la constructora). Es una interfaz chica:
-// en el demo los mensajes quedan guardados en la bandeja para verlos en /api/bandeja sin mandar
-// nada a nadie; en producción se cambia por un adaptador de Twilio/WhatsApp Business o de correo
-// (docs/integracion-real.md).
+// .ics al subcontratista, aviso a la jefatura, solicitud a la constructora). Todo queda en la
+// bandeja (/api/bandeja y /gobernanza) con su estado; en el demo no sale nada a nadie.
 //
 // SalidaControlada revalida justo antes de cada envío el modo (demo / observación / piloto), la
-// pausa global, la del caso y la de la campaña, y los edificios habilitados en piloto. Lo que no
-// sale queda igual en la bandeja con su estado y su motivo: nunca se cuenta como enviado.
+// pausa global, la del caso y la de la campaña, y los edificios habilitados en piloto. Solo en
+// piloto, con el edificio habilitado, sin pausa, con la telefonía verificada y con un proveedor
+// para ese canal (src/dominio/mensajeria.ts; Twilio en src/transporte/twilio.ts) el mensaje sale
+// de verdad y queda «enviado». Lo que no sale queda en la bandeja con su estado y su motivo:
+// nunca se cuenta como enviado. Una falla reintentable del proveedor se reintenta (máximo 2) por
+// el mismo camino de los pendientes, revalidando todo otra vez.
 
 import type { MensajeSaliente } from "./documentos.ts";
 import { pausaQueAplica, type EstadoGobernanza, type Gobernanza } from "./gobernanza.ts";
+import {
+  aE164,
+  envioDe,
+  rutaDeEnvio,
+  type CanalProveedor,
+  type ProveedorSalida,
+  type ResultadoProveedor,
+  type RutaProveedor,
+} from "./mensajeria.ts";
+import { partesLocales } from "./tiempo.ts";
 import { guardarJuntas, type Almacen } from "./tipos.ts";
 
 interface CanalSalida {
@@ -17,6 +29,7 @@ interface CanalSalida {
 }
 
 export type EstadoSalida =
+  | "enviado"
   | "enviado_demo"
   | "pendiente"
   | "bloqueado_observacion"
@@ -25,13 +38,19 @@ export type EstadoSalida =
   | "cola_manual";
 
 export const NOMBRE_ESTADO_SALIDA: Readonly<Record<EstadoSalida, string>> = {
+  enviado: "Enviado: el proveedor lo aceptó (la entrega al teléfono no está confirmada)",
   enviado_demo: "Quedó en la bandeja del demo (no salió a ningún proveedor)",
   pendiente: "Programado: se revalida antes de salir",
   bloqueado_observacion: "No enviado: modo observación (propuesta interna)",
   detenido_pausa: "No enviado: pausa",
   fuera_de_piloto: "No enviado: el edificio no está habilitado en el piloto",
-  cola_manual: "No enviado: cola de gestión manual (sin telefonía verificada)",
+  cola_manual: "No enviado: cola de gestión manual",
 };
+
+/** Si la salida cuenta como hecha: la del demo (a la bandeja) o la que aceptó el proveedor. */
+export function cuentaComoEnviado(estado: string | null): boolean {
+  return estado === "enviado" || estado === "enviado_demo";
+}
 
 /** Lo que la revalidación necesita saber del mensaje, además de su texto. */
 export interface ContextoSalida {
@@ -48,8 +67,8 @@ export interface ContextoSalida {
 export interface Enviado extends MensajeSaliente {
   id: string;
   creado: string;
-  /** «demo» si quedó en la bandeja del demo; «ninguna» si no salió por ningún canal. */
-  via: "demo" | "ninguna";
+  /** «demo» si quedó en la bandeja del demo; el proveedor si salió; «ninguna» si no salió. */
+  via: "demo" | "ninguna" | ProveedorSalida["nombre"];
   estado: EstadoSalida;
   motivo: string;
   caso: string | null;
@@ -59,13 +78,33 @@ export interface Enviado extends MensajeSaliente {
   aprobacion: string | null;
   /** Para los programados: desde cuándo puede salir. */
   programado: string | null;
+  /** El id que devolvió el proveedor (SID de Twilio) si salió. */
+  id_proveedor?: string | null;
+  /** El canal por el que salió de verdad (WhatsApp sin plantilla puede salir por SMS). */
+  canal_usado?: CanalProveedor | null;
+  /** Reintentos ya programados por fallas reintentables del proveedor. */
+  reintentos?: number;
 }
 
-/** La revalidación, pura: qué pasa con una salida según la gobernanza de este momento. */
+type RutaLista = Extract<RutaProveedor, { ok: true }>;
+
+/** La revalidación deja salir el mensaje por el proveedor, por esta ruta. */
+interface SalePorProveedor {
+  estado: "proveedor";
+  motivo: string;
+  ruta: RutaLista;
+}
+
+/**
+ * La revalidación, pura: qué pasa con una salida según la gobernanza de este momento. Con `ruta`
+ * (por dónde saldría con el proveedor configurado), en piloto con telefonía verificada devuelve
+ * «proveedor»: la salida controlada lo manda y recién con la respuesta queda «enviado».
+ */
 export function decidirSalida(
   g: Pick<EstadoGobernanza, "modo" | "pausas" | "edificios_piloto" | "telefonia_verificada">,
   ctx: ContextoSalida,
-): { estado: EstadoSalida; motivo: string } {
+  ruta?: RutaProveedor,
+): { estado: EstadoSalida; motivo: string } | SalePorProveedor {
   const pausa = pausaQueAplica(g.pausas, ctx);
   if (pausa)
     return {
@@ -81,24 +120,103 @@ export function decidirSalida(
     };
   if (ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
     return { estado: "fuera_de_piloto", motivo: `${ctx.proyecto} no está habilitado en el piloto` };
+  if (!g.telefonia_verificada)
+    return {
+      estado: "cola_manual",
+      motivo: "Falta verificar la telefonía: queda para gestión manual, etiquetado como no enviado",
+    };
+  if (ruta?.ok) return { estado: "proveedor", motivo: ruta.nota, ruta };
   return {
     estado: "cola_manual",
-    motivo: g.telefonia_verificada
-      ? "No hay adaptador de proveedor conectado: queda para gestión manual"
-      : "Falta verificar la telefonía: queda para gestión manual, etiquetado como no enviado",
+    motivo: ruta?.motivo ?? "No hay adaptador de proveedor conectado: queda para gestión manual",
   };
 }
 
 const MAX_BANDEJA = 80;
+/** Reintentos ante fallas reintentables del proveedor (429, 5xx, red), y la espera de cada uno. */
+const MAX_REINTENTOS = 2;
+const ESPERA_REINTENTO_MIN = [2, 10] as const;
+/** Mientras se espera la respuesta del proveedor: si queda así, no se confirmó que saliera. */
+const EN_CURSO = "Enviando al proveedor: si queda así, no se confirmó que saliera";
+
+function horaLocal(d: Date): string {
+  const p = partesLocales(d);
+  return `${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
+}
+
+/** Lo que cambia en la bandeja con la respuesta del proveedor. */
+function trasEnviar(
+  m: Pick<Enviado, "reintentos">,
+  ruta: RutaLista,
+  r: ResultadoProveedor,
+  proveedor: ProveedorSalida["nombre"],
+  ahora: Date,
+  reintentar: boolean,
+): Partial<Enviado> {
+  if (r.ok)
+    return {
+      estado: "enviado",
+      via: proveedor,
+      id_proveedor: r.id_proveedor,
+      canal_usado: ruta.canal,
+      programado: null,
+      motivo: `Enviado por ${proveedor} (${ruta.canal})${ruta.nota ? `. ${ruta.nota}` : ""}`,
+    };
+  const hechos = m.reintentos ?? 0;
+  if (reintentar && r.reintentable && hechos < MAX_REINTENTOS) {
+    const espera = ESPERA_REINTENTO_MIN[hechos] ?? 10;
+    const cuando = new Date(ahora.getTime() + espera * 60_000);
+    return {
+      estado: "pendiente",
+      via: "ninguna",
+      programado: cuando.toISOString(),
+      reintentos: hechos + 1,
+      motivo: `No salió: falló ${proveedor} (${r.error}). Reintento ${String(hechos + 1)} de ${String(MAX_REINTENTOS)} a las ${horaLocal(cuando)}`,
+    };
+  }
+  const agotados = reintentar && r.reintentable;
+  return {
+    estado: "cola_manual",
+    via: "ninguna",
+    programado: null,
+    motivo: `No enviado: falló ${proveedor} (${r.error})${agotados ? ` después de ${String(MAX_REINTENTOS)} reintentos` : ""}; queda para gestión manual`,
+  };
+}
+
+/** Las últimas veces que cada teléfono escribió por WhatsApp (abre la ventana de 24 horas). */
+const CLAVE_VENTANA = "whatsapp_ventana";
+const VENTANA_MS = 24 * 3_600_000;
+const MAX_VENTANAS = 500;
+
+/** Anota que ese teléfono escribió por WhatsApp: por 24 horas se le contesta con texto libre. */
+export async function anotarEntranteWhatsApp(
+  almacen: Almacen,
+  telefono: string,
+  ahora: Date,
+): Promise<void> {
+  const clave = aE164(telefono);
+  const previas = (await almacen.get<Record<string, string>>(CLAVE_VENTANA)) ?? {};
+  const vigentes = Object.entries(previas).filter(
+    ([t, hora]) => t !== clave && ahora.getTime() - Date.parse(hora) < VENTANA_MS,
+  );
+  await guardarJuntas(almacen, {
+    [CLAVE_VENTANA]: Object.fromEntries(
+      [...vigentes, [clave, ahora.toISOString()] as const].slice(-MAX_VENTANAS),
+    ),
+  });
+}
 
 /** La bandeja con la revalidación antes de cada envío. Implementa CanalSalida. */
 export class SalidaControlada implements CanalSalida {
   private readonly almacen: Almacen;
   private readonly gobernanza: Gobernanza;
+  private readonly proveedor: ProveedorSalida | null;
 
-  constructor(almacen: Almacen, gobernanza: Gobernanza) {
+  /** Sin `proveedor` (nada configurado), lo del piloto queda en la cola manual como siempre. */
+  constructor(almacen: Almacen, gobernanza: Gobernanza, proveedor: ProveedorSalida | null = null) {
     this.almacen = almacen;
     this.gobernanza = gobernanza;
+    this.proveedor = proveedor;
   }
 
   async lista(): Promise<Enviado[]> {
@@ -109,10 +227,66 @@ export class SalidaControlada implements CanalSalida {
     await this.enviarCon(mensaje, { caso: mensaje.reclamo_id }, ahora);
   }
 
-  /** Revalida y deja el mensaje en la bandeja con su estado. */
+  /** Revalida y deja el mensaje en la bandeja con su estado; si corresponde, sale por el proveedor. */
   async enviarCon(mensaje: MensajeSaliente, ctx: ContextoSalida, ahora: Date): Promise<Enviado> {
-    const { estado, motivo } = decidirSalida(await this.gobernanza.estado(), ctx);
-    return this.agregar(mensaje, ctx, estado, motivo, null, ahora);
+    const d = decidirSalida(await this.gobernanza.estado(), ctx, await this.ruta(mensaje, ahora));
+    if (d.estado !== "proveedor")
+      return this.agregar(mensaje, ctx, d.estado, d.motivo, null, ahora);
+    const enCurso = await this.agregar(mensaje, ctx, "cola_manual", EN_CURSO, null, ahora);
+    return this.despachar(enCurso, d.ruta, ahora);
+  }
+
+  /**
+   * Prueba del proveedor con un destinatario interno (antes de marcar la telefonía verificada):
+   * no mira el modo ni la telefonía, pero sí la pausa global. No se reintenta.
+   */
+  async probar(mensaje: MensajeSaliente, ahora: Date): Promise<Enviado> {
+    const ctx: ContextoSalida = { caso: "prueba" };
+    const pausa = pausaQueAplica((await this.gobernanza.estado()).pausas, ctx);
+    if (pausa)
+      return this.agregar(mensaje, ctx, "detenido_pausa", `Pausa: ${pausa.motivo}`, null, ahora);
+    const ruta = await this.ruta(mensaje, ahora);
+    if (!ruta.ok) return this.agregar(mensaje, ctx, "cola_manual", ruta.motivo, null, ahora);
+    const enCurso = await this.agregar(mensaje, ctx, "cola_manual", EN_CURSO, null, ahora);
+    return this.despachar(enCurso, ruta, ahora, false);
+  }
+
+  /** Por dónde saldría con el proveedor (la ventana de WhatsApp se lee del almacén). */
+  private async ruta(m: MensajeSaliente, ahora: Date): Promise<RutaProveedor> {
+    let ventana = false;
+    if (m.canal === "whatsapp" && this.proveedor) {
+      const horas = await this.almacen.get<Record<string, string>>(CLAVE_VENTANA);
+      const hora = horas?.[aE164(m.destino)];
+      ventana = hora !== undefined && ahora.getTime() - Date.parse(hora) < VENTANA_MS;
+    }
+    return rutaDeEnvio(m, this.proveedor, ventana);
+  }
+
+  /** Llama al proveedor y deja en la bandeja lo que pasó: enviado, reintento o cola manual. */
+  private async despachar(
+    m: Enviado,
+    ruta: RutaLista,
+    ahora: Date,
+    reintentar = true,
+  ): Promise<Enviado> {
+    const proveedor = this.proveedor;
+    if (!proveedor)
+      return this.actualizar(m, { motivo: "No hay adaptador de proveedor conectado" });
+    let r: ResultadoProveedor;
+    try {
+      r = await proveedor.enviar(envioDe(m, ruta));
+    } catch (e) {
+      r = { ok: false, error: `no se pudo llamar: ${String(e).slice(0, 160)}`, reintentable: true };
+    }
+    return this.actualizar(m, trasEnviar(m, ruta, r, proveedor.nombre, ahora, reintentar));
+  }
+
+  /** Cambia un mensaje de la bandeja releyéndola (otro envío pudo agregar mensajes entretanto). */
+  private async actualizar(m: Enviado, cambio: Partial<Enviado>): Promise<Enviado> {
+    const lista = await this.lista();
+    const nuevo: Enviado = { ...(lista.find((x) => x.id === m.id) ?? m), ...cambio };
+    await guardarJuntas(this.almacen, { bandeja: lista.map((x) => (x.id === m.id ? nuevo : x)) });
+    return nuevo;
   }
 
   /** Un envío para más tarde: queda pendiente y se revalida al momento de salir. */
@@ -125,30 +299,48 @@ export class SalidaControlada implements CanalSalida {
     return this.agregar(mensaje, ctx, "pendiente", "Programado", cuando.toISOString(), ahora);
   }
 
+  /** Cuándo vence el próximo pendiente futuro (para la alarma del Durable Object); null si no hay. */
+  async proximaPendiente(ahora: Date): Promise<Date | null> {
+    const futuros = (await this.lista())
+      .filter((m) => m.estado === "pendiente" && m.programado)
+      .map((m) => Date.parse(m.programado ?? ""))
+      .filter((t) => t > ahora.getTime());
+    return futuros.length ? new Date(Math.min(...futuros)) : null;
+  }
+
   /**
    * Los pendientes que ya vencieron se revalidan uno por uno. Si hay una pausa que los alcanza,
    * siguen pendientes (no salen) hasta que la jefatura reanude.
    */
   async procesarPendientes(ahora: Date): Promise<Enviado[]> {
-    const g = await this.gobernanza.estado();
-    const lista = await this.lista();
+    const vencidos = (await this.lista()).filter(
+      (m) =>
+        m.estado === "pendiente" && m.programado && Date.parse(m.programado) <= ahora.getTime(),
+    );
     const procesados: Enviado[] = [];
-    const nueva = lista.map((m) => {
-      if (m.estado !== "pendiente" || !m.programado || Date.parse(m.programado) > ahora.getTime())
-        return m;
-      const d = decidirSalida(g, m);
-      if (d.estado === "detenido_pausa") return { ...m, motivo: `Retenido: ${d.motivo}` };
-      const listo: Enviado = {
-        ...m,
-        estado: d.estado,
-        motivo: d.motivo,
-        via: d.estado === "enviado_demo" ? "demo" : "ninguna",
-      };
-      procesados.push(listo);
-      return listo;
-    });
-    // Guarda si algo salió o cambió el motivo de un retenido.
-    if (nueva.some((m, i) => m !== lista[i])) await guardarJuntas(this.almacen, { bandeja: nueva });
+    for (const previo of vencidos) {
+      // Releído justo antes: otro proceso pudo tomarlo mientras se esperaba al proveedor.
+      const m = (await this.lista()).find((x) => x.id === previo.id);
+      if (m?.estado !== "pendiente") continue;
+      const d = decidirSalida(await this.gobernanza.estado(), m, await this.ruta(m, ahora));
+      if (d.estado === "detenido_pausa") {
+        const motivo = `Retenido: ${d.motivo}`;
+        if (m.motivo !== motivo) await this.actualizar(m, { motivo });
+        continue;
+      }
+      if (d.estado === "proveedor") {
+        const enCurso = await this.actualizar(m, { estado: "cola_manual", motivo: EN_CURSO });
+        procesados.push(await this.despachar(enCurso, d.ruta, ahora));
+        continue;
+      }
+      procesados.push(
+        await this.actualizar(m, {
+          estado: d.estado,
+          motivo: d.motivo,
+          via: d.estado === "enviado_demo" ? "demo" : "ninguna",
+        }),
+      );
+    }
     return procesados;
   }
 
@@ -188,6 +380,6 @@ export class SalidaControlada implements CanalSalida {
   }
 
   async reiniciar(): Promise<void> {
-    await guardarJuntas(this.almacen, { bandeja: [], seq_bandeja: 0 });
+    await guardarJuntas(this.almacen, { bandeja: [], seq_bandeja: 0, [CLAVE_VENTANA]: {} });
   }
 }

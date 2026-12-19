@@ -5,6 +5,7 @@
 
 import type { EstadoGobernanza } from "./gobernanza.ts";
 import type { TipoImportacion } from "./importacion.ts";
+import { requisitoMensajeria, type ProveedorSalida } from "./mensajeria.ts";
 
 export type EstadoRequisito = "cumplido" | "pendiente" | "bloqueado";
 
@@ -27,6 +28,8 @@ export interface EntradaRequisitos {
    * las variables. Sin este dato se toma como no configurado.
    */
   acceso?: { configurado: boolean; detalle: string };
+  /** El proveedor de SMS/WhatsApp configurado (null o ausente: ninguno). */
+  mensajeria?: Pick<ProveedorSalida, "nombre" | "canales"> | null;
 }
 
 export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
@@ -122,6 +125,7 @@ export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
       responsable: "TI con el proveedor de telefonía",
       bloquea: "SMS, WhatsApp y llamadas salientes",
     },
+    requisitoMensajeria(e.gobernanza, e.mensajeria ?? null),
     {
       id: "autorizaciones",
       grupo: "Antes de activar salidas",

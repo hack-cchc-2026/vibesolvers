@@ -69,7 +69,7 @@ Tres niveles, según lo que tenga cada empresa:
 
 **Cómo se ve en el demo.** Cada vez que una visita queda agendada o un caso se escala, los mensajes se generan de verdad y pasan por la interfaz `CanalSalida` (`src/dominio/salida.ts`). El adaptador del demo, `BandejaDemo`, **no envía nada**: los guarda para verlos en `/api/bandeja` (sin el contenido de los adjuntos, que se regeneran desde `/api/orden/…`). Los correos del equipo son de un dominio reservado (`.example`).
 
-**Para producción** se escribe un adaptador que implemente `CanalSalida.enviar`: SMS/WhatsApp con la API de Twilio (o WhatsApp Business Cloud API), y correo con Cloudflare Email Service o el proveedor que ya use la empresa. Si un envío falla, la visita ya está guardada; la respuesta de la tool lo marca (`avisos_pendientes: true`) y lo correcto es una cola con reintentos (Cloudflare Queues), sin bloquear la llamada.
+**Para producción**, SMS y WhatsApp ya tienen adaptador: Twilio por REST detrás de `SalidaControlada` (`src/transporte/twilio.ts`), que solo envía en piloto, con el edificio habilitado, sin pausa y con la telefonía verificada; una falla reintentable se reintenta hasta 2 veces como pendiente y si no, queda en la cola manual con el error. Los SMS y WhatsApp entrantes llegan por `/webhooks/twilio` (firma verificada) al chat del reclamo. Configuración, prueba con un destinatario interno y estado en `docs/mensajeria.md`. Falta el correo (Cloudflare Email Service o el proveedor que ya use la empresa): hoy va a la cola manual. Si un envío falla, la visita ya está guardada; la respuesta de la tool lo marca (`avisos_pendientes: true`).
 
 ## 5. Autenticación y permisos por actor
 

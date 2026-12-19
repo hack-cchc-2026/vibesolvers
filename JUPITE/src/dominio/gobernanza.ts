@@ -4,7 +4,7 @@
 // versionadas están en reglas.ts; la revalidación justo antes de cada envío, en salida.ts.
 
 import { ErrorDeDatos } from "./agenda.ts";
-import { aTexto, texto } from "./texto.ts";
+import { aTexto, esVerdadero, texto } from "./texto.ts";
 import { guardarJuntas, type Almacen } from "./tipos.ts";
 
 export const MODOS = ["demo", "observacion", "piloto"] as const;
@@ -48,6 +48,8 @@ export const PERMISOS = {
   pausar_global: { actores: ["jefatura"], motivo: true },
   reanudar: { actores: ["jefatura"], motivo: true },
   cambiar_modo: { actores: ["jefatura"], motivo: true },
+  verificar_telefonia: { actores: ["jefatura"], motivo: true },
+  probar_proveedor: { actores: ["jefatura"], motivo: true },
   publicar_regla: { actores: ["jefatura"], motivo: true },
   aprobar_campana: { actores: ["jefatura"], motivo: true },
   asignar_turnos: { actores: ["jefatura"], motivo: false },
@@ -190,6 +192,31 @@ export class Gobernanza {
         autor: quien.actor,
         accion: "cambiar_modo",
         detalle: `${e.modo} → ${modo}${modo === "piloto" ? ` (${edificios.join(", ")})` : ""}`,
+        motivo: quien.motivo,
+      },
+      ahora,
+    );
+  }
+
+  /**
+   * Marca (o desmarca) la telefonía como verificada: solo la jefatura, con motivo, después de
+   * probar el proveedor con un destinatario interno (docs/mensajeria.md). Sin ella, nada sale.
+   */
+  async marcarTelefonia(
+    actor: unknown,
+    body: Record<string, unknown>,
+    ahora: Date,
+  ): Promise<EstadoGobernanza> {
+    const quien = exigirPermiso(actor, "verificar_telefonia", body.motivo);
+    const verificada = esVerdadero(body.verificada);
+    const e = await this.estado();
+    if (e.telefonia_verificada === verificada) return e;
+    return this.anotar(
+      { ...e, telefonia_verificada: verificada },
+      {
+        autor: quien.actor,
+        accion: "verificar_telefonia",
+        detalle: verificada ? "telefonía verificada" : "telefonía sin verificar",
         motivo: quien.motivo,
       },
       ahora,

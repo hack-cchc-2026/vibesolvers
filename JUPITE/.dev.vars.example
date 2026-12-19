@@ -4,3 +4,12 @@ TOOLS_SECRET=secreto-local-de-prueba
 ELEVENLABS_WEBHOOK_SECRET=wsec-local-de-prueba
 # Firma de los enlaces para quien no tiene cuenta (docs/acceso.md). Secreto de prueba.
 ENLACES_SECRET=enlaces-local-de-prueba
+# Twilio (docs/mensajeria.md). Con solo el token de prueba se verifica la firma del webhook
+# /webhooks/twilio en local; sin TWILIO_ACCOUNT_SID no hay proveedor y no sale nada.
+# Nunca pongas aquí el token real si no lo vas a usar: con cuenta y remitente, los envíos son reales.
+TWILIO_AUTH_TOKEN=token-local-de-prueba
+# TWILIO_ACCOUNT_SID=
+# TWILIO_SMS_FROM=
+# TWILIO_MESSAGING_SERVICE_SID=
+# TWILIO_WHATSAPP_FROM=
+# TWILIO_WHATSAPP_PLANTILLAS={"visita_confirmada":"HX..."}

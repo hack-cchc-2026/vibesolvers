@@ -116,11 +116,17 @@ test("/cierre escapa lo que llega del reclamo y propone al técnico de la visita
   assert.ok(PAGINAS.cierre.includes("Pintura &#60;y&#62; empaste"));
   assert.ok(PAGINAS.cierre.includes('<option value="Jorge Pérez" selected>'));
   assert.ok(PAGINAS.cierre.includes("<details open>"));
+  // Sin partida del agente, no se preselecciona ninguna (no sería una corrección real).
+  assert.ok(PAGINAS.cierre.includes('<option value="" selected>— sin identificar —</option>'));
 });
 
 test("/panel se lee sin scripts y muestra la decisión de retención del historial", () => {
   assert.equal(scripts(PAGINAS.panel).length, 0);
-  assert.ok(PAGINAS.panel.includes("Sanitarios Quillay: 7 fallas de grifería en 2 proyectos"));
+  assert.ok(
+    PAGINAS.panel.includes(
+      "Gasfitería Los Aromos: 8 fallas de grifería y artefactos sanitarios en 3 proyectos",
+    ),
+  );
   assert.ok(PAGINAS.panel.includes("Revisar antes de liquidar la retención"));
   assert.ok(PAGINAS.panel.includes('href="/cierre"'));
   assert.ok(PAGINAS.inicio.includes('href="/panel"'));

@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import { HISTORIAL } from "../src/datos/historial.ts";
 import { armarCierre, type ReclamoConDecision } from "../src/dominio/cierre.ts";
 import {
   alertaPara,
   armarPanel,
   casoDeReclamo,
+  ejecutorDe,
+  partidaPorCategoria,
   REGLAS,
   type CasoPanel,
 } from "../src/dominio/panel.ts";
@@ -107,16 +110,42 @@ test("el historial del demo muestra la retención de grifería y que la mitad se
   const p = armarPanel(HISTORIAL);
   const [primera] = p.alertas;
   assert.equal(primera?.nivel, "retencion");
-  assert.equal(primera.texto, "Sanitarios Quillay: 7 fallas de grifería en 2 proyectos");
-  assert.ok(p.alertas.some((a) => a.nivel === "revision" && a.partida === "Impermeabilización"));
-  assert.ok(p.alertas.some((a) => a.nivel === "uso" && a.partida === "Ventanas de aluminio"));
-  assert.ok(p.alertas.some((a) => a.nivel === "uso" && a.partida === "Yeso y pintura"));
+  assert.equal(
+    primera.texto,
+    "Gasfitería Los Aromos: 8 fallas de grifería y artefactos sanitarios en 3 proyectos",
+  );
+  assert.ok(
+    p.alertas.some(
+      (a) => a.nivel === "revision" && a.subcontratista === "Impermeabilizaciones Puelche",
+    ),
+  );
+  assert.ok(
+    p.alertas.some((a) => a.nivel === "uso" && a.subcontratista === "Ventanas Cumbre Alta"),
+  );
+  assert.ok(
+    p.alertas.some((a) => a.nivel === "uso" && a.subcontratista === "Terminaciones Llaima"),
+  );
   // Eléctrica: 2 fallas, sin alerta.
-  assert.equal(p.subcontratistas.find((s) => s.nombre === "Eléctrica Coihue")?.nivel, null);
+  assert.equal(p.subcontratistas.find((s) => s.nombre === "Electro Quillay")?.nivel, null);
   assert.equal(p.resueltosEnLlamada.n * 2, p.resueltosEnLlamada.deVoz);
   assert.ok((p.primeraRespuesta.correo ?? 0) >= 2 * 1440);
   assert.equal(p.primeraRespuesta.voz, 0);
   assert.equal(p.proyectos.length, 3);
+  // La vigencia sale de las reglas de garantía: Los Robles (recepción 2019) ya no tiene instalaciones.
+  const robles = HISTORIAL.filter((c) => c.proyecto === "Condominio Los Robles, Chicureo");
+  assert.ok(robles.some((c) => c.partida === "Grifería y artefactos sanitarios" && !c.vigente));
+  assert.ok(p.garantia.fueraDePlazo > 0 && p.garantia.cubiertas > 0);
+});
+
+test("ejecutorDe y partidaPorCategoria leen el catálogo de garantías", () => {
+  assert.equal(
+    ejecutorDe(DATOS_GARANTIA, "Edificio Mirador Ñuñoa", "griferia_sanitarios"),
+    "Gasfitería Los Aromos",
+  );
+  assert.equal(ejecutorDe(DATOS_GARANTIA, "Edificio Mirador Ñuñoa", "puertas_quincalleria"), null);
+  assert.equal(ejecutorDe(DATOS_GARANTIA, "Otro proyecto", "griferia_sanitarios"), null);
+  assert.equal(partidaPorCategoria(DATOS_GARANTIA, "filtracion")?.id, "impermeabilizacion");
+  assert.equal(partidaPorCategoria(DATOS_GARANTIA, "otro"), null);
 });
 
 test("casoDeReclamo: un reclamo en vivo cuenta con lo corregido en su cierre", () => {
@@ -125,7 +154,7 @@ test("casoDeReclamo: un reclamo en vivo cuenta con lo corregido en su cierre", (
     creado: AHORA.toISOString(),
     nombre_cliente: "Pedro",
     telefono_contacto: null,
-    proyecto: "P1",
+    proyecto: "Edificio Mirador Ñuñoa",
     unidad: "1204",
     categoria: "humedad",
     descripcion: "Mancha",
@@ -133,31 +162,38 @@ test("casoDeReclamo: un reclamo en vivo cuenta con lo corregido en su cierre", (
     diagnostico: null,
     resuelto_en_llamada: false,
     decision: {
-      partida: { id: "impermeabilizacion", nombre: "Impermeabilización" },
-      responsable: { tipo: "subcontratista", nombre: "Sub B" },
+      partida: { id: "impermeabilizacion", nombre: "Impermeabilización y techumbre" },
+      responsable: { tipo: "constructora", nombre: "Constructora" },
       vigente: true,
     },
   };
-  const abierto = casoDeReclamo(reclamo, undefined);
-  assert.equal(abierto.partida, "Impermeabilización");
-  assert.equal(abierto.subcontratista, "Sub B");
+  const abierto = casoDeReclamo(reclamo, undefined, DATOS_GARANTIA);
+  assert.equal(abierto.partida, "Impermeabilización y techumbre");
+  // Se le cuenta a quien la ejecutó, aunque hoy responda la constructora.
+  assert.equal(abierto.subcontratista, "Impermeabilizaciones Puelche");
   assert.equal(abierto.causa, null);
   assert.equal(abierto.corregido, null);
   assert.equal(abierto.primera_respuesta_min, 0);
   const cierre = armarCierre(
     reclamo,
     null,
-    { por_nombre: "X", resuelto: true, causa: "mal_uso", partida_id: "pintura" },
+    { por_nombre: "X", resuelto: true, causa: "mal_uso", partida_id: "pinturas_revestimientos" },
     AHORA,
-    { id: "CIE-701", partidas: [{ id: "pintura", nombre: "Yeso y pintura" }] },
+    {
+      id: "CIE-701",
+      partidas: [{ id: "pinturas_revestimientos", nombre: "Pinturas, yeso y revestimientos" }],
+    },
   );
-  const cerrado = casoDeReclamo(reclamo, cierre);
-  assert.equal(cerrado.partida, "Yeso y pintura");
+  const cerrado = casoDeReclamo(reclamo, cierre, DATOS_GARANTIA);
+  assert.equal(cerrado.partida, "Pinturas, yeso y revestimientos");
+  assert.equal(cerrado.subcontratista, "Terminaciones Llaima");
   assert.equal(cerrado.causa, "mal_uso");
   assert.equal(cerrado.corregido, true);
   const { decision: _, ...sinDecision } = reclamo;
-  const sinGarantia = casoDeReclamo(sinDecision, undefined);
-  assert.equal(sinGarantia.partida, "humedad");
-  assert.equal(sinGarantia.subcontratista, null);
+  const sinGarantia = casoDeReclamo(sinDecision, undefined, DATOS_GARANTIA);
+  assert.equal(sinGarantia.partida, "Pinturas, yeso y revestimientos");
   assert.equal(sinGarantia.vigente, true);
+  const otro = casoDeReclamo({ ...sinDecision, categoria: "otro" }, undefined, DATOS_GARANTIA);
+  assert.equal(otro.partida, "otro");
+  assert.equal(otro.subcontratista, null);
 });

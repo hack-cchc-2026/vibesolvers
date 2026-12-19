@@ -97,7 +97,10 @@ function formulario(fila: FilaCierre, equipo: readonly Tecnico[], partidas: read
   const partida = partidas.length
     ? `<label class="campo">Partida real<span class="agente">El agente dijo: ${escapar(r.decision?.partida.nombre ?? "—")}</span></label>
       <select name="partida_id">${opciones(
-        partidas.map((p) => ({ id: p.id, texto: p.nombre })),
+        [
+          { id: "", texto: "— sin identificar —" },
+          ...partidas.map((p) => ({ id: p.id, texto: p.nombre })),
+        ],
         r.decision?.partida.id ?? "",
       )}</select>`
     : "";

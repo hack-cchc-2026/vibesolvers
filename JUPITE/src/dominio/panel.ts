@@ -4,7 +4,9 @@
 // la llamada y el tiempo de primera respuesta. Las recomendaciones salen de reglas fijas y
 // revisables (REGLAS), no de la IA.
 
-import { aplicarCierre, type Causa, type ReclamoConDecision } from "./cierre.ts";
+import { aplicarCierre, type Causa, type Partida, type ReclamoConDecision } from "./cierre.ts";
+import type { DatosGarantia } from "./garantias.ts";
+import type { Categoria } from "./tipos.ts";
 
 /** Un reclamo como lo cuenta el panel, venga del historial o de la demo en vivo. */
 export interface CasoPanel {
@@ -239,25 +241,49 @@ export function armarPanel(casos: readonly CasoPanel[], enVivo = 0): Panel {
   };
 }
 
+/**
+ * Quién ejecutó una partida en un proyecto según los subcontratos (null: la constructora). Es a
+ * quien se le cuentan las fallas, aunque la garantía ya haya vencido o el contrato terminado.
+ */
+export function ejecutorDe(
+  datos: DatosGarantia,
+  proyecto: string,
+  partidaId: string,
+): string | null {
+  const contrato = datos.proyectos
+    .find((p) => p.proyecto === proyecto)
+    ?.subcontratos.find((s) => s.partida === partidaId);
+  return datos.subcontratistas.find((s) => s.id === contrato?.subcontratista)?.empresa ?? null;
+}
+
+/** La partida que se supone para una categoría cuando el reclamo no trae decisión de garantía. */
+export function partidaPorCategoria(datos: DatosGarantia, categoria: Categoria): Partida | null {
+  const p = datos.partidas.find((x) => x.id === datos.porCategoria[categoria]);
+  return p ? { id: p.id, nombre: p.nombre } : null;
+}
+
 /** Lo que el panel lee de la decisión de garantía, además de lo que lee el cierre. */
 type ReclamoPanel = ReclamoConDecision & { decision?: { vigente?: boolean } | null };
 
 /**
  * Un reclamo de la demo en vivo como caso del panel. Llegó por el agente de voz, que contesta al
- * tiro (primera respuesta: 0 minutos). Lo corregido en el cierre manda.
+ * tiro (primera respuesta: 0 minutos). Lo corregido en el cierre manda: si el técnico cambió la
+ * partida, la falla se le cuenta a quien ejecutó la partida corregida.
  */
 export function casoDeReclamo(
   reclamo: ReclamoPanel,
   cierre: Parameters<typeof aplicarCierre>[1],
+  datos: DatosGarantia,
 ): CasoPanel {
   const r = aplicarCierre(reclamo, cierre);
-  const responsable = r.decision?.responsable;
+  const partida =
+    r.cierre?.partida ?? r.decision?.partida ?? partidaPorCategoria(datos, r.categoria);
   return {
     id: r.id,
     creado: r.creado,
     proyecto: r.proyecto,
-    partida: r.decision?.partida.nombre ?? r.categoria,
-    subcontratista: responsable?.tipo === "subcontratista" ? responsable.nombre : null,
+    partida: partida?.nombre ?? r.categoria,
+    subcontratista: partida ? ejecutorDe(datos, r.proyecto, partida.id) : null,
     canal: "voz",
     primera_respuesta_min: 0,
     resuelto_en_llamada: r.resuelto_en_llamada,

@@ -3,46 +3,33 @@
 // octubre llegaban por correo (primera respuesta en días); desde noviembre los atiende el agente
 // de voz. Empresas, proyectos y casos son ficticios. Los reclamos de la demo en vivo se suman a esto.
 
-import type { CasoPanel } from "../dominio/panel.ts";
+import { evaluarGarantia } from "../dominio/garantias.ts";
+import { ejecutorDe, type CasoPanel } from "../dominio/panel.ts";
 import { PROYECTOS } from "./demo.ts";
+import { DATOS_GARANTIA } from "./garantias.ts";
 
-/** Cada partida del historial y quién la ejecutó en cada proyecto (null: la constructora). */
-const PARTIDAS_HISTORIAL = {
-  griferia: {
-    nombre: "Grifería",
-    sub: ["Sanitarios Quillay", "Gasfitería Tepa", "Sanitarios Quillay"],
-  },
-  impermeabilizacion: {
-    nombre: "Impermeabilización",
-    sub: ["Impermeabilizaciones Lenga", "Impermeabilizaciones Lenga", "Impermeabilizaciones Lenga"],
-  },
-  ventanas: {
-    nombre: "Ventanas de aluminio",
-    sub: ["Ventanas Raulí", "Ventanas Raulí", "Ventanas Raulí"],
-  },
-  yeso: {
-    nombre: "Yeso y pintura",
-    sub: ["Terminaciones Maitén", "Terminaciones Maitén", "Terminaciones Maitén"],
-  },
-  electrico: {
-    nombre: "Instalación eléctrica",
-    sub: ["Eléctrica Coihue", "Eléctrica Coihue", "Eléctrica Coihue"],
-  },
-  puertas: { nombre: "Puertas y quincallería", sub: [null, null, null] },
+/** Las partidas del historial, con su id en el catálogo de garantías (src/datos/garantias.ts). */
+const PARTIDA = {
+  griferia: "griferia_sanitarios",
+  impermeabilizacion: "impermeabilizacion",
+  ventanas: "ventanas_aluminios",
+  yeso: "pinturas_revestimientos",
+  electrico: "electrico",
+  puertas: "puertas_quincalleria",
 } as const;
 
 /**
  * Qué pasó con cada reclamo. L: resuelto en la llamada explicando algo básico (apretar una llave,
  * ventilar, subir el automático). F: falla de construcción. M: mal uso. T: falta de mantención
- * (p. ej. la fisura del yeso en una junta de dilatación). X: falla, pero con la garantía vencida.
- * A: visita pendiente. Con «c», el técnico corrigió al agente al cerrar.
+ * (p. ej. la fisura del yeso en una junta de dilatación). A: visita pendiente. Si la garantía
+ * seguía vigente se calcula con las mismas reglas que usa el agente (evaluarGarantia). Con «c», el técnico corrigió al agente al cerrar.
  */
-type Resultado = "L" | "F" | "Fc" | "M" | "Mc" | "T" | "Tc" | "X" | "A";
+type Resultado = "L" | "F" | "Fc" | "M" | "Mc" | "T" | "Tc" | "A";
 
 type Fila = readonly [
   fecha: string,
   proyecto: 0 | 1 | 2,
-  partida: keyof typeof PARTIDAS_HISTORIAL,
+  partida: keyof typeof PARTIDA,
   canal: "c" | "v",
   minutos: number,
   resultado: Resultado,
@@ -58,7 +45,7 @@ const FILAS: readonly Fila[] = [
   ["06-25", 1, "ventanas", "c", 1.5 * DIA, "T"],
   ["07-02", 2, "yeso", "c", 5 * DIA, "T"],
   ["07-09", 0, "electrico", "c", DIA, "F"],
-  ["07-16", 1, "puertas", "c", 3 * DIA, "X"],
+  ["07-16", 1, "puertas", "c", 3 * DIA, "F"],
   ["07-23", 0, "griferia", "c", 2.5 * DIA, "F"],
   ["07-30", 2, "ventanas", "c", 2 * DIA, "M"],
   ["08-06", 1, "yeso", "c", 3.5 * DIA, "T"],
@@ -107,30 +94,31 @@ const FILAS: readonly Fila[] = [
   ["12-17", 1, "ventanas", "v", 0, "L"],
 ];
 
-const CAUSA = {
-  F: "falla_construccion",
-  X: "falla_construccion",
-  M: "mal_uso",
-  T: "mantencion",
-} as const;
+const CAUSA = { F: "falla_construccion", M: "mal_uso", T: "mantencion" } as const;
 
-function caso([fecha, p, partida, canal, minutos, resultado]: Fila, i: number): CasoPanel {
-  const letra = resultado.charAt(0) as "L" | "F" | "M" | "T" | "X" | "A";
+function caso([fecha, p, clave, canal, minutos, resultado]: Fila, i: number): CasoPanel {
+  const letra = resultado.charAt(0) as "L" | "F" | "M" | "T" | "A";
   const causa = letra === "L" || letra === "A" ? null : CAUSA[letra];
-  const datos = PARTIDAS_HISTORIAL[partida];
+  const proyecto = PROYECTOS[p] ?? "";
+  const creado = `2026-${fecha}T15:00:00.000Z`;
+  const decision = evaluarGarantia(
+    { proyecto, unidad: "", descripcion: "", partida: PARTIDA[clave] },
+    DATOS_GARANTIA,
+    new Date(creado),
+  );
   return {
     id: `H-${String(i + 1).padStart(3, "0")}`,
-    creado: `2026-${fecha}T15:00:00.000Z`,
-    proyecto: PROYECTOS[p] ?? "",
-    partida: datos.nombre,
-    subcontratista: datos.sub[p],
+    creado,
+    proyecto,
+    partida: decision?.partida.nombre ?? PARTIDA[clave],
+    subcontratista: ejecutorDe(DATOS_GARANTIA, proyecto, PARTIDA[clave]),
     canal: canal === "v" ? "voz" : "correo",
     primera_respuesta_min: minutos,
     resuelto_en_llamada: letra === "L",
     causa,
     // Por correo no había diagnóstico del agente que corregir.
     corregido: causa === null || canal === "c" ? null : resultado.endsWith("c"),
-    vigente: letra !== "X",
+    vigente: decision?.vigente ?? true,
   };
 }
 

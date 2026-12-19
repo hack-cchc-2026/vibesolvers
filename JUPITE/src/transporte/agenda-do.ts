@@ -5,7 +5,6 @@ import { DurableObject } from "cloudflare:workers";
 import {
   CATALOGO,
   HORA_LLAMADA_DE_PRUEBA,
-  PARTIDAS,
   ID_PRUEBA,
   RECLAMO_PRUEBA,
   VISITA_DEL_GUION,
@@ -14,6 +13,7 @@ import {
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
+import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
@@ -29,6 +29,9 @@ import {
   terminarConfirmacion,
 } from "../dominio/tools.ts";
 import { nombreAgente } from "./entorno.ts";
+
+/** Las partidas que puede elegir quien cierra una visita: las del catálogo de garantías. */
+const PARTIDAS = DATOS_GARANTIA.partidas.map(({ id, nombre }) => ({ id, nombre }));
 
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
 export class AgendaDO extends DurableObject<Env> {
@@ -71,7 +74,7 @@ export class AgendaDO extends DurableObject<Env> {
     const { reclamos } = await this.agenda().estado(new Date());
     const cierres = await this.cierres().lista();
     const ultimos = ultimosCierres(cierres);
-    const enVivo = reclamos.map((r) => casoDeReclamo(r, ultimos.get(r.id)));
+    const enVivo = reclamos.map((r) => casoDeReclamo(r, ultimos.get(r.id), DATOS_GARANTIA));
     return {
       panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length),
       cierres: [...cierres].reverse().slice(0, 8),

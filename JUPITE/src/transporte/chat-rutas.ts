@@ -6,6 +6,7 @@ import { normalizarReclamoId } from "../dominio/agenda.ts";
 import { leerFoto, leerIdConversacion, MAX_FOTO_BASE64 } from "../dominio/chat.ts";
 import { fichaEnMarkdown } from "../dominio/ficha-md.ts";
 import { texto } from "../dominio/texto.ts";
+import { revisarConReintento } from "../dominio/vision.ts";
 import { paginaChatBandeja, paginaChatCelular } from "../paginas/chat.ts";
 import type { AgendaDO } from "./agenda-do.ts";
 import { personaDelEquipo } from "./chat-do.ts";
@@ -14,6 +15,8 @@ import { validadorDelEntorno } from "./vision-claude.ts";
 
 /** Un pedido con foto no pasa de esto (la foto en base64 más el resto del JSON). */
 const MAX_CUERPO_FOTO = MAX_FOTO_BASE64 + 8_000;
+/** El resto de los pedidos del chat: el texto ya tiene su tope (regla `limites_conversacion`). */
+const MAX_CUERPO = 32_000;
 
 function redirigir(a: string): Response {
   return new Response(null, { status: 302, headers: { location: a } });
@@ -110,17 +113,18 @@ export async function rutasChat(
   }
   if (request.method !== "POST" || !ruta.startsWith("/api/chat/")) return null;
 
-  if (ruta === "/api/chat/foto") {
-    const largo = Number(request.headers.get("content-length") ?? "0");
-    if (largo > MAX_CUERPO_FOTO)
-      return json(
-        {
-          ok: false,
-          error: `La foto es demasiado grande: el máximo es ${MAX_FOTO_BASE64 / 1000} KB en base64`,
-        },
-        413,
-      );
-  }
+  // Lo que pase del tope ni se lee: un bot no hace que el Worker parsee megas de JSON.
+  const largo = Number(request.headers.get("content-length") ?? "0");
+  if (ruta === "/api/chat/foto" && largo > MAX_CUERPO_FOTO)
+    return json(
+      {
+        ok: false,
+        error: `La foto es demasiado grande: el máximo es ${MAX_FOTO_BASE64 / 1000} KB en base64`,
+      },
+      413,
+    );
+  if (ruta !== "/api/chat/foto" && largo > MAX_CUERPO)
+    return json({ ok: false, error: "El mensaje es demasiado largo" }, 413);
   const body = await leerObjeto(request);
   if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
 
@@ -130,7 +134,7 @@ export async function rutasChat(
   }
   if (ruta === "/api/chat/mensaje") {
     const r = await agenda.chatMensaje(body);
-    return r.ok ? json({ ok: true, mensajes: r.valor }) : json(r, 400);
+    return r.ok ? json({ ok: true, mensajes: r.valor }) : json(r, r.status ?? 400);
   }
   if (ruta === "/api/chat/ficha") {
     const r = await agenda.chatFicha(texto(body.conversacion, 60), texto(body.visita_id, 20));
@@ -139,15 +143,20 @@ export async function rutasChat(
   if (ruta === "/api/chat/foto") {
     const foto = leerFoto(body);
     if (!foto.ok) return json(foto, 400);
-    const r = await agenda.chatFoto(body);
-    if (!r.ok) return json(r, 400);
-    const conversacion = texto(body.conversacion, 60);
     const validador = validadorDelEntorno(env);
-    const revisar = validador
-      .validar(foto.valor, r.valor.relato)
-      .then((v) => agenda.chatValidacion(conversacion, r.valor.mensaje.id, v));
+    const conProveedor = validador.proveedor !== "ninguno";
+    // Con proveedor, el DO reserva un cupo del tope diario; sin cupo la foto ya quedó sin validar.
+    const r = await agenda.chatFoto(body, conProveedor ? validador.proveedor : null);
+    if (!r.ok) return json(r, r.status ?? 400);
+    if (!r.valor.revisar)
+      return json({ ok: true, mensaje: r.valor.mensaje, proveedor: validador.proveedor });
+    const conversacion = texto(body.conversacion, 60);
+    // Plazo por intento y un solo reintento: nunca lanza ni deja el chat esperando para siempre.
+    const revisar = revisarConReintento(validador, foto.valor, r.valor.relato).then((v) =>
+      agenda.chatValidacion(conversacion, r.valor.mensaje.id, v),
+    );
     // Sin proveedor el resultado es inmediato; con Claude, la revisión sigue después de responder.
-    if (validador.proveedor === "ninguno") await revisar;
+    if (!conProveedor) await revisar;
     else ctx.waitUntil(revisar.catch(alFallar));
     return json({ ok: true, mensaje: r.valor.mensaje, proveedor: validador.proveedor });
   }

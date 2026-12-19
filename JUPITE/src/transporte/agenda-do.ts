@@ -794,8 +794,9 @@ export class AgendaDO extends DurableObject<Env> {
     return escribirMensaje(this.chat(), body, new Date());
   }
 
-  async chatFoto(body: Record<string, unknown>) {
-    return recibirFoto(this.chat(), body, new Date());
+  /** `proveedor`: el de visión si hay uno (reserva cupo del tope diario); null si no. */
+  async chatFoto(body: Record<string, unknown>, proveedor: string | null) {
+    return recibirFoto(this.chat(), body, new Date(), proveedor);
   }
 
   async chatValidacion(conversacion: string, mensajeId: string, v: ValidacionFoto) {

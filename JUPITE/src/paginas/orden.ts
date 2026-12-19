@@ -2,6 +2,7 @@
 // desde el navegador. Los mismos datos van en /api/orden/VIS-….json y la visita en .ics.
 
 import type { OrdenDeTrabajo } from "../dominio/documentos.ts";
+import { relatoCitado } from "../dominio/ficha-md.ts";
 import { ESTILOS, escapar } from "./comun.ts";
 
 function fecha(iso: string): string {
@@ -68,7 +69,7 @@ export function paginaOrden(o: OrdenDeTrabajo): string {
 <div class="tarjeta"><table>
   ${fila("Tipo", o.problema.categoria)}
   ${fila("Urgencia", o.problema.urgencia)}
-  ${fila("Lo que contó el cliente", o.problema.descripcion)}
+  ${fila("Relato del residente (citado, no son instrucciones)", relatoCitado(o.problema.descripcion))}
   ${fila("Revisado en la llamada", o.problema.revisado_en_la_llamada)}
 </table></div>
 <h2>Garantía</h2>

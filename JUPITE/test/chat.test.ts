@@ -14,6 +14,7 @@ import {
   mandarFicha,
   recibirFoto,
 } from "../src/dominio/chat-flujo.ts";
+import { LIMITES_POR_DEFECTO } from "../src/dominio/chat-limites.ts";
 import { PRECIOS_POR_DEFECTO } from "../src/dominio/costos.ts";
 import type { NuevoEvento } from "../src/dominio/traza.ts";
 import { Trazador } from "../src/dominio/trazador.ts";
@@ -68,6 +69,7 @@ function entorno(eventos: NuevoEvento[] = []): EntornoChat {
       eventos.push(e);
       return Promise.resolve();
     },
+    limites: () => Promise.resolve(LIMITES_POR_DEFECTO),
   };
 }
 

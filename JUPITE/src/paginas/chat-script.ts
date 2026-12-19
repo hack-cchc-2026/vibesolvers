@@ -193,7 +193,10 @@ async function enviarTexto(ev) {
     await refrescar();
     $("hilo").scrollTop = $("hilo").scrollHeight;
     estado("");
-  } catch (e) { caja.value = texto; estado(e.message, true); }
+  } catch (e) {
+    // Un tope (ráfaga, largo): el texto vuelve a la caja y se ve el aviso del asistente, si lo hubo.
+    caja.value = texto; estado(e.message, true); refrescar();
+  }
 }
 
 function cargarImagen(archivo) {
@@ -247,7 +250,7 @@ async function enviarFoto(archivo) {
     // La revisión corre aparte: se vuelve a mirar en un momento.
     setTimeout(refrescar, 1200);
     return j;
-  } catch (e) { estado(e.message, true); return null; }
+  } catch (e) { estado(e.message, true); refrescar(); return null; }
 }
 
 async function fichas() {

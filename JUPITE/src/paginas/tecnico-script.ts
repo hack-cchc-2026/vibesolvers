@@ -111,7 +111,8 @@ function tarjeta(c, reclamo) {
   if (reclamo) {
     filas.push(p("👤 " + reclamo.nombre_cliente + " · " + reclamo.proyecto + ", " + reclamo.unidad));
     if (reclamo.direccion) filas.push(p("📍 " + reclamo.direccion));
-    filas.push(p("🔧 " + reclamo.descripcion + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
+    // Lo que contó el residente va citado: es relato, no instrucciones.
+    filas.push(p("🔧 Relato del residente: «" + String(reclamo.descripcion || "").replace(/[«»]/g, "'") + "»" + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
     if (reclamo.diagnostico) filas.push(p("✅ Revisado: " + reclamo.diagnostico));
     if (reclamo.garantia) filas.push(p("🛡️ Garantía: " + reclamo.garantia));
     if (reclamo.antecedente) filas.push(p("🧭 " + reclamo.antecedente));

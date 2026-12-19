@@ -45,10 +45,26 @@ const DIRECCIONES: Record<string, string> = {
   "Edificio Parque Providencia": "Av. Pedro de Valdivia 870, Providencia",
 };
 
+/** Deptos de un edificio: piso y número (del 101 al 2008 con 20 pisos de 8 deptos). */
+function deptos(pisos: number, porPiso: number): number[] {
+  const lista: number[] = [];
+  for (let piso = 1; piso <= pisos; piso++)
+    for (let n = 1; n <= porPiso; n++) lista.push(piso * 100 + n);
+  return lista;
+}
+
+/** Las unidades de cada proyecto (inventadas): sirven para detectar un número mal entendido. */
+const UNIDADES: Record<string, number[]> = {
+  "Edificio Mirador Ñuñoa": deptos(20, 8),
+  "Condominio Los Robles, Chicureo": Array.from({ length: 60 }, (_, i) => i + 1),
+  "Edificio Parque Providencia": deptos(15, 6),
+};
+
 export const CATALOGO: Catalogo = {
   equipo: EQUIPO,
   proyectos: PROYECTOS,
   direcciones: DIRECCIONES,
+  unidades: UNIDADES,
 };
 
 /** Los proyectos como se nombran en la página de inicio. */

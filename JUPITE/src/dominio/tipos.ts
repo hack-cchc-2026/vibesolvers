@@ -88,6 +88,8 @@ export interface Catalogo {
   proyectos: readonly string[];
   /** Dirección de cada proyecto, para la ficha del técnico. */
   direcciones: Readonly<Record<string, string>>;
+  /** Los números de unidad (depto o casa) de cada proyecto; sin lista, se acepta cualquier número. */
+  unidades?: Readonly<Record<string, readonly number[]>>;
 }
 
 /** Un valor de una respuesta JSON. */

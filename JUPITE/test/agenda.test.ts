@@ -212,7 +212,7 @@ test("si el día pedido está lleno ofrece los días más cercanos y el contacto
   await agenda.registrarReclamo(RECLAMO, AHORA);
   // Llenamos el miércoles 23 de Jorge, el único de humedad, con otros reclamos.
   for (const [i, hora] of [9, 11, 14, 16].entries()) {
-    const otro = await agenda.registrarReclamo({ ...RECLAMO, unidad: `depto ${300 + i}` }, AHORA);
+    const otro = await agenda.registrarReclamo({ ...RECLAMO, unidad: `depto ${301 + i}` }, AHORA);
     await agenda.agendar(otro.id, "jorge", desdeLocal(2026, 12, 23, hora).toISOString(), AHORA);
   }
   const r = await ejecutarTool(

@@ -3,6 +3,7 @@
 
 import { buscarProyecto } from "./proyectos.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
+import { normalizarTelefono, PEDIR_TELEFONO, unidadInexistente } from "./validacion.ts";
 import {
   cuandoHablado,
   desdeLocal,
@@ -131,12 +132,18 @@ export class Agenda {
         `La unidad «${campos.unidad}» no tiene número. Pregunta el número del depto o casa y confírmalo dígito por dígito.`,
       );
     }
+    const inexistente = unidadInexistente(this.catalogo, proyecto, campos.unidad);
+    if (inexistente) throw new ErrorDeDatos(inexistente);
+    const telefonoDicho = texto(datos.telefono_contacto, 40);
+    const telefono = telefonoDicho ? normalizarTelefono(telefonoDicho) : null;
+    if (telefonoDicho && !telefono)
+      throw new ErrorDeDatos(`El teléfono «${telefonoDicho}» ${PEDIR_TELEFONO}`);
     const reclamo: Reclamo = {
       id: `REC-${await this.siguiente("seq_reclamo", 1001)}`,
       creado: ahora.toISOString(),
       ...campos,
       proyecto,
-      telefono_contacto: texto(datos.telefono_contacto, 40) || null,
+      telefono_contacto: telefono,
       categoria: CATEGORIAS.includes(categoria) ? categoria : "otro",
       urgencia: URGENCIAS.includes(urgencia) ? urgencia : "media",
       diagnostico: texto(datos.diagnostico, 800) || null,
@@ -375,12 +382,14 @@ export class Agenda {
     ahora: Date,
   ): Promise<{ contacto: Contacto; tecnico: Tecnico; plazo: string }> {
     const reclamo = await this.reclamo(reclamoId);
-    const telefono = texto(datos.telefono, 40) || reclamo.telefono_contacto || "";
-    if (telefono.replace(/\D/g, "").length < 8) {
+    const dicho = texto(datos.telefono, 40) || reclamo.telefono_contacto || "";
+    if (!dicho) {
       throw new ErrorDeDatos(
         "Falta un teléfono para que el técnico llame. Pídelo y léelo de vuelta dígito por dígito antes de confirmarlo.",
       );
     }
+    const telefono = normalizarTelefono(dicho);
+    if (!telefono) throw new ErrorDeDatos(`El teléfono «${dicho}» ${PEDIR_TELEFONO}`);
     const contactos = (await this.contactos()).filter((c) => c.reclamo_id !== reclamo.id);
     const pendientes = (t: Tecnico) => contactos.filter((c) => c.tecnico_id === t.id).length;
     const [tecnico] = [...this.tecnicosPara(reclamo.categoria)].sort(

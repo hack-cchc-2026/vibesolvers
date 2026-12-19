@@ -204,7 +204,10 @@ test("al agendar sale un SMS al cliente y la orden con el .ics al técnico; un r
       ["subcontratista", "correo", "jorge@subcontratista.example"],
     ],
   );
-  assert.match(avisos[0]?.texto ?? "", /tu reclamo 1001 quedó con visita el lunes 21/);
+  assert.match(
+    avisos[0]?.texto ?? "",
+    /visita de inspección confirmada, reclamo 1001: el lunes 21.*pendientes de revisión/,
+  );
   assert.ok((avisos[0]?.texto.length ?? 0) <= 320, "el SMS cabe en dos mensajes");
   assert.deepEqual(
     avisos[1]?.adjuntos.map((a) => a.nombre),

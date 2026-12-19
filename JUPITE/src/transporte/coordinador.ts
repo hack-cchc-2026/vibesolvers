@@ -348,8 +348,8 @@ export class Coordinador {
   }
 
   /**
-   * Con la reserva ya guardada, la confirmación al residente (solo hechos respaldados). Sin
-   * teléfono no se afirma ningún aviso: queda un seguimiento para el ejecutivo.
+   * Con la reserva ya guardada, la confirmación al residente (solo hechos respaldados) sale con
+   * los avisos de la reserva. Sin teléfono no se afirma ningún aviso: queda un seguimiento.
    */
   private async confirmarAlResidente(
     reclamoId: string,
@@ -372,19 +372,8 @@ export class Coordinador {
       );
       return false;
     }
-    await salidaDe(this.d.almacen).enviarCon(
-      {
-        para: "cliente",
-        canal: "sms",
-        destino: reclamo.telefono_contacto,
-        asunto: `Visita confirmada, folio ${reclamo.id.replace("REC-", "")}`,
-        texto: `Quedó confirmada la visita de inspección para ${aTexto(r.cuando)}. El técnico va a evaluar el problema. La cobertura y el tipo de solución siguen pendientes de revisión.`,
-        adjuntos: [],
-        reclamo_id: reclamo.id,
-      },
-      { caso: reclamo.id, proyecto: reclamo.proyecto },
-      ahora,
-    );
+    // Con teléfono, la confirmación ya salió con los avisos de la reserva (avisosDeRespuesta):
+    // un solo mensaje al residente, con la redacción sin promesas.
     return true;
   }
 

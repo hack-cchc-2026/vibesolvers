@@ -218,8 +218,9 @@ function mensajesDeVisita(
       destino: reclamo.telefono_contacto,
       asunto: `Reclamo ${numero}`,
       texto:
-        `${d.inmobiliaria}: tu reclamo ${numero} quedó con visita ${cuando} (ventana de 2 horas). ` +
-        `Va ${tecnico.nombre}. Para cambiarla llama a postventa citando el número ${numero}.`,
+        `${d.inmobiliaria}: visita de inspección confirmada, reclamo ${numero}: ${cuando} (ventana de 2 h). ` +
+        `Va ${tecnico.nombre} a evaluar el problema; cobertura y solución siguen pendientes de revisión. ` +
+        `Para cambiarla llama a postventa con el número ${numero}.`,
       adjuntos: [],
       reclamo_id: reclamo.id,
     });

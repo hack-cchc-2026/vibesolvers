@@ -111,6 +111,7 @@ export class AgendaDO extends DurableObject<Env> {
       trazador: () => this.trazador(),
       coordinador: () => this.coordinador(),
       registrar: (body) => this.tool("/tools/registrar-reclamo", body),
+      buscar: (body) => this.tool("/tools/buscar-disponibilidad", body),
       empresa: this.env.NOMBRE_INMOBILIARIA,
     });
   }

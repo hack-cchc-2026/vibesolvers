@@ -31,6 +31,8 @@ export interface DepsIncidencias {
   coordinador: () => Coordinador;
   /** registrar_reclamo por el mismo camino que el agente (filtro, incidente y traza incluidos). */
   registrar: (body: Record<string, unknown>) => Promise<RespuestaTool>;
+  /** buscar_disponibilidad (con una solicitud sin aceptar, solo anota la preferencia). */
+  buscar?: (body: Record<string, unknown>) => Promise<RespuestaTool>;
   /** El nombre de la empresa con que se presenta el asistente. */
   empresa: string;
 }
@@ -94,6 +96,15 @@ const ESCENARIOS: Readonly<Record<string, Record<string, unknown>>> = {
     riesgos: "olor_a_gas",
     descripcion: "Huele a gas en el pasillo de la cocina",
     urgencia: "alta",
+  },
+};
+
+/** Lo que el residente contesta cuando el agente le pregunta su disponibilidad (como en el guion). */
+const PREFERENCIA_ESCENARIO: Readonly<Record<string, Record<string, unknown>>> = {
+  filtracion_1204: {
+    fecha_preferida: "miércoles",
+    preferencia_horario: "mañana",
+    hora_preferida: 11,
   },
 };
 
@@ -562,7 +573,13 @@ export class Incidencias {
       throw new ErrorDeDatos("Los escenarios simulados solo corren en modo demo.");
     const datos = ESCENARIOS[escenario];
     if (!datos) throw new ErrorDeDatos(`Escenario desconocido: ${escenario}`);
-    return { respuesta: await this.d.registrar({ ...datos, datos_confirmados: true }) };
+    const respuesta = await this.d.registrar({ ...datos, datos_confirmados: true });
+    const pref = PREFERENCIA_ESCENARIO[escenario];
+    const disponibilidad =
+      pref && this.d.buscar && typeof respuesta.solicitud_id === "string"
+        ? await this.d.buscar({ reclamo_id: respuesta.reclamo_id, ...pref })
+        : null;
+    return { respuesta, disponibilidad };
   }
 
   /** Corre las tareas vencidas de incidentes (lo llama alarm()). Devuelve la próxima. */

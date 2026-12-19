@@ -17,7 +17,7 @@ export interface EstadoControl {
 
 export const CONTROL_INICIAL: EstadoControl = { avisos: 0, fuera: 0 };
 
-export type MotivoControl = "repite" | "fuera_de_tema";
+type MotivoControl = "repite" | "fuera_de_tema";
 
 /**
  * Lo que el servidor le pide a /llamada después de una frase: advertir al agente, cortar, o el

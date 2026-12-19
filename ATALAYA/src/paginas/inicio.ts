@@ -162,11 +162,13 @@ function pie(inmobiliaria: string): string {
 </footer>`;
 }
 
+/**
+ * La portada. Llamar al asistente lleva a /llamada.
+ * Peligro: no se incrusta el widget de ElevenLabs. El widget habla directo con ElevenLabs y salta
+ * el harness: sin transcripción en el Worker, sin protocolo de crisis, sin defensa contra loops y
+ * sin registro. Pasó el 2026-12-19 con una llamada real.
+ */
 export function paginaDemo(inmobiliaria: string, agentId: string): string {
-  const widget = agentId
-    ? `<elevenlabs-convai agent-id="${escapar(agentId)}"></elevenlabs-convai>
-<script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>`
-    : "";
   const estilos = `${ESTILOS}${ESTILOS_COMPONENTES}${ESTILOS_BIENVENIDA}`;
   return `<!doctype html>
 <html lang="es" class="tema-auto">
@@ -185,7 +187,6 @@ ${implementar()}
 ${pie(inmobiliaria)}
 </div>
 <script type="module">${scriptParticulas()}</script>
-${widget}
 </body>
 </html>`;
 }

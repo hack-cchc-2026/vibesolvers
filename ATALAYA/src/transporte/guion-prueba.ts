@@ -15,7 +15,7 @@ interface Deps {
 }
 
 /** El cuerpo de agendar_visita con la hora del guion, o si quedó anotada la preferencia. */
-export async function visitaDelGuion(
+async function visitaDelGuion(
   d: Deps,
   reclamoId: string,
   conversacionId: string,

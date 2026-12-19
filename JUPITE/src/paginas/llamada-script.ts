@@ -209,12 +209,14 @@ async function simular() {
   let resultado = null;
   for (const [fuente, texto, accion, caso] of GUION) {
     if (!vigente()) return;
-    if (caso && (caso === "aceptada") !== (resultado === "aceptada")) continue;
+    // La rama de cada frase: el técnico aceptó, quedó pendiente de la constructora, u otra cosa.
+    const rama = resultado === "aceptada" ? "aceptada" : resultado === "pendiente_constructora" ? "pendiente" : "otro";
+    if (caso && caso !== rama) continue;
     modo = fuente === "ai" ? "speaking" : "listening";
     frase(fuente, texto);
     await esperar(900 + texto.length * 45);
     if (accion === "simular_visita") {
-      // Como el agente: llama al técnico y espera que conteste (en /tecnico o simulado).
+      // Como el agente: anota la preferencia si depende de la constructora; si no, llama al técnico.
       modo = "listening";
       resultado = await pedirVisita();
     } else if (accion) enviar({ tipo: accion });

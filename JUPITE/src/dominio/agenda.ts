@@ -72,6 +72,12 @@ export function normalizarReclamoId(valor: unknown): string | null {
 
 export class ErrorDeDatos extends Error {}
 
+/** null si la visita de ese técnico está autorizada para ese reclamo; si no, el motivo. */
+export type AutorizarVisita = (
+  reclamo: ReclamoConGarantia,
+  tecnico: Tecnico,
+) => Promise<string | null>;
+
 /** Una lista que llega de la IA como arreglo o como texto separado por comas. */
 function lista(valor: unknown): string[] {
   const items = Array.isArray(valor) ? valor.map(aTexto) : aTexto(valor).split(",");
@@ -84,10 +90,21 @@ export class Agenda {
   /** Si es true, el equipo ya tiene horas tomadas antes del demo. Por defecto la agenda parte vacía. */
   private readonly conOcupados: boolean;
 
-  constructor(almacen: Almacen, catalogo: Catalogo, opciones: { ocupadosDeAntes?: boolean } = {}) {
+  /**
+   * Revalida justo antes de coordinar que la visita esté autorizada (p. ej. que la constructora
+   * aceptó atender el caso si va uno de sus recursos). Devuelve el motivo si no lo está.
+   */
+  private readonly autorizar: AutorizarVisita | null;
+
+  constructor(
+    almacen: Almacen,
+    catalogo: Catalogo,
+    opciones: { ocupadosDeAntes?: boolean; autorizar?: AutorizarVisita } = {},
+  ) {
     this.almacen = almacen;
     this.catalogo = catalogo;
     this.conOcupados = opciones.ocupadosDeAntes ?? false;
+    this.autorizar = opciones.autorizar ?? null;
   }
 
   /** La memoria de patrones con que se armó esta agenda, si la hay. */
@@ -415,6 +432,8 @@ export class Agenda {
       throw new ErrorDeDatos(
         `Por garantía este reclamo lo atiende ${asignado.nombre}. Usa un tecnico_id de buscar_disponibilidad.`,
       );
+    const sinAutorizacion = this.autorizar ? await this.autorizar(reclamo, tecnico) : null;
+    if (sinAutorizacion) throw new ErrorDeDatos(sinAutorizacion);
     const inicio = new Date(texto(inicioIso));
     if (Number.isNaN(inicio.getTime()))
       throw new ErrorDeDatos(

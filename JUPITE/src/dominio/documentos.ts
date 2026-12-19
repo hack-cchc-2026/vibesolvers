@@ -183,7 +183,15 @@ type Canal = "sms" | "whatsapp" | "correo";
 
 /** Un mensaje que sale hacia un actor. En el demo queda en la bandeja; en producción, un proveedor. */
 export interface MensajeSaliente {
-  para: "cliente" | "subcontratista" | "jefatura";
+  para:
+    | "cliente"
+    | "subcontratista"
+    | "jefatura"
+    | "constructora"
+    | "administracion"
+    | "guardia"
+    | "ejecutivo"
+    | "vecino";
   canal: Canal;
   destino: string;
   asunto: string;

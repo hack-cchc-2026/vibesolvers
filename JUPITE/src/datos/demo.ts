@@ -100,6 +100,9 @@ export const CORREOS_DEMO: Readonly<Record<string, string>> = {
   felipe: "electrico@subcontratista.example",
 };
 
+/** Adonde iría la solicitud de terreno de la constructora (inventado; en el demo queda en la bandeja). */
+export const CORREO_CONSTRUCTORA = "postventa@constructora.example";
+
 export const PROYECTOS = [
   "Edificio Mirador Ñuñoa",
   "Condominio Los Robles, Chicureo",
@@ -145,6 +148,8 @@ export const PROYECTOS_EN_TEXTO =
 // Lo que dice el cliente en /llamada?prueba; con esto se registra el reclamo de prueba.
 export const RECLAMO_PRUEBA = {
   nombre_cliente: "Pedro",
+  // El número desde el que llama (ficticio): adonde llega la confirmación cuando la constructora acepta.
+  telefono_contacto: "+56 9 8765 4321",
   proyecto: "Edificio Mirador Ñuñoa",
   unidad: "depto 1204",
   categoria: "humedad",
@@ -195,60 +200,59 @@ export type FraseGuion = readonly [
   fuente: "ai" | "user",
   texto: string,
   accion?: "simular_reclamo" | "simular_visita" | null,
-  caso?: "aceptada" | "otro",
+  caso?: "aceptada" | "pendiente" | "otro",
 ];
 
 // Diálogo de muestra para ?prueba (sin agente real). El tercer elemento pide al Worker
 // que haga lo que haría el agente con sus tools (registrar el reclamo; agendar, que llama
-// al técnico y espera). El cuarto dice en qué caso va la frase: si el técnico aceptó o no.
+// al técnico y espera). El cuarto dice en qué caso va la frase: el técnico aceptó, quedó pendiente de la
+// constructora (lo normal en el guion: la partida la atiende un subcontratista) u otra cosa.
 export const GUION: readonly FraseGuion[] = [
-  ["ai", "Hola, buenas, te habla Javi, de postventa. Cuéntame, ¿qué pasó?"],
-  ["user", "Oye, llevo tres semanas con una mancha de humedad en el dormitorio y nadie me pesca."],
   [
     "ai",
-    "Uf, tres semanas… no, tienes toda la razón en estar molesto. ¿La mancha ha ido creciendo?",
+    "Hola, te habla Javi, el asistente virtual de postventa de la inmobiliaria. Cuéntame, ¿qué pasó?",
   ],
+  ["user", "Oye, llevo tres semanas con una mancha de humedad en el dormitorio y nadie me pesca."],
+  ["ai", "Uf, tres semanas… entiendo la molestia. ¿La mancha ha ido creciendo?"],
   ["user", "Sí, y ahora huele a hongo. Tengo una guagua."],
   [
     "ai",
-    "Ya, ya, eso es grave, lo vemos con prioridad. Oye, ¿la mancha está en un muro que da al baño o hacia afuera? ¿Está mojada?",
+    "Ya, lo marco como prioritario. ¿La mancha está en un muro que da al baño o hacia afuera? ¿Está mojada?",
   ],
   ["user", "Da al baño, a la altura de la cama. Mojada no, pero está oscura."],
-  ["ai", "Perfecto, eso le sirve harto al técnico. ¿Me das tu nombre y el número del depto?"],
+  ["ai", "Gracias, eso le sirve a quien lo revise. ¿Me das tu nombre y el número del depto?"],
   ["user", "Pedro, depto 1204 del Mirador Ñuñoa."],
   [
     "ai",
     "A ver, para confirmar: Pedro, Edificio Mirador Ñuñoa, depto uno dos cero cuatro, por una mancha de humedad que crece en el muro del baño. ¿Está todo bien?",
   ],
   ["user", "Sí, todo bien.", "simular_reclamo"],
-  ["ai", "Listo, quedó registrado. ¿Qué día te acomoda que vaya el técnico?"],
-  ["user", "El miércoles, ojalá en la mañana."],
   [
     "ai",
-    "Esto está en garantía: lo más probable es una filtración de la cañería del baño, y eso lo ve Gasfitería Los Aromos, la empresa que la instaló. El miércoles va Rodrigo, a las 9 o a las 11. ¿Cuál prefieres?",
+    "Listo, registré tu aviso con su folio. Por lo que me cuentas hay que revisarlo en terreno, y esa parte la atiende Gasfitería Los Aromos a través de la constructora: ya les envié la solicitud. ¿Qué día y a qué hora te acomodaría?",
   ],
-  ["user", "A las 11."],
-  ["ai", "Entonces el miércoles a las 11, va Rodrigo, de Gasfitería Los Aromos. ¿Te queda bien?"],
-  ["user", "Sí, perfecto."],
+  ["user", "El miércoles, ojalá en la mañana. A las 11 me queda bien."],
+  ["ai", "Perfecto, déjame anotarlo…", "simular_visita"],
   [
     "ai",
-    "Ya, dame unos segunditos que llamo a Rodrigo para confirmarle la hora…",
-    "simular_visita",
+    "Dejé anotada tu disponibilidad: el miércoles a las 11. La constructora tiene que aceptar la solicitud; cuando la acepte, coordinamos esa hora con el técnico y te llega un mensaje. Por ahora no hay una visita confirmada. ¿Algo más?",
+    null,
+    "pendiente",
   ],
   [
     "ai",
-    "Listo, hablé con Rodrigo y me confirmó: va el miércoles entre las 11 y la 1, y ya sabe lo del muro del baño. ¿Algo más?",
+    "Listo: quedó confirmada la visita de inspección para el miércoles a las 11. El técnico va a evaluar el problema; la cobertura y el tipo de solución siguen pendientes de revisión. ¿Algo más?",
     null,
     "aceptada",
   ],
   [
     "ai",
-    "Uy, Rodrigo no me pudo confirmar esa hora. Puedo dejar registrada una solicitud para que un técnico te contacte y coordine otro horario, ¿te parece?",
+    "No pude confirmar esa hora con el técnico. Puedo dejar registrada una solicitud para que una persona del equipo te contacte y coordine otro horario, ¿te parece?",
     null,
     "otro",
   ],
   ["user", "Ya, dale.", null, "otro"],
-  ["ai", "Listo. ¿Algo más en que te pueda ayudar?", null, "otro"],
+  ["ai", "Listo, quedó registrada. ¿Algo más en que te pueda ayudar?", null, "otro"],
   ["user", "No, eso. Gracias."],
   ["ai", "A ti, Pedro. Que estés bien, chao."],
 ];

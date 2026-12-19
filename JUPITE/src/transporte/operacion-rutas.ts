@@ -1,13 +1,14 @@
 // Rutas de operación: /gobernanza (modo, pausas, reglas, permisos y bandeja) y su API. Cada POST
 // lleva el actor en el encabezado x-actor; el Durable Object revisa el permiso en el servidor.
 
+import { paginaConstructora } from "../paginas/constructora.ts";
 import { paginaGobernanza } from "../paginas/gobernanza.ts";
 import type { AgendaDO } from "./agenda-do.ts";
 import type { ResultadoAccion } from "./operacion.ts";
 import { html, json, leerObjeto } from "./http.ts";
 
 /** Las áreas con acciones en POST /api/<área>. */
-const AREAS = ["gobernanza"] as const;
+const AREAS = ["gobernanza", "constructora"] as const;
 type Area = (typeof AREAS)[number];
 
 function esArea(valor: string): valor is Area {
@@ -25,6 +26,9 @@ export async function rutasOperacion(
     if (url.pathname === "/gobernanza")
       return html(paginaGobernanza(env.NOMBRE_INMOBILIARIA, await agenda.vistaGobernanza()));
     if (url.pathname === "/api/gobernanza") return json(await agenda.vistaGobernanza());
+    if (url.pathname === "/constructora")
+      return html(paginaConstructora(env.NOMBRE_INMOBILIARIA, await agenda.vistaConstructora()));
+    if (url.pathname === "/api/constructora") return json(await agenda.vistaConstructora());
     return null;
   }
   const area = /^\/api\/([a-z]+)$/.exec(url.pathname)?.[1] ?? "";
@@ -36,6 +40,7 @@ export async function rutasOperacion(
     area,
     request.headers.get("x-actor") ?? "",
     body,
+    url.host,
   )) as unknown as ResultadoAccion;
   return r.ok ? json(r) : json({ ok: false, error: r.error }, r.status);
 }

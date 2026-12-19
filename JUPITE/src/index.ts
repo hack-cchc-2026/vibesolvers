@@ -167,6 +167,9 @@ export default {
         typeof body?.llamada_id === "string" ? body.llamada_id : "",
       );
       if (!r.ok) return json(r, 409);
+      // Depende de la constructora: quedó anotada la preferencia, sin visita confirmada.
+      if (r.pendiente)
+        return json({ ok: true, resultado: "pendiente_constructora", tecnico: null });
       const fin = await esperarTecnico(agenda, r.consulta.id, r.body, url.host);
       return json({
         ok: true,

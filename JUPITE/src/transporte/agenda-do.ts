@@ -47,8 +47,10 @@ import {
   terminarConHistorial,
 } from "../dominio/tools.ts";
 import { nombreAgente } from "./entorno.ts";
+import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import {
   accionGobernanza,
+  conPermisos,
   reglasDe,
   salidaDe,
   vistaGobernanza,
@@ -74,7 +76,37 @@ export class AgendaDO extends DurableObject<Env> {
   private agenda(patrones?: Patrones): Agenda {
     return new Agenda(this.almacen(), patrones ? { ...CATALOGO, patrones } : CATALOGO, {
       ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
+      // Justo antes de coordinar: un recurso de la constructora solo con la solicitud aceptada.
+      autorizar: (reclamo, tecnico) => this.coordinador().autorizar(reclamo.id, tecnico),
     });
+  }
+
+  /** El filtro, la bandeja de la constructora y las tareas programadas (src/transporte/coordinador.ts). */
+  private coordinador(): Coordinador {
+    return new Coordinador({
+      almacen: this.almacen(),
+      catalogo: CATALOGO,
+      agenda: () => this.agenda(),
+      consultas: () => this.consultas(),
+      trazador: () => this.trazador(),
+      agente: nombreAgente(this.env),
+      terminar: (id, body, dominio) => this.terminarConfirmacion(id, body, dominio),
+    });
+  }
+
+  /** Deja la alarma del Durable Object en la próxima tarea automática o salida programada. */
+  private async programarAlarma(proxima: Date | null): Promise<void> {
+    if (proxima) await this.ctx.storage.setAlarm(Math.max(proxima.getTime(), Date.now() + 500));
+  }
+
+  /** Lo que muestra /constructora. */
+  async vistaConstructora() {
+    const c = this.coordinador();
+    return {
+      gobernanza: await new Gobernanza(this.almacen()).estado(),
+      solicitudes: await c.solicitudes().lista(),
+      tareas: await c.tareas().lista(),
+    };
   }
 
   private llamada(): LlamadaEnVivo {
@@ -297,15 +329,23 @@ export class AgendaDO extends DurableObject<Env> {
     area: string,
     actor: string,
     body: Record<string, unknown>,
+    dominio = "postventa.example",
   ): Promise<ResultadoAccion> {
     const ahora = new Date();
     if (area === "gobernanza") return accionGobernanza(this.almacen(), actor, body, ahora);
+    if (area === "constructora") {
+      const c = this.coordinador();
+      const r = await conPermisos(() => c.accion(actor, body, dominio, ahora));
+      await this.programarAlarma(await c.tareas().proxima(TAREAS_AUTOMATICAS));
+      return r;
+    }
     return { ok: false, error: `Área desconocida: ${area}`, status: 400 };
   }
 
   /** Las salidas programadas que vencieron se revalidan (modo, pausa) y salen o siguen retenidas. */
   override async alarm(): Promise<void> {
     await this.bandeja().procesarPendientes(new Date());
+    await this.programarAlarma(await this.coordinador().correrTareas(new Date()));
   }
 
   /** Lo que sale a cada actor tras agendar o escalar; en el demo queda en la bandeja. */
@@ -422,6 +462,15 @@ export class AgendaDO extends DurableObject<Env> {
     const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
     if (!ultimo) return { ok: false as const, error: "No hay reclamo" };
     const { fecha, preferencia, hora } = VISITA_DEL_GUION;
+    // Lo mismo que hace el agente: si depende de la constructora, solo se anota la preferencia.
+    const buscada = await this.tool("/tools/buscar-disponibilidad", {
+      reclamo_id: ultimo.id,
+      fecha_preferida: fecha,
+      preferencia_horario: preferencia,
+      hora_preferida: hora,
+    });
+    if (buscada.preferencia_anotada === true)
+      return { ok: true as const, pendiente: true as const };
     const { opciones } = await agenda.disponibilidad(ultimo.id, preferencia, ahora, { fecha });
     const opcion =
       opciones.find((o) => partesLocales(new Date(o.inicio)).hora === hora) ?? opciones[0];
@@ -433,7 +482,7 @@ export class AgendaDO extends DurableObject<Env> {
       confirmado_por_cliente: true,
     };
     const r = await this.iniciarConfirmacion(body);
-    return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
+    return r.ok ? { ok: true as const, pendiente: false as const, consulta: r.consulta, body } : r;
   }
 
   /** /tools/derivar-persona: registra una solicitud de devolución de llamada de una persona de postventa (seguimiento interno, sin plazo prometido). */
@@ -446,7 +495,21 @@ export class AgendaDO extends DurableObject<Env> {
   async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
     // Al registrar, el agente puede avisar de un foco en el edificio (memoria de patrones).
     const patrones = ruta === "/tools/registrar-reclamo" ? await this.patrones() : undefined;
-    const r = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
+    // Con una solicitud a la constructora sin aceptar, buscar horas solo anota la preferencia.
+    const pendiente =
+      ruta === "/tools/buscar-disponibilidad"
+        ? await this.coordinador().preferenciaSiFalta(body, new Date())
+        : null;
+    if (pendiente) {
+      await this.trazador().tool(ruta, body, pendiente, new Date());
+      return pendiente;
+    }
+    const ejecutada = await ejecutarTool(ruta, this.agenda(patrones), body, new Date());
+    // Después de registrar: el filtro (tres decisiones) y, si corresponde, la solicitud.
+    const r =
+      ruta === "/tools/registrar-reclamo"
+        ? await this.coordinador().despuesDeRegistrar(ejecutada, body, new Date())
+        : ejecutada;
     await this.trazador().tool(ruta, body, r, new Date());
     const patron = r.patron as { id?: unknown; texto?: unknown } | undefined;
     if (patron && typeof r.reclamo_id === "string")
@@ -543,6 +606,9 @@ export class AgendaDO extends DurableObject<Env> {
     await new Derivaciones(this.almacen()).reiniciar();
     await this.bandeja().reiniciar();
     await new Gobernanza(this.almacen()).reiniciar();
+    await this.coordinador().solicitudes().reiniciar();
+    await this.coordinador().tareas().reiniciar();
+    await this.almacen().put("filtros", {});
     await reglasDe(this.almacen()).reiniciar();
   }
 }

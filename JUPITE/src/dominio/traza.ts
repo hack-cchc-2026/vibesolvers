@@ -17,6 +17,9 @@ const ACTORES = [
   "subcontratista",
   "supervisor",
   "sistema",
+  "constructora",
+  "administracion",
+  "ejecutivo",
 ] as const;
 export type Actor = (typeof ACTORES)[number];
 
@@ -43,6 +46,14 @@ const TIPOS_EVENTO = [
   "reintento",
   "encuesta",
   "decision_retencion",
+  "filtro_aplicado",
+  "solicitud_constructora",
+  "respuesta_constructora",
+  "incidente",
+  "contacto_preventivo",
+  "alerta_emergencia",
+  "accion_descartada",
+  "tarea",
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 

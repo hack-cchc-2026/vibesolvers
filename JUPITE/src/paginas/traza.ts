@@ -15,6 +15,9 @@ const ACTOR: Record<Actor, { nombre: string; color: string }> = {
   subcontratista: { nombre: "Subcontratista", color: "#0f766e" },
   supervisor: { nombre: "Supervisor", color: "#be185d" },
   sistema: { nombre: "Sistema", color: "#4b5563" },
+  constructora: { nombre: "Constructora", color: "#9a3412" },
+  administracion: { nombre: "Administración", color: "#1d4ed8" },
+  ejecutivo: { nombre: "Ejecutivo", color: "#be185d" },
 };
 
 const TIPO: Record<TipoEvento, string> = {
@@ -40,6 +43,14 @@ const TIPO: Record<TipoEvento, string> = {
   reintento: "reintento",
   encuesta: "encuesta",
   decision_retencion: "decisión de retención",
+  filtro_aplicado: "filtro aplicado",
+  solicitud_constructora: "solicitud a la constructora",
+  respuesta_constructora: "respuesta de la constructora",
+  incidente: "incidente",
+  contacto_preventivo: "contacto preventivo",
+  alerta_emergencia: "alerta de emergencia",
+  accion_descartada: "acción descartada",
+  tarea: "tarea programada",
 };
 
 const ESTILOS_TRAZA = `

@@ -235,7 +235,7 @@ const tools = [
   ),
   webhook(
     "buscar_disponibilidad",
-    "Busca horarios libres del equipo para la visita técnica de un reclamo registrado. Si la persona pidió un día, pásalo en fecha_preferida: devuelve las horas de ese día o, si no hay, el motivo y las más cercanas. Devuelve opciones con tecnico_id, inicio y cuando.",
+    "Busca horarios libres del equipo para la visita técnica de un reclamo registrado. Si la persona pidió un día, pásalo en fecha_preferida: devuelve las horas de ese día o, si no hay, el motivo y las más cercanas. Devuelve opciones con tecnico_id, inicio y cuando. Si la visita depende de que la constructora acepte la solicitud, no devuelve horas: anota la preferencia (preferencia_anotada: true) y no hay visita confirmada.",
     "/tools/buscar-disponibilidad",
     {
       reclamo_id: texto("El reclamo_id que devolvió registrar_reclamo, por ejemplo REC-1001"),
@@ -243,6 +243,9 @@ const tools = [
         "El día que pidió la persona, como lo dijo: 'miércoles', 'mañana', 'pasado mañana', '23 de diciembre'. Vacío si no pidió un día",
       ),
       preferencia_horario: texto("manana, tarde o vacío, según lo que prefiera el cliente"),
+      hora_preferida: texto(
+        "La hora que dijo la persona, como número de 8 a 18 (p. ej. 11). Vacío si no dijo una hora. Se usa cuando la visita depende de que la constructora acepte: queda anotada como su preferencia",
+      ),
     },
     ["reclamo_id"],
   ),

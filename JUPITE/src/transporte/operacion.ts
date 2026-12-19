@@ -22,7 +22,7 @@ export function salidaDe(almacen: Almacen): SalidaControlada {
 }
 
 /** Convierte los errores esperados (permiso o datos) en una respuesta; el resto se lanza. */
-async function conPermisos(
+export async function conPermisos(
   accion: () => Promise<Record<string, unknown>>,
 ): Promise<ResultadoAccion> {
   try {

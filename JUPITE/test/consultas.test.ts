@@ -1,9 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOGO } from "../src/datos/demo.ts";
+import { CATALOGO, EQUIPO } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
-import { Consultas, problemaEnCorto } from "../src/dominio/consultas.ts";
-import { iniciarConfirmacion, terminarConfirmacion } from "../src/dominio/tools.ts";
+import {
+  Consultas,
+  detalleParaTecnico,
+  preguntaParaTecnico,
+  problemaEnCorto,
+  TODOS,
+} from "../src/dominio/consultas.ts";
+import {
+  iniciarConfirmacion,
+  registrarRespuestaTecnico,
+  terminarConfirmacion,
+} from "../src/dominio/tools.ts";
 import { aTexto } from "../src/dominio/texto.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
 
@@ -209,4 +219,130 @@ test("el problema en la pregunta al técnico no queda cortado a la mitad de una 
     "Mancha de humedad en el dormitorio principal que empezó hace tres semanas",
   );
   assert.equal(problemaEnCorto("La llave del baño gotea.", 110), "La llave del baño gotea");
+});
+
+test("la pregunta al técnico lo saluda por su nombre y dice cuándo; la ficha avisa lo que falta", () => {
+  const [carolina] = EQUIPO;
+  assert.ok(carolina);
+  const reclamo = {
+    id: "REC-1001",
+    creado: AHORA.toISOString(),
+    nombre_cliente: "Ana",
+    telefono_contacto: null,
+    proyecto: "Edificio Parque Providencia",
+    unidad: "depto 302",
+    categoria: "terminaciones" as const,
+    descripcion: "Una puerta que no cierra bien.",
+    urgencia: "baja" as const,
+    diagnostico: null,
+    resuelto_en_llamada: false,
+  };
+  const inicio = new Date("2026-12-21T12:00:00Z"); // lunes 9:00 en Chile
+  assert.equal(
+    preguntaParaTecnico("Javi", carolina, reclamo, inicio, AHORA),
+    "Hola Carolina, te habla Javi, de postventa. Estoy en línea con Ana, de Edificio Parque Providencia, " +
+      "depto 302: una puerta que no cierra bien. ¿Puedes ir el lunes 21 de diciembre a las 9 de la mañana?",
+  );
+  const sinDireccion = detalleParaTecnico(carolina, reclamo, undefined, inicio, AHORA);
+  assert.match(sinDireccion, /Teléfono: no lo dejó; se ve en la agenda\./);
+  assert.match(sinDireccion, /^Lugar: Edificio Parque Providencia, depto 302\.$/m);
+  assert.match(sinDireccion, /en la llamada: nada todavía\./);
+  assert.match(sinDireccion, /^Reclamo REC-1001\.$/m);
+  const conDireccion = detalleParaTecnico(carolina, reclamo, "Calle 1", inicio, AHORA);
+  assert.match(
+    conDireccion,
+    /^Lugar: Edificio Parque Providencia, depto 302\. Dirección: Calle 1\.$/m,
+  );
+});
+
+test("si contesta pero no responde en 35 segundos, queda sin respuesta; colgar también", async () => {
+  const { agenda, consultas, body } = await preparar();
+  await consultas.enLinea(TODOS, AHORA);
+  const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
+  assert.ok(r.ok);
+  await consultas.responder(r.consulta.id, "contestar", mas(5));
+  assert.equal((await consultas.consulta(r.consulta.id, mas(39)))?.estado, "en_curso");
+  const vencida = await consultas.consulta(r.consulta.id, mas(40));
+  assert.equal(vencida?.estado, "sin_respuesta");
+  assert.equal(vencida.respuesta, "(no respondió)");
+  assert.equal(vencida.resuelta, mas(40).toISOString());
+  // Una vez terminada, ya no cambia.
+  assert.equal(
+    (await consultas.responder(r.consulta.id, "puedo", mas(41)))?.estado,
+    "sin_respuesta",
+  );
+
+  await consultas.enLinea(TODOS, mas(50));
+  const otra = await iniciarConfirmacion(agenda, consultas, body, mas(50), "Javi");
+  assert.ok(otra.ok);
+  await consultas.responder(otra.consulta.id, "contestar", mas(52));
+  const colgada = await consultas.responder(otra.consulta.id, "colgar", mas(55));
+  assert.equal(colgada?.estado, "sin_respuesta");
+  assert.equal(colgada.respuesta, "(cortó sin responder)");
+});
+
+test("/tecnico cuenta como abierto 8 segundos después de su último aviso, por técnico o para todos", async () => {
+  const consultas = new Consultas(almacenEnMemoria(), CATALOGO);
+  assert.equal(await consultas.tieneTelefono("jorge", AHORA), false);
+  await consultas.enLinea("jorge", AHORA);
+  assert.equal(await consultas.tieneTelefono("jorge", mas(7)), true);
+  assert.equal(await consultas.tieneTelefono("felipe", mas(7)), false);
+  assert.equal(await consultas.tieneTelefono("jorge", mas(8)), false);
+  await consultas.enLinea(TODOS, mas(10));
+  assert.equal(await consultas.tieneTelefono("felipe", mas(11)), true);
+});
+
+test("una llamada nueva al mismo técnico corta la anterior que seguía sonando", async () => {
+  const { agenda, consultas, body } = await preparar();
+  await consultas.enLinea(TODOS, AHORA);
+  const primera = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
+  const segunda = await iniciarConfirmacion(agenda, consultas, body, mas(3), "Javi");
+  assert.ok(primera.ok && segunda.ok);
+  assert.notEqual(primera.consulta.id, segunda.consulta.id);
+  const lista = await consultas.lista(mas(4));
+  assert.deepEqual(
+    lista.map((c) => [c.id, c.estado]),
+    [
+      [primera.consulta.id, "sin_respuesta"],
+      [segunda.consulta.id, "sonando"],
+    ],
+  );
+  // Una frase antes de contestar no se guarda.
+  assert.equal(await consultas.mensaje(segunda.consulta.id, "ai", "Hola", mas(4)), false);
+});
+
+test("responder_consulta registra lo que dijo el técnico y le dice al agente que siga hablando", async () => {
+  const { agenda, consultas, body } = await preparar();
+  await consultas.enLinea(TODOS, AHORA);
+  const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
+  assert.ok(r.ok);
+  await consultas.responder(r.consulta.id, "contestar", mas(2));
+  const largo = "x".repeat(300);
+  const si = await registrarRespuestaTecnico(
+    consultas,
+    { consulta_id: r.consulta.id, puede: "true", comentario: largo },
+    mas(5),
+  );
+  assert.equal(si.ok, true);
+  assert.equal(si.estado, "aceptada");
+  assert.match(aTexto(si.para_decir), /^Quedó registrado que va\./);
+  const guardada = await consultas.consulta(r.consulta.id, mas(6));
+  assert.equal(guardada?.respuesta, "x".repeat(200));
+
+  await consultas.enLinea(TODOS, mas(10));
+  const otra = await iniciarConfirmacion(agenda, consultas, body, mas(10), "Javi");
+  assert.ok(otra.ok);
+  await consultas.responder(otra.consulta.id, "contestar", mas(11));
+  const no = await registrarRespuestaTecnico(consultas, { consulta_id: otra.consulta.id }, mas(12));
+  assert.equal(no.estado, "no_puede");
+  assert.match(aTexto(no.para_decir), /^Quedó registrado que no puede\./);
+  assert.equal(
+    (await consultas.consulta(otra.consulta.id, mas(13)))?.respuesta,
+    "No, a esa hora no puedo.",
+  );
+
+  assert.deepEqual(await registrarRespuestaTecnico(consultas, { consulta_id: "TEL-99" }, mas(14)), {
+    ok: false,
+    error: "No existe esa llamada.",
+  });
 });

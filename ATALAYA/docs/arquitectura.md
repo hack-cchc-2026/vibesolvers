@@ -65,7 +65,7 @@ Todo corre en **un Cloudflare Worker en TypeScript** con dos Durable Objects. No
 | Capa | Carpeta | Qué contiene |
 | --- | --- | --- |
 | Entrada | `src/index.ts` | Rutas HTTP: páginas, `/api/*`, `/tools/*`, webhooks; el portero de acceso y el guardián |
-| Dominio | `src/dominio/` (51 módulos) | Toda la lógica, pura: recibe el almacén, el catálogo y la hora por parámetro. No importa Cloudflare ni nombra a nadie (ESLint lo impide) |
+| Dominio | `src/dominio/` (52 módulos) | Toda la lógica, pura: recibe el almacén, el catálogo y la hora por parámetro. No importa Cloudflare ni nombra a nadie (ESLint lo impide) |
 | Transporte | `src/transporte/` | Durable Objects, respuestas HTTP, adaptadores (Claude visión, Twilio), tareas programadas |
 | Páginas | `src/paginas/` | HTML generado en el servidor, sin framework, con scripts embebidos |
 | Datos | `src/datos/` | La inmobiliaria ficticia de la demo, las reglas iniciales y los umbrales |
@@ -176,7 +176,7 @@ La gobernanza está en [`gobernanza.ts`](../src/dominio/gobernanza.ts) y [`salid
 | **Permisos en el servidor** | Una matriz de 23 acciones por actor (agente, ejecutivo, jefatura, constructora, técnico, administración), revisada en cada llamada a la API, también si alguien la llama directo. Por ejemplo, un ejecutivo no puede pausar todo el sistema |
 | **Salida controlada** | Antes de cada envío se revalidan el modo, las pausas, el edificio habilitado y el permiso. Lo que no puede salir queda en una cola manual con el motivo y nunca cuenta como enviado |
 | **Acceso por rol** | Opcional: Cloudflare Access con las cuentas de la empresa y enlaces firmados que vencen para quien no tiene cuenta ([`acceso.md`](acceso.md)) |
-| **Requisitos de activación** | `/activacion` lista 15 requisitos con su estado, evidencia, responsable y bloqueo: acceso, protección de paneles, secretos, política de datos, telefonía, autorizaciones, límites, guardia, pausa, prueba interna, catálogo, conexiones y unidades ([`requisitos.ts`](../src/dominio/requisitos.ts)) |
+| **Requisitos de activación** | `/activacion` lista 16 requisitos con su estado, evidencia, responsable y bloqueo: acceso, protección de paneles, secretos, política de datos, telefonía, autorizaciones, límites, guardia, pausa, prueba interna, catálogo, conexiones y unidades ([`requisitos.ts`](../src/dominio/requisitos.ts)) |
 
 ```mermaid
 stateDiagram-v2
@@ -226,7 +226,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 | **Workers AI** | Ficha en vivo | En la misma red, barato, y no es crítico si falla | — |
 | **Cloudflare Access** | Ingreso por rol con las cuentas de la empresa | Gratis hasta 50 usuarios, se conecta a Google Workspace o Microsoft 365 y no exige programar usuarios | Autenticación propia |
 | **BM25 propio** | Búsqueda en el manual | Rápida, explicable, sin embeddings ni otro servicio; `/manual` muestra qué recibe el agente | Base vectorial: más costo y menos explicable para 58 fichas |
-| **TypeScript estricto + node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 364 pruebas en segundos sin red | — |
+| **TypeScript estricto + node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 372 pruebas en segundos sin red | — |
 | **Twilio** (opcional, apagado) | SMS y WhatsApp reales | Adaptador listo detrás de la salida controlada; sin variables no hay proveedor | ElevenLabs WhatsApp, por evaluar |
 
 ## 10. Decisiones técnicas
@@ -242,7 +242,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 
 ## 11. Calidad del código
 
-- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **364 pruebas** en 53 archivos, en verde.
+- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **372 pruebas** en 53 archivos, en verde.
 - Unas 27.000 líneas de TypeScript en `src/` y 10.500 en `test/`. Ningún archivo pasa de 750 líneas sin contar las vacías ni los comentarios.
 - Las pruebas cubren, entre otras cosas:
   - reglas de garantía y sus bordes;

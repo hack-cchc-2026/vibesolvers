@@ -22,7 +22,7 @@ pnpm run check    # Prettier + tsc + ESLint strictTypeChecked + knip + node --te
 ```
 
 ```bash
-pnpm run test     # solo las pruebas: 364 en 53 archivos
+pnpm run test     # solo las pruebas
 ```
 
 ```bash
@@ -33,30 +33,59 @@ pnpm exec wrangler deploy --dry-run   # compila el Worker sin subir nada
 1. Abre `/agenda` y `/tecnico` en dos pestañas. En `/tecnico`, toca «Activar teléfono».
 2. Abre `/llamada?prueba`. Pedro, del 1204, reclama por humedad. El reclamo se registra, las reglas deciden que la partida es agua y desagües (5 años, vigente) y que responde un subcontratista. La solicitud sale a la constructora y el agente dice que todavía no hay visita confirmada.
 3. En `/constructora`, toca «Aceptar y coordinar». Suena `/tecnico` con la hora que eligió el residente; al tocar «Sí, puedo», la visita queda confirmada y el aviso queda en la bandeja.
-4. En `/incidentes`, prueba «Filtración en el 1204», «Aprobar y enviar», «Segundo reporte» y «Posible fuga de gas».
+4. En `/incidentes`, abre «Registrar un caso de prueba»: «Filtración en el 1204», «Aprobar y enviar», «Segundo reporte» y «Posible fuga de gas».
 5. Revisa `/traza?reclamo=REC-1001`, `/gobernanza`, `/panel` y `/cierre`.
 
 El guion completo de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
 
 ## Pantallas
 
+El menú de la aplicación agrupa las pantallas por función. Este es el mismo orden.
+
+### Inicio y demostración
+
 | Ruta | Quién la usa | Qué muestra |
 | --- | --- | --- |
-| `/` | Cualquiera | Inicio y widget de voz |
-| `/llamada` | Propietario (celular) | Llamada al agente con subtítulos y la nota del 1 al 7. `/llamada?prueba` reproduce la conversación guionada sin ElevenLabs |
-| `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita. Cada aviso que el demo da por enviado aparece una sola vez en el chat de quien lo recibe (cliente, técnico o subcontratista, constructora) |
+| `/` | Cualquiera | Bienvenida y sala de demostración. `/#demo` abre los escenarios guiados: filtración en el 1204, posible fuga de gas, duda de uso, llamada guionada, clima y límites del agente |
+
+### Operación
+
+| Ruta | Quién la usa | Qué muestra |
+| --- | --- | --- |
 | `/agenda` | Ejecutivo y jefatura | Llamada en vivo con su ficha, reclamos con su decisión de garantía, contactos pendientes y la semana de cada técnico |
-| `/tecnico` | Técnico o subcontratista | Su teléfono: recibe la llamada del agente y responde por voz o con botones |
-| `/constructora` | Constructora | Solicitudes justificadas: aceptar, pedir antecedentes o declinar con motivo |
 | `/incidentes` | Postventa y administración | Incidentes de edificio, contactos preventivos por aprobar y alertas de gas con acuse |
-| `/gobernanza` | Jefatura | Modo, pausas, reglas versionadas con historial, permisos y la bandeja de salidas |
-| `/activacion` | Jefatura | Requisitos con evidencia, importación de CSV con errores por fila y el catálogo vigente |
-| `/conversaciones` | Jefatura | Lo que el guardián reconduce, deriva o corta, con casos extremos para probar |
-| `/proactivo` | Jefatura | Clima y mudanza con reloj de prueba |
+| `/constructora` | Constructora | Solicitudes justificadas: aceptar, pedir antecedentes o declinar con motivo |
+| `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita. Cada aviso que el demo da por enviado aparece una sola vez en el chat de quien lo recibe (cliente, técnico o subcontratista, constructora) |
 | `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, con auditoría |
+| `/proactivo` | Jefatura | Clima y mudanza con reloj de prueba |
+
+### Supervisión
+
+| Ruta | Quién la usa | Qué muestra |
+| --- | --- | --- |
 | `/panel` | Constructora y jefatura | Fallas por partida y subcontratista, garantía frente a mal uso, acierto del agente, retenciones, patrones e indicadores con numerador y denominador. El historial es ficticio |
 | `/traza` | Auditoría | Línea de tiempo de cada caso: actor, regla, disparador, duración y costo. `/api/traza?descargar=1` la exporta |
+| `/conversaciones` | Jefatura | Lo que el guardián reconduce, deriva o corta, con casos extremos para probar |
+
+### Administración
+
+| Ruta | Quién la usa | Qué muestra |
+| --- | --- | --- |
+| `/gobernanza` | Jefatura | Modo, pausas, bandeja de salida, mensajería, reglas versionadas con historial, permisos y registro de cambios |
+| `/activacion` | Jefatura, TI y quien evalúa el producto | La implementación en seis etapas: quién hace cada una, cómo se comprueba y qué requisitos faltan. Incluye plantillas CSV, la importación con errores por fila y las preguntas de un cliente |
 | `/manual` | Cualquiera | Busca en las 58 fichas del manual y muestra lo que recibiría el agente |
+
+### Simuladores
+
+| Ruta | Quién la usa | Qué muestra |
+| --- | --- | --- |
+| `/llamada` | Propietario (celular) | Llamada al agente con subtítulos y la nota del 1 al 7. `/llamada?prueba` reproduce la conversación guionada sin ElevenLabs |
+| `/tecnico` | Técnico o subcontratista | Su teléfono: recibe la llamada del agente y responde por voz o con botones |
+
+### Fuera del menú
+
+| Ruta | Quién la usa | Qué muestra |
+| --- | --- | --- |
 | `/orden/VIS-…` | Técnico | Orden de trabajo imprimible; `/api/orden/VIS-….ics` es la invitación de calendario |
 | `/salud`, `/api/respaldo`, `/api/reporte.csv` | TI, jefatura, constructora | Estado sin datos personales, respaldo JSON (solo jefatura) y reporte para Excel sin datos personales |
 
@@ -64,7 +93,7 @@ El guion completo de la presentación está en [`docs/guion-demo.md`](docs/guion
 
 ```
 src/index.ts          entrada del Worker: rutas, portero de acceso y guardián
-src/dominio/          51 módulos de lógica pura (garantía, filtro, agenda, incidentes,
+src/dominio/          52 módulos de lógica pura (garantía, filtro, agenda, incidentes,
                       gobernanza, salida, traza, guardián…), probados en Node
 src/transporte/       Durable Objects (AgendaDO, ChatDO), adaptadores y tareas programadas
 src/paginas/          HTML generado en el servidor; scripts del navegador embebidos

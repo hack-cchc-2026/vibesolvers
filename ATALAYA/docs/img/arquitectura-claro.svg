@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-labelledby="t d" font-family="'Instrument Sans','Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title id="t">Arquitectura de ATALAYA</title>
+<desc id="d">El propietario habla con el agente de voz en ElevenLabs. Cada tool pasa por el guardián antes de llegar al Worker en Cloudflare, que consulta las reglas de dominio, guarda el estado en un Durable Object con SQLite, envía mensajes por la salida controlada y usa Workers AI para la ficha en vivo. Claude visión revisa fotos de forma preliminar. Un segundo agente llama al técnico para confirmar la hora.</desc>
+<defs><marker id="f" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a89fc0"/></marker></defs>
+<rect x="480" y="1" width="479" height="411" rx="14" fill="#f3f1f5" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="500" y="31" font-size="14" fill="#5b5470">Cloudflare, una instalación por inmobiliaria</text>
+<text x="240" y="39" font-size="14" fill="#5b5470">ElevenLabs</text>
+<text x="240" y="309" font-size="14" fill="#5b5470">ElevenLabs</text>
+<rect x="0" y="48" width="190" height="76" rx="10" fill="#ffc399"/>
+<text x="16" y="72.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Propietario</text>
+<text x="16" y="93.0" font-size="13.5" fill="#4a3a52">Llama y cuenta</text>
+<text x="16" y="112.0" font-size="13.5" fill="#4a3a52">el problema</text>
+<rect x="0" y="177" width="190" height="76" rx="10" fill="#ffc399"/>
+<text x="16" y="201.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Quienes deciden</text>
+<text x="16" y="222.0" font-size="13.5" fill="#4a3a52">Postventa, constructora</text>
+<text x="16" y="241.0" font-size="13.5" fill="#4a3a52">y administración</text>
+<rect x="0" y="318" width="190" height="76" rx="10" fill="#ffc399"/>
+<text x="16" y="342.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Quien va a terreno</text>
+<text x="16" y="363.0" font-size="13.5" fill="#4a3a52">Técnico o subcontratista:</text>
+<text x="16" y="382.0" font-size="13.5" fill="#4a3a52">confirma la hora</text>
+<rect x="240" y="48" width="190" height="76" rx="10" fill="#5b49e4"/>
+<text x="256" y="72.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Agente del propietario</text>
+<text x="256" y="93.0" font-size="13.5" fill="#e4e0ff">Conversa y extrae hechos</text>
+<text x="256" y="112.0" font-size="13.5" fill="#e4e0ff">con Claude Sonnet 5.5</text>
+<rect x="240" y="318" width="190" height="76" rx="10" fill="#5b49e4"/>
+<text x="256" y="342.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Agente del técnico</text>
+<text x="256" y="363.0" font-size="13.5" fill="#e4e0ff">Llama y propone</text>
+<text x="256" y="382.0" font-size="13.5" fill="#e4e0ff">la hora</text>
+<rect x="500" y="48" width="200" height="76" rx="10" fill="#211939"/>
+<text x="516" y="72.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Guardián</text>
+<text x="516" y="93.0" font-size="13.5" fill="#cbc3e0">Revisa cada tool:</text>
+<text x="516" y="112.0" font-size="13.5" fill="#cbc3e0">topes y control</text>
+<rect x="500" y="172" width="200" height="86" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="516" y="201.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Worker en TypeScript</text>
+<text x="516" y="222.0" font-size="13.5" fill="#5b5470">Páginas, API, 8 tools</text>
+<text x="516" y="241.0" font-size="13.5" fill="#5b5470">y webhooks</text>
+<rect x="744" y="48" width="200" height="74" rx="10" fill="#211939"/>
+<text x="760" y="71.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Reglas de dominio</text>
+<text x="760" y="92.0" font-size="13.5" fill="#cbc3e0">Garantía, filtro, agenda,</text>
+<text x="760" y="111.0" font-size="13.5" fill="#cbc3e0">incidentes y gobernanza</text>
+<rect x="744" y="138" width="200" height="74" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="760" y="161.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Durable Object SQLite</text>
+<text x="760" y="182.0" font-size="13.5" fill="#5b5470">Casos, agenda, incidentes,</text>
+<text x="760" y="201.0" font-size="13.5" fill="#5b5470">reglas y traza</text>
+<rect x="744" y="228" width="200" height="74" rx="10" fill="#211939"/>
+<text x="760" y="251.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Salida controlada</text>
+<text x="760" y="272.0" font-size="13.5" fill="#cbc3e0">Modo, pausa y permiso</text>
+<text x="760" y="291.0" font-size="13.5" fill="#cbc3e0">antes de cada mensaje</text>
+<rect x="744" y="318" width="200" height="74" rx="10" fill="#5b49e4"/>
+<text x="760" y="341.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Workers AI</text>
+<text x="760" y="362.0" font-size="13.5" fill="#e4e0ff">Ficha de la llamada</text>
+<text x="760" y="381.0" font-size="13.5" fill="#e4e0ff">en vivo</text>
+<rect x="744" y="424" width="200" height="74" rx="10" fill="#5b49e4"/>
+<text x="760" y="447.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Claude visión</text>
+<text x="760" y="468.0" font-size="13.5" fill="#e4e0ff">Revisión preliminar de</text>
+<text x="760" y="487.0" font-size="13.5" fill="#e4e0ff">fotos (Anthropic)</text>
+<path d="M190 86H237" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M430 86H497" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M600 124V169" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M190 215H497" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<text x="216" y="207" font-size="13.5" fill="#5b5470">aprueban y corrigen</text>
+<path d="M600 258V356H433" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<text x="612" y="312" font-size="13.5" fill="#5b5470">pide confirmar</text>
+<text x="612" y="330" font-size="13.5" fill="#5b5470">la hora</text>
+<path d="M240 356H193" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M700 215H722" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M722 85V461" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M722 85H741" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M722 175H741" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M722 265H741" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M722 355H741" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M722 461H741" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="1" y="455" width="14" height="14" rx="4" fill="#5b49e4"/>
+<text x="22" y="467" font-size="14" fill="#5b5470">IA</text>
+<rect x="62.2" y="455" width="14" height="14" rx="4" fill="#211939"/>
+<text x="83.2" y="467" font-size="14" fill="#5b5470">Reglas</text>
+<rect x="153.8" y="455" width="14" height="14" rx="4" fill="#ffc399"/>
+<text x="174.8" y="467" font-size="14" fill="#5b5470">Personas</text>
+<rect x="261.0" y="455" width="14" height="14" rx="4" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="282.0" y="467" font-size="14" fill="#5b5470">Infraestructura</text>
+</svg>

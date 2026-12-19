@@ -49,7 +49,7 @@ Notas de 1 a 7, con un decimal.
 
 | Criterio | Peso | Dónde lo muestra ATALAYA |
 | --- | --- | --- |
-| Avance construido durante la hackathon | 30 % | [Declaración de estado inicial](declaracion-estado-inicial.md) e historial de git; 364 pruebas; demo desplegada |
+| Avance construido durante la hackathon | 30 % | [Declaración de estado inicial](declaracion-estado-inicial.md) e historial de git; 372 pruebas; demo desplegada |
 | Pertinencia frente al desafío | 25 % | [El problema](../../README.md#el-problema) con fuentes públicas; track 3 |
 | Calidad y adecuación de las decisiones técnicas | 25 % | [Arquitectura y decisiones](arquitectura.md); [robustez](robustez.md); [trazabilidad](trazabilidad.md) |
 | Valor de uso y experiencia (incluye las cinco preguntas) | 20 % | [Las cinco preguntas](../../README.md#las-cinco-preguntas); [producto](producto.md); [guion de la demo](guion-demo.md) |

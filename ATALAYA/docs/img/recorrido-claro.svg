@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 618" width="960" height="618" role="img" aria-labelledby="t d" font-family="'Instrument Sans','Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
+<title id="t">De la llamada a la solución</title>
+<desc id="d">El propietario llama, el agente de voz conversa y extrae los hechos, y las reglas eligen una de cinco rutas: resolver en la llamada, agendar al equipo propio, pedir la aprobación de la constructora, abrir un incidente de edificio o activar el protocolo de gas. Quien fue a la visita confirma o corrige.</desc>
+<defs><marker id="f" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#a89fc0"/></marker></defs>
+<rect x="0" y="4" width="14" height="14" rx="4" fill="#5b49e4"/>
+<text x="21" y="16" font-size="14" fill="#5b5470">La IA conversa</text>
+<rect x="142.4875" y="4" width="14" height="14" rx="4" fill="#211939"/>
+<text x="163.4875" y="16" font-size="14" fill="#5b5470">Las reglas deciden</text>
+<rect x="309.1875" y="4" width="14" height="14" rx="4" fill="#ffc399"/>
+<text x="330.1875" y="16" font-size="14" fill="#5b5470">Una persona aprueba o confirma</text>
+<rect x="0" y="40" width="262" height="112" rx="12" fill="#5b49e4"/>
+<rect x="20.0" y="72.0" width="4" height="4" rx="2" fill="#ffc399"/>
+<rect x="29.6" y="69.5" width="4" height="9" rx="2" fill="#ffc399"/>
+<rect x="39.2" y="65.0" width="4" height="18" rx="2" fill="#ffc399"/>
+<rect x="48.8" y="69.0" width="4" height="10" rx="2" fill="#ffc399"/>
+<rect x="58.4" y="71.5" width="4" height="5" rx="2" fill="#ffc399"/>
+<rect x="68.0" y="67.0" width="4" height="14" rx="2" fill="#ffc399"/>
+<rect x="77.6" y="61.0" width="4" height="26" rx="2" fill="#ffc399"/>
+<rect x="87.2" y="54.0" width="4" height="40" rx="2" fill="#ffc399"/>
+<rect x="96.8" y="63.0" width="4" height="22" rx="2" fill="#ffc399"/>
+<rect x="106.39999999999999" y="68.0" width="4" height="12" rx="2" fill="#ffc399"/>
+<rect x="116.0" y="71.5" width="4" height="5" rx="2" fill="#ffc399"/>
+<rect x="125.6" y="69.5" width="4" height="9" rx="2" fill="#ffc399"/>
+<rect x="135.2" y="64.0" width="4" height="20" rx="2" fill="#ffc399"/>
+<rect x="144.8" y="58.0" width="4" height="32" rx="2" fill="#ffc399"/>
+<rect x="154.4" y="65.0" width="4" height="18" rx="2" fill="#ffc399"/>
+<rect x="164.0" y="69.0" width="4" height="10" rx="2" fill="#ffc399"/>
+<rect x="173.6" y="72.0" width="4" height="4" rx="2" fill="#ffc399"/>
+<rect x="183.2" y="70.5" width="4" height="7" rx="2" fill="#ffc399"/>
+<rect x="192.79999999999998" y="66.0" width="4" height="16" rx="2" fill="#ffc399"/>
+<rect x="202.4" y="62.0" width="4" height="24" rx="2" fill="#ffc399"/>
+<rect x="212.0" y="68.0" width="4" height="12" rx="2" fill="#ffc399"/>
+<rect x="221.6" y="71.0" width="4" height="6" rx="2" fill="#ffc399"/>
+<rect x="231.2" y="72.5" width="4" height="3" rx="2" fill="#ffc399"/>
+<text x="20" y="118" font-size="18" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">El propietario llama</text>
+<text x="20" y="139" font-size="13" fill="#e4e0ff">a cualquier hora del día</text>
+<path d="M131.0 152V176" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="0" y="180" width="262" height="150" rx="12" fill="#5b49e4"/>
+<text x="20" y="214" font-size="18" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">El agente conversa</text>
+<text x="20" y="240" font-size="14.5" fill="#e4e0ff">Escucha y diagnostica.</text>
+<text x="20" y="261" font-size="14.5" fill="#e4e0ff">Orienta con el manual de uso.</text>
+<text x="20" y="282" font-size="14.5" fill="#e4e0ff">Lee los datos en voz alta y</text>
+<text x="20" y="303" font-size="14.5" fill="#e4e0ff">registra el caso.</text>
+<path d="M131.0 330V354" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="0" y="358" width="262" height="150" rx="12" fill="#211939"/>
+<text x="20" y="392" font-size="18" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Las reglas deciden</text>
+<text x="20" y="418" font-size="14.5" fill="#cbc3e0">Garantía legal (art. 18 LGUC).</text>
+<text x="20" y="439" font-size="14.5" fill="#cbc3e0">¿Hace falta ir a terreno?</text>
+<text x="20" y="460" font-size="14.5" fill="#cbc3e0">Urgencia y responsable.</text>
+<text x="20" y="481" font-size="14.5" fill="#cbc3e0">Unidades conectadas.</text>
+<rect x="330" y="40.0" width="629" height="88" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="350" y="69.0" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Uso o mantención</text>
+<text x="350" y="92.0" font-size="14.5" fill="#5b5470">Se resuelve en la llamada, con la ficha del manual</text>
+<text x="350" y="112.0" font-size="14.5" fill="#5b5470">y su fuente. Sin visita.</text>
+<rect x="761" y="67.0" width="182" height="34" rx="17" fill="#eeebfc"/>
+<text x="852.0" y="89.0" font-size="14" fill="#39299c" font-weight="700" text-anchor="middle">Lo hace solo</text>
+<rect x="330" y="138.5" width="629" height="88" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="350" y="167.5" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Equipo propio de la inmobiliaria</text>
+<text x="350" y="190.5" font-size="14.5" fill="#5b5470">El sistema busca una hora, llama al técnico y</text>
+<text x="350" y="210.5" font-size="14.5" fill="#5b5470">agenda con su confirmación.</text>
+<rect x="761" y="165.5" width="182" height="34" rx="17" fill="#ffc399"/>
+<text x="852.0" y="187.5" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">Confirma el técnico</text>
+<rect x="330" y="237.0" width="629" height="88" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="350" y="266.0" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Subcontratista de la constructora</text>
+<text x="350" y="289.0" font-size="14.5" fill="#5b5470">Solicitud justificada, una por incidente. La acepta,</text>
+<text x="350" y="309.0" font-size="14.5" fill="#5b5470">pide antecedentes o la declina.</text>
+<rect x="761" y="264.0" width="182" height="34" rx="17" fill="#ffc399"/>
+<text x="852.0" y="286.0" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">Decide la constructora</text>
+<rect x="330" y="335.5" width="629" height="88" rx="10" fill="#ffffff" stroke="#cfc9d8" stroke-width="1.2"/>
+<text x="350" y="364.5" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Afecta a otras unidades</text>
+<text x="350" y="387.5" font-size="14.5" fill="#5b5470">Incidente de edificio y aviso preventivo solo a</text>
+<text x="350" y="407.5" font-size="14.5" fill="#5b5470">quienes comparten la instalación.</text>
+<rect x="761" y="362.5" width="182" height="34" rx="17" fill="#ffc399"/>
+<text x="852.0" y="384.5" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">Aprueba postventa</text>
+<rect x="330" y="434.0" width="629" height="88" rx="10" fill="#ffffff" stroke="#b9342a" stroke-width="1.2"/>
+<text x="350" y="463.0" font-size="16.5" fill="#b9342a" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Posible fuga de gas</text>
+<text x="350" y="486.0" font-size="14.5" fill="#5b5470">Alerta inmediata a la guardia y la administración.</text>
+<text x="350" y="506.0" font-size="14.5" fill="#5b5470">Sin acuse en 5 minutos, al respaldo.</text>
+<rect x="761" y="461.0" width="182" height="34" rx="17" fill="#ffc399"/>
+<text x="852.0" y="483.0" font-size="14" fill="#211939" font-weight="700" text-anchor="middle">Alguien acusa recibo</text>
+<path d="M262 433H296" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M296 84.0V478.0" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M296 84.0H327" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M296 182.5H327" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M296 281.0H327" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M296 379.5H327" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<path d="M296 478.0H327" fill="none" stroke="#a89fc0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#f)"/>
+<rect x="0" y="554.5" width="960" height="62" rx="12" fill="#ffc399"/>
+<text x="20" y="581.5" font-size="16.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Después de la visita, quien fue confirma o corrige al agente</text>
+<text x="20" y="602.5" font-size="14" fill="#4a3a52">Lo corregido manda: alimenta el panel de la constructora, con las fallas por partida y por subcontratista.</text>
+</svg>

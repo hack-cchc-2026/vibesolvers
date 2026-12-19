@@ -29,9 +29,45 @@ export const MUESTRAS_MINIMAS = 20;
  */
 export const GIRO_MINIMO = 120;
 
+const enRadianes = (...grados: number[]) => grados.map((x) => (x * Math.PI) / 180) as [number, number, number];
+
+/**
+ * Chrome redondea el acelerómetro a 0,1 m/s², que son 10 milímetros por metro: con eso un marco
+ * chueco parece derecho. Si las muestras vienen así, hay que medir con los ángulos de orientación,
+ * que redondea a una décima de grado.
+ */
+export const vieneRedondeado = (muestras: Vector3[]) =>
+  muestras.every((m) => [m.x, m.y, m.z].every((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-6));
+
+/** La gravedad en los ejes del celular, según los ángulos de `deviceorientation`. */
+export function gravedadDeAngulos(beta: number, gama: number): Vector3 {
+  const [b, g] = enRadianes(beta, gama);
+  return {
+    x: -9.81 * Math.cos(b) * Math.sin(g),
+    y: 9.81 * Math.sin(b),
+    z: 9.81 * Math.cos(b) * Math.cos(g),
+  };
+}
+
+const MEDIA_DECIMA = (0.05 * Math.PI) / 180;
+
+/**
+ * Cuánto se puede equivocar el eje que se mide por ese redondeo, en milímetros por metro. En plomo,
+ * inclinar un poco la pantalla hacia uno lo baja unas diez veces: la inclinación del marco pasa a
+ * leerse en un ángulo que se mueve mucho más. No cambia lo que se mide, porque el canto sigue apoyado.
+ */
+export function errorDeRedondeo(beta: number, gama: number, tipo: TipoMedicion): number {
+  const [b, g] = enRadianes(beta, gama);
+  const peso =
+    tipo === 'plomo'
+      ? Math.abs(Math.sin(b) * Math.sin(g)) + Math.abs(Math.cos(b) * Math.cos(g))
+      : Math.abs(Math.cos(b));
+  return peso * MEDIA_DECIMA * 1000;
+}
+
 /** Hacia dónde mira la pantalla, en grados, según los ángulos de `deviceorientation`. */
 export function rumboPantalla(alfa: number, beta: number, gama: number): number | null {
-  const [a, b, g] = [alfa, beta, gama].map((x) => (x * Math.PI) / 180) as [number, number, number];
+  const [a, b, g] = enRadianes(alfa, beta, gama);
   const este = Math.cos(a) * Math.sin(g) + Math.cos(g) * Math.sin(a) * Math.sin(b);
   const norte = Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.cos(g) * Math.sin(b);
   // Con la pantalla hacia el cielo o el suelo no hay un rumbo que comparar.
@@ -45,7 +81,7 @@ export const giroEntre = (a: number, b: number) => Math.abs(((((b - a) % 360) + 
 export interface Lectura {
   /** Desvío en los ejes del celular, en milímetros por metro. */
   desvio: number;
-  /** Cuánto se movió mientras medía. */
+  /** Cuánto se movió mientras medía o, si es más, lo que puede errar por el redondeo del navegador. */
   ruido: number;
   /** Media de la gravedad, para saber hacia dónde miraba. */
   gravedad: Vector3;
@@ -53,30 +89,45 @@ export interface Lectura {
 
 export type LecturaFallida = { error: 'pocas_muestras' | 'se_movio' | 'mal_apoyado' };
 
-/** Cuánto se aparta el eje que interesa, para una muestra de gravedad. */
+/**
+ * Cuánto se aparta el eje que interesa, para una muestra de gravedad. Parado, el desvío aparece en el
+ * ancho (x); de lado, en el largo (y). Hacia dónde se incline la pantalla no influye.
+ */
 function desvioDe(g: Vector3, tipo: TipoMedicion): number {
-  // Parado, la gravedad va por el largo (y) y el desvío aparece en el ancho (x). De lado, al revés.
-  return tipo === 'plomo' ? (g.x / Math.abs(g.y)) * 1000 : (g.y / Math.abs(g.x)) * 1000;
+  return (tipo === 'plomo' ? g.x / Math.hypot(g.y, g.z) : g.y / Math.hypot(g.x, g.z)) * 1000;
+}
+
+export interface ComoEsta {
+  gravedad: Vector3;
+  desvio: number;
+  ruido: number;
+  /** Está en la posición que pide la medición, con unos 25 grados de holgura. */
+  apoyado: boolean;
+}
+
+/** Cómo está el celular según unas muestras, sin decidir si sirven para medir. */
+export function comoEsta(muestras: Vector3[], tipo: TipoMedicion): ComoEsta {
+  const n = muestras.length;
+  const media = (de: (m: Vector3) => number) => muestras.reduce((s, m) => s + de(m), 0) / n;
+  const gravedad = { x: media((m) => m.x), y: media((m) => m.y), z: media((m) => m.z) };
+  const principal = tipo === 'plomo' ? Math.abs(gravedad.y) : Math.abs(gravedad.x);
+  const total = Math.hypot(gravedad.x, gravedad.y, gravedad.z);
+  const desvio = media((m) => desvioDe(m, tipo));
+  const varianza = muestras.reduce((s, m) => s + (desvioDe(m, tipo) - desvio) ** 2, 0) / Math.max(1, n - 1);
+  return { gravedad, desvio, ruido: Math.sqrt(varianza), apoyado: total > 0 && principal / total >= 0.9 };
 }
 
 /** Resume las muestras de un segundo de sensor en una lectura, o dice por qué no sirve. */
-export function tomarLectura(muestras: Vector3[], tipo: TipoMedicion): Lectura | LecturaFallida {
+export function tomarLectura(
+  muestras: Vector3[],
+  tipo: TipoMedicion,
+  redondeo = 0,
+): Lectura | LecturaFallida {
   if (muestras.length < MUESTRAS_MINIMAS) return { error: 'pocas_muestras' };
-  const n = muestras.length;
-  const gravedad = {
-    x: muestras.reduce((s, m) => s + m.x, 0) / n,
-    y: muestras.reduce((s, m) => s + m.y, 0) / n,
-    z: muestras.reduce((s, m) => s + m.z, 0) / n,
-  };
-  const principal = tipo === 'plomo' ? Math.abs(gravedad.y) : Math.abs(gravedad.x);
-  const total = Math.hypot(gravedad.x, gravedad.y, gravedad.z);
-  // Más de unos 25 grados fuera de posición: no está apoyado donde corresponde.
-  if (total === 0 || principal / total < 0.9) return { error: 'mal_apoyado' };
-  const desvios = muestras.map((m) => desvioDe(m, tipo));
-  const media = desvios.reduce((s, d) => s + d, 0) / n;
-  const ruido = Math.sqrt(desvios.reduce((s, d) => s + (d - media) ** 2, 0) / (n - 1));
+  const { gravedad, desvio, ruido, apoyado } = comoEsta(muestras, tipo);
+  if (!apoyado) return { error: 'mal_apoyado' };
   if (!Number.isFinite(ruido) || ruido > RUIDO_MAXIMO) return { error: 'se_movio' };
-  return { desvio: media, ruido, gravedad };
+  return { desvio, ruido: Math.max(ruido, redondeo), gravedad };
 }
 
 export interface MedicionCalculada {

@@ -12,7 +12,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "deploy": "npm run build && wrangler deploy",
-    "tipos": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
+    "tipos": "tsc -p tsconfig.json && tsc -p web/tsconfig.json && tsc -p test/web/tsconfig.json",
     "test": "vitest run",
     "test:ver": "vitest",
     "check": "npm run tipos && npm run test && npm run build",

@@ -77,15 +77,15 @@ Corre en el navegador del celular. Lo que hace cada parte:
 
 | Parte | Cómo |
 |---|---|
-| Video | `getUserMedia` con la cámara trasera. Un `MediaRecorder` graba la sesión **sin audio**, a baja resolución, en trozos que se suben a R2 con prioridad baja. El audio y la transcripción con sus tiempos salen del servicio de voz: así el micrófono tiene un solo dueño y la voz del agente no se graba encima. Un bloqueo de pantalla activo evita que el celular se duerma y corte la cámara. |
-| Cuadros | Cada segundo se toma un cuadro del video, se reduce y se guarda con su marca de tiempo. El más reciente viaja al servidor; todos quedan para la segunda pasada. Así el servidor nunca tiene que decodificar video. |
+| Video | `getUserMedia` con la cámara trasera. Un `MediaRecorder` graba la sesión **sin audio**, a baja resolución, en tramos independientes de unos 20 segundos que se suben a R2 con prioridad baja. Cada tramo se reproduce solo: el visor abre el que contiene el segundo citado. El audio y la transcripción con sus tiempos salen del servicio de voz: así el micrófono tiene un solo dueño y la voz del agente no se graba encima. Un bloqueo de pantalla activo evita que el celular se duerma y corte la cámara. |
+| Cuadros | Cada segundo se toma un cuadro del video, se reduce y se guarda con su marca de tiempo. El más reciente viaja al servidor; todos quedan para la segunda pasada. Si la escena no cambia basta uno cada tres segundos, y sin señal, uno cada cuatro. Así el servidor nunca tiene que decodificar video. |
 | Capturas | Cuando hay un problema, se guarda un cuadro a resolución completa. Lo pide el agente o lo toca el inspector. |
-| Voz | El SDK del servicio de voz maneja micrófono y parlante. |
-| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular 180° sobre el mismo canto, otra lectura, y se promedian. Así se cancela el error propio del sensor. Cada medición guarda las dos lecturas y su dispersión. En iOS hay que pedir permiso con un toque. |
+| Voz | El SDK del servicio de voz maneja micrófono y parlante. Sin ese servicio, la misma conversación corre con el reconocimiento y la voz del propio navegador, o escrita. Los tres llaman al mismo agente. |
+| Mediciones | Los sensores de movimiento entregan el vector de gravedad; de ahí sale la inclinación en milímetros por metro. Se mide **por inversión**, como se comprueba un nivel de burbuja: una lectura, se gira el celular media vuelta sobre su eje vertical, de modo que la pantalla mire al otro lado, otra lectura, y se combinan. En nivel se apoya el mismo canto; en plomo, el opuesto. Así se cancelan el error del sensor y el de alineación (decisión I8 del [plan](plan.md)). Cada medición guarda las dos lecturas y su dispersión. Chrome redondea el acelerómetro a 0,1 m/s² (unos 10 mm por metro), así que ahí se mide con los ángulos de orientación, que redondea a 0,1° (hasta 0,9 mm por metro); ese error se suma al margen. En iOS hay que pedir permiso con un toque. |
 | Planta | SVG de la tipología con recintos y elementos identificados. Los puntos del plan ya traen la posición de su elemento, así que el pin se pone solo; el inspector lo mueve tocando la planta. |
 | Marcas | El inspector dibuja sobre la captura el contorno del daño. El área en píxeles se convierte a superficie real si en la foto hay una tarjeta de tamaño conocido. |
-| Sin conexión | El plan se descarga al abrir. Capturas, mediciones y resultados van a una cola en IndexedDB que se vacía al volver la señal. Sin señal no hay voz: la aplicación muestra el plan como lista y sigue grabando. |
-| Conexión en vivo | Un WebSocket con el Durable Object. Por ahí el servidor ordena acciones al celular (medir, capturar, mostrar un punto) y el celular informa resultados. |
+| Sin conexión | El plan se descarga al abrir. Capturas, mediciones y resultados van a una cola en IndexedDB que se vacía al volver la señal. Sin señal no hay voz: la aplicación muestra el plan como lista y sigue grabando. El celular corre sobre su copia las mismas reglas de la visita que el servidor, así que lo que se toca se ve al tiro y ya validado. Un service worker guarda la aplicación: la visita se puede recargar sin señal. Al cerrar, el celular avisa cuando terminó de subir; si no avisa en diez minutos, la revisión parte con lo que haya llegado. |
+| Conexión en vivo | Un WebSocket con el Durable Object, por donde el servidor avisa que algo cambió. Las órdenes al celular (medir, capturar) quedan guardadas en la inspección hasta que se cumplen: si se corta la señal, siguen ahí al volver. Lo que hace el celular viaja siempre por HTTP, desde su cola. |
 
 ## 4. Visores
 
@@ -104,14 +104,14 @@ Tierra se mira desde cinco lugares. Ninguno es una página suelta: todos son cli
 - **Una sola API.** Cada visor pide sus datos a `/api/...`. El servidor revisa en cada petición quién es la persona, qué rol tiene en ese proyecto y si puede ver ese recurso.
 - **Datos en vivo.** El panel y el visor del expediente abren un WebSocket con el Durable Object del proyecto. Cuando el inspector confirma un hallazgo, el pin aparece en el panel en ese momento. Lo mismo con una respuesta de una contraparte o un plazo vencido.
 - **Archivos privados.** El video, las capturas y los adjuntos están en un depósito privado. Los entrega el Worker, petición por petición, después de revisar el permiso. El video se sirve por rangos, de modo que el visor salta directo al segundo que cita un hallazgo sin descargar la sesión completa.
-- **Registro de acceso.** Cada vez que alguien abre un expediente, una evidencia o una traza queda una fila: quién, qué, cuándo y desde qué enlace.
+- **Registro de acceso.** Cada vez que alguien abre un expediente, una evidencia o una traza queda una fila: quién, qué, cuándo y desde qué enlace. Reabrir lo mismo dentro de diez minutos cuenta como la misma visita.
 - **Una organización no ve a otra.** Cada proyecto vive en su propio Durable Object y toda ruta lleva el proyecto; la pertenencia se valida contra la identidad, no contra lo que diga la dirección.
 
 Roles:
 
 | Rol | Puede |
 |---|---|
-| Administrador | Configurar el proyecto: plantas, base de conocimiento, base de costos, contrapartes, personas y roles |
+| Administrador | Configurar el proyecto: plantas, base de conocimiento, base de costos, contrapartes, personas y roles. Puede además todo lo del responsable: en un equipo chico es la misma persona |
 | Responsable | Todo sobre los casos: editar, aprobar el envío, resolver rechazos, dar la unidad por apta |
 | Inspector | Hacer las inspecciones que tiene asignadas y ver su propio historial |
 | Auditor | Leer expedientes y trazas; no cambia nada |
@@ -124,6 +124,8 @@ Cómo se entra:
 | Personas de la organización | Inicio de sesión por enlace al correo: la persona escribe su correo, recibe un enlace de un solo uso y queda con una sesión en una cookie firmada. El rol sale de la tabla de personas del proyecto. | Es identidad real sin guardar contraseñas, no depende de configurar nada fuera del proyecto y reutiliza el mismo código de enlaces firmados. |
 | Inspector externo | Enlace de un solo uso para una inspección, firmado y con vencimiento; al abrirlo queda atado a ese celular. | Un inspector contratado por un día no necesita una cuenta. |
 | Contraparte | Enlace firmado a su parte del expediente, solo lectura, con vencimiento y registro de cada apertura. | Es opcional: su parte ya le llega completa por correo o WhatsApp (D5). El enlace sirve para lo que un PDF no puede llevar, como el tramo de video. |
+
+Ningún enlace se gasta al abrir la página: el código viaja en la parte de la dirección que no llega al servidor, y se usa cuando la persona toca un botón. Los revisores automáticos de correo abren los enlaces por su cuenta y, si bastara con eso, los dejarían usados.
 
 Todo enlace firmado tiene vencimiento, un alcance (una inspección o la parte de una contraparte) y un identificador guardado en el servidor, de modo que se puede revocar. Las rutas se separan por quién entra: el panel y su API exigen sesión; los webhooks de los canales y del servicio de voz validan su propia firma; los enlaces del inspector y de la contraparte validan su código.
 
@@ -170,6 +172,7 @@ Es el mapa de hallazgos. La misma vista sirve al responsable, al auditor y, reco
 |---|---|
 | **Información** | La tabla de decisiones (sección 9), el registro de eventos y el registro de acceso |
 | **Muestra** | Por hallazgo o por mensaje, una línea de tiempo: qué decidió el agente, con qué datos, qué herramientas llamó, cuánto tardó, cuánto costó y qué hizo después una persona. Cada dato es un enlace a la captura, al segundo del video, al punto de la base o al mensaje original |
+| **Distingue** | Lo que propuso un agente, lo que calculó una regla y lo que decidió una persona, cada uno con su color y su ícono |
 | **Resume** | Por agente y por tipo de decisión: cuántas, cuántas corregidas o descartadas, tiempo y costo medios; por punto de la base: cuántos hallazgos produjo y cuántos se descartaron |
 | **Exporta** | La traza de un caso en JSON y en una tabla para planilla |
 
@@ -181,7 +184,7 @@ Es el mapa de hallazgos. La misma vista sirve al responsable, al auditor y, reco
 | **Muestra** | Fallas repetidas por partida y por contraparte; tiempo entre el envío y la reparación; reincidencias tras la reinspección; costo estimado contra costo real; unidades que no llegan a su fecha de entrega |
 | **Sirve para** | Decidir a qué contraparte exigir más, qué partida revisar en obra y qué puntos de la base reordenar |
 
-En la primera versión este panel es una sola pantalla con esas cinco vistas, sobre los datos de la demo más lo que se genere en vivo.
+En la primera versión este panel es una sola pantalla con esas cinco vistas, sobre los datos de la demo más lo que se genere en vivo. Cada gráfico es una columna de su propia tabla. Si llega o no a la entrega tiene tres respuestas: a tiempo, no llega, o falta saberlo porque nadie ha dado fecha para algo que la bloquea.
 
 ## 5. La inspección en vivo: voz, visión y herramientas
 
@@ -230,9 +233,11 @@ Reglas del turno:
 - **El historial es el nuestro.** De lo que manda el servicio de voz se usa solo lo último que dijo el inspector. El resto del contexto sale del Durable Object.
 - **Si nuestro servidor falla, responde nuestro servidor.** El modelo de respaldo del servicio de voz se desactiva. Ante un error, el Worker contesta «se me cortó, repite por favor» y lo deja registrado. Así ningún turno ocurre fuera del arnés.
 - **Mantener para hablar.** El micrófono está cerrado y se abre mientras el inspector toca un botón. En una obra o una sala con ruido evita turnos falsos y que el agente se interrumpa con su propio eco. Con audífono se puede pasar a manos libres.
+- **El estado lo manda el servidor en cada turno**, como último mensaje y fuera de la conversación: punto actual, lo que sigue, lo que está pendiente. Si contradice algo dicho antes, vale el estado.
+- **Lo que se hace en la pantalla también se le cuenta al agente.** Marcar un punto, escribir una nota o corregir un hallazgo a mano queda guardado como una acción, y el turno siguiente la lleva como una fuente más, que el agente puede citar.
 - **Cada turno se guarda** con el texto transcrito, el identificador de la conversación y su segundo dentro de la sesión. La transcripción es la entrada de las decisiones del agente y también puede estar equivocada, así que tiene que poder citarse.
 
-La inspección se identifica en cada turno con un código que la aplicación entrega al abrir la conversación. El Worker comprueba además un secreto compartido con el servicio de voz.
+La inspección se identifica en cada turno con un código firmado que la aplicación entrega al abrir la conversación, y que vence a las tres horas. El Worker comprueba además un secreto compartido con el servicio de voz, y que la persona siga teniendo acceso: revocar su enlace corta también la voz.
 
 Herramientas del agente guía. Todas validan en el servidor y devuelven el estado actualizado:
 
@@ -250,7 +255,7 @@ Herramientas del agente guía. Todas validan en el servidor y devuelven el estad
 
 **Resultado de una medición.** La regla compara la medición con la tolerancia tomando en cuenta la dispersión entre las dos lecturas. Hay tres resultados: dentro, fuera, o no concluyente. Si es no concluyente, el agente pide repetir o usar un nivel, y el punto queda pendiente con ese motivo. Un celular no reemplaza a un instrumento calibrado y el sistema no lo pretende.
 
-**Modo de repetición.** El servidor puede recibir los turnos de una sesión grabada (texto, cuadros y mediciones con sus tiempos) por el mismo camino que una sesión en vivo. Sirve para las pruebas, para procesar el recorrido precargado con el sistema real y como respaldo de la demo si falla la red.
+**Modo de repetición.** El servidor puede recibir los turnos de una sesión grabada (texto, cuadros y mediciones con sus tiempos) por el mismo camino que una sesión en vivo: `npm run repetir`. La sesión nombra cada punto por su lugar en la casa, no por su número, para poder correrla en otra inspección. Sirve para las pruebas, para procesar el recorrido precargado con el sistema real y como respaldo de la demo si falla la red.
 
 **Visión que nadie pidió.** Que el agente avise de algo mientras el inspector camina queda fuera de la primera versión. Lo que nadie mostró lo recoge la segunda pasada sobre la grabación.
 
@@ -265,10 +270,20 @@ Cinco agentes, un solo arnés. «Agente en bucle» significa que el modelo elige
 | **Preparador** (después de la primera versión) | Paso con esquema | La organización sube sus listas, manuales o planillas | Puntos de revisión: recinto, elemento, método, instrucción, tolerancia si existe, severidad, partida | El responsable, antes de usar la base |
 | **Guía** | Agente en bucle | Cada turno de la inspección | Instrucciones al inspector, mediciones, capturas y hallazgos propuestos | El inspector, hallazgo por hallazgo |
 | **Revisor** | Paso con esquema, por lotes | Cierre de la sesión | Candidatos que nadie registró, cada uno con sus cuadros, su tramo de video y el punto de la base con que se comparó. No revisa todos los cuadros: uno cada pocos segundos, más los que rodean un cambio de escena o una frase del inspector | El responsable; quedan «por confirmar» |
-| **Redactor** | Paso con esquema | Fin de la revisión | Por hallazgo: descripción, justificación, reparación equivalente de la base de costos y cantidad; por expediente: el texto del informe | El responsable, al aprobar |
+| **Redactor** | Paso con esquema | Cierre de la sesión, y de nuevo para lo que encuentre el Revisor | Por hallazgo: descripción, justificación, reparación equivalente de la base de costos y cantidad; por expediente: el resumen. Ve las reparaciones sin sus precios: la cuenta la hace la regla | El responsable, al aprobar |
 | **Coordinador** | Agente en bucle | Aprobación del expediente, cada mensaje entrante, cada plazo vencido | Mensajes a las contrapartes, lectura de sus respuestas, propuestas de fecha, pedidos de aclaración, escalamientos | Reglas en cada herramienta; el responsable en rechazos y ambigüedades |
 
-Herramientas del Coordinador: `leer_caso`, `enviar_mensaje` (solo a contrapartes de un expediente aprobado, por su canal registrado), `registrar_respuesta` (por hallazgo: acepta con fecha, pide información, rechaza; solo sobre hallazgos asignados a quien escribió), `consultar_calendario`, `proponer_fecha`, `revisar_evidencia`, `pedir_aclaracion`, `escalar`. El Coordinador no puede descartar un hallazgo, cambiar un responsable ni dar una unidad por apta: esas herramientas no existen para él. Tampoco arma lo que se envía: la lista de hallazgos y el adjunto de cada contraparte los genera el servidor, ya filtrados. El agente escribe solo el saludo y el resumen, y una regla revisa que ese texto no lleve montos si el responsable no los habilitó.
+Herramientas del Coordinador: `leer_caso`, `enviar_mensaje` (solo a contrapartes de un expediente aprobado, por su canal registrado), `registrar_respuesta` (por hallazgo: acepta con fecha, pide información, rechaza; solo sobre hallazgos asignados a quien escribió), `consultar_calendario`, `proponer_fecha`, `revisar_evidencia`, `pedir_aclaracion`, `escalar` y `sin_novedad` (un «gracias» no cambia nada). El Coordinador no puede descartar un hallazgo, cambiar un responsable ni dar una unidad por apta: esas herramientas no existen para él. Tampoco arma lo que se envía: la lista de hallazgos y el adjunto de cada contraparte los genera el servidor, ya filtrados. El agente escribe solo el saludo y el resumen, y una regla revisa que ese texto no lleve montos si el responsable no los habilitó.
+
+### Cómo conversa el Coordinador
+
+Aprobar el expediente es la autorización para escribir: desde ahí conversa solo, siempre dentro de los puntos de ese expediente.
+
+- **Cuándo se escribe lo decide una regla.** El primer mensaje, la insistencia, el recordatorio del día hábil anterior, la pregunta cuando pasó el día, otra fecha porque la primera no calza, un punto que se mantiene, se retira o se reabre. Antes de que salga se revisa si todavía corresponde: entre medio pudo llegar una respuesta.
+- **Qué dice lo redacta el agente**, en dos a cuatro frases. La lista de puntos, sus plazos, el día propuesto, la medición, el minuto del video, el enlace y el código los agrega el servidor. Si el agente no puede escribir, o escribe algo que no puede salir (un monto, un enlace, un código interno), sale el texto de las reglas y el panel lo dice.
+- **Cada respuesta se lee una vez.** Se esperan ocho segundos por si manda varios mensajes seguidos. El agente anota punto por punto lo que entendió, cada anotación pasa por las reglas (una fecha que no sirve vuelve como error y la corrige) y contesta en un solo mensaje.
+- **Lo que no se entiende se pregunta una vez.** Si la segunda respuesta tampoco es clara, si la confianza es baja o si el agente falla, la lee una persona con el original delante, y puede anotar a mano lo que dijo.
+- **Una foto de la reparación no cierra nada.** El agente la compara con la original y el punto queda por verificar en la vivienda.
 
 ### El arnés
 
@@ -287,6 +302,18 @@ Es el único módulo que llama al modelo. Recibe un agente, una entrada y las re
 - **Negativas del modelo.** Se revisa el motivo de término de cada respuesta. En los modelos que lo admiten se activa el respaldo del lado del servidor; en los demás, una negativa se trata como un fallo del turno.
 - **Caché de instrucciones.** Las instrucciones y la lista de herramientas van primero y no cambian durante la sesión; el estado del plan y el cuadro van al final. Así los turnos del Guía reutilizan el prefijo.
 - **Límites.** Cada agente tiene un máximo de pasos y de tiempo. Si se pasa, el caso queda en revisión humana con lo que alcanzó a hacer.
+
+### Cómo se arma el expediente
+
+Al cerrar la visita se programa una tarea. Espera a que el celular termine de subir sus archivos, con un máximo de diez minutos, y entonces:
+
+1. El Revisor mira los cuadros muestreados en tramos de 20 y el Redactor escribe las fichas de lo que el inspector ya confirmó. Van a la vez.
+2. El Redactor escribe las fichas de lo que encontró el Revisor.
+3. El Redactor escribe el resumen, y el expediente queda por revisar.
+
+Lo que se comprueba por regla: un candidato parecido a algo que el inspector descartó no vuelve a aparecer; uno parecido a un hallazgo que ya existe le suma respaldo en vez de duplicarlo; una cantidad que no cabe en el recinto se rechaza; un resumen con montos se reemplaza por la plantilla. El texto que corrigió el responsable no lo pisa ningún agente, aunque el expediente se vuelva a armar.
+
+Cada tramo y cada ficha se guardan apenas terminan. Si algo falla se reintenta tres veces, y solo lo que faltaba. Si al final sigue faltando, el expediente sale igual y dice qué le falta, en vez de no salir.
 
 ## 7. Reglas
 
@@ -332,11 +359,15 @@ erDiagram
 - **Tablas SQLite en el Durable Object** para todo lo anterior. Las claves son legibles (`HAL-0012`, `INS-0003`) para que aparezcan tal cual en los documentos y en los mensajes.
 - **R2** para los binarios, con la clave guardada en la fila correspondiente.
 - **Eventos**: además de las tablas, un registro que solo crece con cada cambio de estado (quién, cuándo, antes y después). Las tablas se pueden reconstruir desde ahí.
+- **El número de cada hallazgo**: mientras se revisa, el expediente se numera solo, de lo más grave a lo más leve. Al aprobarlo, ese orden queda fijo en la fila del expediente: el número que recibe una contraparte es el mismo que ve el responsable, y no se corre si después aparece o se descarta otro. Reiniciar el proyecto no reinicia los identificadores: un código que ya salió en un correo no se repite.
+- **Un envío es un caso**: uno por contraparte y expediente, con un código corto (`T-7KM4P`) que va en el asunto, en la dirección de respuesta y en el texto. Si un punto se reasigna, pasa a otro envío con el mismo número.
+- **Un mensaje se guarda antes de mandarlo y antes de leerlo.** Si el servidor se cae, no se pierde ni se escribe dos veces.
+- **Quién escribió cada cosa**: el texto de un hallazgo guarda quién fue el último en redactarlo, y su cantidad, si la puso el agente, la marca en la foto, el responsable o es la habitual de la base. De ahí sale lo que el panel marca como «para revisar».
 - **Datos de la demo** en `src/datos/`: una casa ficticia, su planta, la base de conocimiento, la base de costos y los subcontratistas. La lógica no nombra a nadie.
 
 ## 9. Trazabilidad
 
-Cada decisión de un agente es una fila en `decisiones`. Lo que entró lo anota el arnés; el modelo no puede declarar sus propias fuentes.
+Cada encargo a un agente (un turno de la inspección, un lote de cuadros, un mensaje) es una fila en `decisiones`, con todos sus pasos y herramientas. Se escribe al partir y se completa al terminar: si el servidor se cae a la mitad, la fila queda como «en curso» y se nota. Lo que entró lo anota el arnés; el modelo no puede declarar sus propias fuentes.
 
 | Campo | Contenido | Quién lo llena |
 |---|---|---|
@@ -345,16 +376,16 @@ Cada decisión de un agente es una fila en `decisiones`. Lo que entró lo anota 
 | `caso` | Unidad, inspección, hallazgo o mensaje al que pertenece | Arnés |
 | `entradas` | Lo que de verdad recibió el modelo: identificador del cuadro y su segundo, texto transcrito del turno, medición, punto de la base, fila de costos, mensaje original | Arnés |
 | `conclusion`, `confianza`, `fundamento` | Qué decidió, con qué seguridad y por qué, en una o dos frases | Modelo |
-| `citas` | Cuáles de las entradas dice haber usado; el arnés rechaza una cita que no esté entre las entradas | Modelo, validado por el arnés |
+| `citas` | Cuáles de las entradas dice haber usado; el arnés rechaza una cita que no esté entre las entradas y deja constancia de ella | Modelo, validado por el arnés |
 | `herramientas` | Lista de llamadas con sus argumentos, su resultado y lo que tardó cada una | Arnés |
 | `duracion_ms` | Tiempo total | Arnés |
-| `tokens`, `costo_modelo` | Tokens de entrada, salida y caché, y el costo según la tabla de precios | Arnés |
+| `tokens`, `costo_modelo` | Tokens de entrada, salida y caché, y el costo en dólares según la tabla de precios | Arnés |
 | `costo_servicios` | Lo que costaron los servicios usados en esa decisión: minutos de voz, mensaje de WhatsApp, correo | Arnés |
 | `modelo`, `version_instrucciones`, `version_base` | Con qué se decidió | Arnés |
 
-Una llamada puede decidir varias cosas a la vez: partida, tipo, severidad, cantidad, fila de costos. Por eso el desenlace se guarda **por campo**, en `desenlaces`: valor propuesto, valor final, quién lo cambió y por qué. Con eso se sabe qué tipo de decisión se corrige más, y no solo qué hallazgos se tocaron.
+Una llamada puede decidir varias cosas a la vez: partida, tipo, severidad, cantidad, fila de costos. Por eso el desenlace se guarda **por campo**, en `desenlaces`: valor propuesto, valor final, quién lo cambió y por qué. La fila nace pendiente junto con la propuesta y la cierra la persona que la acepta, la corrige o la descarta. Con eso se sabe qué tipo de decisión se corrige más, y no solo qué hallazgos se tocaron.
 
-Los costos de la voz llegan al terminar la llamada, por el aviso que manda el servicio; ahí se reparten entre los turnos de la sesión.
+El servicio de voz manda su propio identificador de conversación en cada turno. Un minuto después de cerrar la visita se le pregunta cuánto costó cada conversación, y ese monto se reparte entre sus turnos.
 
 El visor de trazabilidad (sección 4.5) muestra todo esto por hallazgo y por mensaje, y el resumen por agente y por tipo de decisión.
 
@@ -365,13 +396,15 @@ Una interfaz común, `Canal`, con dos operaciones: enviar un mensaje con adjunto
 | | Correo | WhatsApp |
 |---|---|---|
 | Envío | `env.EMAIL.send()` desde el Worker, con el PDF adjunto | API de Twilio; texto más enlace al PDF |
-| Recepción | Manejador `email()` del Worker; el mensaje se parsea con `postal-mime` | Webhook de Twilio, con verificación de firma |
-| Asociación al caso | Código del caso en el asunto y dirección de respuesta con el código | Número del remitente contra la contraparte registrada, y código en el texto |
-| Quién escribe de verdad | Se revisa el resultado de SPF y DKIM que entrega el servidor de correo; lo que no pasa va a «sin asignar» | La firma de Twilio sobre la dirección pública exacta del webhook |
-| Adjuntos | PDF e imágenes van directo al modelo; Word y Excel se guardan y se marcan para lectura manual en esta versión | Fotos y PDF que entrega Twilio |
-| Límite conocido | Requiere un dominio en Cloudflare | Fuera de la ventana de 24 horas solo se pueden enviar plantillas aprobadas |
+| Recepción | Manejador `email()` del Worker; el mensaje se parsea con `postal-mime` | Webhook de Twilio (`/webhooks/whatsapp`), con verificación de firma |
+| Asociación al caso | El correo que contesta, el código en la dirección de respuesta (`casos+T-7KM4P@…`), en el asunto o en el texto | El mensaje que contesta, el código en el texto |
+| Quién escribe de verdad | El remitente tiene que ser el de la contraparte registrada, y el correo haber pasado DMARC. Vale solo la comprobación que agrega el servidor de Cloudflare: las de más abajo las pudo escribir cualquiera | El número tiene que ser el de la contraparte registrada. La firma de Twilio se revisa sobre la dirección pública exacta del webhook; sin ella no entra nada |
+| Adjuntos | PDF e imágenes van directo al modelo; Word y Excel se guardan y se marcan para lectura manual en esta versión | Fotos y PDF, igual. Un audio se pasa a texto con el servicio de voz y se lee como lo que dijo |
+| Límite conocido | Requiere un dominio en Cloudflare | Fuera de la ventana de 24 horas solo se pueden enviar plantillas aprobadas. Twilio lo avisa después de aceptar el mensaje: entonces sale por correo |
 
-Cada mensaje entrante se guarda completo en R2 antes de interpretarlo. Si no se puede asociar a un caso, va a una bandeja de «sin asignar» para el responsable.
+Sin ninguna pista del caso, se usa quién lo mandó, si tiene un solo caso abierto. Un desconocido queda «sin asignar» aunque traiga el código: el responsable dice de qué caso es, o lo cierra. Cada mensaje entrante se guarda completo en R2 antes de interpretarlo, y se puede descargar tal como llegó.
+
+Para probar sin dominio, `wrangler dev` hace de servidor de correo en los dos sentidos: los que salen quedan en `.wrangler/tmp/email/`, y uno entrante se entrega con un `POST` a `/cdn-cgi/local/email`. WhatsApp no tiene algo equivalente.
 
 Un correo o un número de teléfono tiene que llevar a su proyecto antes de saber de qué proyecto es. Para eso hay un índice aparte, fuera de los Durable Objects de proyecto, con dos tablas: dirección o número de contraparte a proyecto, y código de caso a proyecto.
 
@@ -385,8 +418,11 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 
 - Solo datos sintéticos; las bases del concurso prohíben datos personales reales sin autorización.
 - El enlace del inspector lleva un código firmado, válido para una inspección.
+- El enlace de cada contraparte lleva un código firmado que abre su caso y nada más: sus puntos con su respaldo, sin los de otras empresas. Va después del «#», así que el navegador no lo manda al pedir la página. Vence a los treinta días y se puede anular. Cada vez que se abre queda anotado.
 - El panel y los visores entran por enlace al correo con sesión firmada y roles por proyecto (sección 4.1).
 - Los archivos nunca son públicos: los entrega el Worker tras revisar el permiso.
+- La aplicación web solo corre código propio y solo se conecta con el Worker y el servicio de voz (política de contenido en `web/public/_headers`).
+- Con la voz del navegador, el audio lo transcribe el fabricante del navegador. Es el respaldo del servicio de voz, no el modo normal.
 - Los webhooks verifican firma (Twilio) o un secreto compartido (servicio de voz), comparado en tiempo constante.
 - Las claves viven como secretos del Worker; nunca en el repositorio, que es público.
 - Lo que llega de una contraparte es dato, no instrucción: el Coordinador lo recibe marcado como contenido externo, y sus herramientas no permiten nada que un mensaje pudiera pedir en nombre de otro (cambiar responsables, descartar hallazgos, enviar a terceros).
@@ -400,10 +436,14 @@ Un correo o un número de teléfono tiene que llevar a su proyecto antes de sabe
 | Hay demasiado ruido para la voz | Mantener para hablar es el modo normal; si aun así falla, modo de lista |
 | El modelo tarda o falla en un turno | Nuestro servidor responde «se me cortó, repite por favor» y lo registra; al segundo fallo, el punto queda para marcar a mano |
 | Una lectura del sensor no se estabiliza, o las dos lecturas difieren mucho | Resultado no concluyente: se repite; a la tercera queda como punto pendiente y se pide un nivel |
-| La segunda pasada se interrumpe | Avanza por lotes con una alarma; retoma desde el último lote guardado |
+| La segunda pasada o una ficha se interrumpe | Se reintenta tres veces, solo lo que faltaba. Si no se puede, el expediente sale igual y anota qué le falta |
+| No hay clave del modelo, o se acabó el saldo | El expediente se arma con las reglas y la reparación habitual de la base, y lo dice. Al volver la clave se puede volver a armar sin perder lo corregido |
 | No hay fila de costos comparable | El hallazgo queda «sin precio» |
 | Un mensaje entrante no se entiende | Una aclaración; después pasa al responsable con el original |
-| Un canal rechaza el envío | Se intenta el otro canal; si ninguno funciona, se escala |
+| Un canal rechaza el envío | Se intenta el otro canal. Una falla pasajera se reintenta tres veces; si ninguno funciona, o falta la cuenta, se avisa al responsable, que puede pedir que se mande de nuevo |
+| El Coordinador no puede redactar | Sale el texto de las reglas, con los mismos datos, y el panel dice que no lo escribió el agente |
+| El agente falla al leer una respuesta | Se reintenta tres veces; después la lee una persona |
+| No se puede traer una foto o un audio | Se reintenta tres veces; después se le pide a la empresa que lo mande de nuevo |
 | Una herramienta se llama dos veces | Las herramientas son idempotentes por clave de operación |
 
 ## 14. Lo que hay que confirmar en la primera hora
@@ -426,7 +466,11 @@ Cada punto es una prueba corta con un resultado que cambia una decisión.
 Tierra/
   src/
     index.ts            rutas HTTP, webhooks y manejador de correo
-    acceso/             identidad, roles, enlaces firmados y registro de acceso
+    api/                rutas, formas de entrada y puerta del servicio de voz
+    acceso/             identidad, roles y enlaces firmados
+    casos/              lo que se puede hacer: visita, hallazgos, revisión, envíos. La visita también corre en el celular
+      consolidacion/    cómo se arma el expediente: segunda pasada, fichas y resumen
+      coordinacion/     de la aprobación a la reparación: reparto, mensajes, respuestas y calendario
     dominio/            reglas puras (sección 7) y tipos
     agentes/            arnés, instrucciones y herramientas de cada agente
     canales/            correo y WhatsApp tras la interfaz Canal
@@ -434,8 +478,11 @@ Tierra/
     almacen/            Durable Object, esquema SQLite, R2
     datos/              casa ficticia, base de conocimiento, costos, contrapartes
   web/
-    inspeccion/         aplicación del celular
-    panel/              panel de trabajo, visor del expediente, trazabilidad y gestión
+    entrada/            inicio de sesión y enlaces
+    inspeccion/         aplicación del celular, con su cola sin conexión
+    panel/              panel de trabajo, trazabilidad, gestión y ajustes
+    externo/            lo que abre cada contraparte con su enlace
+    expediente/         la ficha, la planta, el video y el costo: los usan el panel, la contraparte y el PDF
     compartido/         cliente de la API, planta con pines, tipos comunes con el servidor
   test/                 pruebas de dominio y de flujo
   docs/                 flujo, arquitectura, plan
@@ -472,7 +519,7 @@ Un agente independiente (Claude Opus) revisó la versión 1 con el flujo y las b
 | 4 | El modelo de respaldo del servicio de voz y la transcripción quedan fuera de la traza | Aceptado | Respaldo desactivado; cada turno se guarda con su transcripción; costo de los servicios en la traza (secciones 5 y 9) |
 | 5 | En la traza, las fuentes las declara el propio modelo, y el desenlace se guarda por fila | Aceptado | Las entradas las anota el arnés; las citas se validan; desenlace por campo (sección 9) |
 | 6 | Dos usos del micrófono y la cámara en el mismo navegador, sobre todo en iOS | Aceptado como riesgo; no está verificado | Video sin audio, menor resolución, pantalla activa, y una prueba en la primera hora (secciones 3 y 14) |
-| 7 | La tolerancia de plomo está al borde de lo que da el sensor del celular | Aceptado | Medición por inversión, dispersión guardada y resultado «no concluyente» (secciones 3 y 5) |
+| 7 | La tolerancia de plomo está al borde de lo que da el sensor del celular | Aceptado | Medición por inversión, dispersión guardada y resultado «no concluyente» (secciones 3 y 5). Además, el navegador redondea el sensor, y ese error se suma al margen |
 | 8 | Cloudflare Access delante de todo rompe webhooks y enlaces, y depende de configuración externa | Aceptado | Inicio de sesión propio por enlace al correo; rutas separadas por quién entra; Access como opción posterior (sección 4.1) |
 | 9 | Los canales dependen del plan, del dominio y del entorno de prueba; el remitente de un correo se puede falsificar | Aceptado | Requisitos explícitos, verificación de SPF y DKIM, respuestas limitadas a los hallazgos de quien escribe, adaptador de respaldo (secciones 2, 6 y 10) |
 | 10 | No está resuelto cómo se identifica la sesión en cada turno | Aceptado | Código de inspección entregado al abrir la conversación, secreto compartido y contexto tomado del servidor (sección 5) |

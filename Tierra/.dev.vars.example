@@ -1,0 +1,23 @@
+# Copia este archivo a .dev.vars (que git ignora) y completa lo que tengas.
+# En producción cada uno se guarda con: npx wrangler secret put NOMBRE
+
+# Firma enlaces y sesiones. Obligatorio. Cualquier texto aleatorio de 32 caracteres o más.
+SECRETO_FIRMA=
+
+# A4 · Agentes. Sin esto corren las reglas y las pantallas, pero ningún agente.
+ANTHROPIC_API_KEY=
+
+# A5 · Voz. Sin esto se usa la voz del navegador.
+ELEVENLABS_API_KEY=
+VOZ_SECRETO=
+VOZ_WEBHOOK_SECRETO=
+
+# A6 · Correo por proveedor de respaldo (Resend).
+CORREO_API_CLAVE=
+
+# A7 · WhatsApp.
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+
+# Solo para desarrollo en este computador: muestra en pantalla el enlace de ingreso en vez de enviarlo.
+MODO_LOCAL=si

@@ -40,6 +40,7 @@ import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
 import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
+import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
 import {
@@ -65,7 +66,6 @@ import { Guardia } from "./guardia.ts";
 import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
-import { evaluarRequisitos } from "../dominio/requisitos.ts";
 import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
@@ -101,6 +101,17 @@ export class AgendaDO extends DurableObject<Env> {
 
   async catalogoVigente() {
     return this.vivo.vigente(this.almacen());
+  }
+
+  /** /salud: responde sin datos de nadie, para un monitor externo. */
+  async salud() {
+    const { origen } = await this.vivo.vigente(this.almacen());
+    return salud(this.almacen(), origen, await this.ctx.storage.getAlarm(), new Date());
+  }
+
+  /** GET /api/respaldo: todo el almacenamiento en JSON, solo para la jefatura. */
+  async respaldo(actor: string) {
+    return respaldo(actor, await this.ctx.storage.list(), new Date());
   }
 
   private almacen(): Almacen {
@@ -168,17 +179,7 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Lo que muestra /activacion: requisitos evaluados e importaciones por CSV. */
   async vistaActivacion() {
-    const gobernanza = await new Gobernanza(this.almacen()).estado();
-    const importaciones = await this.importaciones().estado();
-    const importado = Object.fromEntries(
-      Object.entries(importaciones.vigentes).map(([t, v]) => [t, v.version]),
-    );
-    return {
-      gobernanza,
-      importaciones,
-      catalogo: await this.catalogoVigente(),
-      requisitos: evaluarRequisitos({ gobernanza, importado }),
-    };
+    return this.vivo.vistaActivacion(this.almacen());
   }
 
   /** /proactivo: clima y mudanza a la hora del reloj de prueba. */

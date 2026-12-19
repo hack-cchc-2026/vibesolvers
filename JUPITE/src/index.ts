@@ -16,6 +16,7 @@ import { paginaLlamada } from "./paginas/llamada.ts";
 import { paginaOrden } from "./paginas/orden.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
 import type { AgendaDO } from "./transporte/agenda-do.ts";
+import type { Respaldo } from "./transporte/mantenimiento.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
 import { stubConReintentos } from "./transporte/reintentos.ts";
 import { descarga, html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
@@ -162,6 +163,21 @@ export default {
         if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
         return json(await agenda.telefono(quien));
       }
+    }
+    // Disponibilidad para un monitor externo (sin datos de nadie) y el respaldo de la jefatura.
+    if (request.method === "GET" && url.pathname === "/salud") return json(await agenda.salud());
+    if (request.method === "GET" && url.pathname === "/api/respaldo") {
+      // El tipo RPC del stub no sabe serializar `unknown`: se lee como lo que devuelve el DO.
+      const r = (await agenda.respaldo(request.headers.get("x-actor") ?? "")) as unknown as
+        { ok: true; respaldo: Respaldo } | { ok: false; error: string };
+      if (!r.ok) return json(r, 403);
+      return new Response(JSON.stringify(r.respaldo), {
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "content-disposition": `attachment; filename="respaldo-${r.respaldo.hora.slice(0, 10)}.json"`,
+        },
+      });
     }
     // Datos de prueba: en modo demo cualquiera con la página puede reiniciar; en observación o
     // piloto el reinicio queda deshabilitado (podría haber datos reales).

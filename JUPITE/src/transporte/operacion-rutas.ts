@@ -3,6 +3,7 @@
 
 import { paginaActivacion } from "../paginas/activacion.ts";
 import { paginaConstructora } from "../paginas/constructora.ts";
+import { paginaConversaciones } from "../paginas/conversaciones.ts";
 import { paginaGobernanza } from "../paginas/gobernanza.ts";
 import { paginaProactivo } from "../paginas/proactivo.ts";
 import { ESCENARIOS_CLIMA, type EscenarioClima } from "../datos/proactivo.ts";
@@ -14,7 +15,14 @@ import type { ResultadoAccion } from "./operacion.ts";
 import { html, json, leerObjeto } from "./http.ts";
 
 /** Las áreas con acciones en POST /api/<área>. */
-const AREAS = ["gobernanza", "constructora", "incidentes", "activacion", "proactivo"] as const;
+const AREAS = [
+  "gobernanza",
+  "constructora",
+  "incidentes",
+  "activacion",
+  "proactivo",
+  "conversaciones",
+] as const;
 type Area = (typeof AREAS)[number];
 
 function esArea(valor: string): valor is Area {
@@ -40,6 +48,11 @@ export async function rutasOperacion(
         paginaIncidentes(env.NOMBRE_INMOBILIARIA, await agenda.vistaIncidentes(), NOMBRE_ESCENARIO),
       );
     if (url.pathname === "/api/incidentes") return json(await agenda.vistaIncidentes());
+    if (url.pathname === "/conversaciones")
+      return html(
+        paginaConversaciones(env.NOMBRE_INMOBILIARIA, await agenda.vistaConversaciones()),
+      );
+    if (url.pathname === "/api/conversaciones") return json(await agenda.vistaConversaciones());
     if (url.pathname === "/activacion")
       return html(paginaActivacion(env.NOMBRE_INMOBILIARIA, await agenda.vistaActivacion()));
     if (url.pathname === "/api/activacion") return json(await agenda.vistaActivacion());

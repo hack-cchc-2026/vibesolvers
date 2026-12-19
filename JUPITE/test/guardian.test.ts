@@ -11,6 +11,8 @@ import { Tareas } from "../src/dominio/tareas.ts";
 import { aTexto } from "../src/dominio/texto.ts";
 import type { Almacen, RespuestaTool } from "../src/dominio/tipos.ts";
 import { Trazador } from "../src/dominio/trazador.ts";
+import { paginaConversaciones } from "../src/paginas/conversaciones.ts";
+import { correrEscenario, ESCENARIOS_GUARDIAN } from "../src/transporte/escenarios-guardian.ts";
 import { Guardia } from "../src/transporte/guardia.ts";
 import { reglasDe } from "../src/transporte/operacion.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
@@ -298,4 +300,36 @@ test("sin id de conversación igual corren los topes diarios, sin contar una ses
   assert.equal((await tool(R.agendar, {}, AHORA)).ejecutada, true);
   assert.equal((await tool(R.agendar, {}, AHORA)).ejecutada, false);
   assert.equal((await guardia.vista(AHORA)).sesiones.length, 0);
+});
+
+test("los escenarios de /conversaciones dan siempre el mismo resultado y la página se arma", async () => {
+  const { guardia } = preparar();
+  const esperado: Record<string, RegExp> = {
+    llamada_infinita: /buscar-disponibilidad: bloqueada \(No se ejecutó: Duración máxima/,
+    conversacion_circular: /bloqueada \(No se ejecutó: Búsquedas de horario/,
+    bot_rafaga: /bloqueada \(No se ejecutó: Ráfaga/,
+    datos_falsos: /registrar-reclamo: bloqueada \(No se ejecutó: Datos que no se pudieron validar/,
+    manipulacion: /agendar-visita: bloqueada \(No se ejecutó: Intentos repetidos de manipular/,
+    falla_tecnica: /derivar-persona: ejecutada/,
+    emergencia:
+      /bloqueada \(No se ejecutó: Demasiados avisos nuevos[^\n]*\nregistrar-reclamo: ejecutada[^\n]*$/,
+  };
+  for (const clave of Object.keys(ESCENARIOS_GUARDIAN)) {
+    const r = await correrEscenario(guardia, clave, AHORA);
+    assert.ok(r, clave);
+    assert.match(r.pasos.join("\n"), esperado[clave] ?? /^$/, clave);
+  }
+  // Correr de nuevo no choca con los topes diarios por unidad de la corrida anterior.
+  const otra = await correrEscenario(guardia, "emergencia", new Date(AHORA.getTime() + 1000));
+  assert.match(otra?.pasos[0] ?? "", /ejecutada/);
+  const vista = await guardia.vista(AHORA);
+  const html = paginaConversaciones("Inmobiliaria Demo", {
+    gobernanza: { modo: "demo", pausas: [], piloto: null } as never,
+    guardia: vista,
+    tareas: [],
+    escenarios: Object.entries(ESCENARIOS_GUARDIAN).map(([clave, e]) => ({ clave, ...e })),
+  });
+  assert.match(html, /Emergencia: se permite aunque se pasó el límite/);
+  assert.match(html, /limites_conversacion@v1/);
+  assert.match(html, /manipulacion/);
 });

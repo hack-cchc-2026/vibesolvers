@@ -61,6 +61,7 @@ import { contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
 import { nombreAgente } from "./entorno.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
+import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import { Importaciones } from "../dominio/importacion.ts";
 import { evaluarRequisitos } from "../dominio/requisitos.ts";
@@ -360,8 +361,18 @@ export class AgendaDO extends DurableObject<Env> {
     return this.guardia().cerrar(body, new Date());
   }
 
+  /** Lo que muestra /conversaciones: topes, conversaciones con sus decisiones y escenarios. */
   async vistaConversaciones() {
-    return this.guardia().vista(new Date());
+    return {
+      gobernanza: await new Gobernanza(this.almacen()).estado(),
+      guardia: await this.guardia().vista(new Date()),
+      tareas: await this.coordinador().tareas().lista(),
+      escenarios: Object.entries(ESCENARIOS_GUARDIAN).map(([clave, e]) => ({
+        clave,
+        nombre: e.nombre,
+        explica: e.explica,
+      })),
+    };
   }
 
   private trazador(): Trazador {
@@ -479,6 +490,13 @@ export class AgendaDO extends DurableObject<Env> {
       return conPermisos(async () => ({
         intento: await new Importaciones(this.almacen()).importar(actor, body, ahora),
       }));
+    if (area === "conversaciones") {
+      // Los escenarios escriben en la traza y las tareas: solo en modo demo.
+      if ((await new Gobernanza(this.almacen()).estado()).modo !== "demo")
+        return { ok: false, error: "Los escenarios solo corren en modo demo", status: 403 };
+      const r = await correrEscenario(this.guardia(), aTexto(body.escenario), ahora);
+      return r ? { ok: true, ...r } : { ok: false, error: "Escenario desconocido", status: 400 };
+    }
     if (area === "incidentes") {
       const r = await conPermisos(() => this.incidencias().accion(actor, body, ahora));
       await this.programarAlarma(await this.proximaTarea());

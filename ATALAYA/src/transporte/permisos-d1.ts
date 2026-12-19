@@ -1,4 +1,5 @@
 // La tabla de permisos en D1 (binding DB, tablas en migraciones/0002_permisos.sql).
+// Sin filas en permisos_acciones, leer() devuelve null y rige PERMISOS del código.
 
 import type { PermisosGuardados, RepositorioPermisos } from "../dominio/permisos.ts";
 

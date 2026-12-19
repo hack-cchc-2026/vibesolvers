@@ -1,6 +1,7 @@
-// Lo que vive en D1 (binding DB): los edificios y departamentos del modo producción y la tabla de
-// permisos. AgendaDO lo lee al despertar y después de cada cambio (por CatalogoVivo), y las
-// acciones de /api/edificios y /api/permisos pasan por aquí.
+// D1 (binding DB) guarda los edificios y departamentos de producción y la tabla de permisos.
+// AgendaDO lee D1 al despertar (por CatalogoVivo).
+// AgendaDO relee D1 después de cada acción de gobernanza, activación, edificios o permisos.
+// Las acciones de /api/edificios y /api/permisos pasan por aquí.
 
 import { accionEdificios, type Edificio } from "../dominio/edificios.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
@@ -13,7 +14,11 @@ import { PermisosD1 } from "./permisos-d1.ts";
 /** Las áreas de POST /api/<área> que se guardan en D1. */
 export const AREAS_D1: readonly string[] = ["edificios", "permisos"];
 
-/** Lee los edificios y, de paso, carga en el servidor la tabla de permisos guardada. */
+/**
+ * Lee los edificios y carga la tabla de permisos de D1 como matriz vigente.
+ * Motivo: una sola lectura deja al día el catálogo y los permisos en el mismo momento.
+ * Atención: si D1 falla, falla también la carga del catálogo.
+ */
 export async function leerD1(db: D1Database): Promise<Edificio[]> {
   const [edificios] = await Promise.all([
     new EdificiosD1(db).listar(),

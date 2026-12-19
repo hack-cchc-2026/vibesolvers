@@ -1,8 +1,9 @@
-// Gobernanza: en qué modo opera ATALAYA (demo o producción; observación y piloto quedan para
-// una puesta en marcha por etapas), qué está en pausa, quién
-// puede hacer qué (los permisos se revisan en el servidor en cada acción, también si alguien
-// llama la API directo) y el registro de cada cambio con su autor y su motivo. Las reglas
-// versionadas están en reglas.ts; la revalidación justo antes de cada envío, en salida.ts.
+// Gobernanza: el modo de ATALAYA, las pausas, los permisos por actor y el registro de cambios.
+// El servidor revisa el permiso en cada acción, también cuando alguien llama la API directo.
+// Motivo: la página no es una barrera; quien conoce la ruta puede saltarse los botones.
+// Cada cambio guarda su autor, su hora y su motivo en el registro de gobernanza.
+// Las reglas versionadas están en reglas.ts.
+// La revalidación antes de cada salida está en salida.ts.
 
 import { ErrorDeDatos } from "./agenda.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
@@ -73,9 +74,11 @@ export type MatrizPermisos = Readonly<
 >;
 
 /**
- * La matriz con que el servidor revisa cada acción. Parte en PERMISOS (el código) y la reemplaza
- * la que la jefatura guarda en D1 (src/dominio/permisos.ts), que el Durable Object carga al
- * despertar y después de cada cambio.
+ * La matriz vigente: exigirPermiso revisa cada acción contra ella.
+ * Parte con PERMISOS del código. Sin filas en D1, PERMISOS sigue vigente.
+ * AgendaDO carga la matriz de D1 al despertar y después de cada cambio (src/dominio/permisos.ts).
+ * Motivo: D1 es asíncrona y exigirPermiso es síncrona; por eso la matriz queda en memoria.
+ * Atención: solo AgendaDO carga esta matriz. El Worker (src/index.ts) no llama a exigirPermiso.
  */
 let vigente: MatrizPermisos = PERMISOS;
 
@@ -95,8 +98,10 @@ function esActor(valor: unknown): valor is ActorGobernanza {
 }
 
 /**
- * Revisa en el servidor que `actor` pueda hacer `accion` y, si la acción lo exige, que traiga
- * motivo. Devuelve el actor validado y el motivo; lanza ErrorDePermiso si no corresponde.
+ * Revisa en el servidor que `actor` pueda hacer `accion` según la matriz vigente.
+ * Si la acción pide motivo, exige un motivo no vacío.
+ * Devuelve el actor validado y el motivo. Si falta algo, lanza ErrorDePermiso.
+ * Atención: una acción de PERMISOS sin llamada a exigirPermiso no queda protegida.
  */
 export function exigirPermiso(
   actor: unknown,

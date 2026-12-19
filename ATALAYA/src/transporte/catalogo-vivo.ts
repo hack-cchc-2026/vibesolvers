@@ -1,7 +1,9 @@
-// El catálogo con que trabaja el agente: el del demo en modo demo, y fuera de él los edificios y
-// departamentos propios (D1, src/dominio/edificios.ts) sobre lo que la inmobiliaria importó en
-// /activacion (equipo, subcontratos; ver src/dominio/catalogo-importado.ts). AgendaDO lo arma al despertar y después de cada cambio de
-// modo o importación, así las llamadas síncronas del dominio lo leen al día.
+// El catálogo del agente. En modo demo es CATALOGO (src/datos/demo.ts).
+// En los otros modos sale de los edificios y departamentos de D1 (src/dominio/edificios.ts).
+// El equipo y los subcontratos salen de lo importado en /activacion.
+// Ver src/dominio/catalogo-importado.ts.
+// AgendaDO arma el catálogo al despertar y después de cada cambio de modo, importación o D1.
+// Motivo: el dominio lee el catálogo de forma síncrona; por eso queda armado en memoria.
 
 import { CATALOGO } from "../datos/demo.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
@@ -36,14 +38,15 @@ export class CatalogoVivo {
 
   async refrescar(almacen: Almacen): Promise<void> {
     const modo = (await new Gobernanza(almacen).estado()).modo;
-    // Se lee siempre, también en demo: de paso carga la tabla de permisos (src/transporte/d1.ts).
+    // Lee D1 también en demo.
+    // Motivo: la misma lectura carga la tabla de permisos (src/transporte/d1.ts).
     const propios = await this.edificiosPropios();
     const importado = armarCatalogo(
       (await importacionesDe(almacen).estado()).vigentes,
       DATOS_GARANTIA,
     );
     this.origen = importado;
-    // Fuera del demo nunca se cae en los datos ficticios: sin nada cargado, el catálogo está vacío.
+    // Peligro: fuera del demo, el catálogo nunca usa CATALOGO. Sin datos propios, queda vacío.
     this.actual =
       modo === "demo" ? CATALOGO : catalogoDeEdificios(propios, importado.catalogo ?? null);
   }

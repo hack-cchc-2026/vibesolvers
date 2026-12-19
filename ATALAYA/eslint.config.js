@@ -45,8 +45,9 @@ export default defineConfig([
     },
   },
   {
-    // El dominio no conoce el runtime ni los datos del demo: recibe el equipo y los proyectos
-    // (src/datos/) desde quien lo usa, igual que el almacén.
+    // El dominio no importa cloudflare:*, transporte, páginas ni datos del demo.
+    // Recibe el almacén, el catálogo y la hora por parámetro.
+    // Motivo: así todo el dominio se prueba en Node, sin workerd.
     files: ["src/dominio/**/*.ts"],
     rules: {
       "no-restricted-imports": [

@@ -84,7 +84,13 @@ import {
 /** Las partidas que puede elegir quien cierra una visita: las del catálogo de garantías. */
 const PARTIDAS = DATOS_GARANTIA.partidas.map(({ id, nombre }) => ({ id, nombre }));
 
-/** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
+/**
+ * AgendaDO es el único dueño del estado operativo.
+ * El estado operativo es: reclamos, visitas, llamadas, traza, bandeja y gobernanza.
+ * Hay una sola instancia (idFromName("demo") en src/index.ts).
+ * Motivo: todas las acciones pasan por un solo objeto y un solo almacén; así no se pisan.
+ * Atención: D1 guarda solo edificios, departamentos y permisos. AgendaDO los lee y los escribe.
+ */
 export class AgendaDO extends DurableObject<Env> {
   /** El catálogo del demo o el importado (src/transporte/catalogo-vivo.ts). */
   private readonly vivo = new CatalogoVivo(() => leerD1(this.env.DB));
@@ -783,7 +789,8 @@ export class AgendaDO extends DurableObject<Env> {
       })),
       derivaciones: await new Derivaciones(this.almacen()).lista(),
       llamada: await this.llamada().actual(),
-      // Cada llamada con su reclamo (por la traza), así varias a la vez no se confunden.
+      // Cada llamada lleva su reclamo, sacado de la traza por su id.
+      // Motivo: varias llamadas a la vez no se mezclan.
       llamadas: await Promise.all(
         (await this.llamada().todas()).map(async (l) => ({
           ...l,
@@ -802,7 +809,8 @@ export class AgendaDO extends DurableObject<Env> {
       const actual = await this.llamada().deId(texto(body.llamada_id, 64));
       if (!actual?.prueba) return { ok: false, error: "Solo en llamadas de prueba" };
       // Como el agente: antes de registrar, busca en el manual lo que contó el cliente.
-      // Con el id de la llamada, como ElevenLabs: así varias pruebas a la vez no se mezclan.
+      // Manda el id de la llamada como conversation_id, igual que ElevenLabs.
+      // Motivo: la traza une cada prueba a su reclamo y varias pruebas a la vez no se mezclan.
       const conversation_id = actual.id;
       await this.tool("/tools/consultar-manual", { ...CONSULTA_PRUEBA, conversation_id });
       await this.tool("/tools/registrar-reclamo", { ...RECLAMO_PRUEBA, conversation_id });

@@ -1,8 +1,9 @@
-// La flecha del agente en las páginas de operación. Pregunta a /api/agente qué hizo el agente
-// desde el último evento visto (pasos reales de la traza, src/dominio/pasos-agente.ts) y lo
-// recorre sobre los elementos con data-agente: el ítem del menú, la búsqueda en el manual, el
-// botón para llamar al subcontratista, la foto que le mandaron. Si el paso es en otra página,
-// apunta al menú y la abre, salvo que la persona esté escribiendo en un campo.
+// La flecha del agente en las páginas de operación.
+// El script pide a /api/agente los pasos nuevos desde el último evento visto.
+// Los pasos salen solo de eventos reales de la traza (src/dominio/pasos-agente.ts).
+// La flecha recorre los elementos con data-agente: menú, búsqueda, botón de llamar y foto.
+// Si el paso es en otra página, apunta al menú y abre esa página.
+// Atención: si la persona escribe en un campo, la flecha no cambia de página.
 
 export const ESTILOS_AGENTE = `
   .agente-cursor { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; opacity: 0; transform: translate(50vw, 105vh);
@@ -131,6 +132,7 @@ export function scriptAgente(): string {
     location.href = paso.url;
   }
 
+  // La flecha se mueve solo con los pasos de /api/agente. Sin pasos nuevos, la flecha no se mueve.
   var cola = Promise.resolve();
   async function revisar() {
     var visto = sessionStorage.getItem(VISTO);
@@ -146,6 +148,8 @@ export function scriptAgente(): string {
     if (paso) cola = cola.then(function () { return seguir(paso); });
   }
 
+  // Un paso pendiente es un paso real que empezó en la página anterior.
+  // Aquí termina su recorrido.
   var pendiente = sessionStorage.getItem(PENDIENTE);
   sessionStorage.removeItem(PENDIENTE);
   try {

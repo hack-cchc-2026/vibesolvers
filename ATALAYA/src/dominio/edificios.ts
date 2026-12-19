@@ -92,9 +92,10 @@ export async function accionEdificios(
 }
 
 /**
- * El catálogo de producción: edificios, direcciones y departamentos salen de D1; el equipo y la
- * garantía (subcontratos, constructora), de lo importado en /activacion si ya está. Nunca cae en
- * los datos del demo: sin nada cargado, el catálogo está vacío.
+ * Arma el catálogo de producción. Edificios, direcciones y departamentos salen de D1.
+ * El equipo y la garantía (subcontratos, constructora) salen de lo importado en /activacion.
+ * Sin edificios en D1, devuelve lo importado. Sin nada importado, devuelve un catálogo vacío.
+ * Motivo: así ningún dato ficticio del demo llega a un cliente real.
  */
 export function catalogoDeEdificios(
   edificios: readonly Edificio[],

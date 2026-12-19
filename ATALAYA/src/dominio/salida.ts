@@ -2,13 +2,15 @@
 // .ics al subcontratista, aviso a la jefatura, solicitud a la constructora). Todo queda en la
 // bandeja (/api/bandeja y /gobernanza) con su estado; en el demo no sale nada a nadie.
 //
-// SalidaControlada revalida justo antes de cada envío el modo (demo / observación / piloto), la
-// pausa global, la del caso y la de la campaña, y los edificios habilitados en piloto. Solo en
-// piloto, con el edificio habilitado, sin pausa, con la telefonía verificada y con un proveedor
-// para ese canal (src/dominio/mensajeria.ts; Twilio en src/transporte/twilio.ts) el mensaje sale
-// de verdad y queda «enviado». Lo que no sale queda en la bandeja con su estado y su motivo:
-// nunca se cuenta como enviado. Una falla reintentable del proveedor se reintenta (máximo 2) por
-// el mismo camino de los pendientes, revalidando todo otra vez.
+// SalidaControlada revalida cada salida justo antes de salir: pausa, modo, edificio y telefonía.
+// Motivo: entre la decisión y la salida, la jefatura puede pausar o cambiar el modo.
+// La salida va al proveedor solo si cumple todo esto:
+// - modo piloto con el edificio habilitado, o modo producción (todos los edificios);
+// - ninguna pausa global, del caso o de la campaña;
+// - telefonía verificada;
+// - un proveedor para ese canal (src/dominio/mensajeria.ts, src/transporte/twilio.ts).
+// Lo que no sale queda en la bandeja con su estado y su motivo, y nunca cuenta como enviado.
+// Una falla reintentable del proveedor vuelve a pendiente (máximo 2 veces) y se revalida otra vez.
 //
 // Lo que cuenta como enviado se avisa una vez a `alEnviar` (en el Worker, el chat estilo WhatsApp
 // del destinatario: src/dominio/chat-avisos.ts); lo que no sale nunca se avisa.
@@ -99,9 +101,11 @@ interface SalePorProveedor {
 }
 
 /**
- * La revalidación, pura: qué pasa con una salida según la gobernanza de este momento. Con `ruta`
- * (por dónde saldría con el proveedor configurado), en piloto con telefonía verificada devuelve
- * «proveedor»: la salida controlada lo manda y recién con la respuesta queda «enviado».
+ * La revalidación pura: decide el estado de una salida con la gobernanza de este momento.
+ * Orden: pausa, modo demo, modo observación, edificio en piloto, telefonía, proveedor.
+ * Con `ruta` lista devuelve «proveedor».
+ * La salida queda «enviado» solo con la respuesta del proveedor.
+ * Atención: una salida sin `ctx.proyecto` no pasa por el filtro de edificios del piloto.
  */
 export function decidirSalida(
   g: Pick<EstadoGobernanza, "modo" | "pausas" | "edificios_piloto" | "telefonia_verificada">,
@@ -121,7 +125,7 @@ export function decidirSalida(
       estado: "bloqueado_observacion",
       motivo: "Modo observación: las salidas están bloqueadas",
     };
-  // En producción salen todos los edificios propios; en piloto, solo los habilitados.
+  // En producción salen todos los edificios. En piloto salen solo los edificios habilitados.
   if (g.modo === "piloto" && ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
     return { estado: "fuera_de_piloto", motivo: `${ctx.proyecto} no está habilitado en el piloto` };
   if (!g.telefonia_verificada)
@@ -254,7 +258,10 @@ export class SalidaControlada implements CanalSalida {
     await this.enviarCon(mensaje, { caso: mensaje.reclamo_id }, ahora);
   }
 
-  /** Revalida y deja el mensaje en la bandeja con su estado; si corresponde, sale por el proveedor. */
+  /**
+   * Lee la gobernanza en este momento y revalida.
+   * Deja la salida en la bandeja. Si pasa la revalidación, la manda al proveedor.
+   */
   async enviarCon(mensaje: MensajeSaliente, ctx: ContextoSalida, ahora: Date): Promise<Enviado> {
     const d = decidirSalida(await this.gobernanza.estado(), ctx, await this.ruta(mensaje, ahora));
     if (d.estado !== "proveedor")
@@ -341,8 +348,8 @@ export class SalidaControlada implements CanalSalida {
   }
 
   /**
-   * Los pendientes que ya vencieron se revalidan uno por uno. Si hay una pausa que los alcanza,
-   * siguen pendientes (no salen) hasta que la jefatura reanude.
+   * Revalida uno por uno los pendientes vencidos, con la gobernanza leída para cada uno.
+   * Un pendiente con pausa sigue pendiente hasta que la jefatura reanuda.
    */
   async procesarPendientes(ahora: Date): Promise<Enviado[]> {
     const vencidos = (await this.lista()).filter(

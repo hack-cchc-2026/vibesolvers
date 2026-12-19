@@ -1,6 +1,7 @@
-// Las llamadas en vivo: cada celular (/llamada) manda cada frase de su conversación y la agenda
-// del PC las muestra al instante, cada una con la ficha que la IA va llenando. Pueden ser varias
-// a la vez.
+// Las llamadas en vivo. Cada celular (/llamada) manda cada frase de su conversación.
+// La agenda muestra cada llamada con la ficha que llena la IA. Hay varias llamadas a la vez.
+// El id de la llamada es el conversation_id de la traza.
+// Con ese id, la agenda une cada llamada a su reclamo.
 
 import { texto } from "./texto.ts";
 import type { Almacen } from "./tipos.ts";
@@ -90,8 +91,9 @@ type Mapa = Record<string, Llamada>;
 const porInicio = (a: Llamada, b: Llamada) => a.inicio.localeCompare(b.inicio);
 
 /**
- * Las llamadas en vivo: varias a la vez, cada una con su conversación y su ficha. Se guardan en
- * un mapa por id; las terminadas quedan a la vista unos minutos y después se podan.
+ * Las llamadas en vivo, guardadas en un mapa por id. Cada una tiene su conversación y su ficha.
+ * Motivo: con una sola clave, una llamada nueva borra la llamada en curso.
+ * Una llamada terminada queda a la vista 10 minutos. Después se poda.
  */
 export class LlamadaEnVivo {
   private readonly almacen: Almacen;
@@ -136,7 +138,10 @@ export class LlamadaEnVivo {
     return (await this.mapa())[id] ?? null;
   }
 
-  /** La más reciente de las que siguen vivas; si no hay ninguna, la última que hubo. */
+  /**
+   * La llamada viva más reciente. Sin llamadas vivas, la última que hubo.
+   * Atención: con varias llamadas a la vez, usa deId(id). actual() da solo la más reciente.
+   */
   async actual(): Promise<Llamada | null> {
     const todas = await this.todas();
     return todas.findLast((l) => l.estado !== "terminada") ?? todas.at(-1) ?? null;

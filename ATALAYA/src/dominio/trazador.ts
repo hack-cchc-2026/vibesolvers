@@ -98,8 +98,9 @@ export class Trazador {
   }
 
   /**
-   * La conversación del cliente: la que trae la tool (ElevenLabs llena `conversation_id` con
-   * system__conversation_id) o la que está en curso en /llamada.
+   * La conversación del cliente. Primero usa el `conversation_id` de la tool.
+   * Sin ese dato, usa la llamada viva más reciente de /llamada.
+   * Atención: con varias llamadas a la vez, una tool sin `conversation_id` va a la más reciente.
    */
   private async conversacion(body: Record<string, unknown>): Promise<string | null> {
     const propia = texto(body.conversation_id, 80) || texto(body.conversacion_id, 80);
@@ -148,7 +149,11 @@ export class Trazador {
     );
   }
 
-  /** Quién pidió la tool: ElevenLabs (con su id de agente) o el guion de /llamada?prueba. */
+  /**
+   * Quién pidió la tool: ElevenLabs (con su id de agente) o el guion de /llamada?prueba.
+   * Atención: con `conversation_id`, la fuente es «elevenlabs».
+   * El guion de prueba también manda `conversation_id` (agenda-do.ts).
+   */
   private async origen(body: Record<string, unknown>) {
     const agente = texto(body.agent_id, 80);
     if (texto(body.conversation_id, 80))

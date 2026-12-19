@@ -6,7 +6,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
-  // Un solo Durable Object guarda los reclamos y las visitas del demo.
+  // Un solo Durable Object (AgendaDO) es dueño del estado operativo.
+  // El estado operativo es: reclamos, visitas, llamadas, traza, bandeja y gobernanza.
+  // Motivo: todas las acciones pasan por un solo almacén y no se pisan.
   "durable_objects": {
     "bindings": [{ "name": "AGENDA", "class_name": "AgendaDO" }],
   },

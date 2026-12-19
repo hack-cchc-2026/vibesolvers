@@ -1,6 +1,8 @@
-// Lo que mueve la flecha del agente en las páginas de operación. Cada paso sale de un evento real
-// de la traza (nunca de un guion de la página): la consulta al manual, la llamada al subcontratista
-// y la foto que le mandaron. La página lo reproduce sobre los elementos con data-agente.
+// Los pasos de la flecha del agente en las páginas de operación.
+// Cada paso sale de un evento real de la traza.
+// Los eventos son: consulta al manual, llamada al subcontratista y foto del chat.
+// Motivo: la flecha muestra lo que el agente hizo, no una animación inventada por la página.
+// La página recorre cada paso sobre los elementos con data-agente (src/paginas/agente-script.ts).
 
 import type { Evento } from "./traza.ts";
 
@@ -87,8 +89,9 @@ export function pasoDeEvento(e: Evento): PasoAgente | null {
 }
 
 /**
- * Los pasos posteriores al evento `desde`. Sin `desde` (o si ya no está, p. ej. tras reiniciar el
- * demo) no devuelve pasos: solo marca el último evento, así la página no repite lo de antes.
+ * Devuelve los pasos posteriores al evento `desde`, con un máximo de 3.
+ * Sin `desde`, o si `desde` ya no está (por ejemplo, después de reiniciar), no devuelve pasos.
+ * En los dos casos devuelve el id del último evento. Motivo: la página no repite pasos viejos.
  */
 export function pasosDesde(
   eventos: readonly Evento[],

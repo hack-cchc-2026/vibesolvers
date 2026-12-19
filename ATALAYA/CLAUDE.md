@@ -8,6 +8,7 @@ Guía para Claude Code (claude.ai/code) en este repo. Qué hace el demo y cómo 
 - **Nada que gaste plata o toque producción sin que lo pidan**: `pnpm run deploy`, `pnpm run agente` (cambia los agentes reales de ElevenLabs), conversaciones o simulaciones de ElevenLabs (gastan créditos) y llamadas al Worker desplegado (`/api/reiniciar` borra el demo en vivo). Para probar, `pnpm run dev` y `/llamada?prueba`, que simula la conversación sin ElevenLabs.
 - Nunca copies, imprimas ni subas `.env`, `.dev.vars` ni `.agente.json`. En local basta un `.dev.vars` con un `TOOLS_SECRET` de prueba (`.dev.vars.example`); un worktree nuevo no lo trae y hay que crearlo.
 - Todo en español: código, comentarios, commits y documentación.
+- **Comentarios de decisión en formato STE100.** Un comentario que explica una decisión o una restricción sigue ASD-STE100, en español: una idea por frase, 25 palabras como máximo, voz activa y un solo término por concepto (reclamo, visita, llamada, ficha, actor, permiso, modo, salida). La razón va con «Motivo:»; una advertencia empieza con «Atención:» o «Peligro:». En los scripts del navegador, el comentario va dentro del texto con `//`.
 
 ## Estructura
 

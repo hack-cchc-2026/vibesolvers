@@ -1,6 +1,10 @@
-// La tabla de permisos editable: la jefatura decide quién puede hacer cada acción y cuáles piden
-// motivo. Se guarda en D1 (src/transporte/permisos-d1.ts); aquí van las reglas, puras y probadas en
-// Node. Nadie puede quitarle a la jefatura el permiso de editar permisos, para no quedar bloqueados.
+// La tabla de permisos editable de /gobernanza.
+// La tabla dice qué actor puede hacer cada acción y qué acción pide motivo.
+// D1 guarda la tabla (src/transporte/permisos-d1.ts).
+// Este archivo tiene las reglas puras, probadas en Node.
+// Solo la jefatura cambia la tabla. Cada cambio pide motivo y queda en el registro de gobernanza.
+// La jefatura nunca pierde editar_permisos.
+// Motivo: sin ese permiso, nadie puede volver a cambiar la tabla.
 
 import { ErrorDeDatos } from "./agenda.ts";
 import {
@@ -46,7 +50,10 @@ function ordenar(actores: Iterable<string>): ActorGobernanza[] {
   return ACTORES.filter((a) => set.has(a));
 }
 
-/** La jefatura siempre puede editar permisos, y ese cambio siempre pide motivo. */
+/**
+ * Agrega la jefatura a editar_permisos y deja esa acción con motivo obligatorio.
+ * Motivo: la matriz de D1 nunca deja la tabla sin nadie que la pueda editar.
+ */
 function conCandado(
   m: Record<Accion, { actores: ActorGobernanza[]; motivo: boolean }>,
 ): MatrizPermisos {
@@ -58,8 +65,9 @@ function conCandado(
 }
 
 /**
- * La matriz desde lo guardado. Una acción que el código agregó después de guardar parte con sus
- * permisos del código; lo guardado de una acción que ya no existe se ignora.
+ * Arma la matriz desde lo guardado. Sin nada guardado (null), devuelve PERMISOS del código.
+ * Una acción nueva del código, sin fila en D1, usa sus permisos del código.
+ * Una acción guardada que ya no existe en el código no entra en la matriz.
  */
 export function matrizDe(guardados: PermisosGuardados | null): MatrizPermisos {
   const m = Object.fromEntries(
@@ -80,7 +88,7 @@ function guardadosDe(m: MatrizPermisos): PermisosGuardados {
   };
 }
 
-/** Carga en el servidor la matriz guardada (o la del código si nunca se guardó). */
+/** Carga la matriz de D1 como matriz vigente. Sin filas en D1, carga PERMISOS del código. */
 export async function cargarPermisos(repo: RepositorioPermisos): Promise<void> {
   fijarPermisos(matrizDe(await repo.leer()));
 }
@@ -107,8 +115,10 @@ function diferencias(antes: MatrizPermisos, despues: MatrizPermisos): string[] {
 }
 
 /**
- * Guarda la tabla completa que manda /gobernanza: `puede` como «accion:actor» y `con_motivo` como
- * acciones. Solo la jefatura, con motivo; el cambio queda en el registro de gobernanza.
+ * Guarda la tabla completa que manda /gobernanza.
+ * `puede` llega como «accion:actor» y `con_motivo` como lista de acciones.
+ * Exige editar_permisos con motivo. Rechaza una tabla sin la jefatura en editar_permisos.
+ * Guarda en D1, cambia la matriz vigente y anota cada diferencia en el registro de gobernanza.
  */
 export async function editarPermisos(
   repo: RepositorioPermisos,

@@ -1,10 +1,10 @@
 // Agenda en vivo del equipo de postventa. Parte vacía; cada reclamo o visita nueva la
 // crea un cursor «Agente IA» que usa la página como una persona (ver agenda-script.ts).
 
-import { EQUIPO } from "./agenda.ts";
-import { CAMPOS_NOTAS, type CampoNota } from "./llamada.ts";
+import { EQUIPO } from "../datos/demo.ts";
+import { CAMPOS_NOTAS, type CampoNota } from "../dominio/llamada.ts";
 import { SCRIPT_AGENDA } from "./agenda-script.ts";
-import { ESTILOS, escapar } from "./paginas.ts";
+import { ESTILOS, escapar } from "./comun.ts";
 
 const ESTILOS_AGENDA = `
   body { padding-top: 0; max-width: 1500px; }

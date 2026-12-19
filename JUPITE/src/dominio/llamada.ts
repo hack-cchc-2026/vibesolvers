@@ -1,9 +1,10 @@
 // La llamada en vivo: el celular (/llamada) manda cada frase de la conversación y la
 // agenda del PC la muestra al instante, junto con la ficha que la IA va llenando.
 
-import type { Almacen } from "./agenda.ts";
+import { texto } from "./texto.ts";
+import type { Almacen } from "./tipos.ts";
 
-export type Fuente = "ai" | "user";
+type Fuente = "ai" | "user";
 
 export interface Mensaje {
   fuente: Fuente;
@@ -36,12 +37,6 @@ export interface Llamada {
 
 const MAX_MENSAJES = 200;
 const MAX_TEXTO = 1000;
-
-function texto(valor: unknown, max: number): string {
-  return String(valor ?? "")
-    .trim()
-    .slice(0, max);
-}
 
 // Lo que los modelos ponen a veces cuando no saben un dato (incluidas las etiquetas del prompt).
 const VACIOS = new Set([

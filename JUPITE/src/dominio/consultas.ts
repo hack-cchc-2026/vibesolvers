@@ -5,12 +5,16 @@
 // Si nadie tiene /tecnico abierto, el técnico contesta solo (simulado) para que el demo
 // funcione igual con dos pantallas.
 
-import type { Almacen, Reclamo, Tecnico } from "./agenda.ts";
+import { texto } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
+import type { Almacen, Catalogo, Reclamo, Tecnico } from "./tipos.ts";
 
 export type EstadoConsulta =
   "sonando" | "en_curso" | "aceptada" | "rechazada" | "no_puede" | "sin_respuesta";
 export const FINALES: EstadoConsulta[] = ["aceptada", "rechazada", "no_puede", "sin_respuesta"];
+
+/** /tecnico sin técnico elegido: recibe las llamadas de todo el equipo. */
+export const TODOS = "todos";
 
 export interface Consulta {
   id: string;
@@ -36,17 +40,17 @@ export interface Consulta {
 
 /** Cuánto suena antes de darla por no contestada, y cuánto espera la respuesta después de contestar. */
 // El agente espera todo esto con el cliente en línea (la tool tiene 60 s de plazo).
-export const TIMBRE_MS = 15_000;
-export const DECISION_MS = 35_000;
+const TIMBRE_MS = 15_000;
+const DECISION_MS = 35_000;
 /** La contestación simulada: suena un rato, contesta y responde. */
-export const SIMULADA_CONTESTA_MS = 4_500;
-export const SIMULADA_RESPONDE_MS = 10_000;
+const SIMULADA_CONTESTA_MS = 4_500;
+const SIMULADA_RESPONDE_MS = 10_000;
 /** /tecnico avisa cada segundo que está abierto; pasado esto se considera cerrado. */
-export const EN_LINEA_MS = 8_000;
+const EN_LINEA_MS = 8_000;
 
 const MAX_CONSULTAS = 20;
 
-function primerNombre(nombre: string): string {
+export function primerNombre(nombre: string): string {
   return nombre.split(" ")[0] ?? nombre;
 }
 
@@ -96,21 +100,14 @@ export function preguntaParaTecnico(
   );
 }
 
-/** Direcciones de los proyectos de prueba (inventadas para el demo). */
-export const DIRECCIONES: Record<string, string> = {
-  "Edificio Mirador Ñuñoa": "Av. Irarrázaval 3450, Ñuñoa",
-  "Condominio Los Robles, Chicureo": "Camino Los Robles 1200, Chicureo, Colina",
-  "Edificio Parque Providencia": "Av. Pedro de Valdivia 870, Providencia",
-};
-
 /** La ficha de la visita en texto, para el agente que llama al técnico. */
 export function detalleParaTecnico(
   tecnico: Tecnico,
   reclamo: Reclamo,
+  direccion: string | undefined,
   inicio: Date,
   ahora: Date,
 ): string {
-  const direccion = DIRECCIONES[reclamo.proyecto];
   return [
     `Visita propuesta: ${cuandoHablado(inicio, ahora)} (dura una hora). Técnico: ${tecnico.nombre}, ${tecnico.cargo}.`,
     `Cliente: ${reclamo.nombre_cliente}. Teléfono: ${reclamo.telefono_contacto ?? "no lo dejó; se ve en la agenda"}.`,
@@ -136,9 +133,11 @@ const RESPUESTAS_SIMULADAS = [
 
 export class Consultas {
   private readonly almacen: Almacen;
+  private readonly direcciones: Catalogo["direcciones"];
 
-  constructor(almacen: Almacen) {
+  constructor(almacen: Almacen, catalogo: Pick<Catalogo, "direcciones">) {
     this.almacen = almacen;
+    this.direcciones = catalogo.direcciones;
   }
 
   private async todas(): Promise<Consulta[]> {
@@ -158,7 +157,7 @@ export class Consultas {
 
   async tieneTelefono(tecnicoId: string, ahora: Date): Promise<boolean> {
     const mapa = (await this.almacen.get<Record<string, string>>("en_linea")) ?? {};
-    return [mapa[tecnicoId], mapa.todos].some(
+    return [mapa[tecnicoId], mapa[TODOS]].some(
       (t) => t && ahora.getTime() - Date.parse(t) < EN_LINEA_MS,
     );
   }
@@ -187,7 +186,13 @@ export class Consultas {
         datos.inicio,
         ahora,
       ),
-      detalle: detalleParaTecnico(datos.tecnico, datos.reclamo, datos.inicio, ahora),
+      detalle: detalleParaTecnico(
+        datos.tecnico,
+        datos.reclamo,
+        this.direcciones[datos.reclamo.proyecto],
+        datos.inicio,
+        ahora,
+      ),
       respuesta: null,
       dialogo: [],
     };
@@ -286,12 +291,10 @@ export class Consultas {
   }
 
   /** Una frase de la conversación de voz con el técnico (desde /tecnico). */
-  async mensaje(id: string, fuente: unknown, texto: unknown, ahora: Date): Promise<boolean> {
+  async mensaje(id: string, fuente: unknown, dicho: unknown, ahora: Date): Promise<boolean> {
     const consultas = await this.lista(ahora);
     const c = consultas.find((x) => x.id === id);
-    const t = String(texto ?? "")
-      .trim()
-      .slice(0, 500);
+    const t = texto(dicho, 500);
     if (!c || c.simulada || !c.contestada || !t || c.dialogo.length >= 30) return false;
     c.dialogo = [...c.dialogo, { fuente: fuente === "tecnico" ? "tecnico" : "ai", texto: t }];
     await this.guardar(consultas);

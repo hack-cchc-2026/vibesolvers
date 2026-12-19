@@ -1,16 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Almacen } from "../src/agenda.ts";
-import { LlamadaEnVivo, limpiarNotas } from "../src/llamada.ts";
-import { leerRespuesta, promptNotas } from "../src/notas-ia.ts";
-
-function almacenEnMemoria(): Almacen {
-  const m = new Map<string, unknown>();
-  return {
-    get: async <T>(k: string) => structuredClone(m.get(k)) as T | undefined,
-    put: async <T>(k: string, v: T) => void m.set(k, structuredClone(v)),
-  };
-}
+import { LlamadaEnVivo, limpiarNotas } from "../src/dominio/llamada.ts";
+import { leerRespuesta, promptNotas } from "../src/dominio/notas-ia.ts";
+import { almacenEnMemoria } from "./apoyo.ts";
 
 const T0 = new Date("2026-12-18T18:00:00Z");
 const despues = (s: number) => new Date(T0.getTime() + s * 1000);
@@ -28,9 +20,9 @@ test("la llamada pasa de sonando a en curso a terminada y guarda los mensajes", 
   assert.equal(r.ok && r.extraer, true);
   const enCurso = await vivo.actual();
   assert.equal(enCurso?.estado, "en_curso");
-  assert.equal(enCurso?.inicio, despues(3).toISOString());
+  assert.equal(enCurso.inicio, despues(3).toISOString());
   assert.deepEqual(
-    enCurso?.mensajes.map((m) => [m.fuente, m.texto]),
+    enCurso.mensajes.map((m) => [m.fuente, m.texto]),
     [["user", "Tengo humedad"]],
   );
 

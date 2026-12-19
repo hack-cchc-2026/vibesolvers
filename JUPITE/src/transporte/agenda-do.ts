@@ -1,44 +1,28 @@
+// El Durable Object del demo: guarda todo en su storage y conecta el dominio con los datos del
+// demo (src/datos/). Cada método es una llamada RPC desde el Worker (src/index.ts).
+
 import { DurableObject } from "cloudflare:workers";
 import {
-  Agenda,
-  EQUIPO,
-  type Almacen,
-  type Categoria,
-  type Reclamo,
-  type Urgencia,
-} from "./agenda.ts";
-import { LlamadaEnVivo, type Notas, type Resultado } from "./llamada.ts";
-import { cierreParaTecnico, Consultas, DIRECCIONES, FINALES } from "./consultas.ts";
-import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "./tools.ts";
-import { desdeLocal, diaLocal, partesLocales } from "./tiempo.ts";
-
-// Lo que dice el cliente en /llamada?prueba; con esto se registra el reclamo de prueba.
-const RECLAMO_PRUEBA = {
-  nombre_cliente: "Pedro",
-  proyecto: "Edificio Mirador Ñuñoa",
-  unidad: "depto 1204",
-  categoria: "humedad",
-  descripcion:
-    "Mancha de humedad en el dormitorio hace tres semanas, crece y huele a hongo; hay una guagua",
-  urgencia: "alta",
-  diagnostico:
-    "Mancha en el muro que da al baño, a 1 metro del suelo; no gotea. Ventila a diario y no se le va. El vecino de al lado tuvo lo mismo.",
-  datos_confirmados: true,
-};
-
-/** La visita de ejemplo del botón «Llamada de prueba» de /tecnico: no está en la agenda. */
-const ID_PRUEBA = "PRUEBA";
-function reclamoDePrueba(ahora: Date): Reclamo {
-  return {
-    ...RECLAMO_PRUEBA,
-    id: ID_PRUEBA,
-    creado: ahora.toISOString(),
-    telefono_contacto: "+56 9 8765 4321",
-    categoria: RECLAMO_PRUEBA.categoria as Categoria,
-    urgencia: RECLAMO_PRUEBA.urgencia as Urgencia,
-    resuelto_en_llamada: false,
-  };
-}
+  CATALOGO,
+  HORA_LLAMADA_DE_PRUEBA,
+  ID_PRUEBA,
+  RECLAMO_PRUEBA,
+  VISITA_DEL_GUION,
+  reclamoDePrueba,
+} from "../datos/demo.ts";
+import { Agenda } from "../dominio/agenda.ts";
+import { Consultas } from "../dominio/consultas.ts";
+import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
+import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
+import { partesLocales } from "../dominio/tiempo.ts";
+import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
+import {
+  ejecutarTool,
+  iniciarConfirmacion,
+  registrarRespuestaTecnico,
+  terminarConfirmacion,
+} from "../dominio/tools.ts";
+import { nombreAgente } from "./entorno.ts";
 
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
 export class AgendaDO extends DurableObject<Env> {
@@ -51,7 +35,9 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   private agenda(): Agenda {
-    return new Agenda(this.almacen(), { ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true" });
+    return new Agenda(this.almacen(), CATALOGO, {
+      ocupadosDeAntes: this.env.OCUPADOS_DE_ANTES === "true",
+    });
   }
 
   private llamada(): LlamadaEnVivo {
@@ -59,16 +45,18 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   private consultas(): Consultas {
-    return new Consultas(this.almacen());
-  }
-
-  private agente(): string {
-    return this.env.NOMBRE_AGENTE || "Javi";
+    return new Consultas(this.almacen(), CATALOGO);
   }
 
   /** agendar_visita, primer paso: valida y llama al técnico. */
   async iniciarConfirmacion(body: Record<string, unknown>) {
-    return iniciarConfirmacion(this.agenda(), this.consultas(), body, new Date(), this.agente());
+    return iniciarConfirmacion(
+      this.agenda(),
+      this.consultas(),
+      body,
+      new Date(),
+      nombreAgente(this.env),
+    );
   }
 
   async consulta(id: string) {
@@ -76,10 +64,7 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
-  async terminarConfirmacion(
-    id: string,
-    body: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
+  async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<RespuestaTool> {
     const consulta = await this.consultas().consulta(id, new Date());
     if (!consulta) return { ok: false, error: "No existe esa llamada al técnico." };
     return terminarConfirmacion(this.agenda(), consulta, body, new Date());
@@ -89,32 +74,13 @@ export class AgendaDO extends DurableObject<Env> {
   async telefono(quien: string) {
     const ahora = new Date();
     await this.consultas().enLinea(quien, ahora);
-    const lista = await this.consultas().lista(ahora);
-    const propias = lista.filter(
-      (c) => !c.simulada && (quien === "todos" || c.tecnico_id === quien),
-    );
-    const consulta = propias.at(-1) ?? null;
+    const consulta = llamadaPara(await this.consultas().lista(ahora), quien);
     const reclamo = !consulta
       ? undefined
       : consulta.reclamo_id === ID_PRUEBA
         ? reclamoDePrueba(ahora)
         : (await this.agenda().estado(ahora)).reclamos.find((r) => r.id === consulta.reclamo_id);
-    return {
-      ahora: ahora.toISOString(),
-      consulta,
-      cierre: consulta && FINALES.includes(consulta.estado) ? cierreParaTecnico(consulta) : null,
-      reclamo: reclamo
-        ? {
-            nombre_cliente: reclamo.nombre_cliente,
-            proyecto: reclamo.proyecto,
-            unidad: reclamo.unidad,
-            direccion: DIRECCIONES[reclamo.proyecto] ?? null,
-            descripcion: reclamo.descripcion,
-            diagnostico: reclamo.diagnostico,
-            urgencia: reclamo.urgencia,
-          }
-        : null,
-    };
+    return vistaTelefono(ahora, consulta, reclamo, CATALOGO.direcciones);
   }
 
   /**
@@ -123,32 +89,31 @@ export class AgendaDO extends DurableObject<Env> {
    */
   async llamadaDePrueba(quien: string, agente: string) {
     const ahora = new Date();
-    const tecnico = EQUIPO.find((t) => t.id === quien) ?? EQUIPO[0];
+    const tecnico = CATALOGO.equipo.find((t) => t.id === quien) ?? CATALOGO.equipo[0];
     if (!tecnico) return null;
-    let n = 1;
-    while (diaLocal(ahora, n).diaSemana === 0) n++;
-    const dia = diaLocal(ahora, n);
+    const inicio = proximoDiaHabil(ahora, HORA_LLAMADA_DE_PRUEBA);
     await this.consultas().enLinea(quien, ahora);
     return this.consultas().crear(
-      {
-        tecnico,
-        reclamo: reclamoDePrueba(ahora),
-        inicio: desdeLocal(dia.anio, dia.mes, dia.dia, 11),
-        agente,
-      },
+      { tecnico, reclamo: reclamoDePrueba(ahora), inicio, agente },
       ahora,
     );
   }
 
-  async responderConsulta(id: string, accion: string, comentario = "") {
-    return this.consultas().responder(id, accion, new Date(), comentario.slice(0, 200));
+  /** Lo que hace el técnico con los botones de /tecnico (contestar, rechazar, puedo…). */
+  async responderConsulta(id: string, accion: string) {
+    return this.consultas().responder(id, accion, new Date());
+  }
+
+  /** /tools/responder-consulta: el agente del técnico registra lo que él respondió. */
+  async registrarRespuestaTecnico(body: Record<string, unknown>) {
+    return registrarRespuestaTecnico(this.consultas(), body, new Date());
   }
 
   async mensajeConsulta(id: string, fuente: unknown, texto: unknown) {
     return this.consultas().mensaje(id, fuente, texto, new Date());
   }
 
-  /** Modo prueba de /llamada: el cliente del guion pide «el miércoles, ojalá en la mañana» y elige las 11. */
+  /** Modo prueba de /llamada: el cliente del guion pide un día y una hora (VISITA_DEL_GUION). */
   async simularVisita(llamadaId: string) {
     const actual = await this.llamada().actual();
     if (!actual?.prueba || actual.id !== llamadaId)
@@ -157,11 +122,10 @@ export class AgendaDO extends DurableObject<Env> {
     const agenda = this.agenda();
     const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
     if (!ultimo) return { ok: false as const, error: "No hay reclamo" };
-    const { opciones } = await agenda.disponibilidad(ultimo.id, "mañana", ahora, {
-      fecha: "miércoles",
-    });
+    const { fecha, preferencia, hora } = VISITA_DEL_GUION;
+    const { opciones } = await agenda.disponibilidad(ultimo.id, preferencia, ahora, { fecha });
     const opcion =
-      opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
+      opciones.find((o) => partesLocales(new Date(o.inicio)).hora === hora) ?? opciones[0];
     if (!opcion) return { ok: false as const, error: "Sin horas" };
     const body = {
       reclamo_id: ultimo.id,
@@ -173,7 +137,7 @@ export class AgendaDO extends DurableObject<Env> {
     return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
   }
 
-  async tool(ruta: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async tool(ruta: string, body: Record<string, unknown>): Promise<RespuestaTool> {
     return ejecutarTool(ruta, this.agenda(), body, new Date());
   }
 

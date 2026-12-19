@@ -1,0 +1,97 @@
+// Los tipos del dominio: reclamos, equipo, visitas y contactos, y lo que el dominio recibe de
+// afuera (el almacén y el catálogo con los datos de la inmobiliaria).
+
+export const CATEGORIAS = [
+  "humedad",
+  "filtracion",
+  "electrico",
+  "gasfiteria",
+  "terminaciones",
+  "ventanas_puertas",
+  "otro",
+] as const;
+export type Categoria = (typeof CATEGORIAS)[number];
+
+export const URGENCIAS = ["alta", "media", "baja"] as const;
+export type Urgencia = (typeof URGENCIAS)[number];
+
+export interface Tecnico {
+  id: string;
+  nombre: string;
+  cargo: string;
+  especialidades: Categoria[];
+  dias: number[]; // 0 = domingo
+  color: string; // para la agenda
+}
+
+export interface Reclamo {
+  id: string;
+  creado: string;
+  nombre_cliente: string;
+  telefono_contacto: string | null;
+  proyecto: string;
+  unidad: string;
+  categoria: Categoria;
+  descripcion: string;
+  urgencia: Urgencia;
+  /** Lo que se revisó o probó con la persona en la llamada, para que el técnico llegue sabiendo. */
+  diagnostico: string | null;
+  /** Se arregló en la llamada (p. ej. apretar una llave): no necesita visita. */
+  resuelto_en_llamada: boolean;
+}
+
+/** Un técnico llama a la persona dentro del plazo para coordinar (cuando no le sirve ninguna hora). */
+export interface Contacto {
+  id: string;
+  reclamo_id: string;
+  tecnico_id: string;
+  telefono: string;
+  motivo: string;
+  creado: string;
+  plazo: string;
+}
+
+export interface Visita {
+  id: string;
+  reclamo_id: string;
+  tecnico_id: string;
+  inicio: string;
+  fin: string;
+  creado: string;
+}
+
+export interface Opcion {
+  tecnico_id: string;
+  tecnico: string;
+  cargo: string;
+  inicio: string;
+  cuando: string;
+}
+
+/** Qué pasó con el día que pidió la persona. */
+export interface DiaPedido {
+  cuando: string;
+  hay_horas: boolean;
+  motivo?: string;
+}
+
+/** Lo mínimo que necesita la agenda para guardar datos (el Durable Object, o un Map en las pruebas). */
+export interface Almacen {
+  get<T>(clave: string): Promise<T | undefined>;
+  put(clave: string, valor: unknown): Promise<void>;
+}
+
+/** Los datos de la inmobiliaria: el dominio los recibe, nunca nombra a nadie en particular. */
+export interface Catalogo {
+  equipo: readonly Tecnico[];
+  /** Los nombres oficiales de los proyectos, como se registran en el reclamo. */
+  proyectos: readonly string[];
+  /** Dirección de cada proyecto, para la ficha del técnico. */
+  direcciones: Readonly<Record<string, string>>;
+}
+
+/** Un valor de una respuesta JSON. */
+type ValorJson = string | number | boolean | null | object;
+
+/** Lo que devuelve una tool al agente: un objeto JSON, normalmente con `ok` y `para_decir`. */
+export type RespuestaTool = Record<string, ValorJson>;

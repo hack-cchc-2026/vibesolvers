@@ -1,15 +1,22 @@
-import { extraerNotas } from "./notas-ia.ts";
-import { paginaAgenda } from "./pagina-agenda.ts";
-import { paginaLlamada } from "./pagina-llamada.ts";
-import { paginaTecnico } from "./pagina-tecnico.ts";
-import { FINALES } from "./consultas.ts";
-import { EQUIPO } from "./agenda.ts";
-import { paginaDemo } from "./paginas.ts";
-import { TOOLS } from "./tools.ts";
+// Entrada del Worker: rutas HTTP. Las páginas salen de src/paginas/, el estado vive en el
+// Durable Object (src/transporte/agenda-do.ts) y la lógica en src/dominio/.
 
-export { AgendaDO } from "./agenda-do.ts";
+import { EQUIPO } from "./datos/demo.ts";
+import { FINALES, TODOS } from "./dominio/consultas.ts";
+import { extraerNotas } from "./dominio/notas-ia.ts";
+import type { RespuestaTool } from "./dominio/tipos.ts";
+import { TOOLS } from "./dominio/tools.ts";
+import { paginaAgenda } from "./paginas/agenda.ts";
+import { paginaDemo } from "./paginas/inicio.ts";
+import { paginaLlamada } from "./paginas/llamada.ts";
+import { paginaTecnico } from "./paginas/tecnico.ts";
+import type { AgendaDO } from "./transporte/agenda-do.ts";
+import { nombreAgente } from "./transporte/entorno.ts";
+import { html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
 
-type Agenda = DurableObjectStub<import("./agenda-do.ts").AgendaDO>;
+export { AgendaDO } from "./transporte/agenda-do.ts";
+
+type Agenda = DurableObjectStub<AgendaDO>;
 
 /** Lo máximo que se espera al técnico: timbre + conversación (la tool de ElevenLabs tiene 60 s de plazo). */
 const ESPERA_TECNICO_MS = 52_000;
@@ -19,7 +26,7 @@ async function esperarTecnico(
   agenda: Agenda,
   id: string,
   body: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+): Promise<RespuestaTool> {
   const hasta = Date.now() + ESPERA_TECNICO_MS;
   while (Date.now() < hasta) {
     const c = await agenda.consulta(id);
@@ -29,33 +36,9 @@ async function esperarTecnico(
   return agenda.terminarConfirmacion(id, body);
 }
 
-function json(datos: unknown, status = 200): Response {
-  return new Response(JSON.stringify(datos), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
-}
-
-function html(cuerpo: string): Response {
-  return new Response(cuerpo, { headers: { "content-type": "text/html; charset=utf-8" } });
-}
-
-async function leerObjeto(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const body: unknown = await request.json();
-    return typeof body === "object" && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function mismoSecreto(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+/** «todos» o el id de alguien del equipo. */
+function tecnicoConocido(quien: string): boolean {
+  return quien === TODOS || EQUIPO.some((t) => t.id === quien);
 }
 
 export default {
@@ -70,19 +53,13 @@ export default {
         return html(paginaLlamada(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/tecnico") {
         return html(
-          paginaTecnico(
-            env.NOMBRE_INMOBILIARIA,
-            env.NOMBRE_AGENTE || "Javi",
-            url.host,
-            env.TECNICO_AGENT_ID,
-          ),
+          paginaTecnico(env.NOMBRE_INMOBILIARIA, nombreAgente(env), url.host, env.TECNICO_AGENT_ID),
         );
       }
       if (url.pathname === "/api/agenda") return json(await agenda.estado());
       if (url.pathname === "/api/tecnico") {
-        const quien = url.searchParams.get("id") ?? "todos";
-        if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien))
-          return json({ ok: false, error: "Técnico desconocido" }, 404);
+        const quien = url.searchParams.get("id") ?? TODOS;
+        if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
         return json(await agenda.telefono(quien));
       }
     }
@@ -95,12 +72,11 @@ export default {
     // Botón «Llamada de prueba» de /tecnico: hace sonar el teléfono con una visita de ejemplo.
     if (request.method === "POST" && url.pathname === "/api/tecnico/prueba") {
       const body = await leerObjeto(request);
-      const quien = typeof body?.id === "string" ? body.id : "todos";
-      if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien))
-        return json({ ok: false, error: "Técnico desconocido" }, 404);
+      const quien = typeof body?.id === "string" ? body.id : TODOS;
+      if (!tecnicoConocido(quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
       return json({
         ok: true,
-        consulta: await agenda.llamadaDePrueba(quien, env.NOMBRE_AGENTE || "Javi"),
+        consulta: await agenda.llamadaDePrueba(quien, nombreAgente(env)),
       });
     }
 
@@ -143,7 +119,9 @@ export default {
         ctx.waitUntil(
           extraerNotas(env.AI, mensajes)
             .then((notas) => agenda.guardarNotas(id, mensajes.length, notas))
-            .catch((e: unknown) => console.error("notas", e)),
+            .catch((e: unknown) => {
+              console.error("notas", e);
+            }),
         );
       }
       return json(r.ok ? { ok: true } : r, r.ok ? 200 : 409);
@@ -157,26 +135,10 @@ export default {
       }
       const body = await leerObjeto(request);
       if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
-      let respuesta: Record<string, unknown>;
+      let respuesta: RespuestaTool;
       if (url.pathname === "/tools/responder-consulta") {
         // El agente que habla con el técnico registra lo que él respondió.
-        const puede = body.puede === true || body.puede === "true";
-        const c = await agenda.responderConsulta(
-          String(body.consulta_id ?? ""),
-          puede ? "puedo" : "no_puedo",
-          String(body.comentario ?? ""),
-        );
-        respuesta = !c
-          ? { ok: false, error: "No existe esa llamada." }
-          : {
-              ok: true,
-              estado: c.estado,
-              // Registrar no termina la llamada: el agente sigue hablando con el técnico.
-              para_decir:
-                c.estado === "aceptada"
-                  ? "Quedó registrado que va. Sigue la conversación con él: contesta lo que te preguntó, corto; despídete y cuelga solo cuando no tenga más preguntas."
-                  : "Quedó registrado que no puede. Dile que no se preocupe, que le buscas otra hora; contesta si te preguntó algo y despídete cuando no tenga más que decir.",
-            };
+        respuesta = await agenda.registrarRespuestaTecnico(body);
       } else if (url.pathname === "/tools/agendar-visita") {
         // Antes de agendar, el agente llama al técnico para confirmar la hora.
         const inicio = await agenda.iniciarConfirmacion(body);

@@ -5,7 +5,7 @@ import { limpiarNotas, type Mensaje, type Notas } from "./llamada.ts";
 
 // Elegido comparando modelos de Workers AI con una conversación real: el más rápido
 // (~1,5 s) que llenó bien todos los campos sin inventar.
-export const MODELO_NOTAS = "@cf/mistralai/mistral-small-3.1-24b-instruct";
+const MODELO_NOTAS = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 
 const INSTRUCCIONES = `Tomas notas de una llamada telefónica de postventa de una inmobiliaria chilena.
 Lee la conversación y devuelve SOLO un objeto JSON con estos campos (texto en español):
@@ -32,8 +32,7 @@ export function promptNotas(mensajes: Mensaje[]): { role: string; content: strin
 /** Lee la respuesta del modelo, venga como objeto o como texto con JSON adentro. */
 export function leerRespuesta(respuesta: unknown): Notas {
   let valor: unknown = respuesta;
-  if (typeof valor === "object" && valor !== null && "response" in valor)
-    valor = (valor as { response: unknown }).response;
+  if (typeof valor === "object" && valor !== null && "response" in valor) valor = valor.response;
   if (typeof valor === "string") {
     const inicio = valor.indexOf("{");
     const fin = valor.lastIndexOf("}");

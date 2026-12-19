@@ -1,6 +1,6 @@
 // Fechas en hora de Chile, sin librerías: el Worker corre en UTC.
 
-export const ZONA = "America/Santiago";
+const ZONA = "America/Santiago";
 
 export interface PartesLocales {
   anio: number;
@@ -158,12 +158,4 @@ export function resolverDia(pedido: string, ahora: Date, maxDias = 60): number |
     return ((semana - hoy + 6) % 7) + 1;
   }
   return null;
-}
-
-export function nombreDia(diaSemana: number): string {
-  return DIAS[diaSemana] ?? "";
-}
-
-export function nombreMes(mes: number): string {
-  return MESES[mes - 1] ?? "";
 }

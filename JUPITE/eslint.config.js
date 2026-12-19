@@ -74,6 +74,8 @@ export default defineConfig([
       "max-lines": "off",
       // En tests, `!` expresa una precondición del caso (el fixture existe).
       "@typescript-eslint/no-non-null-assertion": "off",
+      // node:test espera cada test() aunque no se haga await de la promesa que devuelve.
+      "@typescript-eslint/no-floating-promises": "off",
     },
   },
   // Desactiva las reglas de formato que resuelve Prettier.

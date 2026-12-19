@@ -1,6 +1,8 @@
-// Lógica del demo: reclamos, equipo de postventa y calendario de visitas.
-// No depende del runtime de Workers, así que las pruebas la corren en Node.
+// Reclamos, equipo de postventa y calendario de visitas. El equipo y los proyectos llegan en el
+// catálogo (src/datos/ en el Worker). No depende del runtime de Workers: las pruebas la corren en Node.
 
+import { buscarProyecto } from "./proyectos.ts";
+import { aTexto, esVerdadero, texto } from "./texto.ts";
 import {
   cuandoHablado,
   desdeLocal,
@@ -10,127 +12,28 @@ import {
   partesLocales,
   resolverDia,
 } from "./tiempo.ts";
-
-export const CATEGORIAS = [
-  "humedad",
-  "filtracion",
-  "electrico",
-  "gasfiteria",
-  "terminaciones",
-  "ventanas_puertas",
-  "otro",
-] as const;
-export type Categoria = (typeof CATEGORIAS)[number];
-
-export const URGENCIAS = ["alta", "media", "baja"] as const;
-export type Urgencia = (typeof URGENCIAS)[number];
-
-export interface Tecnico {
-  id: string;
-  nombre: string;
-  cargo: string;
-  especialidades: Categoria[];
-  dias: number[]; // 0 = domingo
-  color: string; // para la agenda
-}
-
-export interface Reclamo {
-  id: string;
-  creado: string;
-  nombre_cliente: string;
-  telefono_contacto: string | null;
-  proyecto: string;
-  unidad: string;
-  categoria: Categoria;
-  descripcion: string;
-  urgencia: Urgencia;
-  /** Lo que se revisó o probó con la persona en la llamada, para que el técnico llegue sabiendo. */
-  diagnostico: string | null;
-  /** Se arregló en la llamada (p. ej. apretar una llave): no necesita visita. */
-  resuelto_en_llamada: boolean;
-}
-
-/** Un técnico llama a la persona dentro del plazo para coordinar (cuando no le sirve ninguna hora). */
-export interface Contacto {
-  id: string;
-  reclamo_id: string;
-  tecnico_id: string;
-  telefono: string;
-  motivo: string;
-  creado: string;
-  plazo: string;
-}
-
-export interface Visita {
-  id: string;
-  reclamo_id: string;
-  tecnico_id: string;
-  inicio: string;
-  fin: string;
-  creado: string;
-}
-
-export interface Opcion {
-  tecnico_id: string;
-  tecnico: string;
-  cargo: string;
-  inicio: string;
-  cuando: string;
-}
-
-/** Qué pasó con el día que pidió la persona. */
-export interface DiaPedido {
-  cuando: string;
-  hay_horas: boolean;
-  motivo?: string;
-}
-
-/** Lo mínimo que necesita la agenda para guardar datos (el Durable Object, o un Map en las pruebas). */
-export interface Almacen {
-  get<T>(clave: string): Promise<T | undefined>;
-  put<T>(clave: string, valor: T): Promise<void>;
-}
-
-export const EQUIPO: Tecnico[] = [
-  {
-    id: "carolina",
-    nombre: "Carolina Muñoz",
-    cargo: "supervisora de postventa",
-    especialidades: ["terminaciones", "ventanas_puertas", "otro"],
-    dias: [1, 2, 3, 4, 5],
-    color: "#7c3aed",
-  },
-  {
-    id: "jorge",
-    nombre: "Jorge Pérez",
-    cargo: "técnico de humedad y filtraciones",
-    especialidades: ["humedad", "filtracion", "terminaciones"],
-    dias: [1, 2, 3, 4, 5, 6],
-    color: "#2563eb",
-  },
-  {
-    id: "felipe",
-    nombre: "Felipe Rojas",
-    cargo: "técnico eléctrico y de gasfitería",
-    especialidades: ["electrico", "gasfiteria", "filtracion"],
-    dias: [1, 2, 3, 4, 5],
-    color: "#ea580c",
-  },
-];
+import {
+  CATEGORIAS,
+  URGENCIAS,
+  type Almacen,
+  type Catalogo,
+  type Categoria,
+  type Contacto,
+  type DiaPedido,
+  type Opcion,
+  type Reclamo,
+  type Tecnico,
+  type Urgencia,
+  type Visita,
+} from "./tipos.ts";
 
 /** Bloques de visita de 2 horas, en hora local. El sábado solo hay mañana. */
-export const BLOQUES = [9, 11, 14, 16];
+const BLOQUES = [9, 11, 14, 16];
 const BLOQUES_SABADO = [9, 11];
 const DURACION_HORAS = 2;
 const DIAS_A_BUSCAR = 14;
 /** Plazo para que un técnico llame a la persona. */
 export const HORAS_PARA_CONTACTAR = 72;
-
-export const PROYECTOS = [
-  "Edificio Mirador Ñuñoa",
-  "Condominio Los Robles, Chicureo",
-  "Edificio Parque Providencia",
-];
 
 function bloquesDelDia(diaSemana: number): number[] {
   return diaSemana === 6 ? BLOQUES_SABADO : BLOQUES;
@@ -156,79 +59,22 @@ export function ocupadoDeAntes(
   return semilla(`${tecnicoId}|${anio}-${mes}-${dia}|${hora}`) % 5 < 2;
 }
 
-const PALABRAS_GENERICAS = new Set([
-  "edificio",
-  "condominio",
-  "torre",
-  "proyecto",
-  "del",
-  "los",
-  "las",
-]);
-
-function distancia(a: string, b: string): number {
-  const fila = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    let diagonal = fila[0] ?? 0;
-    fila[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const arriba = fila[j] ?? 0;
-      fila[j] = Math.min(
-        arriba + 1,
-        (fila[j - 1] ?? 0) + 1,
-        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-      diagonal = arriba;
-    }
-  }
-  return fila[b.length] ?? 0;
-}
-
-function palabras(texto: string): string[] {
-  return normalizar(texto)
-    .split(" ")
-    .filter((p) => p.length > 2 && !PALABRAS_GENERICAS.has(p));
-}
-
-/**
- * El proyecto de la inmobiliaria al que se refiere la persona, aunque la transcripción
- * venga con errores («mirado ñuñoa», «los roble»). null si no calza o calza con dos.
- */
-export function buscarProyecto(dicho: string): string | null {
-  const dichas = palabras(dicho);
-  let mejor: string | null = null;
-  let puntaje = 0;
-  let empate = false;
-  for (const proyecto of PROYECTOS) {
-    const n = palabras(proyecto).filter((p) =>
-      dichas.some((d) => d === p || (p.length >= 5 && distancia(d, p) <= 1)),
-    ).length;
-    if (n > puntaje) [mejor, puntaje, empate] = [proyecto, n, false];
-    else if (n === puntaje && n > 0) empate = true;
-  }
-  return empate ? null : mejor;
-}
-
 export function normalizarReclamoId(valor: unknown): string | null {
-  const digitos = String(valor ?? "").replace(/\D/g, "");
+  const digitos = aTexto(valor).replace(/\D/g, "");
   return digitos ? `REC-${digitos}` : null;
-}
-
-function texto(valor: unknown, max = 500): string {
-  return String(valor ?? "")
-    .trim()
-    .slice(0, max);
 }
 
 export class ErrorDeDatos extends Error {}
 
 export class Agenda {
   private readonly almacen: Almacen;
+  private readonly catalogo: Catalogo;
   /** Si es true, el equipo ya tiene horas tomadas antes del demo. Por defecto la agenda parte vacía. */
   private readonly conOcupados: boolean;
 
-  constructor(almacen: Almacen, opciones: { ocupadosDeAntes?: boolean } = {}) {
+  constructor(almacen: Almacen, catalogo: Catalogo, opciones: { ocupadosDeAntes?: boolean } = {}) {
     this.almacen = almacen;
+    this.catalogo = catalogo;
     this.conOcupados = opciones.ocupadosDeAntes ?? false;
   }
 
@@ -273,10 +119,10 @@ export class Agenda {
     const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !campos[k]);
     if (faltan.length)
       throw new ErrorDeDatos(`Faltan datos para registrar el reclamo: ${faltan.join(", ")}.`);
-    const proyecto = buscarProyecto(campos.proyecto);
+    const proyecto = buscarProyecto(campos.proyecto, this.catalogo.proyectos);
     if (!proyecto) {
       throw new ErrorDeDatos(
-        `No encontré el proyecto «${campos.proyecto}». Los proyectos de la inmobiliaria son: ${PROYECTOS.join("; ")}. ` +
+        `No encontré el proyecto «${campos.proyecto}». Los proyectos de la inmobiliaria son: ${this.catalogo.proyectos.join("; ")}. ` +
           "Pregúntale a la persona en cuál vive y confírmalo antes de registrar.",
       );
     }
@@ -294,8 +140,7 @@ export class Agenda {
       categoria: CATEGORIAS.includes(categoria) ? categoria : "otro",
       urgencia: URGENCIAS.includes(urgencia) ? urgencia : "media",
       diagnostico: texto(datos.diagnostico, 800) || null,
-      resuelto_en_llamada:
-        datos.resuelto_en_llamada === true || datos.resuelto_en_llamada === "true",
+      resuelto_en_llamada: esVerdadero(datos.resuelto_en_llamada),
     };
     await this.almacen.put("reclamos", [...(await this.reclamos()), reclamo]);
     return reclamo;
@@ -310,9 +155,11 @@ export class Agenda {
   }
 
   /** Técnicos que atienden la categoría; si nadie la tiene, todo el equipo. */
-  private tecnicosPara(categoria: Categoria): Tecnico[] {
-    const conEspecialidad = EQUIPO.filter((t) => t.especialidades.includes(categoria));
-    return conEspecialidad.length ? conEspecialidad : EQUIPO;
+  private tecnicosPara(categoria: Categoria): readonly Tecnico[] {
+    const conEspecialidad = this.catalogo.equipo.filter((t) =>
+      t.especialidades.includes(categoria),
+    );
+    return conEspecialidad.length ? conEspecialidad : this.catalogo.equipo;
   }
 
   private libre(
@@ -460,7 +307,6 @@ export class Agenda {
     return { reclamo, opciones: alternativas, dia_pedido: { cuando, hay_horas: false, motivo } };
   }
 
-  /** Agenda la visita. Si el reclamo ya tenía una, la reemplaza (reagendar). */
   /** Revisa que la visita se pueda agendar (sin guardarla): antes de llamar al técnico. */
   async validarVisita(
     reclamoId: unknown,
@@ -469,7 +315,7 @@ export class Agenda {
     ahora: Date,
   ): Promise<{ reclamo: Reclamo; tecnico: Tecnico; inicio: Date }> {
     const reclamo = await this.reclamoParaVisita(reclamoId);
-    const tecnico = EQUIPO.find((t) => t.id === texto(tecnicoId).toLowerCase());
+    const tecnico = this.catalogo.equipo.find((t) => t.id === texto(tecnicoId).toLowerCase());
     if (!tecnico)
       throw new ErrorDeDatos(
         `No existe el técnico ${String(tecnicoId)}. Usa un tecnico_id de buscar_disponibilidad.`,
@@ -489,6 +335,7 @@ export class Agenda {
     return { reclamo, tecnico, inicio };
   }
 
+  /** Agenda la visita. Si el reclamo ya tenía una, la reemplaza (reagendar). */
   async agendar(
     reclamoId: unknown,
     tecnicoId: unknown,
@@ -567,7 +414,7 @@ export class Agenda {
         return {
           hora,
           inicio,
-          tecnicos: EQUIPO.map((t) => {
+          tecnicos: this.catalogo.equipo.map((t) => {
             const visita = visitas.find((v) => v.tecnico_id === t.id && v.inicio === inicio);
             if (visita) return { tecnico_id: t.id, estado: "visita" as const, visita };
             if (!t.dias.includes(d.diaSemana))
@@ -582,7 +429,14 @@ export class Agenda {
       });
       if (d.diaSemana !== 0) calendario.push({ ...d, bloques });
     }
-    return { ahora: ahora.toISOString(), equipo: EQUIPO, reclamos, visitas, contactos, calendario };
+    return {
+      ahora: ahora.toISOString(),
+      equipo: this.catalogo.equipo,
+      reclamos,
+      visitas,
+      contactos,
+      calendario,
+    };
   }
 
   async reiniciar(): Promise<void> {

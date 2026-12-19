@@ -2,20 +2,20 @@
 // `para_decir` con el texto listo para que el agente lo diga con sus palabras.
 
 import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
-import { type Consulta, type Consultas, FINALES } from "./consultas.ts";
+import { type Consulta, type Consultas, FINALES, primerNombre } from "./consultas.ts";
+import { aTexto, esVerdadero } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
+import type { RespuestaTool } from "./tipos.ts";
 
 export type Tool = (
   agenda: Agenda,
   body: Record<string, unknown>,
   ahora: Date,
-) => Promise<Record<string, unknown>>;
-
-const confirmado = (valor: unknown) => valor === true || valor === "true";
+) => Promise<RespuestaTool>;
 
 const registrarReclamo: Tool = async (agenda, body, ahora) => {
   // Un error de transcripción en el nombre, el proyecto o el depto arruina todo lo que sigue.
-  if (!confirmado(body.datos_confirmados)) {
+  if (!esVerdadero(body.datos_confirmados)) {
     throw new ErrorDeDatos(
       "Todavía no registres. Primero lee en voz alta el nombre, el proyecto, la unidad (el número dígito por dígito) " +
         "y un resumen corto del problema, y pregunta si está todo bien. Cuando la persona diga que sí, llama de nuevo con datos_confirmados: true.",
@@ -84,7 +84,7 @@ const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
 };
 
 function exigirConfirmacion(body: Record<string, unknown>): void {
-  if (!confirmado(body.confirmado_por_cliente)) {
+  if (!esVerdadero(body.confirmado_por_cliente)) {
     throw new ErrorDeDatos(
       "Todavía no agendes. Repite el día, la hora y el nombre de quien va, y pregunta si le queda bien. " +
         "Cuando diga que sí, llama de nuevo con confirmado_por_cliente: true.",
@@ -167,8 +167,8 @@ export async function terminarConfirmacion(
   consulta: Consulta,
   body: Record<string, unknown>,
   ahora: Date,
-): Promise<Record<string, unknown>> {
-  const nombre = consulta.tecnico.split(" ")[0] ?? consulta.tecnico;
+): Promise<RespuestaTool> {
+  const nombre = primerNombre(consulta.tecnico);
   const base = {
     consulta_id: consulta.id,
     tecnico: consulta.tecnico,
@@ -185,7 +185,7 @@ export async function terminarConfirmacion(
     return {
       ...r,
       ...base,
-      para_decir: `${nombre} confirmó por teléfono que puede. ${String(r.para_decir)} Cuéntale a la persona que acabas de hablar con ${nombre} y que ya va sabiendo el detalle.`,
+      para_decir: `${nombre} confirmó por teléfono que puede. ${aTexto(r.para_decir)} Cuéntale a la persona que acabas de hablar con ${nombre} y que ya va sabiendo el detalle.`,
     };
   }
   if (consulta.estado === "no_puede") await agenda.bloquear(consulta.tecnico_id, consulta.inicio);
@@ -212,6 +212,29 @@ export async function terminarConfirmacion(
   };
 }
 
+/**
+ * /tools/responder-consulta: el agente que habla con el técnico registra lo que él respondió.
+ * Registrar no termina la llamada: el agente sigue hablando con el técnico.
+ */
+export async function registrarRespuestaTecnico(
+  consultas: Consultas,
+  body: Record<string, unknown>,
+  ahora: Date,
+): Promise<RespuestaTool> {
+  const accion = esVerdadero(body.puede) ? "puedo" : "no_puedo";
+  const comentario = aTexto(body.comentario).slice(0, 200);
+  const c = await consultas.responder(aTexto(body.consulta_id), accion, ahora, comentario);
+  if (!c) return { ok: false, error: "No existe esa llamada." };
+  return {
+    ok: true,
+    estado: c.estado,
+    para_decir:
+      c.estado === "aceptada"
+        ? "Quedó registrado que va. Sigue la conversación con él: contesta lo que te preguntó, corto; despídete y cuelga solo cuando no tenga más preguntas."
+        : "Quedó registrado que no puede. Dile que no se preocupe, que le buscas otra hora; contesta si te preguntó algo y despídete cuando no tenga más que decir.",
+  };
+}
+
 export const TOOLS: Record<string, Tool> = {
   "/tools/registrar-reclamo": registrarReclamo,
   "/tools/buscar-disponibilidad": buscarDisponibilidad,
@@ -225,7 +248,7 @@ export async function ejecutarTool(
   agenda: Agenda,
   body: Record<string, unknown>,
   ahora: Date,
-): Promise<Record<string, unknown>> {
+): Promise<RespuestaTool> {
   const tool = TOOLS[ruta];
   if (!tool) return { ok: false, error: `No existe la tool ${ruta}` };
   try {

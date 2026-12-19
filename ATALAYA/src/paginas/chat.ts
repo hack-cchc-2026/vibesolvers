@@ -87,10 +87,7 @@ export function paginaChatBandeja(
         `<button type="button" data-filtro="${id ?? ""}" aria-pressed="${String(i === 0)}">${t ?? ""}</button>`,
     )
     .join("");
-  const cuerpo = `${encabezado(
-    "Chat",
-    "Clientes, equipo y constructora escriben, mandan fotos y reciben la ficha de su visita. Responde una persona de postventa; el asistente solo pide fotos y avisa, con reglas fijas. Toda revisión de fotos es preliminar y la confirma una persona.",
-  )}
+  const cuerpo = `${encabezado("Chat", "Mensajes y fotos de clientes, equipo y constructora.")}
 <div class="bandeja${abierta ? " con-chat" : ""}">
   <aside class="lista">
     <div class="filtros" role="group" aria-label="Filtrar conversaciones">${filtros}</div>

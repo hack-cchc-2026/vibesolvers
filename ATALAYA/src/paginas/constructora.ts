@@ -32,6 +32,9 @@ const API = "/api/constructora";
 
 const ESTILOS_CONSTRUCTORA = `
   .solicitud .razon { margin: .75rem 0 0; max-width: 72ch; }
+  .resumen-solicitud { margin: .75rem 0 1rem; font-size: .875rem; color: var(--tinta-2); }
+  .ficha-completa { margin: 1rem 0; }
+  .ficha-completa summary { cursor: pointer; width: fit-content; font-size: .84375rem; color: var(--enlace); }
   .respuesta { display: grid; gap: .75rem; margin-top: 1.25rem; padding-top: 1.125rem; border-top: 1px solid var(--linea); justify-items: start; }
   .respuesta form { margin: 0; }
   .respuesta .otras { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; }
@@ -90,10 +93,12 @@ function solicitud(s: Solicitud, tareas: readonly Tarea[]): string {
       <span class="cuando">${escapar(s.id)}, ${fechaCorta(s.creado)}</span></header>
     <p class="razon">${escapar(c.sintoma)}.</p>
     <p class="razon"><b>Por qué necesita terreno.</b> ${escapar(c.por_que_no_basta_remoto)}.</p>
-    <dl class="campos">${campos.map(([k, v]) => `<dt>${k}</dt><dd>${escapar(v)}</dd>`).join("")}
-      <dt>Casos vinculados</dt><dd>${reclamos}${s.incidente_id ? `, incidente <a href="/incidentes#${encodeURIComponent(s.incidente_id)}">${escapar(s.incidente_id)}</a>` : ""}. Responde ${escapar(s.empresa)}</dd></dl>
+    <p class="resumen-solicitud">${escapar(c.especialidad)} · ${escapar(preferencia(s))} · ${reclamos}</p>
     ${pasosPendientes(pendientes)}
     ${acciones(s)}
+    <details class="ficha-completa"><summary>Ver la ficha completa</summary>
+    <dl class="campos">${campos.map(([k, v]) => `<dt>${k}</dt><dd>${escapar(v)}</dd>`).join("")}
+      <dt>Casos vinculados</dt><dd>${reclamos}${s.incidente_id ? `, incidente <a href="/incidentes#${encodeURIComponent(s.incidente_id)}">${escapar(s.incidente_id)}</a>` : ""}. Responde ${escapar(s.empresa)}</dd></dl></details>
     ${antecedentes.length ? `<details><summary>Antecedentes y fuentes (${String(antecedentes.length)})</summary><ul>${antecedentes.map((a) => `<li>${escapar(a)}</li>`).join("")}</ul></details>` : ""}
     ${historial(s.historial.map((p) => ({ hora: p.hora, actor: p.actor, detalle: `${p.accion.replaceAll("_", " ")}: ${p.detalle}` })))}
   </article>`;
@@ -115,10 +120,10 @@ export function paginaConstructora(inmobiliaria: string, d: DatosConstructora): 
     inmobiliaria,
     "/constructora",
     ESTILOS_CONSTRUCTORA,
-    `${cabecera("Constructora", "Solicitudes que sí necesitan una visita, ya justificadas. Recibir una no implica aceptarla.", d.gobernanza, "constructora", "constructora")}
+    `${cabecera("Constructora", "Visitas que necesitan tu respuesta.", d.gobernanza, "constructora", "constructora")}
     ${
       lista.length
-        ? `${grupo("por-responder", `Por responder (${String(de("enviada").length)})`, "Aceptar coordina la visita con el técnico. Pedir antecedentes o declinar no cierra el reclamo.", de("enviada"))}
+        ? `${grupo("por-responder", `Por responder (${String(de("enviada").length)})`, "", de("enviada"))}
           ${grupo("antecedentes", "Esperan antecedentes de postventa", "", de("antecedentes_pedidos"))}
           ${grupo("respondidas", "Respondidas", "", de("aceptada", "declinada"))}`
         : sinDatos(

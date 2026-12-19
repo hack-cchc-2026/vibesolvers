@@ -61,7 +61,7 @@ const ESTILOS_GOBERNANZA = `
   .parametros label { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
   .parametros input { width: 6rem; flex: none; }
   .permisos th:not(:first-child), .permisos td:not(:first-child) { text-align: center; }
-  .permisos .si { color: var(--ok); font-weight: 700; }
+  .permisos .si { color: var(--ok); font-weight: 600; }
   .salidas { min-width: 44rem; }
   .cambios { min-width: 40rem; }
 `;
@@ -266,7 +266,7 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     inmobiliaria,
     "/gobernanza",
     ESTILOS_GOBERNANZA,
-    `${cabecera("Gobernanza", "Decide hasta dónde actúa ATALAYA: el modo, las pausas, las reglas y quién puede cambiarlas.", g, "gobernanza", "jefatura")}
+    `${cabecera("Gobernanza", "Modo, pausas y reglas de ATALAYA.", g, "gobernanza", "jefatura")}
     ${resumen}
     ${seccion("modo", "Modo de operación", "Avanza de izquierda a derecha, y vuelve a observación cuando quieras.", modo(g, d.proyectos ?? PROYECTOS))}
     ${seccion("pausas", "Pausas", "Detienen también lo programado, que queda retenido hasta que la jefatura reanude.", pausas(g))}

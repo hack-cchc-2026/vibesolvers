@@ -18,7 +18,7 @@ const ESTILOS_ORDEN = `
   .acciones { display: flex; gap: .625rem; flex-wrap: wrap; align-items: center; margin: 1.25rem 0 0; }
   .principal { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 2.5rem; margin: 2rem 0 0; padding: 1.25rem 1.5rem; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
   .principal span { font-size: .8125rem; color: var(--tinta-2); }
-  .principal b { display: block; font: 700 1.1875rem/1.35 var(--display); }
+  .principal b { display: block; font: 500 1.1875rem/1.35 var(--display); }
   .principal b::first-letter { text-transform: uppercase; }
   .principal p { margin: .125rem 0 0; }
   .hoja h2 { margin: 2rem 0 .25rem; }

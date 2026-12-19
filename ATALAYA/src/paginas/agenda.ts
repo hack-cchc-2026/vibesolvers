@@ -11,16 +11,15 @@ import { encabezado, paginaConMarco } from "./marco.ts";
 import { torre } from "./marca.ts";
 
 const ESTILOS_AGENDA = `
-  /* Quién está trabajando ahora: el asistente, siempre a la vista. El cursor sale de aquí. */
-  .agente { position: sticky; top: .75rem; z-index: 6; display: flex; align-items: center; gap: .875rem; padding: .625rem 1rem .625rem .625rem; margin-bottom: 1.5rem;
-    border-radius: var(--radio); background: var(--acento-suave); color: var(--tinta); transition: background-color .25s, color .25s; }
-  .agente::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: .75rem; background: var(--fondo); }
-  .icono { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radio-chico); background: var(--iris); --marca-torre: #fff; flex: none; }
+  /* Quién está trabajando ahora: una línea chica y fija con el estado del asistente. El cursor sale de aquí. */
+  .agente { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: .625rem; padding: .5rem 0; margin-bottom: 1rem; background: var(--fondo); color: var(--tinta-2); }
+  .icono { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--tablero); --marca-torre: var(--iris); flex: none; }
+  .icono svg { width: 1rem; height: 1rem; }
   .agente-texto { min-width: 0; line-height: 1.3; }
-  .agente-texto small { display: block; color: inherit; opacity: .8; font-size: .8125rem; }
-  #estado-agente { font: 700 1.125rem/1.3 var(--display); }
-  .agente.activo { background: var(--iris); color: #fff; }
-  .agente.activo .icono { background: var(--noche); }
+  .agente-texto small { display: none; }
+  #estado-agente { font: 400 .75rem/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+  .agente.activo { color: var(--enlace); }
+  .agente.activo .icono { background: var(--iris); --marca-torre: #fff; animation: latido 1s ease-in-out infinite; }
 
   .zona { container: zona / inline-size; }
   .principal { display: grid; gap: 1.75rem 1.5rem; align-items: start; }
@@ -36,8 +35,8 @@ const ESTILOS_AGENDA = `
 
   /* La llamada en vivo y la ficha que se va llenando. */
   .en-vivo { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); padding: 1.125rem 1.25rem; display: grid; gap: 1rem; }
-  .vivo-cab { display: flex; align-items: center; gap: .625rem; font: 700 1.0625rem/1.3 var(--display); }
-  .vivo-cab b { font-weight: 700; }
+  .vivo-cab { display: flex; align-items: center; gap: .625rem; font: 500 1.0625rem/1.3 var(--display); }
+  .vivo-cab b { font-weight: 600; }
   #vivo-reloj { margin-left: auto; font-variant-numeric: tabular-nums; }
   .punto { width: .625rem; height: .625rem; border-radius: 50%; background: var(--linea-fuerte); flex: none; }
   .en-vivo.sonando, .en-vivo.en_curso { border-color: var(--acento); }
@@ -54,13 +53,13 @@ const ESTILOS_AGENDA = `
   .ficha .valor:empty::before { content: "Sin dato"; color: var(--tinta-3); opacity: .8; }
   .ficha .valor:not(:empty) { font-weight: 600; }
   .ficha.borrador .valor:not(:empty) { border-bottom-style: dashed; border-bottom-color: var(--aviso); }
-  .valor.enfoco, #form .campo.enfoco { outline: 2px solid var(--acento); outline-offset: -1px; border-radius: 6px; }
+  .valor.enfoco, #form .campo.enfoco { outline: 2px solid var(--acento); outline-offset: -1px; border-radius: 0; }
   .valor.enfoco:empty::before { content: ""; }
   .valor.enfoco::after, #form .campo.enfoco::after { content: "|"; margin-left: 1px; color: var(--acento); animation: parpadeo .8s steps(1) infinite; }
   .ficha .valor.seleccion { background: var(--acento-suave); }
   .transcripcion { display: flex; flex-direction: column; gap: .5rem; overflow-y: auto; max-height: 20rem; margin-top: .5rem; padding-right: .25rem; scrollbar-width: thin; }
   .transcripcion p { margin: 0; font-size: .9rem; }
-  .burbuja { max-width: 92%; padding: .5rem .75rem; border-radius: 10px; font-size: .9375rem; line-height: 1.42; animation: entra .25s ease-out; background: var(--tablero); }
+  .burbuja { max-width: 92%; padding: .5rem .75rem; border-radius: 0; font-size: .9375rem; line-height: 1.42; animation: entra .25s ease-out; background: var(--tablero); }
   .burbuja small { display: block; font-size: .78125rem; font-weight: 600; color: var(--tinta-2); }
   .burbuja.ai { align-self: flex-start; background: var(--acento-suave); }
   .burbuja.ai small { color: var(--enlace); }
@@ -82,22 +81,28 @@ const ESTILOS_AGENDA = `
   .tel-dialogo { display: flex; flex-direction: column; gap: .5rem; }
   .tel-dialogo:empty, .tel.vieja .tel-dialogo { display: none; }
 
-  /* El equipo hace de leyenda del calendario: la barra de color es la misma de sus visitas. */
-  .equipo { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0 1.25rem; }
-  .equipo-titulo { font-size: .8125rem; font-weight: 600; color: var(--tinta-2); margin: .625rem 0 0; }
-  .persona { display: flex; align-items: center; gap: .5rem; padding: .375rem 0 .375rem .75rem; margin-top: .375rem; border-left: 3px solid var(--color); transition: background-color .25s; line-height: 1.3; }
+  /* El equipo hace de leyenda del calendario: el cuadrado de color es el mismo de sus visitas.
+     Una fila de fichas cortas; el cargo queda en el title y la carga aparece solo si hay. */
+  .equipo-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: .75rem; }
+  .equipo-titulo { font: 500 .6875rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-3); margin: 0 .5rem 0 0; }
+  .equipo-titulo + .persona { margin-left: 0; }
+  .equipo-leyenda .equipo-titulo:not(:first-child) { margin-left: 1rem; }
+  .persona { display: inline-flex; align-items: center; gap: .4375rem; padding: .3125rem .25rem .3125rem .625rem; background: var(--tablero); transition: background-color .25s; line-height: 1.2; }
+  .persona::before { content: ""; flex: none; width: .5rem; height: .5rem; background: var(--color); }
   .persona.activa { background: var(--acento-suave); }
-  .tel-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px; flex: none; font-size: .75rem; font-weight: 700; color: var(--tinta);
-    background: color-mix(in srgb, var(--color, var(--acento)) 16%, var(--superficie)); border-left: 3px solid var(--color, var(--acento)); }
+  .tel-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0; flex: none; font-size: .75rem; font-weight: 600; color: var(--tinta);
+    background: color-mix(in srgb, var(--color, var(--acento)) 22%, var(--superficie)); }
   .persona .datos { min-width: 0; }
-  .persona b { display: block; font-size: .9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .persona small { display: block; font-size: .78125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .carga { margin-left: auto; flex: none; max-width: 4.5rem; text-align: right; font-size: .78125rem; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
-  .carga.sube { animation: sube .7s ease-out; border-radius: 6px; }
+  .persona b { display: block; font-size: .84375rem; font-weight: 500; white-space: nowrap; }
+  .persona small { display: none; }
+  .carga { flex: none; font: 400 .75rem/1 var(--mono); color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .carga:empty { display: none; }
+  .carga.sube { animation: sube .7s ease-out; border-radius: 0; }
   @keyframes sube { 40% { background: var(--acento); color: var(--accion-tinta); box-shadow: 0 0 0 4px var(--acento); } }
-  .llamar { flex: none; width: 1.875rem; height: 1.875rem; border-radius: 6px; display: grid; place-items: center; color: var(--tinta-3); }
+  .llamar { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 0; display: grid; place-items: center; color: var(--tinta-3); opacity: .6; }
+  .llamar:hover, .llamar:focus-visible { opacity: 1; }
   .llamar:hover { color: var(--enlace); background: var(--tablero); }
-  .llamar svg { width: .9375rem; height: .9375rem; }
+  .llamar svg { width: .8125rem; height: .8125rem; }
   .llamar.sonando { background: var(--acento); color: var(--accion-tinta); }
 
   .calendario { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); margin-top: 1rem; }
@@ -110,9 +115,10 @@ const ESTILOS_AGENDA = `
   .calendario td { height: 4.25rem; }
   .calendario td.cerrado, .calendario td.pasado { background: var(--superficie-2); }
   .calendario td.cerrado::before { content: "Cerrado"; color: var(--tinta-3); font-size: .75rem; padding: .125rem .25rem; }
-  .visita { --color: var(--linea-fuerte); border-radius: 6px; padding: .375rem .5rem .375rem .625rem; margin-bottom: .25rem; line-height: 1.35; overflow-wrap: anywhere;
-    background: color-mix(in srgb, var(--color) 13%, var(--superficie)); border-left: 3px solid var(--color); }
-  .visita b { display: block; font-size: .84375rem; }
+  .visita { --color: var(--linea-fuerte); border-radius: 0; padding: .375rem .5rem; margin-bottom: .25rem; line-height: 1.35; overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--color) 14%, var(--superficie)); }
+  .visita b { display: block; font-size: .84375rem; font-weight: 500; }
+  .visita b::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .375rem; background: var(--color); vertical-align: .0625rem; }
   .visita.otra { color: var(--tinta-2); }
   .pendiente { visibility: hidden; }
   .lista > .pendiente { display: none; }
@@ -130,7 +136,7 @@ const ESTILOS_AGENDA = `
   .lista > :last-child { border-bottom: 0; }
   .reclamo { display: grid; gap: .5rem 2rem; }
   .reclamo .titulo { display: flex; align-items: center; gap: .375rem .75rem; flex-wrap: wrap; margin-bottom: .25rem; }
-  .reclamo .titulo strong { font: 700 1.0625rem/1.3 var(--display); }
+  .reclamo .titulo strong { font: 500 1.0625rem/1.3 var(--display); }
   .reclamo p { margin: 0; }
   .reclamo .donde, .reclamo .revisado { color: var(--tinta-2); font-size: .875rem; }
   .reclamo .relato { margin: .25rem 0; max-width: 62ch; }
@@ -141,7 +147,7 @@ const ESTILOS_AGENDA = `
   .garantia.no { color: var(--aviso); }
   .resuelto { color: var(--ok); }
   .reabierto { color: var(--error); font-weight: 600; }
-  .etiqueta { font-size: .78125rem; font-weight: 600; padding: 1px .5625rem; border-radius: 999px; background: var(--tablero); color: var(--tinta-2); }
+  .etiqueta { font-size: .78125rem; font-weight: 600; padding: 1px .5625rem; border-radius: 0; background: var(--tablero); color: var(--tinta-2); }
   .etiqueta.alta { color: var(--error); background: color-mix(in srgb, var(--error) 11%, transparent); }
   .etiqueta.media { color: var(--aviso); background: color-mix(in srgb, var(--aviso) 13%, transparent); }
   .contacto { display: grid; gap: .125rem 1.25rem; grid-template-columns: 14rem minmax(0, 1fr) auto; align-items: baseline; }
@@ -156,7 +162,7 @@ const ESTILOS_AGENDA = `
   #cursor.visible { opacity: 1; }
   #cursor svg { width: 1.75rem; height: 1.75rem; display: block; transform-origin: 3px 2px; transition: transform .1s; }
   #cursor.apretando svg { transform: scale(.8); }
-  #cursor .nombre { position: absolute; left: 1.25rem; top: 1.5rem; background: var(--iris); color: #fff; font-size: .8125rem; font-weight: 600; padding: .125rem .625rem; border-radius: 999px; white-space: nowrap; }
+  #cursor .nombre { position: absolute; left: 1.25rem; top: 1.5rem; background: var(--iris); color: #fff; font-size: .8125rem; font-weight: 600; padding: .125rem .625rem; border-radius: 0; white-space: nowrap; }
   .onda { position: fixed; z-index: 29; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid var(--acento); pointer-events: none; animation: onda .45s ease-out forwards; }
   @keyframes onda { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
   #form { position: fixed; z-index: 20; width: min(21rem, calc(100vw - 16px)); background: var(--superficie); color: var(--tinta); border: 1px solid var(--linea-fuerte);
@@ -165,11 +171,11 @@ const ESTILOS_AGENDA = `
   @keyframes abrir { from { transform: scale(.96); opacity: 0; } }
   #form h3 { margin: 0 0 .25rem; font-size: 1.0625rem; }
   #form label { display: block; font-size: .8125rem; color: var(--tinta-2); margin: .5rem 0 .1875rem; }
-  #form .campo { min-height: 2.125rem; border: 1px solid var(--linea-fuerte); border-radius: 6px; padding: .3125rem .625rem; font-size: .875rem; }
+  #form .campo { min-height: 2.125rem; border: 1px solid var(--linea-fuerte); border-radius: 0; padding: .3125rem .625rem; font-size: .875rem; }
   @keyframes parpadeo { 50% { opacity: 0; } }
   #form .acciones { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
   .selector { display: flex; flex-wrap: wrap; gap: .3125rem; margin-top: .25rem; }
-  .selector span { font-size: .78125rem; padding: .1875rem .5rem; border-radius: 6px; border: 1px solid var(--linea-fuerte); }
+  .selector span { font-size: .78125rem; padding: .1875rem .5rem; border-radius: 0; border: 1px solid var(--linea-fuerte); }
   .selector span.elegido { background: var(--accion); color: var(--accion-tinta); border-color: var(--accion); }
 
   @container zona (min-width: 660px) {
@@ -212,7 +218,7 @@ function persona(t: Tecnico): string {
   const id = escapar(t.id);
   return `<div class="persona" data-persona="${id}" style="--color:${escapar(t.color)}" title="${escapar(cargo)}">
         <div class="datos"><b>${nombre}</b><small>${escapar(t.empresa ?? cargo)}</small></div>
-        <span class="carga" data-carga="${id}">0 visitas</span>
+        <span class="carga" data-carga="${id}"></span>
         <a class="llamar" data-llamar="${id}" href="/tecnico?id=${id}" target="_blank" rel="noopener" title="Abrir el teléfono de ${nombre}" aria-label="Abrir el teléfono de ${nombre}">${FONO}</a>
       </div>`;
 }
@@ -230,19 +236,19 @@ export function paginaAgenda(
   // que van cuando la garantía es de la partida que ejecutó su empresa.
   const grupo = (titulo: string, personas: readonly Tecnico[]) =>
     personas.length
-      ? `<h3 class="equipo-titulo">${titulo}</h3><div class="equipo">${personas.map(persona).join("")}</div>`
+      ? `<h3 class="equipo-titulo">${titulo}</h3>${personas.map(persona).join("")}`
       : "";
   const propios = grupo(
-    "Equipo de postventa",
+    "Equipo",
     equipo.filter((t) => !t.empresa),
   );
   const subcontratistas = grupo(
-    "Subcontratistas, cuando la garantía es de su partida",
+    "Subcontratistas",
     equipo.filter((t) => t.empresa),
   );
   const cuerpo = `${encabezado(
     "Agenda",
-    "Lo que el asistente registra y coordina durante cada llamada: reclamos, visitas y personas por contactar.",
+    "Reclamos, visitas y personas por contactar.",
     `<button id="reiniciar" type="button">Reiniciar demo</button>`,
   )}
   <div class="agente" id="agente" role="status">
@@ -252,16 +258,15 @@ export function paginaAgenda(
   <div class="zona"><div class="principal">
     <div>
       <div class="titulo-seccion">
-        <div><h2>Por contactar</h2><p>Primero lo más urgente. El plazo de 72 horas es interno: al cliente no se le promete.</p></div>
+        <div><h2>Por contactar</h2></div>
         <span id="nuevo-contacto" class="nuevo" aria-hidden="true">Nuevo contacto</span>
       </div>
       <div id="contactos" class="lista"></div>
-      <div class="titulo-seccion"><div><h2>Calendario de visitas</h2><p>Cada color es de la misma persona en el equipo y en el calendario.</p></div></div>
-      ${propios}
-      ${subcontratistas}
+      <div class="titulo-seccion"><div><h2>Calendario de visitas</h2></div></div>
+      <div class="equipo-leyenda">${propios}${subcontratistas}</div>
       <div class="tabla calendario"><table id="calendario"></table></div>
       <div class="titulo-seccion">
-        <div><h2>Reclamos</h2><p>Los abiertos van primero, por urgencia. <a href="/api/reporte.csv">Descargar en CSV</a></p></div>
+        <div><h2>Reclamos</h2><p><a href="/api/reporte.csv">Descargar en CSV</a></p></div>
         <a id="nuevo-reclamo" class="nuevo" href="/llamada" target="_blank" rel="noopener" title="Los reclamos se registran con una llamada">Nuevo reclamo</a>
       </div>
       <div id="reclamos" class="lista"></div>

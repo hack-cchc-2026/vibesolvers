@@ -237,10 +237,7 @@ export function paginaCierre(
     inmobiliaria,
     ruta: "/cierre",
     estilos: ESTILOS_CIERRE,
-    cuerpo: `${encabezado(
-      "Cierre de visitas",
-      "Quien fue a la visita confirma o corrige lo que dijo el agente. Lo corregido manda en la agenda y en el panel, y cada cambio queda registrado.",
-    )}
+    cuerpo: `${encabezado("Cierre de visitas", "Confirma o corrige lo que pasó en cada visita.")}
   ${cuerpo}`,
     script: scriptCierre(EJEMPLO_CIERRE),
   });

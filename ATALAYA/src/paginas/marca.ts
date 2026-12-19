@@ -39,7 +39,11 @@ export function torre(lado: number): string {
 
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#5B49E4"/><path transform="translate(8 7)" fill="#FFFFFF" d="${TORRE}"/></svg>`;
 
-/** Lo que va en el <head> de todas las páginas: el favicon y el color de la barra del navegador. */
+/** Lo que va en el <head> de todas las páginas: el favicon, el color de la barra del navegador y las
+ * fuentes (Geist y Geist Mono, de Google Fonts; sin ellas quedan las alternativas del sistema). */
 export const CABEZA_MARCA = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(FAVICON)}">
-<meta name="theme-color" content="#fbfaf8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#181129" media="(prefers-color-scheme: dark)">`;
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#150f26" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">`;

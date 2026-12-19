@@ -2,15 +2,9 @@
 
 Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fuente, y una filtración activa que recorre el camino completo sin una sola promesa ni una llamada indebida. Todo con datos ficticios y en modo demo: nada sale de la bandeja.
 
-## La forma más simple: la sala de demostración
+## Cómo se recorre
 
-En el inicio, `/#demo` abre los mismos escenarios guiados en una sola pantalla: los pasos a la izquierda, la pantalla de cada participante al centro y lo que va haciendo el agente a la derecha, leído de la traza.
-
-- **Elige «Filtración en el 1204»** y avanza con «Siguiente» o con la flecha derecha. Cada paso hace la acción real y espera el resultado.
-- **Para el proyector**, usa «Pantalla completa» y «Dos pantallas», que muestra dos participantes a la vez. «Avance automático» pasa al siguiente paso cuando el anterior termina.
-- **Al terminar**, el resumen junta lo que pasó con sus números: incidentes, solicitudes, avisos y visitas.
-
-El guion de abajo recorre lo mismo con una pestaña por pantalla, para quien quiera mostrar el sistema completo.
+La demo se muestra en los paneles reales, con el menú lateral: el mismo que usa el equipo que contrata el servicio. En el inicio, «Entrar a la demo» abre `/agenda`. El guion de abajo dice qué panel abrir en cada momento.
 
 ## Antes de empezar (5 minutos antes)
 

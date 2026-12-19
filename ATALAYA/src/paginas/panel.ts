@@ -43,8 +43,8 @@ const ESTILOS_PANEL = `
   .barras > div { display: contents; }
   .barras dt { color: var(--tinta-2); }
   .barras dd { margin: 0; text-align: right; }
-  .barras .riel { height: .625rem; background: var(--tablero); border-radius: 3px; overflow: hidden; }
-  .barras .riel i { display: block; height: 100%; background: var(--acento); border-radius: 3px; }
+  .barras .riel { height: .625rem; background: var(--tablero); border-radius: 0; overflow: hidden; }
+  .barras .riel i { display: block; height: 100%; background: var(--acento); border-radius: 0; }
   .tachado { text-decoration: line-through; color: var(--tinta-3); }
   .pie { font-size: .8125rem; color: var(--tinta-2); margin-top: 2.75rem; max-width: 80ch; }
   @media (max-width: 700px) {
@@ -137,7 +137,7 @@ function encuesta(e: Panel["encuesta"]): string {
     Math.max(...e.distribucion),
   )}
   <p>Promedio: <b>${nota(e)}</b> (${String(e.n)} respuestas) · Resueltos en la llamada: <b>${nota(e.resueltosEnLlamada)}</b> (${String(e.resueltosEnLlamada.n)}) · Con visita: <b>${nota(e.conVisita)}</b> (${String(e.conVisita.n)})</p>
-  <p class="gris">«Del 1 al 7, ¿qué tan útil te fue esta llamada?»: la pregunta el agente al final o la marca la persona en la pantalla de la llamada al colgar.</p>`;
+`;
 }
 
 function correcciones(cierres: readonly Cierre[]): string {
@@ -233,7 +233,7 @@ export function paginaPanel(
     estilos: `${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}${ESTILOS_INDICADORES}`,
     cuerpo: `${encabezado(
       "Panel de postventa",
-      "Qué retener, a quién pedir revisión y con quién trabajar en el próximo proyecto. Cuenta lo que corrigió el técnico al cerrar, no lo que supuso el agente.",
+      "Qué retener y con quién trabajar en el próximo proyecto.",
       `<span class="gris">Se actualiza solo cada 20 segundos</span>`,
     )}
 

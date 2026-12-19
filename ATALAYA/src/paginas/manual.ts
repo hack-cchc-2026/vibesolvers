@@ -11,7 +11,7 @@ import { encabezado, paginaConMarco, sinDatos } from "./marco.ts";
 
 const ESTILOS_MANUAL = `
   .buscador { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: 1.5rem; margin-bottom: 2rem; }
-  .buscador label { flex: 1 1 100%; font: 700 1.1875rem/1.3 var(--display); margin-bottom: .125rem; }
+  .buscador label { flex: 1 1 100%; font: 500 1.1875rem/1.3 var(--display); margin-bottom: .125rem; }
   .buscador form { display: flex; gap: .625rem; flex-wrap: wrap; }
   .buscador input { flex: 1 1 18rem; min-width: 0; font-size: 1.0625rem; padding: .75rem 1rem; }
   .buscador button { font-size: 1rem; padding: .75rem 1.5rem; }
@@ -135,7 +135,7 @@ export function paginaManual(inmobiliaria: string, consulta: string): string {
     estilos: ESTILOS_MANUAL,
     cuerpo: `${encabezado(
       "Manual del propietario",
-      "Lo que el agente explica en la llamada sale de estas fichas, escritas a partir del manual de uso y mantención de la Cámara Chilena de la Construcción y de la Ley General de Urbanismo y Construcciones.",
+      "Las fichas que usa el agente para responder dudas de uso.",
     )}
   <div class="buscador">
     <form method="get" action="/manual" role="search">

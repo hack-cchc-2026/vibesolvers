@@ -37,7 +37,7 @@ const ESTILOS_TECNICO = `
   .elegir a:hover { background: #ffffff1a; }
   .elegir a.activo { background: #fff; color: var(--noche); border-color: #fff; }
   .elegir a small { display: block; color: inherit; opacity: .75; font-size: .78125rem; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .reloj { font: 700 clamp(4.5rem, 22vw, 6.75rem)/1 var(--display); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+  .reloj { font: 400 clamp(4.5rem, 22vw, 6.75rem)/1 var(--display); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
   .fecha { font-size: 1.1875rem; color: var(--claro); }
   .dueno { margin: 1.25rem 0 0; font-size: 1.125rem; font-weight: 600; }
   .v-llamada .sub { color: var(--claro); margin: -.375rem 0 0; }
@@ -59,12 +59,12 @@ const ESTILOS_TECNICO = `
   body.en_curso .sub, body.final .sub, body.final h1, body.final .para { display: none; }
   body.final .subtitulos { order: 1; }
   body.en_curso .v-llamada, body.final .v-llamada { align-self: start; gap: .625rem; }
-  body.final .estado { font: 700 1.5rem/1.2 var(--display); color: #fff; }
+  body.final .estado { font: 500 1.5rem/1.2 var(--display); color: #fff; }
   .tarjeta { margin: .25rem 0 0; background: var(--papel); border: 0; color: var(--noche); padding: 1rem 1.125rem; animation: subir .35s ease-out; }
   @keyframes subir { from { transform: translateY(16px); opacity: 0; } }
   .tarjeta > small { display: block; font-size: .875rem; font-weight: 600; color: #39299c; }
   .tarjeta.mal > small { color: #b9342a; }
-  .tarjeta > b { display: block; font: 700 1.1875rem/1.25 var(--display); margin: .125rem 0 .625rem; }
+  .tarjeta > b { display: block; font: 500 1.1875rem/1.25 var(--display); margin: .125rem 0 .625rem; }
   .tarjeta dl { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); gap: .375rem .75rem; margin: 0; font-size: .9375rem; line-height: 1.4; }
   .tarjeta dt { color: #5b5470; }
   .tarjeta dd { margin: 0; }

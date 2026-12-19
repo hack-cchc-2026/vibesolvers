@@ -255,7 +255,9 @@ function actualizarCargas(sube) {
     const id = caja.dataset.carga;
     const n = document.querySelectorAll('.visita[data-tecnico="' + id + '"]:not(.pendiente)').length;
     const m = document.querySelectorAll('.contacto[data-tecnico="' + id + '"]:not(.pendiente)').length;
-    caja.textContent = n + (n === 1 ? " visita" : " visitas") + (m ? ", " + m + " por llamar" : "");
+    // Sin visitas no se escribe nada: la leyenda muestra solo la carga que existe.
+    caja.textContent = (n ? String(n) : "") + (m ? (n ? " · " : "") + m + " por llamar" : "");
+    caja.title = n + (n === 1 ? " visita" : " visitas") + (m ? ", " + m + " por llamar" : "");
     if (id === sube) {
       caja.classList.remove("sube");
       void caja.offsetWidth;

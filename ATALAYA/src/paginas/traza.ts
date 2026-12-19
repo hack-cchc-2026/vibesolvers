@@ -86,7 +86,7 @@ const ESTILOS_TRAZA = `
 
   .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: 1rem 2rem; padding: 1.125rem 0 1.25rem; border-block: 1px solid var(--linea-fuerte); margin-bottom: 1.5rem; }
   .dato small { display: block; font-size: .875rem; font-weight: 600; }
-  .dato > b { display: block; font: 700 1.75rem/1.25 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .dato > b { display: block; font: 400 1.75rem/1.25 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .dato > span { color: var(--tinta-2); font-size: .9rem; }
   .conceptos { display: grid; grid-template-columns: 1fr auto; gap: .125rem 1rem; margin: .25rem 0 0; font-size: .9375rem; max-width: 18rem; }
   .conceptos dt { margin: 0; }
@@ -95,12 +95,12 @@ const ESTILOS_TRAZA = `
   .leyenda { display: flex; flex-wrap: wrap; gap: .375rem 1.5rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: .875rem; color: var(--tinta-2); }
   .leyenda li { display: flex; align-items: center; gap: .5rem; }
   .leyenda b { color: var(--tinta); font-variant-numeric: tabular-nums; }
-  .muestra { width: .875rem; height: .875rem; border-radius: 4px; background: var(--f); border: 1px solid var(--fb, var(--f)); flex: none; }
+  .muestra { width: .875rem; height: .875rem; border-radius: 0; background: var(--f); border: 1px solid var(--fb, var(--f)); flex: none; }
   .ia { --f: var(--accion); --ft: var(--accion-tinta); }
   .regla { --f: var(--sol); --ft: var(--noche); }
   .persona { --f: var(--tinta); --ft: var(--fondo); }
   .sistema { --f: var(--tablero); --ft: var(--tinta-2); --fb: var(--linea-fuerte); }
-  .actor { display: inline-block; background: var(--f); color: var(--ft); border: 1px solid var(--fb, var(--f)); border-radius: 6px; padding: .1875rem .625rem; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
+  .actor { display: inline-block; background: var(--f); color: var(--ft); border: 1px solid var(--fb, var(--f)); border-radius: 0; padding: .1875rem .625rem; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
 
   .linea { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--linea); }
   .ev { display: grid; grid-template-columns: 5rem 8.5rem minmax(0, 1fr) 11.5rem; gap: .25rem 1.125rem; align-items: start; padding: 1rem .5rem; border-bottom: 1px solid var(--linea); scroll-margin-top: 5rem; }
@@ -111,7 +111,7 @@ const ESTILOS_TRAZA = `
   .ev p { margin: 0; }
   .ev .que { font-size: 1.125rem; line-height: 1.42; font-weight: 600; }
   .ev .paso { color: var(--tinta-2); font-size: .9rem; margin-top: .125rem; }
-  .fundamento { margin-top: .5rem; border-left: 3px solid var(--sol); padding: .125rem 0 .125rem .875rem; font-size: 1rem; max-width: 78ch; }
+  .fundamento { margin-top: .5rem; background: color-mix(in srgb, var(--sol) 22%, var(--superficie)); padding: .5rem .75rem; font-size: 1rem; max-width: 78ch; }
   .fundamento > span { font-size: .875rem; color: var(--tinta-2); }
   .fundamento ul { margin: .125rem 0 0; padding-left: 1.125rem; }
   .herramienta { margin-top: .5rem !important; font-size: .9375rem; color: var(--tinta-2); }
@@ -297,7 +297,7 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
   const cuerpo = `<div id="traza-viva">
   ${encabezado(
     titulo,
-    "Quién decidió cada paso, con qué regla, qué lo causó y cuánto costó. Se actualiza sola.",
+    "Quién decidió cada paso y con qué regla.",
     `<a class="boton" href="${escapar(exportar)}">Exportar JSON</a>`,
   )}
   ${v.falla ? `<p class="falla-traza">La traza no pudo anotar un evento (${escapar(hora(v.falla.hora))}): ${escapar(v.falla.error)}. El reclamo siguió su curso.</p>` : ""}

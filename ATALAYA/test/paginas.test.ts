@@ -86,8 +86,10 @@ function revisarSintaxis(codigo: string, modulo: boolean): string {
 test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS válido", () => {
   for (const nombre of ["agenda", "llamada", "tecnico", "cierre"] as const) {
     const encontrados = scripts(PAGINAS[nombre]);
-    // /agenda, /llamada y /tecnico traen además el script de conexión (reconectar, cola de envíos).
-    assert.equal(encontrados.length, nombre === "cierre" ? 1 : 2, nombre);
+    // /agenda, /llamada y /tecnico traen además el script de conexión (reconectar, cola de envíos);
+    // /llamada suma el módulo de los puntos que reaccionan a la voz.
+    const esperados = { agenda: 2, llamada: 3, tecnico: 2, cierre: 1 }[nombre];
+    assert.equal(encontrados.length, esperados, nombre);
     for (const { modulo, codigo } of encontrados) {
       assert.equal(revisarSintaxis(codigo, modulo), "", nombre);
       // La plantilla del servidor no deja nada sin reemplazar.

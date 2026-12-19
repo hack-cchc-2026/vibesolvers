@@ -36,7 +36,7 @@ const ESTILOS_CONVERSACIONES = `
   .conversaciones .cual small { display: block; font-size: .84375rem; color: var(--tinta-2); }
   .decisiones { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
   .decisiones li { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); gap: .5rem; }
-  .decisiones .chip { justify-self: start; align-self: start; white-space: normal; border-radius: .75rem; }
+  .decisiones .chip { justify-self: start; align-self: start; white-space: normal; border-radius: 0; }
   .decisiones small { color: var(--tinta-2); font-size: .84375rem; }
   .fin { margin: .625rem 0 0; font-size: .9rem; }
   .topes { columns: 2; column-gap: 3rem; margin: .5rem 0 0; }
@@ -138,7 +138,7 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
     inmobiliaria,
     "/conversaciones",
     ESTILOS_CONVERSACIONES,
-    `${cabecera("Conversaciones", "El guardián revisa cada acción del agente antes de ejecutarla. Aquí ves qué decidió y por qué.", d.gobernanza, "conversaciones", "jefatura")}
+    `${cabecera("Conversaciones", "Qué permitió o frenó el guardián en cada conversación.", d.gobernanza, "conversaciones", "jefatura")}
     ${estadoGeneral([
       ["Conversaciones hoy", String(g.dia.conversaciones), escapar(g.dia.fecha)],
       [
@@ -174,7 +174,7 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
       "topes",
       "Topes vigentes",
       `Regla <code>${escapar(g.regla)}</code>. La jefatura los cambia en <a href="/gobernanza#reglas">Gobernanza</a>. ElevenLabs corta además por duración y por silencio.`,
-      `<dl class="topes">${topes}</dl>`,
+      `<details class="topes-plegados"><summary>Ver los topes</summary><dl class="topes">${topes}</dl></details>`,
     )}
     ${prueba}`,
   );

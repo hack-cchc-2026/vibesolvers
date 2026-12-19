@@ -44,7 +44,13 @@ const ESTILOS_INCIDENTES = `
   .avisos > li { border-top: 1px solid var(--linea); padding: .75rem 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .375rem 1rem; align-items: start; }
   .avisos .quien { font-weight: 600; }
   .avisos small { display: block; font-weight: 400; font-size: .84375rem; color: var(--tinta-2); overflow-wrap: anywhere; }
-  .avisos blockquote { grid-column: 1 / -1; margin: 0; padding: .625rem .875rem; background: var(--tablero); border-radius: var(--radio-chico); font-size: .9rem; }
+  .avisos blockquote { margin: .5rem 0; padding: .625rem .875rem; background: var(--tablero); font-size: .9rem; }
+  .avisos .detalle { grid-column: 1 / -1; }
+  .detalle summary { cursor: pointer; width: fit-content; font-size: .84375rem; color: var(--enlace); }
+  .detalle[open] summary { margin-bottom: .25rem; }
+  .incidente > .detalle { margin: 0 0 1rem; }
+  .incidente > .detalle p { margin: .5rem 0 0; color: var(--tinta-2); font-size: .875rem; max-width: 72ch; }
+  .resumen-caso { margin: .25rem 0 .75rem; font-size: .9375rem; }
   .avisos .acciones { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: start; }
   .avisos .acciones form { margin: 0; }
   .avisos .acciones details { width: 100%; font-size: .875rem; }
@@ -107,9 +113,11 @@ function contacto(c: ContactoPreventivo): string {
       : "",
     c.motivo ? escapar(c.motivo) : "",
   ].filter(Boolean);
-  return `<li><span class="quien">Unidad ${escapar(c.unidad)}<small>${escapar(c.canal)} a ${escapar(c.destino)}${extras.length ? `. ${extras.join(", ")}` : ""}</small></span>
+  // Una línea por unidad; el mensaje, la evidencia y los datos de envío quedan plegados.
+  return `<li><span class="quien">Unidad ${escapar(c.unidad)}</span>
     <span class="chip ${clase}">${nombre}</span>
-    <blockquote>${escapar(c.mensaje)}<small>Evidencia: ${escapar(c.evidencia)}. Contacto ${escapar(c.id)}, versión ${escapar(c.version)}</small></blockquote>
+    <details class="detalle"><summary>Ver el mensaje</summary><blockquote>${escapar(c.mensaje)}</blockquote>
+      <small>${escapar(c.canal)} a ${escapar(c.destino)}${extras.length ? `. ${extras.join(", ")}` : ""}. Evidencia: ${escapar(c.evidencia)}. Contacto ${escapar(c.id)}, versión ${escapar(c.version)}</small></details>
     ${accionesContacto(c)}</li>`;
 }
 
@@ -142,20 +150,17 @@ function incidente(
     .join(", ");
   const unidades = escapar(i.unidades.join(", "));
   const constructora = s
-    ? `<a href="/constructora#${encodeURIComponent(s.id)}">${escapar(s.id)}</a>, una sola solicitud para ${plural(s.reclamos.length, "reclamo", "reclamos")}. ${escapar(NOMBRE_ESTADO_SOLICITUD[s.estado])}`
-    : "Sin solicitud: no pasó el filtro o no hay destinatario";
+    ? `Constructora: <a href="/constructora#${encodeURIComponent(s.id)}">${escapar(NOMBRE_ESTADO_SOLICITUD[s.estado])}</a>`
+    : "Sin solicitud a la constructora";
   return `<article class="expediente incidente ${i.tipo}" id="${escapar(i.id)}">
     <header><h2>${i.tipo === "gas" ? "Posible fuga de gas" : "Filtración"} en ${escapar(i.proyecto)}${i.torre ? `, torre ${escapar(i.torre)}` : ""}</h2>
       ${chipIncidente(i)}<span class="cuando">${escapar(i.id)}, ${fechaCorta(i.creado)}</span></header>
-    <dl class="campos">
-      <dt>Reclamos</dt><dd>${reclamos} (${i.unidades.length === 1 ? "unidad" : "unidades"} ${unidades})</dd>
-      <dt>Evidencia</dt><dd>${i.evidencia.map(escapar).join("<br>")}</dd>
-      ${i.tipo === "filtracion" ? `<dt>Constructora</dt><dd>${constructora}</dd>` : ""}
-      ${i.separados.length ? `<dt>Separados</dt><dd>${i.separados.map((x) => `${escapar(x.reclamo_id)}: ${escapar(x.motivo)}`).join("<br>")}</dd>` : ""}
-    </dl>
+    <p class="resumen-caso">${i.unidades.length === 1 ? "Unidad" : "Unidades"} ${unidades} · ${reclamos}${i.tipo === "filtracion" ? ` · ${constructora}` : ""}</p>
+    <details class="detalle"><summary>Por qué se juntan</summary><p>${i.evidencia.map(escapar).join("<br>")}</p>
+      ${i.separados.length ? `<p>Separados: ${i.separados.map((x) => `${escapar(x.reclamo_id)}: ${escapar(x.motivo)}`).join("<br>")}</p>` : ""}</details>
     ${pasosPendientes(pendientes)}
-    ${i.alertas.length ? `<h3>Alertas de emergencia</h3><p class="gris">Salen según el protocolo del edificio, sin esperar aprobación.</p><ul class="avisos">${i.alertas.map(alerta).join("")}</ul>` : ""}
-    ${i.contactos.length ? `<h3>Contactos preventivos</h3><p class="gris">Unidades que comparten la instalación. El mensaje no identifica a quien reportó.</p><ul class="avisos">${i.contactos.map(contacto).join("")}</ul>` : ""}
+    ${i.alertas.length ? `<h3>Alertas de emergencia</h3><ul class="avisos">${i.alertas.map(alerta).join("")}</ul>` : ""}
+    ${i.contactos.length ? `<h3>Vecinos a avisar</h3><ul class="avisos">${i.contactos.map(contacto).join("")}</ul>` : ""}
     ${
       i.reclamos.length > 1
         ? `<details><summary>Separar un reclamo que no corresponde</summary>${formulario(
@@ -245,7 +250,7 @@ export function paginaIncidentes(
     inmobiliaria,
     "/incidentes",
     ESTILOS_INCIDENTES,
-    `${cabecera("Incidentes", "Reúne los reclamos que comparten una causa. Aquí acusas las emergencias y apruebas los avisos a otras unidades.", d.gobernanza, "incidentes", "ejecutivo")}
+    `${cabecera("Incidentes", "Reclamos con una misma causa y los avisos por aprobar.", d.gobernanza, "incidentes", "ejecutivo")}
     ${lista.length ? porAtender(pendientes(lista), "No hay alertas sin acuse ni avisos por aprobar.") : ""}
     ${lista.length ? lista.map((i) => incidente(i, d.solicitudes, d.tareas)).join("") : sinDatos("Sin incidentes", "Se abre uno cuando alguien reporta agua activa o una posible fuga de gas.")}
     ${prueba}`,

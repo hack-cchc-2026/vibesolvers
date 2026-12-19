@@ -8,7 +8,7 @@ import { escapar } from "./comun.ts";
 
 export const ESTILOS_INDICADORES = `
   .indicadores td { vertical-align: baseline; }
-  .indicadores .resultado { font: 700 1.375rem/1.2 var(--display); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .indicadores .resultado { font: 400 1.375rem/1.2 var(--display); letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .indicadores .sin-numero .resultado { font: 600 .9375rem/1.4 var(--texto); letter-spacing: 0; color: var(--tinta-2); }
   .indicadores .fraccion { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .indicadores .como { color: var(--tinta-2); font-size: .8125rem; max-width: 62ch; }

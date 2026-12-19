@@ -9,12 +9,12 @@ import { escapar } from "./comun.ts";
 export const ESTILOS_RETENCIONES = `
   .retenciones .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 2rem; margin: 0 0 1.25rem; }
   .retenciones .cifras dt { font-size: .875rem; color: var(--tinta-2); }
-  .retenciones .cifras dd { margin: 0; font: 700 1.875rem/1.2 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .retenciones .cifras dd { margin: 0; font: 400 1.875rem/1.2 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .retenciones .cifras > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .retenciones td.dec, .retenciones td.n { white-space: nowrap; }
   .retenciones td.proyecto { min-width: 8.5rem; }
   .retenciones td.fecha { white-space: normal; }
-  .retenciones .cobra { color: var(--error); font-weight: 700; }
+  .retenciones .cobra { color: var(--error); font-weight: 600; }
 `;
 
 type Tipo = EstadoContrato["decision"]["tipo"];
@@ -87,7 +87,7 @@ export function seccionRetenciones(r: Retenciones): string {
   return `<section class="bloque retenciones" id="retenciones">
   <header><h2>Retenciones y decisiones</h2>
 </header>
-  <p class="sub">La llamada del propietario termina moviendo plata entre la constructora y el subcontratista. <b>Solo cuenta lo que el técnico confirmó como falla en el <a href="/cierre">cierre de la visita</a>; lo que dijo la IA no basta.</b></p>
+  <p class="sub">Solo cuenta lo que el técnico confirmó en el <a href="/cierre">cierre de la visita</a>: lo que dijo la IA no basta.</p>
   <dl class="cifras">
     <div><dt>a retener de las liquidaciones</dt><dd>${clp(t.retener)}</dd></div>
     <div><dt>a cobrar aparte (el costo supera la retención)</dt><dd>${clp(t.cobrar)}</dd></div>

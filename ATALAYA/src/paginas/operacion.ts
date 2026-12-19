@@ -24,8 +24,16 @@ const ESTILOS_OPERACION = `
     border-radius: var(--radio-chico); padding: .625rem 1rem; margin-bottom: 1.25rem; font-size: .9rem; }
   .pausa-global b { color: var(--error); }
   .seccion { margin-top: 2.75rem; scroll-margin-top: 1.5rem; }
-  .seccion > h2 { margin: 0 0 .375rem; font-size: 1.5rem; }
-  .seccion > .sub { margin: 0 0 1.125rem; max-width: 72ch; color: var(--tinta-2); }
+  .seccion-cabeza { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .seccion-cabeza h2 { margin: 0; font-size: 1.5rem; }
+  .ayuda { font-size: .8125rem; color: var(--tinta-3); }
+  .ayuda summary { cursor: pointer; list-style: none; }
+  .ayuda summary::-webkit-details-marker { display: none; }
+  .ayuda summary:hover, .ayuda[open] summary { color: var(--enlace); }
+  .ayuda p { margin: .375rem 0 0; max-width: 64ch; color: var(--tinta-2); font-size: .875rem; }
+  .ayuda[open] { flex-basis: 100%; }
+  .topes-plegados summary { cursor: pointer; width: fit-content; font-size: .875rem; color: var(--enlace); }
+  .topes-plegados[open] summary { margin-bottom: .75rem; }
   .recuadro { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: .375rem 1.25rem; overflow-x: auto; }
   .recuadro tr:last-child > td { border-bottom: 0; }
   .atencion { list-style: none; margin: 0 0 2rem; padding: 0 1.25rem; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
@@ -44,7 +52,7 @@ const ESTILOS_OPERACION = `
   .expediente > details { margin-top: .875rem; }
   .estado-general { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.25rem 2rem; margin: 0 0 .5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--linea); }
   .estado-general dt { font-size: .8125rem; color: var(--tinta-2); }
-  .estado-general dd { margin: .125rem 0 0; font: 700 1.25rem/1.3 var(--display); letter-spacing: -.015em; }
+  .estado-general dd { margin: .125rem 0 0; font: 500 1.25rem/1.3 var(--display); letter-spacing: -.015em; }
   .estado-general small { display: block; font: 400 .8125rem/1.45 var(--texto); letter-spacing: 0; color: var(--tinta-2); margin-top: .125rem; }
   .linea-tiempo { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
   .linea-tiempo li { display: grid; grid-template-columns: 10.5rem 11rem minmax(0, 1fr); gap: 0 1rem; padding: .4375rem 0; border-top: 1px solid var(--linea); }
@@ -57,7 +65,7 @@ const ESTILOS_OPERACION = `
   .plegable > summary::before { content: ""; width: .4rem; height: .4rem; flex: none; border: solid var(--tinta-3); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
   .plegable[open] > summary::before { transform: rotate(45deg); }
   .prueba-demo { margin-top: 2.75rem; border-top: 1px solid var(--linea); padding-top: 1.25rem; }
-  .prueba-demo > summary { font: 700 1.0625rem/1.3 var(--display); }
+  .prueba-demo > summary { font: 500 1.0625rem/1.3 var(--display); }
   .incrustada .prueba-demo { display: none; }
   .incrustada .cabeza { margin-bottom: 1rem; }
   .incrustada .cabeza .sub { display: none; }
@@ -130,9 +138,15 @@ export function estadoGeneral(datos: readonly (readonly [string, string, string]
     .join("")}</dl>`;
 }
 
-/** Una sección de la página: título, una línea que la explica y el contenido. */
+/**
+ * Una sección de la página: título y contenido. La línea que la explica (`sub`) va plegada en
+ * «¿Qué es esto?», para que la pantalla muestre primero lo que hay que hacer.
+ */
 export function seccion(id: string, titulo: string, sub: string, cuerpo: string): string {
-  return `<section class="seccion" id="${id}"><h2>${titulo}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}${cuerpo}</section>`;
+  const ayuda = sub
+    ? `<details class="ayuda"><summary>¿Qué es esto?</summary><p>${sub}</p></details>`
+    : "";
+  return `<section class="seccion" id="${id}"><div class="seccion-cabeza"><h2>${titulo}</h2>${ayuda}</div>${cuerpo}</section>`;
 }
 
 export interface Pendiente {

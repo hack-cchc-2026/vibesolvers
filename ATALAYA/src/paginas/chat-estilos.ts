@@ -8,7 +8,7 @@ export const ESTILOS_CHAT = `
   .hilo .cargando { margin: auto; color: var(--tinta-2); font-size: .875rem; }
   .dia { align-self: center; font-size: .78125rem; color: var(--tinta-2); margin: .875rem 0 .375rem; }
   .dia::first-letter { text-transform: uppercase; }
-  .burbuja { max-width: min(80%, 34rem); padding: .5rem .8125rem .375rem; border-radius: 1.125rem; font-size: .9375rem; line-height: 1.45;
+  .burbuja { max-width: min(80%, 34rem); padding: .5rem .8125rem .375rem; border-radius: 0; font-size: .9375rem; line-height: 1.45;
     background: var(--superficie); border: 1px solid var(--linea); overflow-wrap: anywhere; }
   .burbuja.mia { align-self: flex-end; background: var(--acento-suave); border-color: transparent; border-bottom-right-radius: .3125rem; }
   .burbuja.otra { align-self: flex-start; border-bottom-left-radius: .3125rem; }
@@ -17,18 +17,18 @@ export const ESTILOS_CHAT = `
   .burbuja p { margin: 0; white-space: pre-wrap; }
   .burbuja .asunto { display: block; font-weight: 600; margin-bottom: .125rem; }
   .burbuja .canal { display: block; font-size: .75rem; color: var(--tinta-2); margin-top: .375rem; }
-  .burbuja img { display: block; max-width: 100%; max-height: 20rem; border-radius: .625rem; margin: .125rem 0 .375rem; background: var(--tablero); }
-  .sistema { align-self: center; max-width: 86%; text-align: center; font-size: .8125rem; color: var(--tinta-2); background: var(--tablero); border-radius: .625rem; padding: .375rem .75rem; }
+  .burbuja img { display: block; max-width: 100%; max-height: 20rem; border-radius: 0; margin: .125rem 0 .375rem; background: var(--tablero); }
+  .sistema { align-self: center; max-width: 86%; text-align: center; font-size: .8125rem; color: var(--tinta-2); background: var(--tablero); border-radius: 0; padding: .375rem .75rem; }
   .revision { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; font-size: .75rem; margin-top: .125rem; }
-  .doc { display: grid; grid-template-columns: 2rem 1fr; gap: .125rem .75rem; align-items: center; padding: .625rem .75rem; border-radius: .625rem;
+  .doc { display: grid; grid-template-columns: 2rem 1fr; gap: .125rem .75rem; align-items: center; padding: .625rem .75rem; border-radius: 0;
     background: var(--fondo); border: 1px solid var(--linea); color: var(--tinta); margin: .125rem 0 .25rem; }
   .doc svg { width: 1.75rem; height: 1.75rem; color: var(--acento); grid-row: span 2; }
   .doc b { font-size: .875rem; }
   .doc .acciones-doc { display: flex; gap: .25rem 1rem; flex-wrap: wrap; font-size: .8125rem; }
   .doc a { font-weight: 600; padding: .1875rem 0; }
   .composer { display: flex; align-items: flex-end; gap: .5rem; padding: .625rem .75rem max(.75rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--linea); background: var(--superficie); }
-  .composer textarea { flex: 1; min-width: 0; resize: none; min-height: 2.75rem; max-height: 9rem; border-radius: 1.375rem; padding: .625rem 1rem; font-size: 1rem; background: var(--fondo); }
-  .composer textarea:focus { border-radius: 1.375rem; }
+  .composer textarea { flex: 1; min-width: 0; resize: none; min-height: 2.75rem; max-height: 9rem; border-radius: 0; padding: .625rem 1rem; font-size: 1rem; background: var(--fondo); }
+  .composer textarea:focus { border-radius: 0; }
   .icono { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; position: relative;
     border: 1px solid transparent; background: transparent; color: var(--tinta-2); cursor: pointer; text-decoration: none; }
   .icono:hover { background: var(--tablero); color: var(--enlace); border-color: transparent; }
@@ -39,9 +39,9 @@ export const ESTILOS_CHAT = `
   .icono.enviar:hover { background: var(--accion-encima); color: var(--accion-tinta); }
   .cab-chat { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border-bottom: 1px solid var(--linea); background: var(--superficie); min-width: 0; }
   .cab-chat .quien { flex: 1; min-width: 0; line-height: 1.3; }
-  .cab-chat .quien b { display: block; font: 700 1rem/1.3 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cab-chat .quien b { display: block; font: 500 1rem/1.3 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cab-chat .quien small { display: block; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .avatar-chat { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; font: 700 .875rem/1 var(--display); background: var(--acento-suave); color: var(--enlace); }
+  .avatar-chat { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; font: 500 .875rem/1 var(--display); background: var(--acento-suave); color: var(--enlace); }
   .avatar-chat.marca { background: #5b49e4; --marca-torre: #ffffff; }
   .estado-envio { font-size: .8125rem; color: var(--tinta-2); padding: .375rem 1rem 0; background: var(--superficie); }
   .estado-envio:empty { display: none; }
@@ -83,7 +83,7 @@ export const ESTILOS_BANDEJA = `
   .lienzo:has(.bandeja) { padding-bottom: 1.5rem; }
   .lista { border-right: 1px solid var(--linea); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; min-width: 0; }
   .filtros { display: flex; gap: .125rem; flex-wrap: wrap; padding: .75rem .625rem; border-bottom: 1px solid var(--linea); }
-  .filtros button { font-size: .8125rem; padding: .25rem .6875rem; border-radius: 999px; font-weight: 500; color: var(--tinta-2); border-color: transparent; background: transparent; }
+  .filtros button { font-size: .8125rem; padding: .25rem .6875rem; border-radius: 0; font-weight: 500; color: var(--tinta-2); border-color: transparent; background: transparent; }
   .filtros button:hover { background: var(--tablero); }
   .filtros button[aria-pressed="true"] { color: var(--enlace); background: var(--acento-suave); font-weight: 600; }
   .contactos { overflow-y: auto; margin: 0; padding: 0; list-style: none; }
@@ -105,7 +105,7 @@ export const ESTILOS_BANDEJA = `
   #conversacion .cab-chat { grid-row: 1; } #conversacion .hilo { grid-row: 2; } #conversacion .fichas { grid-row: 3; }
   #conversacion .estado-envio { grid-row: 4; } #conversacion .composer { grid-row: 5; }
   .vacio { grid-row: 1 / -1; margin: auto; text-align: center; color: var(--tinta-2); max-width: 40ch; padding: 1.5rem; }
-  .vacio b { display: block; font: 700 1.125rem/1.3 var(--display); color: var(--tinta); margin-bottom: .25rem; }
+  .vacio b { display: block; font: 500 1.125rem/1.3 var(--display); color: var(--tinta); margin-bottom: .25rem; }
   #volver-lista { display: none; }
   .incrustada .bandeja { height: calc(100vh - 10rem); min-height: 24rem; }
   @media (max-width: 800px) {

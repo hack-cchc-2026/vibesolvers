@@ -51,19 +51,19 @@ const ESTILOS_ACTIVACION = `
   .asistente { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 2.5rem; align-items: start; }
   .preparacion { position: sticky; top: 1.5rem; display: grid; gap: 1.5rem; font-size: .9375rem; }
   .preparacion h2 { font-size: 1.125rem; margin: 0 0 .5rem; }
-  .avance { font: 700 2.25rem/1 var(--display); letter-spacing: -.03em; margin: 0; }
+  .avance { font: 400 2.25rem/1 var(--display); letter-spacing: -.03em; margin: 0; }
   .avance small { font: 400 .9375rem/1.4 var(--texto); letter-spacing: 0; }
   .avance-barra { display: flex; gap: 2px; margin: .75rem 0 .625rem; }
-  .avance-barra i { flex: 1; height: .5rem; border-radius: 2px; background: var(--linea-fuerte); }
+  .avance-barra i { flex: 1; height: .5rem; border-radius: 0; background: var(--linea-fuerte); }
   .avance-barra .cumplido { background: var(--acento); }
   .avance-barra .bloqueado { background: var(--error); }
   .siguiente { background: var(--acento-suave); border-radius: var(--radio); padding: 1rem 1.125rem; }
   .siguiente p { margin: 0 0 .75rem; }
-  .siguiente b { display: block; font: 700 1.0625rem/1.3 var(--display); margin-bottom: .25rem; }
+  .siguiente b { display: block; font: 500 1.0625rem/1.3 var(--display); margin-bottom: .25rem; }
   .etapas { list-style: none; margin: 0; padding: 0; }
   .etapa { position: relative; padding: 0 0 1.25rem 3.25rem; }
   .etapa::before { content: attr(data-n); position: absolute; left: 0; top: .125rem; width: 2.125rem; height: 2.125rem; border-radius: 50%; display: grid; place-items: center;
-    background: var(--acento-suave); color: var(--enlace); font: 700 1rem/1 var(--display); z-index: 1; }
+    background: var(--acento-suave); color: var(--enlace); font: 500 1rem/1 var(--display); z-index: 1; }
   .etapa.lista::before { background: var(--acento); color: var(--superficie); }
   .etapa:not(:last-child)::after { content: ""; position: absolute; left: 1.0625rem; top: 2.25rem; bottom: 0; width: 1px; background: var(--linea-fuerte); }
   .etapa > details > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem 1rem; cursor: pointer; list-style: none; padding: .25rem .5rem .75rem; margin: 0 -.5rem; border-radius: var(--radio-chico); font-weight: 400; color: var(--tinta); }
@@ -330,7 +330,7 @@ export function paginaActivacion(inmobiliaria: string, d: DatosActivacion): stri
     ESTILOS_ACTIVACION,
     `${cabecera(
       "Implementa ATALAYA",
-      "Seis etapas, de la instalación al primer edificio con avisos reales. Cada una dice quién la hace y cómo comprobar que quedó bien.",
+      "Seis etapas, de la instalación al primer edificio con avisos reales.",
       d.gobernanza,
       "activacion",
       "jefatura",

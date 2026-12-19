@@ -41,7 +41,9 @@ Noche sobre Papel ofrece un contraste de 15,94 a 1. Blanco sobre Iris alcanza 5,
 
 ## Tipografía y tono
 
-Usa Bricolage Grotesque en títulos, Instrument Sans para lectura y una monoespaciada para folios y cifras. Siguen las preferencias de la interfaz actual. El CSS incluye alternativas locales y no carga fuentes externas. Los logotipos funcionan sin fuentes instaladas.
+Usa Geist en títulos y lectura (títulos grandes en peso 400, apretados) y Geist Mono para rótulos en mayúsculas, folios y cifras. Las páginas cargan las dos desde Google Fonts y tienen alternativas locales. Los logotipos funcionan sin fuentes instaladas.
+
+La interfaz va en blanco, con esquinas rectas, baldosas grises separadas por 4 px y rótulos en Noche («:: OPERACIÓN»). Iris queda para la acción principal y el foco; Lavanda y Sol, para la baldosa que se destaca. Las pantallas de trabajo van siempre en claro; solo la bienvenida sigue el modo oscuro del equipo.
 
 En mensajes de postventa, explica el hecho confirmado y el siguiente paso. Por ejemplo, «Registramos tu aviso. La constructora todavía debe confirmar la visita». Usa verbos concretos en los controles, como «Revisar aviso» o «Ver historial».
 

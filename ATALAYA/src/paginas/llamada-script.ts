@@ -251,8 +251,8 @@ let vistaPintada = "";
 let tituloModo = "";
 function animarAudio() {
   const enLlamada = document.body.className === "en-llamada";
+  let nivel = 0;
   if (enLlamada) {
-    let nivel = 0;
     if (conversacion) {
       try { nivel = modo === "speaking" ? conversacion.getOutputVolume() : (silenciado ? 0 : conversacion.getInputVolume()); } catch {}
     } else if (PRUEBA && modo !== "coordinando") {
@@ -272,6 +272,10 @@ function animarAudio() {
     tituloModo = "";
     for (const b of barras) { b.style.height = ""; b.style.backgroundColor = ""; }
   }
+  // La esfera de puntos (particulas-script.ts) lee estos dos valores en cada cuadro.
+  if (!enLlamada) nivel = document.body.className === "llamando" ? 0.3 + 0.2 * Math.sin(performance.now() / 260) : 0.06;
+  window.nivelVoz = nivel;
+  window.modoVoz = enLlamada ? modo : "listening";
   vistaPintada = document.body.className;
   requestAnimationFrame(animarAudio);
 }

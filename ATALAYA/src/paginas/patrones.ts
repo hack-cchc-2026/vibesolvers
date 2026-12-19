@@ -7,7 +7,7 @@ import type { Patrones } from "../dominio/patrones.ts";
 import { escapar } from "./comun.ts";
 
 export const ESTILOS_PATRONES = `
-  .patrones td.alto { font-weight: 700; background: var(--acento-suave); }
+  .patrones td.alto { font-weight: 600; background: var(--acento-suave); }
   .patrones td.alto, .patrones td.n { padding-left: .5rem; }
   .patrones .sube { color: var(--error); font-weight: 600; white-space: nowrap; }
   .patrones ul { margin: 0; padding-left: 1.125rem; }
@@ -114,7 +114,6 @@ export function seccionPatrones(p: Patrones): string {
   const u = p.config.umbrales;
   return `<section class="bloque patrones" id="patrones">
   <header><h2>Patrones y recomendaciones</h2><span class="etiqueta-seccion">Memoria por proyecto</span></header>
-  <p class="sub">Qué condominio tiene más problemas de qué tipo, casos parecidos en pisos vecinos y cuánta gente de cada especialidad hace falta. Sale del historial y de los cierres (manda lo que corrigió el técnico), con reglas revisables. La ficha del técnico lleva el antecedente del edificio; al cliente solo se le dice que hay casos parecidos en revisión, nunca datos de otros.</p>
   <div class="recuadro">${p.recomendaciones.map(recomendacion).join("") || `<p class="gris">Sin patrones todavía.</p>`}</div>
   <h3>Reclamos por rubro en cada proyecto</h3>
   ${matriz(p)}

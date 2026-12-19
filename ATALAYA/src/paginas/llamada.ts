@@ -8,6 +8,7 @@ import { SCRIPT_CONEXION } from "./conexion-script.ts";
 import { scriptLlamada } from "./llamada-script.ts";
 import { cabezaHtml } from "./marco.ts";
 import { firma } from "./marca.ts";
+import { scriptParticulas } from "./particulas-script.ts";
 
 /** Lo común de los dos teléfonos (/llamada y /tecnico): pantalla sobre Noche, onda y botones. */
 export const ESTILOS_TELEFONO = `
@@ -25,7 +26,7 @@ export const ESTILOS_TELEFONO = `
   .barras { display: flex; align-items: center; }
   .barras i { flex: none; min-height: 5px; height: calc(var(--p) * 1%); border-radius: 99px; background: var(--sol); transition: background-color .25s; }
   @keyframes marcar { 0%, 100% { height: 8%; opacity: .55; } 40% { height: 46%; opacity: 1; } }
-  .control button { display: inline-flex; align-items: center; justify-content: center; gap: .625rem; min-height: 3.25rem; padding: 0 1.25rem; border-radius: 999px; border: 1px solid #ffffff4d; background: none; color: #fff; font: 600 1rem/1.1 var(--texto); cursor: pointer; transition: background-color .15s, transform .1s; }
+  .control button { display: inline-flex; align-items: center; justify-content: center; gap: .625rem; min-height: 3.25rem; padding: 0 1.25rem; border-radius: 0; border: 1px solid #ffffff4d; background: none; color: #fff; font: 600 1rem/1.1 var(--texto); cursor: pointer; transition: background-color .15s, transform .1s; }
   .control button:hover { background: #ffffff1a; }
   .control button:active { transform: scale(.98); }
   .control button svg { width: 1.375rem; height: 1.375rem; flex: none; }
@@ -48,6 +49,9 @@ const ESTILOS_LLAMADA = `
   .estado { margin-bottom: .375rem; }
   h1 { font-size: clamp(2rem, 4.4vw, 3.75rem); line-height: 1.06; max-width: 18ch; }
   .en-llamada h1, .llamando h1 { font-size: clamp(1.375rem, 2.4vw, 2rem); max-width: none; }
+  .voz-puntos { position: relative; display: flex; align-items: center; height: clamp(100px, 22vh, 230px); }
+  .voz-puntos canvas { position: absolute; left: 0; top: 0; height: 100%; width: min(100%, calc(clamp(100px, 22vh, 230px) * 1.4)); }
+  .voz-puntos canvas.listo + .barras { visibility: hidden; }
   .barras { gap: clamp(4px, 1.5vw, 24px); height: clamp(72px, 20vh, 200px); }
   .barras i { width: clamp(5px, 1.1vw, 18px); }
   .llamando .barras i { animation: marcar 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms); }
@@ -57,9 +61,9 @@ const ESTILOS_LLAMADA = `
   .ayuda { max-width: 46ch; font-size: 1.125rem; line-height: 1.5; color: var(--claro); }
   .ayuda p { margin: 0 0 .75rem; }
   .ayuda .ficticio { font-size: .9375rem; color: var(--tenue); }
-  .subtitulos { max-width: 40ch; font-family: var(--display); font-size: clamp(1.375rem, 2.6vw, 2.5rem); font-weight: 600; line-height: 1.26; letter-spacing: -.01em; text-wrap: pretty; }
+  .subtitulos { max-width: 40ch; font-family: var(--display); font-size: clamp(1.375rem, 2.6vw, 2.5rem); font-weight: 400; line-height: 1.22; letter-spacing: -.01em; text-wrap: pretty; }
   .subtitulos.largo { font-size: clamp(1.1875rem, 2vw, 2rem); max-width: 50ch; }
-  .subtitulos small { display: block; font: 600 1rem/1.3 var(--texto); letter-spacing: 0; color: var(--sol); margin-bottom: .375rem; }
+  .subtitulos small { display: block; font: 400 .75rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: .03em; color: var(--sol); margin-bottom: .375rem; }
   .subtitulos.de-ti small { color: var(--tenue); }
   .subtitulos.oculto { visibility: hidden; }
   .aviso { max-width: 52ch; font-size: 1.125rem; line-height: 1.5; }
@@ -67,7 +71,7 @@ const ESTILOS_LLAMADA = `
   .aviso a, .despues a { color: var(--sol); }
   .despues { display: grid; gap: 1.25rem; font-size: 1.0625rem; color: var(--claro); }
   .encuesta { display: grid; gap: .625rem; justify-items: start; }
-  .encuesta > div:first-child { font: 700 1.25rem/1.3 var(--display); color: #fff; }
+  .encuesta > div:first-child { font: 500 1.25rem/1.3 var(--display); color: #fff; }
   .encuesta .notas { display: flex; gap: .5rem; flex-wrap: wrap; }
   .encuesta button { font: 600 1.0625rem/1 var(--texto); width: 2.75rem; height: 2.75rem; border-radius: var(--radio-chico); border: 1px solid #ffffff52; background: none; color: #fff; cursor: pointer; }
   .encuesta button:hover { background: #ffffff1f; }
@@ -87,7 +91,7 @@ const ESTILOS_LLAMADA = `
     .ayuda { font-size: 1.0625rem; }
   }
   @media (max-width: 400px) { .control:not(.sol) button { padding: 0 .75rem; gap: .375rem; font-size: .875rem; } .control:not(.sol) svg { width: 1.2rem; height: 1.2rem; } }
-  @media (max-height: 560px) { .barras { height: 48px; } .centro { gap: .75rem; padding: .5rem 0; } h1 { font-size: 1.75rem; } }
+  @media (max-height: 560px) { .barras, .voz-puntos { height: 48px; } .centro { gap: .75rem; padding: .5rem 0; } h1 { font-size: 1.75rem; } }
 `;
 
 const ICONOS = {
@@ -134,7 +138,7 @@ ${cabezaHtml(`Llamada a postventa · ${inmobiliaria}`, `${ESTILOS}${ESTILOS_TELE
         <div class="estado" id="estado">Postventa ${escapar(inmobiliaria)}</div>
         <h1 id="titulo">¿Qué pasó en tu departamento?</h1>
       </div>
-      ${onda()}
+      <div class="voz-puntos"><canvas data-puntos="voz" aria-hidden="true"></canvas>${onda()}</div>
       <div class="detalle">
         <div class="ayuda">
           <p>Llama y cuéntalo con tus palabras. Por ejemplo: «Tengo una mancha de humedad en el dormitorio y está creciendo».</p>
@@ -161,6 +165,7 @@ ${cabezaHtml(`Llamada a postventa · ${inmobiliaria}`, `${ESTILOS}${ESTILOS_TELE
   </div>
 <script>${SCRIPT_CONEXION}</script>
 <script type="module">${scriptLlamada(agentId)}</script>
+<script type="module">${scriptParticulas()}</script>
 </body>
 </html>`;
 }

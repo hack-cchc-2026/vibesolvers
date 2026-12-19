@@ -46,7 +46,7 @@ El menú de la aplicación agrupa las pantallas por función. Este es el mismo o
 
 | Ruta | Quién la usa | Qué muestra |
 | --- | --- | --- |
-| `/` | Cualquiera | Bienvenida y sala de demostración. `/#demo` abre los escenarios guiados: filtración en el 1204, posible fuga de gas, duda de uso, llamada guionada, clima y límites del agente |
+| `/` | Cualquiera | Bienvenida: qué hace ATALAYA, los paneles de cada persona, una llamada de muestra, quién decide y cómo se implementa. «Entrar a la demo» abre `/agenda`, con el menú lateral de los paneles |
 
 ### Operación
 

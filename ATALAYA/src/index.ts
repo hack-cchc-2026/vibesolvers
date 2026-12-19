@@ -109,8 +109,8 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /**
- * La sala de demostración de / muestra las páginas reales en un iframe. El navegador lo avisa en
- * Sec-Fetch-Dest: ahí la página va con la clase «incrustada», que esconde el menú (marco.ts).
+ * Una página abierta dentro de un iframe (el navegador lo avisa en Sec-Fetch-Dest) va con la clase
+ * «incrustada», que esconde el menú (marco.ts).
  */
 async function incrustada(request: Request, respuesta: Response): Promise<Response> {
   const tipo = respuesta.headers.get("content-type") ?? "";

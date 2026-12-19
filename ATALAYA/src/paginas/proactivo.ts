@@ -23,7 +23,10 @@ const ESTILOS_PROACTIVO = `
   .simulador { border-bottom: 1px solid var(--linea); padding-bottom: 1.25rem; }
   .simulador .gris { margin: .75rem 0 0; max-width: 80ch; }
   .clima, .mudanzas, .creadas { list-style: none; margin: 0; padding: 0; }
-  .clima > li { border-top: 1px solid var(--linea); padding: 1rem 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); gap: .75rem 2.5rem; }
+  .clima > li { border-top: 1px solid var(--linea); padding: 1rem 0; }
+  .clima .detalle summary { cursor: pointer; width: fit-content; font-size: .84375rem; color: var(--enlace); }
+  .clima .detalle[open] { padding-top: .5rem; color: var(--tinta-2); }
+  .clima .detalle dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem 1rem; margin-top: .5rem; }
   .clima h3 { display: flex; gap: .25rem .75rem; flex-wrap: wrap; align-items: baseline; margin: 0 0 .375rem; font-size: 1.0625rem; }
   .clima p { margin: 0 0 .375rem; max-width: 68ch; }
   .clima dl { margin: 0; font-size: .875rem; }
@@ -34,7 +37,6 @@ const ESTILOS_PROACTIVO = `
   .mudanzas small, .creadas small { display: block; font-size: .84375rem; color: var(--tinta-2); }
   .aplicar { margin-top: 1.25rem; }
   .aplicar form { margin: 0; }
-  @media (max-width: 900px) { .clima > li { grid-template-columns: minmax(0, 1fr); } }
 `;
 
 const CLIMA: Readonly<Record<string, readonly [string, string]>> = {
@@ -73,16 +75,15 @@ function ventanas(
 function clima(c: VistaProactivo["clima"][number]): string {
   const [nombre, clase] = CLIMA[c.estado] ?? [c.estado, ""];
   const l = c.lectura;
-  return `<li><div><h3>${escapar(c.proyecto)} <span class="chip ${clase}">${escapar(nombre)}</span></h3>
-      <p>${escapar(c.causa)}</p>
-      ${c.tarea ? `<p><b>Tarea para administración.</b> ${escapar(c.tarea.texto)}</p>` : ""}
-      ${c.seguimiento.length ? `<p><b>A quién seguiría.</b> ${c.seguimiento.map((s) => `${escapar(s.unidad)} (${escapar(s.porque)})`).join(", ")}</p>` : ""}</div>
-    ${
-      l
-        ? `<dl><dt>Pronóstico</dt><dd>${ventanas(l.pronostico)}</dd><dt>Observado</dt><dd>${ventanas(l.observado)}</dd>
+  // A la vista: el edificio, la decisión y la tarea. El pronóstico, la causa y la fuente, plegados.
+  const datos = l
+    ? `<dl><dt>Pronóstico</dt><dd>${ventanas(l.pronostico)}</dd><dt>Observado</dt><dd>${ventanas(l.observado)}</dd>
           <dt>Fuente</dt><dd>${escapar(l.proveedor)}, ${escapar(l.zona)}. Consultado ${fechaCorta(l.consultado)}, vigente hasta ${fechaCorta(l.vigente_hasta)}</dd></dl>`
-        : `<dl><dt>Fuente</dt><dd>Sin lectura</dd></dl>`
-    }</li>`;
+    : `<dl><dt>Fuente</dt><dd>Sin lectura</dd></dl>`;
+  return `<li><h3>${escapar(c.proyecto)} <span class="chip ${clase}">${escapar(nombre)}</span></h3>
+      <p>${c.tarea ? escapar(c.tarea.texto) : escapar(c.causa)}</p>
+      <details class="detalle"><summary>Ver el pronóstico</summary><p>${escapar(c.causa)}</p>
+      ${c.seguimiento.length ? `<p><b>A quién seguiría.</b> ${c.seguimiento.map((s) => `${escapar(s.unidad)} (${escapar(s.porque)})`).join(", ")}</p>` : ""}${datos}</details></li>`;
 }
 
 function mudanza({ mudanza: m, plan: p }: VistaProactivo["mudanzas"][number]): string {
@@ -109,14 +110,14 @@ export function paginaProactivo(inmobiliaria: string, d: DatosProactivo): string
     inmobiliaria,
     "/proactivo",
     ESTILOS_PROACTIVO,
-    `${cabecera("Clima y mudanza", "Lo que ATALAYA haría antes de que alguien llame. Cambia la hora o el clima y revisa la decisión con sus datos.", d.gobernanza, "proactivo", "ejecutivo")}
+    `${cabecera("Clima y mudanza", "Avisos antes de que alguien llame: lluvia y mudanzas.", d.gobernanza, "proactivo", "ejecutivo")}
     <div class="simulador">
       <form class="reloj" method="get" action="/proactivo">
         <label>Hora de Chile<input type="datetime-local" name="reloj" value="${escapar(d.relojLocal)}"></label>
         <label>Escenario del clima<select name="escenario">${escenarios}</select></label>
         <button type="submit">Ver qué haría</button>
       </form>
-      <p class="gris">Clima de prueba, siempre el mismo para cada escenario: la conexión con Open-Meteo está apagada. Actúa desde ${String(v.umbral.mm_relevante)} mm con ${String(v.umbral.probabilidad_min)} % de probabilidad y ${String(v.umbral.horas_anticipacion)} h de anticipación, según <code>${escapar(v.reglas.clima)}</code>.</p>
+      <p class="gris">Actúa desde ${String(v.umbral.mm_relevante)} mm con ${String(v.umbral.probabilidad_min)} % de probabilidad y ${String(v.umbral.horas_anticipacion)} h de anticipación (<code>${escapar(v.reglas.clima)}</code>). Clima de prueba.</p>
     </div>
     ${seccion("clima", "Clima", "Un pronóstico no genera reclamos, visitas ni llamadas: solo una tarea para administración. Con datos vencidos o sin proveedor, se suspende.", `<ul class="clima">${v.clima.map(clima).join("")}</ul>`)}
     ${seccion("mudanzas", "Seguimiento de mudanza", `Una sola llamada 48 h después de la mudanza confirmada, en horario autorizado y por el canal que prefiere la persona. Regla <code>${escapar(v.reglas.mudanza)}</code>.`, `<ul class="mudanzas">${v.mudanzas.map(mudanza).join("")}</ul>`)}

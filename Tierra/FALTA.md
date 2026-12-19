@@ -25,7 +25,7 @@ Lista de accesos, datos y decisiones que el desarrollo no puede resolver solo. C
 | D2 | Correo y número de WhatsApp de cada subcontratista de la demo (personas del equipo) | Las contrapartes |
 | D3 | El lugar donde se grabará el recorrido completo | La planta de la casa se dibuja sobre ese lugar, para que los pines calcen con el video |
 | D4 | La base de conocimiento de la demo: puntos de revisión con su método y su tolerancia. Si no la entregan, se escribe una de ejemplo marcada como ilustrativa | El plan de inspección |
-| D5 | La base de costos de la demo: reparaciones con su unidad y su costo. Igual que D4 | La estimación de costos |
+| D5 | La base de costos de la demo: reparaciones con su unidad y su costo. Puede partir de los precios que ya reúne el [scraper de costos](scraper/README.md) (tablas DS 27 del MINVU, que son costo directo: sin gastos generales, utilidad ni IVA). Falta confirmar si esa es la base que usaría la constructora de la demo | La estimación de costos |
 
 ## Decisiones
 

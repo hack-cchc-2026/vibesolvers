@@ -1,0 +1,36 @@
+# Guion de la demo (3 a 4 minutos)
+
+Una llamada real de punta a punta, con la evidencia a la vista: lo que la IA conversa y lo que deciden las reglas.
+
+## Antes de empezar (5 minutos antes)
+
+- **PC conectado al proyector:** `/agenda` a pantalla completa. Tocar «↺ Reiniciar demo» para partir con la agenda vacía.
+- **Celular 1 (cliente):** `/llamada`, con volumen alto y la pantalla siempre encendida.
+- **Celular 2 (técnico):** `/tecnico`, tocar «Activar teléfono» (sin ese toque el navegador no deja sonar el timbre). Probar una vez con «📞 Llamada de prueba» y colgar.
+- **Pestañas de respaldo en el PC:** `/llamada?prueba`, `docs/lamina-valor.html` y una terminal en `JUPITE/` con `pnpm run check` ya corrido (para mostrar las pruebas en verde sin esperar).
+- Quién hace qué: una persona habla con el jurado, otra hace de propietario y una tercera tiene el teléfono del técnico. *A confirmar por el equipo: quién toma cada rol.*
+
+## Guion
+
+| Tiempo | Qué se dice | Pantalla | Qué mostrar como evidencia |
+| --- | --- | --- | --- |
+| 0:00 – 0:25 | «La postventa es la etapa peor evaluada de la compra de una vivienda. Un mentor sectorial de la CChC nos dijo que contestar al tiro baja el problema a la mitad, y que cerca de la mitad de los primeros reclamos se resuelven explicando lo básico. Esto es para la jefatura de postventa de una inmobiliaria.» | Lámina de valor | Que las cifras son testimonio experto, no un estudio (está escrito en la lámina). |
+| 0:25 – 0:35 | «Pedro tiene una mancha de humedad. Llama.» | `/agenda` en el proyector | El agente está «Esperando llamadas». |
+| 0:35 – 1:45 | El propietario llama desde el celular 1: «Llevo tres semanas con una mancha de humedad en el dormitorio y nadie me pesca». Responde las preguntas del agente (muro que da al baño, no está mojada), da nombre y unidad (Pedro, depto 1204 del Edificio Mirador Ñuñoa) y confirma cuando el agente lee los datos de vuelta. | `/agenda`: llamada en vivo, transcripción y ficha | La ficha se llena sola mientras habla (Workers AI). El agente **lee los datos de vuelta antes de registrar**: la tool se niega a registrar sin esa confirmación. Aparece el reclamo con número, categoría, urgencia y diagnóstico. |
+| 1:45 – 2:30 | Pide «el miércoles, en la mañana». El agente ofrece horas con el técnico de humedad; el propietario elige una. El agente dice que va a llamar al técnico. Suena el celular 2: el técnico contesta y dice «sí, puedo». | `/agenda` y el celular 2 en alto | Las horas que ofrece salen de la agenda, con el técnico de la especialidad: el agente no puede inventarlas. La visita aparece en la semana del técnico, con el detalle del reclamo. |
+| 2:30 – 3:10 | «La IA conversa y extrae datos. Quién va, a qué hora y si se puede registrar lo deciden reglas en código, con pruebas.» | Terminal con `pnpm run check` en verde y `src/dominio/agenda.ts` | Las pruebas pasando y una regla legible (por ejemplo, «urgencia alta: desde hoy; si no, desde mañana»). |
+| 3:10 – 3:45 | «El dueño es la jefatura de postventa. Para llevarlo a una empresa necesita su CRM de postventa, un número telefónico, los datos de entregas y subcontratistas, y un piloto de unas semanas en un proyecto que mida tiempo de respuesta y reclamos resueltos en la llamada.» | `README.md`, sección «Las 5 preguntas» | Las 5 preguntas respondidas por escrito en el repositorio. |
+
+Si sobra tiempo, mostrar el caso de un arreglo simple: el propietario dice que gotea la llave del lavaplatos, el agente le pide cerrarla firme, deja de gotear y el reclamo queda «resuelto en la llamada», sin visita.
+
+## Plan B: si falla la voz
+
+Las mismas pantallas funcionan sin ElevenLabs y sin micrófono:
+
+1. **Falla la llamada del cliente** (sin internet, sin créditos, el micrófono no responde): en el PC abrir `/llamada?prueba` y tocar «Llamar». Reproduce una conversación guionada con el mismo caso (Pedro, humedad, depto 1204, miércoles a las 11) y hace en el Worker lo mismo que harían las tools: registra el reclamo y llama al técnico. Decirlo en voz alta: «esta es la conversación simulada; el registro, la agenda y la llamada al técnico son reales».
+2. **Falla la voz del técnico:** cuando suene `/tecnico`, tocar «Contestar» y luego **«Sí, puedo»** (o «No puedo»). La respuesta llega igual al agente y la visita se agenda.
+3. **El técnico no contesta a tiempo:** el timbre tiene plazo. Si vence, queda «Llamada perdida» y el agente le ofrece al cliente que un técnico lo llame dentro de 72 horas. Es un comportamiento previsto: se puede mostrar como tal.
+4. **Para probar solo el teléfono del técnico:** en `/tecnico`, «📞 Llamada de prueba» hace sonar una visita de ejemplo sin cliente en línea.
+5. **Si todo falla:** mostrar las pruebas (`pnpm run check`) y recorrer el código de las reglas. *A confirmar por el equipo: grabar un video de respaldo de una llamada completa.*
+
+Después de cada ensayo, «↺ Reiniciar demo» en `/agenda` deja todo vacío otra vez.

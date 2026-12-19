@@ -9,3 +9,4 @@ Equipo **VibeSolvers** · Hack CChC 2026.
 Proceso definido; todavía no hay arquitectura ni código.
 
 - [Flujo del proceso](docs/flujo-proceso.md): vista general, cinco diagramas de detalle, decisiones tomadas, quién decide cada cosa y trazabilidad.
+- [Visor interactivo](visor/index.html): página que lee ese mismo documento y permite recorrer el flujo paso a paso. Para verla en local, sirve la carpeta `Tierra/` y abre `/visor/`.

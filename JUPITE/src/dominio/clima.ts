@@ -72,7 +72,7 @@ export function decidirClima(
     return {
       ...base,
       estado: "suspendido",
-      causa: `Datos vencidos: la lectura de ${lectura.proveedor} valía hasta ${lectura.vigente_hasta}`,
+      causa: `Datos vencidos: la lectura de ${lectura.proveedor} valía hasta ${cuandoHablado(new Date(lectura.vigente_hasta), ahora)}`,
     };
   const limite = ahora.getTime() + umbral.horas_anticipacion * HORA;
   const lluvia = lectura.pronostico.find(

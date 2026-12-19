@@ -123,6 +123,22 @@ export class AgendaDO extends DurableObject<Env> {
       nombreAgente(this.env),
     );
     await this.trazador().consulta(body, r, new Date());
+    // Si va un subcontratista, en la traza queda que se llamó a esa empresa por la garantía de su partida.
+    if (r.ok && r.consulta.empresa)
+      await this.trazador().evento(
+        {
+          actor: "agente_ia",
+          tipo: "llamada_subcontratista",
+          reclamo_id: r.consulta.reclamo_id,
+          resumen: `Llama a ${r.consulta.empresa}, responsable de la partida en garantía, para confirmar la visita`,
+          datos: {
+            empresa: r.consulta.empresa,
+            tecnico_id: r.consulta.tecnico_id,
+            inicio: r.consulta.inicio,
+          },
+        },
+        new Date(),
+      );
     return r;
   }
 

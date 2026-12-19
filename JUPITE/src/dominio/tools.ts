@@ -49,6 +49,8 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
     categoria: r.categoria,
     urgencia: r.urgencia,
     resuelto_en_llamada: r.resuelto_en_llamada,
+    // La decisión completa (con sus reglas) queda en /traza como «decisión de garantía».
+    decision: d,
     garantia: d && {
       partida: d.partida.nombre,
       vigente: d.vigente,

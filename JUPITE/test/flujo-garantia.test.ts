@@ -34,6 +34,11 @@ test("en garantía con subcontratista: lo dice, guarda la decisión y solo ofrec
     urgencia: "baja", // la IA no decide: la urgencia sale de las reglas
   });
   assert.equal(r.urgencia, "alta"); // «gotea» = filtración activa
+  // La decisión completa va en la respuesta: /traza la anota como «decisión de garantía».
+  assert.equal(
+    (r.decision as { responsable: { nombre: string } }).responsable.nombre,
+    "Gasfitería Los Aromos",
+  );
   assert.deepEqual(r.garantia, {
     partida: "Grifería y artefactos sanitarios",
     vigente: true,

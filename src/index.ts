@@ -1,4 +1,5 @@
 import { paginaAgenda } from "./pagina-agenda.ts";
+import { paginaLlamada } from "./pagina-llamada.ts";
 import { paginaDemo } from "./paginas.ts";
 import { TOOLS } from "./tools.ts";
 
@@ -30,6 +31,7 @@ export default {
     if (request.method === "GET") {
       if (url.pathname === "/") return html(paginaDemo(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/agenda") return html(paginaAgenda(env.NOMBRE_INMOBILIARIA));
+      if (url.pathname === "/llamada") return html(paginaLlamada(env.NOMBRE_INMOBILIARIA, env.AGENT_ID));
       if (url.pathname === "/api/agenda") return json(await agenda.estado());
     }
     // Datos de prueba: cualquiera con la página puede reiniciar el demo.

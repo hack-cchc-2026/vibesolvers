@@ -35,7 +35,7 @@ export function paginaDemo(inmobiliaria: string, agentId: string): string {
   <div class="tarjeta">
     <strong>Cómo probarlo</strong>
     <ol>
-      <li>Llama al número del agente o aprieta el botón de abajo a la derecha.</li>
+      <li>Abre el <a href="/llamada">simulador de llamada</a> (pantalla completa) o aprieta el botón de abajo a la derecha.</li>
       <li>Reclama: una mancha de humedad, un enchufe que no funciona, una filtración en el baño…</li>
       <li>Abre la <a href="/agenda" target="_blank">agenda del equipo</a> y mira cómo aparece la visita.</li>
     </ol>

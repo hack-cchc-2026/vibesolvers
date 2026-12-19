@@ -1,19 +1,22 @@
 # Vibesolvers · agente de voz de postventa inmobiliaria (demo)
 
-Llamas por teléfono, reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. La visita aparece en vivo en la página `/agenda`.
+Abres el simulador de llamada a pantalla completa (`/llamada`), reclamas (con todos los garabatos que quieras) y un agente de voz muy humano te escucha, te da la razón, registra el reclamo y le **agenda la visita a una persona del equipo de postventa** que tenga horario libre. En otra pantalla, la agenda (`/agenda`) muestra un cursor «Agente IA» que hace clic, llena el formulario y guarda la visita, como una persona usando la app.
 
 ```
-Tu celular ──llamada──▶ número Twilio ──▶ ElevenLabs Agents ──webhooks──▶ Cloudflare Worker (este repo)
-                                          (voz + oído + LLM)              ├─ /tools/registrar-reclamo
-                                                                          ├─ /tools/buscar-disponibilidad
-Navegador ─────────── botón «hablar» ────────────┘                       ├─ /tools/agendar-visita
-                                                                          ├─ /agenda  (calendario en vivo)
-                                                                          └─ Durable Object: reclamos y visitas
+/llamada (micrófono del navegador) ──▶ ElevenLabs Agents ──webhooks──▶ Cloudflare Worker (este repo)
+                                       (voz + oído + LLM)             ├─ /tools/registrar-reclamo
+                                                                      ├─ /tools/buscar-disponibilidad
+                                                                      ├─ /tools/agendar-visita
+                                                                      ├─ /agenda  (calendario en vivo)
+                                                                      └─ Durable Object: reclamos y visitas
 ```
+
+Para la presentación: `/llamada` en una pantalla (o en el celular) y `/agenda` en otra.
 
 - **La voz y la conversación** las pone ElevenLabs: reconocimiento de voz, el LLM que piensa (GPT, Claude o Gemini, a elección) y la voz sintética, en tiempo real.
 - **La lógica** está aquí: equipo de prueba (Carolina, supervisora; Jorge, humedad y filtraciones; Felipe, eléctrico y gasfitería), bloques de visita de 2 horas, urgencias y bloqueo de doble reserva.
-- **La agenda** (`/agenda`) parte vacía. Cada vez que el agente registra un reclamo o agenda una visita, sale una flecha animada desde el ícono del agente hasta donde aparece el evento, en el color del técnico. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
+- **La llamada** (`/llamada`) se ve como una llamada telefónica: timbre chileno, reloj, barras de voz (verde el agente, blanco tú), subtítulos, silenciar y colgar. Se pone en pantalla completa al llamar (o con el botón ⛶). Con `/llamada?prueba` simula una conversación sin agente, para ver la interfaz.
+- **La agenda** (`/agenda`) parte vacía. Cada reclamo o visita nueva la crea un cursor «Agente IA»: va a «+ Nuevo reclamo» o a la celda del técnico, hace clic, escribe los datos y aprieta Guardar. La fila de la persona se ilumina y sube su contador de visitas. Si quieres que el equipo ya tenga horas tomadas, pon `OCUPADOS_DE_ANTES` en `"true"` en `wrangler.jsonc`.
 - **La personalidad** está en [`agent/prompt.md`](agent/prompt.md): frases cortas, muletillas chilenas, aguanta garabatos sin ofenderse, deja desahogarse y después lleva a lo concreto.
 
 ## 1. Probar en local (sin cuentas)
@@ -63,11 +66,13 @@ pnpm run deploy                           # muestra la URL: https://vibesolvers-
    ```
 
 5. Pon el `agent_id` en `AGENT_ID` de `wrangler.jsonc` y vuelve a desplegar con `pnpm run deploy`.
-6. Abre la URL del Worker: abajo a la derecha está el botón para hablar desde el navegador. Si no aparece, en el agente → *Advanced* → desactiva *Authentication* (el widget lo exige). Si quieres, en *Security* → *Allowlist* agrega el dominio del Worker.
+6. Abre `/llamada` en la URL del Worker y aprieta Llamar. Si no conecta, en el agente → *Advanced* → desactiva *Authentication* (las conexiones desde el navegador lo exigen) y activa los eventos (para los subtítulos). Si quieres, en *Security* → *Allowlist* agrega el dominio del Worker.
 
 Para cambiar el tono o las reglas, edita `agent/prompt.md` y corre `pnpm run agente` otra vez: actualiza el mismo agente. Si cambias `TOOLS_URL` o `TOOLS_SECRET`, usa `pnpm run agente -- --forzar` para recrear todo.
 
-## 4. Número de teléfono para llamar
+## 4. (Opcional) Número de teléfono real
+
+Para el demo basta `/llamada`. Si algún día quieres un número de verdad:
 
 1. Crea una cuenta en Twilio y compra un número con **Voice**. Uno de EE.UU. es el más rápido; uno chileno (+56) pide verificar identidad y dirección y puede tardar días.
 2. En ElevenLabs → Agents → **Phone Numbers** → *Import number* → *From Twilio*: pega el número, el *Account SID* y el *Auth Token* de Twilio.
@@ -96,7 +101,9 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 | `src/tools.ts` | Las 3 tools que llama el agente |
 | `src/agenda-do.ts` | Durable Object donde se guardan reclamos y visitas |
 | `src/paginas.ts` | Página de demo con el botón para hablar |
-| `src/pagina-agenda.ts` | Agenda en vivo con la flecha animada del agente |
+| `src/pagina-llamada.ts` | Simulador de llamada a pantalla completa (SDK de ElevenLabs) |
+| `src/pagina-agenda.ts` | Agenda en vivo: equipo, calendario y reclamos |
+| `src/agenda-script.ts` | El cursor «Agente IA» que crea los eventos en la agenda |
 | `src/tiempo.ts` | Fechas en hora de Chile, dichas como se hablan |
 | `test/agenda.test.ts` | Pruebas del flujo completo |
 

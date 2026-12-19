@@ -2,10 +2,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import {
   type EntradaGarantia,
   PLAZOS_ANIOS,
+  RIESGOS,
+  SENALES_MAL_USO,
   correspondeVisita,
   evaluarGarantia,
   sumarAnios,
@@ -298,4 +301,12 @@ test("los datos de garantía son coherentes: subcontratos con partidas y empresa
     }
   }
   for (const id of Object.values(DATOS_GARANTIA.porCategoria)) assert.ok(partidas.has(id), id);
+});
+
+test("la tool registrar_reclamo de crear-agente.mjs nombra las mismas partidas y señales que las reglas", () => {
+  const script = readFileSync("scripts/crear-agente.mjs", "utf8");
+  for (const p of DATOS_GARANTIA.partidas)
+    assert.ok(script.includes(p.id), `falta la partida ${p.id}`);
+  for (const s of [...SENALES_MAL_USO, ...RIESGOS])
+    assert.ok(script.includes(s), `falta la señal ${s}`);
 });

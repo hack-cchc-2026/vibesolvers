@@ -163,8 +163,24 @@ const tools = [
       descripcion: texto(
         "Resumen del problema en una o dos frases, con lo que contó el cliente (desde cuándo, dónde, si empeora)",
       ),
-      urgencia: texto(
-        "alta (filtración activa, sin luz, gas, riesgo), media (humedad, un enchufe, una puerta) o baja (estético)",
+      // Lo que la IA extrae para las reglas de garantía (src/dominio/garantias.ts). La IA no
+      // decide la garantía, quién va ni la urgencia: eso lo calcula el Worker con reglas.
+      partida: texto(
+        "La parte de la vivienda que falla, una de: griferia_sanitarios (llaves, WC, ducha, lavaplatos), " +
+          "agua_desagues (cañerías, desagües, filtración desde una cañería), electrico, gas_calefaccion (calefón, caldera, agua caliente), " +
+          "ventanas_aluminios, puertas_quincalleria (puertas, chapas, manillas), pinturas_revestimientos (pintura, yeso, fisuras del yeso, manchas, hongos), " +
+          "pisos, muebles (cocina, closets), impermeabilizacion (techo, terraza, lluvia), estructura (losas, vigas, muros estructurales). " +
+          "Si no estás seguro, déjala vacía: el Worker la deduce de la descripción",
+      ),
+      mal_uso: texto(
+        "Solo lo que la persona reconoció, separado por comas: no_ventila (no ventila o seca la condensación), " +
+          "intervencion_propietario (lo perforó, modificó o arregló por su cuenta), falta_mantencion (no hizo la mantención del manual), " +
+          "dano_accidental (golpe o accidente). Vacío si no reconoció nada. Nunca lo supongas ni lo preguntes como acusación",
+      ),
+      riesgos: texto(
+        "Las señales de riesgo que contó, separadas por comas: sin_agua, filtracion_activa (cae agua ahora), " +
+          "riesgo_electrico (chispas, olor a quemado, enchufe caliente), olor_a_gas, riesgo_salud (hongos con guagua, adultos mayores o enfermos), " +
+          "sin_seguridad (no puede cerrar la puerta de entrada). Vacío si no hay",
       ),
       diagnostico: texto(
         "Lo que preguntaste, lo que la persona revisó y lo que probaron en la llamada, para que el técnico llegue sabiendo. Ejemplo: 'Mancha en muro que da al baño, a 1 m del suelo; no está mojada; ventila a diario'",
@@ -181,15 +197,7 @@ const tools = [
       // Lo llena ElevenLabs (no el LLM): si la tool se reintenta, el Worker no crea otro reclamo.
       conversation_id: idConversacion,
     },
-    [
-      "nombre_cliente",
-      "proyecto",
-      "unidad",
-      "categoria",
-      "descripcion",
-      "urgencia",
-      "datos_confirmados",
-    ],
+    ["nombre_cliente", "proyecto", "unidad", "categoria", "descripcion", "datos_confirmados"],
   ),
   webhook(
     "buscar_disponibilidad",

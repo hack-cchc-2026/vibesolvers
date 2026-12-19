@@ -33,7 +33,7 @@ const NOMBRE_TIPO: Readonly<Record<TipoGarantia, string>> = {
 };
 
 /** Lo que la persona reconoció en la llamada y que puede dejar el problema fuera de la garantía. */
-const SENALES_MAL_USO = [
+export const SENALES_MAL_USO = [
   "no_ventila",
   "intervencion_propietario",
   "falta_mantencion",
@@ -42,7 +42,7 @@ const SENALES_MAL_USO = [
 type SenalMalUso = (typeof SENALES_MAL_USO)[number];
 
 /** Señales de riesgo que extrae la IA; varias suben la urgencia. */
-const RIESGOS = [
+export const RIESGOS = [
   "sin_agua",
   "filtracion_activa",
   "riesgo_electrico",

@@ -151,7 +151,12 @@ const toolTecnico = webhook(
 
 // Si el LLM tarda más que esto en empezar a responder, el agente dice una muletilla corta
 // (soft timeout de ElevenLabs), para que no quede silencio entre que la persona habla y la respuesta.
-const ESPERA_RELLENO_S = 1.2;
+// Con 1,2 s saltaba en casi todos los turnos (el LLM tarda 1–3 s con el contexto completo) y las
+// muletillas se apilaban; con 1,8 s solo aparece cuando de verdad hay una espera.
+const ESPERA_RELLENO_S = 1.8;
+// Cuánto espera ElevenLabs al LLM propio antes de darlo por caído y pasar al LLM de respaldo. Con
+// 4 s (el valor por defecto) un turno lento con el contexto completo cortaba la llamada.
+const ESPERA_LLM_S = 8;
 // Con el técnico, más margen: sus respuestas vienen después de una herramienta y las muletillas se apilaban.
 const ESPERA_RELLENO_TECNICO_S = 2;
 const RELLENOS_CLIENTE = [
@@ -345,6 +350,9 @@ function conversationConfig(
           api_key: { secret_id: secretId },
           ...headersGateway(agente, secretoGatewayId),
         },
+        cascade_timeout_seconds: ESPERA_LLM_S,
+        // Si Claude no responde, ElevenLabs sigue con su LLM por defecto en vez de cortar.
+        backup_llm_config: { preference: "default" },
       }
     : { llm: config.llm };
   return {

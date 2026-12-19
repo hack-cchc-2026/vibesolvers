@@ -10,6 +10,7 @@
 import { sumarAnios } from "./garantias.ts";
 import type { CasoPanel } from "./panel.ts";
 import { partesLocales } from "./tiempo.ts";
+import type { NuevoEvento } from "./traza.ts";
 
 /** El contrato de un subcontratista en un proyecto. Montos en pesos chilenos. */
 export interface Contrato {
@@ -374,4 +375,39 @@ export function contratoDe(r: Retenciones, caso: CasoPanel): EstadoContrato | nu
       .find((s) => s.subcontratista === caso.subcontratista)
       ?.contratos.find((c) => c.proyecto === caso.proyecto) ?? null
   );
+}
+
+const ETIQUETA_DECISION: Record<TipoDecision, string> = {
+  retener: "retener",
+  retener_y_cobrar: "retener todo y cobrar la diferencia",
+  cobrar: "cobrar aparte",
+  liberar: "liberar",
+  nada: "sin movimiento",
+};
+
+/**
+ * El evento de la traza cuando un cierre recalcula la decisión de retención de un subcontrato:
+ * así se ve que la llamada del propietario terminó moviendo una decisión de plata.
+ */
+export function eventoRetencion(c: EstadoContrato, reclamoId: string): NuevoEvento {
+  return {
+    actor: "regla",
+    tipo: "decision_retencion",
+    reclamo_id: reclamoId,
+    resumen: `Retención de ${c.subcontratista} en ${c.proyecto}: ${ETIQUETA_DECISION[c.decision.tipo]} (costo imputable ${clp(c.costo)}, retención disponible ${clp(c.disponible)})`,
+    regla: {
+      id: "retencion_imputacion",
+      texto:
+        "Solo se imputa lo confirmado como falla en /cierre con la garantía vigente; se retiene hasta la retención disponible del proyecto y la diferencia se cobra aparte.",
+    },
+    datos: {
+      subcontratista: c.subcontratista,
+      proyecto: c.proyecto,
+      decision: c.decision.tipo,
+      retener_clp: c.decision.retener,
+      cobrar_clp: c.decision.cobrar,
+      costo_imputable_clp: c.costo,
+      fallas_confirmadas: c.confirmados,
+    },
+  };
 }

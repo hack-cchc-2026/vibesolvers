@@ -283,7 +283,20 @@ const COLUMNAS = [
   "estado",
   "tecnico",
   "visita_inicio",
+  "subcontratista",
+  "decision_retencion",
+  "retener_subcontrato_clp",
+  "cobrar_subcontrato_clp",
 ] as const;
+
+/** La decisión de retención del subcontrato de un reclamo (src/dominio/retenciones.ts). */
+export interface DecisionCsv {
+  subcontratista: string;
+  /** La frase completa, p. ej. «Retener $1.240.000 de la liquidación de …». */
+  texto: string;
+  retener: number;
+  cobrar: number;
+}
 
 function estadoDe(
   r: ReclamoConExtras,
@@ -301,19 +314,22 @@ function estadoDe(
 /**
  * Reclamos por partida y responsable en CSV (separado por «;» y con BOM, para que Excel con
  * configuración chilena lo abra en columnas). No lleva nombres ni teléfonos de clientes: la
- * constructora necesita la falla, no a la persona.
+ * constructora necesita la falla, no a la persona. Las últimas columnas son la decisión de
+ * retención del subcontrato de cada reclamo (los montos son del subcontrato, no del reclamo).
  */
 export function reporteCsv(
   reclamos: readonly ReclamoConExtras[],
   visitas: readonly Visita[],
   contactos: readonly Contacto[],
   equipo: readonly Tecnico[],
+  decisionDe: (reclamoId: string) => DecisionCsv | null = () => null,
 ): string {
   const filas = reclamos.map((r) => {
     const visita = visitas.find((v) => v.reclamo_id === r.id);
     const contacto = contactos.find((c) => c.reclamo_id === r.id);
     const tecnico = equipo.find((t) => t.id === (visita?.tecnico_id ?? contacto?.tecnico_id));
     const g = r.decision;
+    const d = decisionDe(r.id);
     return [
       r.id,
       r.creado,
@@ -327,6 +343,10 @@ export function reporteCsv(
       estadoDe(r, visita, contacto),
       tecnico?.nombre ?? null,
       visita?.inicio ?? null,
+      d?.subcontratista ?? null,
+      d?.texto ?? null,
+      d?.retener ?? null,
+      d?.cobrar ?? null,
     ];
   });
   return (

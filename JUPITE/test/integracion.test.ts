@@ -152,12 +152,34 @@ test("el reporte de la constructora es CSV para Excel chileno, sin datos persona
   assert.equal(filas.length, 3);
   assert.match(
     filas[1] ?? "",
-    /^REC-1001;.*;visita_agendada;Jorge Pérez;2026-12-21T12:00:00.000Z$/,
+    /^REC-1001;.*;visita_agendada;Jorge Pérez;2026-12-21T12:00:00.000Z;;;;$/,
   );
   // La celda que parece fórmula va como texto y entre comillas.
   assert.match(filas[2] ?? "", /;"'=HYPERLINK\(""http:\/\/malo""\)";/);
   assert.match(filas[2] ?? "", /;resuelto_en_llamada;/);
   assert.ok(!csv.includes("Pedro") && !csv.includes("8765"), "el CSV no lleva nombre ni teléfono");
+  // Con la decisión de retención del subcontrato, van sus columnas al final.
+  const conDecision = reporteCsv(
+    reclamos,
+    estado.visitas,
+    estado.contactos,
+    CATALOGO.equipo,
+    (id) =>
+      id === "REC-1001"
+        ? {
+            subcontratista: "Sub A",
+            texto: "Retener $185.000 de la liquidación de Sub A",
+            retener: 185_000,
+            cobrar: 0,
+          }
+        : null,
+  );
+  assert.ok(
+    conDecision.includes(
+      ";subcontratista;decision_retencion;retener_subcontrato_clp;cobrar_subcontrato_clp\r\n",
+    ),
+  );
+  assert.match(conDecision, /;Sub A;Retener \$185\.000 de la liquidación de Sub A;185000;0\r\n/);
 });
 
 test("al agendar sale un SMS al cliente y la orden con el .ics al técnico; un reintento no repite", async () => {

@@ -5,6 +5,8 @@ import { HISTORIAL } from "../src/datos/historial.ts";
 import { CONFIG_RETENCIONES } from "../src/datos/retenciones.ts";
 import { armarCierre, type ReclamoConDecision } from "../src/dominio/cierre.ts";
 import { casoDeReclamo, type CasoPanel } from "../src/dominio/panel.ts";
+import { Traza } from "../src/dominio/traza.ts";
+import { almacenEnMemoria } from "./apoyo.ts";
 import {
   armarRetenciones,
   clp,
@@ -12,6 +14,7 @@ import {
   costoImputable,
   decidir,
   estadoContrato,
+  eventoRetencion,
   REGLAS_RETENCION,
   type ConfigRetenciones,
   type Contrato,
@@ -256,4 +259,22 @@ test("el historial del demo: Gasfitería Los Aromos retiene, Puelche además se 
       s.contratos.every((c) => c.proyecto !== "Condominio Los Robles, Chicureo" || c.liberada),
     ),
   );
+});
+
+test("el evento de la traza: una regla recalculó la decisión de retención, con sus montos", async () => {
+  const e = estadoContrato({ ...CONTRATO, monto: 6_000_000 }, repetir(3), CONFIG, AHORA);
+  const ev = eventoRetencion(e, "REC-1001");
+  assert.equal(ev.actor, "regla");
+  assert.equal(ev.tipo, "decision_retencion");
+  assert.equal(ev.reclamo_id, "REC-1001");
+  assert.match(
+    ev.resumen,
+    /^Retención de Sub A en P1: retener todo y cobrar la diferencia \(costo imputable \$555\.000, retención disponible \$300\.000\)$/,
+  );
+  assert.equal(ev.regla?.id, "retencion_imputacion");
+  const guardado = await new Traza(almacenEnMemoria()).registrar(ev, AHORA);
+  assert.equal(guardado.tipo, "decision_retencion");
+  assert.equal(guardado.datos.retener_clp, 300_000);
+  assert.equal(guardado.datos.cobrar_clp, 255_000);
+  assert.equal(guardado.datos.decision, "retener_y_cobrar");
 });

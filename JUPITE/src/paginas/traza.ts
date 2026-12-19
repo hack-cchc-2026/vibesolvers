@@ -39,6 +39,7 @@ const TIPO: Record<TipoEvento, string> = {
   error: "error",
   reintento: "reintento",
   encuesta: "encuesta",
+  decision_retencion: "decisión de retención",
 };
 
 const ESTILOS_TRAZA = `

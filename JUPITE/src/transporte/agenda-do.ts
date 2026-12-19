@@ -19,7 +19,7 @@ import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { CONFIG_PATRONES } from "../datos/patrones.ts";
 import { CONFIG_RETENCIONES } from "../datos/retenciones.ts";
-import { armarRetenciones } from "../dominio/retenciones.ts";
+import { armarRetenciones, contratoDe, eventoRetencion } from "../dominio/retenciones.ts";
 import { armarPatrones, type Patrones } from "../dominio/patrones.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
@@ -185,6 +185,11 @@ export class AgendaDO extends DurableObject<Env> {
       const visita = visitas.find((v) => v.reclamo_id === reclamo.id) ?? null;
       const cierre = await this.cierres().registrar(reclamo, visita, body, ahora, PARTIDAS);
       await this.trazador().cierre(cierre, ahora);
+      // El cierre puede mover la decisión de retención del subcontrato: queda en la traza.
+      const { retenciones, enVivo } = await this.retenciones(ahora);
+      const caso = enVivo.find((c) => c.id === reclamo.id);
+      const contrato = caso && contratoDe(retenciones, caso);
+      if (contrato) await this.trazador().evento(eventoRetencion(contrato, reclamo.id), ahora);
       return { ok: true as const, cierre };
     } catch (e) {
       if (e instanceof ErrorDeDatos) return { ok: false as const, error: e.message };
@@ -298,9 +303,30 @@ export class AgendaDO extends DurableObject<Env> {
   }
 
   /** El reporte para la constructora, en CSV y sin datos personales. */
+  /** Las retenciones con el historial más los reclamos en vivo y sus cierres. */
+  private async retenciones(ahora: Date) {
+    const { enVivo } = await this.casosEnVivo();
+    return {
+      retenciones: armarRetenciones([...HISTORIAL, ...enVivo], CONFIG_RETENCIONES, ahora),
+      enVivo,
+    };
+  }
+
   async reporte(): Promise<string> {
     const { reclamos, visitas, contactos } = await this.estado();
-    return reporteCsv(reclamos, visitas, contactos, CATALOGO.equipo);
+    const { retenciones, enVivo } = await this.retenciones(new Date());
+    return reporteCsv(reclamos, visitas, contactos, CATALOGO.equipo, (id) => {
+      const caso = enVivo.find((c) => c.id === id);
+      const contrato = caso && contratoDe(retenciones, caso);
+      return contrato
+        ? {
+            subcontratista: contrato.subcontratista,
+            texto: contrato.decision.texto,
+            retener: contrato.decision.retener,
+            cobrar: contrato.decision.cobrar,
+          }
+        : null;
+    });
   }
 
   /** Lo que se habría enviado a cada actor (el demo no manda nada). */

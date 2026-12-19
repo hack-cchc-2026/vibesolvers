@@ -226,7 +226,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 | **Workers AI** | Ficha en vivo | En la misma red, barato, y no es crítico si falla | — |
 | **Cloudflare Access** | Ingreso por rol con las cuentas de la empresa | Gratis hasta 50 usuarios, se conecta a Google Workspace o Microsoft 365 y no exige programar usuarios | Autenticación propia |
 | **BM25 propio** | Búsqueda en el manual | Rápida, explicable, sin embeddings ni otro servicio; `/manual` muestra qué recibe el agente | Base vectorial: más costo y menos explicable para 58 fichas |
-| **TypeScript estricto + node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 372 pruebas en segundos sin red | — |
+| **TypeScript estricto + node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 378 pruebas en segundos sin red | — |
 | **Twilio** (opcional, apagado) | SMS y WhatsApp reales | Adaptador listo detrás de la salida controlada; sin variables no hay proveedor | ElevenLabs WhatsApp, por evaluar |
 
 ## 10. Decisiones técnicas
@@ -242,7 +242,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 
 ## 11. Calidad del código
 
-- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **372 pruebas** en 53 archivos, en verde.
+- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **378 pruebas** en 52 archivos, en verde.
 - Unas 27.000 líneas de TypeScript en `src/` y 10.500 en `test/`. Ningún archivo pasa de 750 líneas sin contar las vacías ni los comentarios.
 - Las pruebas cubren, entre otras cosas:
   - reglas de garantía y sus bordes;

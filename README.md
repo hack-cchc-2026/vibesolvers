@@ -369,7 +369,7 @@ Ver [robustez](ATALAYA/docs/robustez.md).
 
 ### Calidad
 
-La lógica de negocio vive en 52 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **372 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos y que las páginas generen JavaScript válido.
+La lógica de negocio vive en 52 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **378 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos y que las páginas generen JavaScript válido.
 
 ---
 

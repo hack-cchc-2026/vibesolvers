@@ -2,16 +2,22 @@
 // demo (src/datos/). Cada método es una llamada RPC desde el Worker (src/index.ts).
 
 import { DurableObject } from "cloudflare:workers";
-import { ID_PRUEBA, CONSULTA_PRUEBA, RECLAMO_PRUEBA, reclamoDePrueba } from "../datos/demo.ts";
+import { ID_PRUEBA, reclamoDePrueba } from "../datos/demo.ts";
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
-import { Encuestas, eventoEncuesta, registrarEncuesta } from "../dominio/encuesta.ts";
+import { Encuestas } from "../dominio/encuesta.ts";
+import { EncuestasLlamada } from "./encuestas-llamada.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { CONFIG_PATRONES } from "../datos/patrones.ts";
 import { CONFIG_RETENCIONES } from "../datos/retenciones.ts";
-import { armarRetenciones, contratoDe, eventoRetencion } from "../dominio/retenciones.ts";
+import {
+  armarRetenciones,
+  columnasDeContrato,
+  contratoDe,
+  eventoRetencion,
+} from "../dominio/retenciones.ts";
 import { armarPatrones, type Patrones } from "../dominio/patrones.ts";
 import { Consultas, TODOS } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
@@ -33,8 +39,7 @@ import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
 import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
 import { accionD1, AREAS_D1, leerD1 } from "./d1.ts";
-import { llamadaDeEjemplo, simularVisitaDelGuion } from "./guion-prueba.ts";
-import { encuestaDePagina } from "./encuesta-pagina.ts";
+import { llamadaDeEjemplo, reclamoDelGuion, simularVisitaDelGuion } from "./guion-prueba.ts";
 import { ProtocoloLlamada } from "./protocolo-llamada.ts";
 import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
@@ -62,11 +67,13 @@ import { nombreAgente } from "./entorno.ts";
 import { configTwilio, proveedorTwilio } from "./twilio.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
-import { correrEscenario, listaEscenarios } from "./escenarios-guardian.ts";
+import { escenarioEnDemo, listaEscenarios } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
 import { firmarAvisos, resumenAcceso } from "./acceso.ts";
 import { accionProactivo, vistaProactivo } from "./proactivo.ts";
+import { Conversaciones, HistorialLlamadas } from "../dominio/historial-llamadas.ts";
+import { HistorialD1 } from "./historial-d1.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
   accionGobernanza,
@@ -240,6 +247,22 @@ export class AgendaDO extends DurableObject<Env> {
     return new LlamadaEnVivo(this.almacen());
   }
 
+  /** Las conversaciones vivas (DO) y guardadas (D1, src/dominio/historial-llamadas.ts). */
+  private conversaciones(): Conversaciones {
+    const traza = this.trazador();
+    return new Conversaciones({
+      historial: new HistorialLlamadas(new HistorialD1(this.env.DB), traza.traza),
+      vivo: this.llamada(),
+      reclamoDe: async (id) => (await this.conversacionYReclamo(id)).reclamo,
+      trazador: traza,
+    });
+  }
+
+  /** GET /api/historial: todas las conversaciones, o una con su transcripción. */
+  async historialLlamadas(id: string | null) {
+    return this.conversaciones().ver(id, new Date());
+  }
+
   private cierres(): Cierres {
     return new Cierres(this.almacen());
   }
@@ -268,32 +291,22 @@ export class AgendaDO extends DurableObject<Env> {
     };
   }
 
-  /** /tools/registrar-encuesta: el agente registra la nota del 1 al 7 que dio el cliente. */
+  /** La encuesta de cada llamada (src/transporte/encuestas-llamada.ts). */
+  private encuestasLlamada() {
+    const donde = (id: string) => this.conversacionYReclamo(id);
+    return new EncuestasLlamada(this.encuestas(), this.trazador().traza, this.llamada(), donde);
+  }
+
   async registrarEncuesta(body: Record<string, unknown>): Promise<RespuestaTool> {
-    const ahora = new Date();
-    // Sin conversation_id, la llamada se adivina solo si hay una en curso. Con varias, la nota
-    // queda sin llamada antes que en la llamada de otra persona.
-    const enCurso = (await this.llamada().todas()).filter((l) => l.estado !== "terminada");
-    const unica = enCurso.length === 1 ? enCurso[0] : undefined;
-    const id = texto(body.conversation_id, 100) || (unica?.id ?? "");
-    const donde = await this.conversacionYReclamo(id);
-    const r = await registrarEncuesta(this.encuestas(), body, ahora, donde);
-    const guardada = donde.conversacion ? await this.encuestas().de(donde.conversacion) : null;
-    if (r.registrada === true && guardada)
-      await this.trazador().traza.registrar(eventoEncuesta(guardada), ahora);
-    return r;
+    return this.encuestasLlamada().registrar(body);
   }
 
-  /** /llamada al colgar: si la nota no quedó por voz, la persona la marca con los botones 1–7. */
   async encuestaPagina(body: Record<string, unknown>) {
-    const donde = await this.conversacionYReclamo(texto(body.llamada_id, 100));
-    return encuestaDePagina(this.encuestas(), this.trazador(), donde, body, new Date());
+    return this.encuestasLlamada().pagina(body);
   }
 
-  /** La encuesta de una llamada de /llamada, si ya la tiene (por voz o por la página). */
   async encuestaDe(llamadaId: string) {
-    const { conversacion } = await this.conversacionYReclamo(llamadaId);
-    return { encuesta: conversacion ? await this.encuestas().de(conversacion) : null };
+    return this.encuestasLlamada().de(llamadaId);
   }
 
   /** Los reclamos en vivo como casos del panel (con lo corregido en su cierre y su unidad). */
@@ -485,11 +498,11 @@ export class AgendaDO extends DurableObject<Env> {
     return config ? proveedorTwilio(config) : null;
   }
 
-  /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
+  /** Los protocolos de /gobernanza en cada frase (src/transporte/protocolo-llamada.ts). */
   private protocolo(): ProtocoloLlamada {
-    const d = { almacen: this.almacen(), trazador: () => this.trazador() };
     return new ProtocoloLlamada({
-      ...d,
+      almacen: this.almacen(),
+      trazador: () => this.trazador(),
       salida: () => this.bandeja(),
       llamada: () => this.llamada(),
     });
@@ -500,6 +513,7 @@ export class AgendaDO extends DurableObject<Env> {
     return this.protocolo().alertaDelAgente(body, new Date());
   }
 
+  /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
   private bandeja() {
     return salidaDe(
       this.almacen(),
@@ -540,15 +554,13 @@ export class AgendaDO extends DurableObject<Env> {
     const ahora = new Date();
     if (area === "gobernanza") {
       const chat = avisosAlChat(() => this.chat());
-      const r = await accionGobernanza(this.almacen(), actor, body, ahora, this.proveedor(), chat);
-      await this.programarAlarma(await this.proximaTarea());
-      return r;
+      return this.reprogramando(
+        accionGobernanza(this.almacen(), actor, body, ahora, this.proveedor(), chat),
+      );
     }
     if (area === "constructora") {
       const c = this.coordinador();
-      const r = await conPermisos(() => c.accion(actor, body, dominio, ahora));
-      await this.programarAlarma(await this.proximaTarea());
-      return r;
+      return this.reprogramando(conPermisos(() => c.accion(actor, body, dominio, ahora)));
     }
     if (AREAS_D1.includes(area)) return accionD1(area, this.env, this.almacen(), actor, body);
     if (area === "proactivo")
@@ -558,18 +570,19 @@ export class AgendaDO extends DurableObject<Env> {
         intento: await this.importaciones().importar(actor, body, ahora),
       }));
     if (area === "conversaciones") {
-      // Los escenarios escriben en la traza y las tareas: solo en modo demo.
-      if ((await new Gobernanza(this.almacen()).estado()).modo !== "demo")
-        return { ok: false, error: "Los escenarios solo corren en modo demo", status: 403 };
-      const r = await correrEscenario(this.guardia(), aTexto(body.escenario), ahora);
-      return r ? { ok: true, ...r } : { ok: false, error: "Escenario desconocido", status: 400 };
+      const { modo } = await new Gobernanza(this.almacen()).estado();
+      return escenarioEnDemo(modo, this.guardia(), body, ahora);
     }
-    if (area === "incidentes") {
-      const r = await conPermisos(() => this.incidencias().accion(actor, body, ahora));
-      await this.programarAlarma(await this.proximaTarea());
-      return r;
-    }
+    if (area === "incidentes")
+      return this.reprogramando(conPermisos(() => this.incidencias().accion(actor, body, ahora)));
     return { ok: false, error: `Área desconocida: ${area}`, status: 400 };
+  }
+
+  /** Espera la acción y reprograma la alarma: la acción pudo dejar tareas nuevas. */
+  private async reprogramando<T>(accion: Promise<T>): Promise<T> {
+    const r = await accion;
+    await this.programarAlarma(await this.proximaTarea());
+    return r;
   }
 
   /** Las salidas programadas que vencieron se revalidan (modo, pausa) y salen o siguen retenidas. */
@@ -627,15 +640,7 @@ export class AgendaDO extends DurableObject<Env> {
     const { retenciones, enVivo } = await this.retenciones(new Date());
     return reporteCsv(reclamos, visitas, contactos, this.catalogo().equipo, (id) => {
       const caso = enVivo.find((c) => c.id === id);
-      const contrato = caso && contratoDe(retenciones, caso);
-      return contrato
-        ? {
-            subcontratista: contrato.subcontratista,
-            texto: contrato.decision.texto,
-            retener: contrato.decision.retener,
-            cobrar: contrato.decision.cobrar,
-          }
-        : null;
+      return columnasDeContrato(caso ? contratoDe(retenciones, caso) : null);
     });
   }
 
@@ -698,17 +703,15 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** Modo prueba de /llamada: el cliente del guion pide un día y una hora (VISITA_DEL_GUION). */
   async simularVisita(llamadaId: string) {
-    const d = {
-      agenda: this.agenda(),
-      tool: (r: string, b: Record<string, unknown>) => this.tool(r, b),
-    };
+    const { reclamo } = await this.conversacionYReclamo(llamadaId);
     return simularVisitaDelGuion(
       {
-        ...d,
+        agenda: this.agenda(),
+        tool: (r, b) => this.tool(r, b),
         llamada: (id) => this.llamada().deId(id),
         iniciar: (b) => this.iniciarConfirmacion(b),
       },
-      { id: llamadaId, reclamo: (await this.conversacionYReclamo(llamadaId)).reclamo },
+      { id: llamadaId, reclamo },
       new Date(),
     );
   }
@@ -766,6 +769,9 @@ export class AgendaDO extends DurableObject<Env> {
   /** El webhook post-llamada (ya verificado): costos, motivo de término y lo pendiente. */
   async postLlamada(datos: PostLlamada) {
     const ahora = new Date();
+    // La llamada del cliente queda en el historial; la del agente que llama al técnico, no.
+    if (datos.agente_id !== this.env.TECNICO_AGENT_ID)
+      await this.conversaciones().postLlamada(datos, ahora);
     return registrarFinDeLlamada(
       this.trazador(),
       this.coordinador().tareas(),
@@ -814,12 +820,7 @@ export class AgendaDO extends DurableObject<Env> {
     if (body.tipo === "simular_reclamo") {
       const actual = await this.llamada().deId(texto(body.llamada_id, 64));
       if (!actual?.prueba) return { ok: false, error: "Solo en llamadas de prueba" };
-      // Como el agente: antes de registrar, busca en el manual lo que contó el cliente.
-      // Manda el id de la llamada como conversation_id, igual que ElevenLabs.
-      // Motivo: la traza une cada prueba a su reclamo y varias pruebas a la vez no se mezclan.
-      const conversation_id = actual.id;
-      await this.tool("/tools/consultar-manual", { ...CONSULTA_PRUEBA, conversation_id });
-      await this.tool("/tools/registrar-reclamo", { ...RECLAMO_PRUEBA, conversation_id });
+      await reclamoDelGuion((r, b) => this.tool(r, b), actual.id);
       return { ok: true, llamada: actual, extraer: false };
     }
     // /llamada avisa el id que ElevenLabs le dio a la conversación (para el webhook post-llamada).
@@ -835,6 +836,12 @@ export class AgendaDO extends DurableObject<Env> {
     // Cada frase pasa por los protocolos de /gobernanza: crisis y defensa contra loops.
     const control =
       body.tipo === "mensaje" ? await this.protocolo().revisar(r.llamada, ahora) : null;
+    // Motivo: la llamada queda en D1 en cada frase. Si se cierra la pestaña, no se pierde.
+    // Atención: se guarda después de revisar, para que D1 tenga la crisis y el corte.
+    if (body.tipo === "mensaje" || body.tipo === "fin") {
+      const guardada = (await this.llamada().deId(r.llamada.id)) ?? r.llamada;
+      await this.conversaciones().guardar(guardada, ahora);
+    }
     return control ? { ...r, control } : r;
   }
 

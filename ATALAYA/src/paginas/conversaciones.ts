@@ -2,12 +2,18 @@
 // cada conversación con las decisiones del guardián y su motivo de cierre, el uso del día, las
 // herramientas en modo degradado y los topes vigentes (regla versionada: la jefatura los cambia en
 // /gobernanza). Al final, casos extremos que pasan por el guardián real con respuestas de prueba
-// (no ejecutan tools), solo en modo demo.
+// (no ejecutan tools), solo en modo demo. Arriba, todas las llamadas con su transcripción: la que
+// sigue en curso se lee en vivo (cajon-conversacion.ts).
 
 import type { EstadoGobernanza } from "../dominio/gobernanza.ts";
 import type { Decision, Sesion } from "../dominio/guardian.ts";
 import type { Tarea } from "../dominio/tareas.ts";
 import type { VistaGuardia } from "../transporte/guardia.ts";
+import {
+  CAJON_CONVERSACION,
+  ESTILOS_CAJON_CONVERSACION,
+  scriptCajonConversacion,
+} from "./cajon-conversacion.ts";
 import { escapar } from "./comun.ts";
 import { sinDatos } from "./marco.ts";
 import {
@@ -137,7 +143,7 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
     "Conversaciones",
     inmobiliaria,
     "/conversaciones",
-    ESTILOS_CONVERSACIONES,
+    `${ESTILOS_CONVERSACIONES}${ESTILOS_CAJON_CONVERSACION}`,
     `${cabecera("Conversaciones", "Qué permitió o frenó el guardián en cada conversación.", d.gobernanza, "conversaciones", "jefatura")}
     ${estadoGeneral([
       ["Conversaciones hoy", String(g.dia.conversaciones), escapar(g.dia.fecha)],
@@ -157,6 +163,12 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
         g.degradadas.length ? escapar(g.degradadas.join(", ")) : "Ninguna con fallas repetidas",
       ],
     ])}
+    ${seccion(
+      "llamadas",
+      "Llamadas",
+      "Todas las llamadas: las que siguen en curso y las ya guardadas, con su transcripción. Un clic abre la conversación; si sigue en curso, se actualiza sola.",
+      `<ul class="lista-llamadas" id="lista-llamadas"><li class="vacio">Cargando las llamadas…</li></ul>`,
+    )}
     ${pendientes(d.tareas)}
     ${seccion(
       "recientes",
@@ -176,6 +188,8 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
       `Regla <code>${escapar(g.regla)}</code>. La jefatura los cambia en <a href="/gobernanza#reglas">Gobernanza</a>. ElevenLabs corta además por duración y por silencio.`,
       `<details class="topes-plegados"><summary>Ver los topes</summary><dl class="topes">${topes}</dl></details>`,
     )}
-    ${prueba}`,
+    ${prueba}
+    ${CAJON_CONVERSACION}
+    <script>${scriptCajonConversacion({ lista: "lista-llamadas", cuantas: 30, soloTerminadas: false, vacio: "Todavía no hay llamadas." })}</script>`,
   );
 }

@@ -377,6 +377,13 @@ export function contratoDe(r: Retenciones, caso: CasoPanel): EstadoContrato | nu
   );
 }
 
+/** Las columnas de retención del reporte CSV de un caso, o null si no tiene contrato. */
+export function columnasDeContrato(c: EstadoContrato | null) {
+  if (!c) return null;
+  const { texto, retener, cobrar } = c.decision;
+  return { subcontratista: c.subcontratista, texto, retener, cobrar };
+}
+
 const ETIQUETA_DECISION: Record<TipoDecision, string> = {
   retener: "retener",
   retener_y_cobrar: "retener todo y cobrar la diferencia",

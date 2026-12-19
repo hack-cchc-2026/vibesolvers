@@ -32,9 +32,9 @@ test("/ trae la bienvenida con JS válido, y escapa el nombre de la inmobiliaria
     assert.ok(!codigo.includes("${"));
   }
   assert.ok(!html.includes("Inmobiliaria <Prueba>"));
-  // Sin agente configurado no se carga el widget de ElevenLabs.
+  // Ni con agente configurado hay widget de ElevenLabs: toda llamada entra por /llamada.
   assert.ok(!html.includes("<elevenlabs-convai"));
-  assert.ok(paginaDemo("Demo", "agente-1").includes('agent-id="agente-1"'));
+  assert.ok(!paginaDemo("Demo", "agente-1").includes("elevenlabs-convai"));
   // La demo se recorre en los paneles reales: no queda la sala guiada.
   assert.ok(!html.includes("#demo/"));
 });

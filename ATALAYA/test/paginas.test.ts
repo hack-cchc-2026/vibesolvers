@@ -80,8 +80,8 @@ test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS 
     const encontrados = scripts(PAGINAS[nombre]);
     // /agenda, /llamada y /tecnico traen además el script de conexión (reconectar, cola de envíos);
     // /llamada suma el módulo de los puntos que reaccionan a la voz; /agenda y /cierre, que son de
-    // operación, la flecha del agente.
-    const esperados = { agenda: 3, llamada: 3, tecnico: 2, cierre: 2 }[nombre];
+    // operación, la flecha del agente. /agenda suma la lista de llamadas anteriores con su cajón.
+    const esperados = { agenda: 4, llamada: 3, tecnico: 2, cierre: 2 }[nombre];
     assert.equal(encontrados.length, esperados, nombre);
     for (const { modulo, codigo } of encontrados) {
       assert.equal(revisarSintaxis(codigo, modulo), "", nombre);

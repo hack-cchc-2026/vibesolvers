@@ -189,6 +189,28 @@ export async function correrEscenario(
   return { conversacion, pasos };
 }
 
+/**
+ * POST /api/conversaciones: corre un escenario. Escribe en la traza y las tareas.
+ * Atención: solo en modo demo.
+ */
+export async function escenarioEnDemo(
+  modo: string,
+  guardia: Guardia,
+  body: Record<string, unknown>,
+  ahora: Date,
+) {
+  if (modo !== "demo")
+    return {
+      ok: false as const,
+      error: "Los escenarios solo corren en modo demo",
+      status: 403 as const,
+    };
+  const r = await correrEscenario(guardia, aTexto(body.escenario), ahora);
+  return r
+    ? { ok: true as const, ...r }
+    : { ok: false as const, error: "Escenario desconocido", status: 400 as const };
+}
+
 /** Los escenarios para /conversaciones: clave, nombre y qué muestran. */
 export function listaEscenarios() {
   return Object.entries(ESCENARIOS_GUARDIAN).map(([clave, e]) => ({

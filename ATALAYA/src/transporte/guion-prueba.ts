@@ -2,7 +2,13 @@
 // guion (VISITA_DEL_GUION). Si el caso depende de la constructora, solo queda anotada la
 // preferencia; si no, busca la hora del guion y llama al técnico para confirmarla.
 
-import { HORA_LLAMADA_DE_PRUEBA, reclamoDePrueba, VISITA_DEL_GUION } from "../datos/demo.ts";
+import {
+  CONSULTA_PRUEBA,
+  HORA_LLAMADA_DE_PRUEBA,
+  RECLAMO_PRUEBA,
+  reclamoDePrueba,
+  VISITA_DEL_GUION,
+} from "../datos/demo.ts";
 import type { Agenda } from "../dominio/agenda.ts";
 import type { Consulta, Consultas } from "../dominio/consultas.ts";
 import { proximoDiaHabil } from "../dominio/telefono.ts";
@@ -12,6 +18,17 @@ import type { RespuestaTool, Tecnico } from "../dominio/tipos.ts";
 interface Deps {
   agenda: Agenda;
   tool: (ruta: string, body: Record<string, unknown>) => Promise<RespuestaTool>;
+}
+
+/**
+ * El paso del reclamo en /llamada?prueba, como el agente: antes de registrar, busca en el manual
+ * lo que contó el cliente.
+ * Motivo: manda el id de la llamada como conversation_id, igual que ElevenLabs. La traza une
+ * cada prueba a su reclamo y varias pruebas a la vez no se mezclan.
+ */
+export async function reclamoDelGuion(tool: Deps["tool"], conversation_id: string): Promise<void> {
+  await tool("/tools/consultar-manual", { ...CONSULTA_PRUEBA, conversation_id });
+  await tool("/tools/registrar-reclamo", { ...RECLAMO_PRUEBA, conversation_id });
 }
 
 /** El cuerpo de agendar_visita con la hora del guion, o si quedó anotada la preferencia. */

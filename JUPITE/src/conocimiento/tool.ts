@@ -18,7 +18,7 @@ const NOMBRE_TIPO_GARANTIA = {
 } as const;
 
 /** «Manual de uso y mantención de la vivienda, versión 2022 (Cámara Chilena de la Construcción), ficha C-5, p. 32-33». */
-function fuenteLegible(f: Ficha): string {
+export function fuenteLegible(f: Ficha): string {
   const doc = FUENTES[f.fuente.doc];
   const autor = doc.autor.split(" (")[0] ?? doc.autor;
   const pagina = f.fuente.pagina ? `, p. ${f.fuente.pagina}` : "";

@@ -28,6 +28,7 @@ export function paginaDemo(inmobiliaria: string, agentId: string): string {
       <li>Abre la <a href="/agenda" target="_blank">agenda del equipo</a> y mira cómo aparece la visita.</li>
       <li>Después de la visita, quien fue la cierra o corrige al agente en <a href="/cierre">cierre de visitas</a>.</li>
       <li>La constructora ve fallas repetidas por partida y subcontratista en el <a href="/panel">panel</a>.</li>
+      <li>Lo que el agente explica sobre uso, mantención y garantía sale del <a href="/manual">manual del propietario</a> (CChC y LGUC), con su fuente.</li>
     </ol>
     <p>Proyectos de prueba: ${PROYECTOS_EN_TEXTO}.</p>
   </div>

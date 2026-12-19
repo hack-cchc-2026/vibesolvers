@@ -8,6 +8,7 @@ import type { RespuestaTool } from "./dominio/tipos.ts";
 import { errorParaAgente, sinExcepciones, TOOLS } from "./dominio/tools.ts";
 import { paginaAgenda } from "./paginas/agenda.ts";
 import { paginaCierre } from "./paginas/cierre.ts";
+import { paginaManual } from "./paginas/manual.ts";
 import { paginaPanel } from "./paginas/panel.ts";
 import { paginaDemo } from "./paginas/inicio.ts";
 import { paginaLlamada } from "./paginas/llamada.ts";
@@ -71,6 +72,8 @@ export default {
           paginaTecnico(env.NOMBRE_INMOBILIARIA, nombreAgente(env), url.host, env.TECNICO_AGENT_ID),
         );
       }
+      if (url.pathname === "/manual")
+        return html(paginaManual(env.NOMBRE_INMOBILIARIA, url.searchParams.get("q") ?? ""));
       if (url.pathname === "/panel")
         return html(paginaPanel(env.NOMBRE_INMOBILIARIA, await agenda.panel()));
       if (url.pathname === "/api/panel") return json(await agenda.panel());

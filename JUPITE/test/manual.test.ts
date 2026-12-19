@@ -4,6 +4,7 @@ import { FICHAS, buscarFichas, tokens } from "../src/conocimiento/buscar.ts";
 import { consultarManual, plazoLegal } from "../src/conocimiento/tool.ts";
 import { FUENTES, TIPO_DE_PARTIDA } from "../src/conocimiento/tipos.ts";
 import { aTexto } from "../src/dominio/texto.ts";
+import { paginaManual } from "../src/paginas/manual.ts";
 import { ejecutarTool } from "../src/dominio/tools.ts";
 import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import { CATEGORIAS } from "../src/dominio/tipos.ts";
@@ -225,4 +226,15 @@ test("tool consultar_manual: nombra la fuente según la ficha (manual o ley)", (
   assert.match(aTexto(ley.para_decir), /Ley General de Urbanismo y Construcciones, artículo 18/);
   const manual = consultarManual({ pregunta: "la ducha no traga" });
   assert.match(aTexto(manual.para_decir), /Cámara Chilena de la Construcción/);
+});
+
+test("/manual: busca con la misma búsqueda de la tool y muestra la fuente; escapa la consulta", () => {
+  const html = paginaManual("Inmobiliaria X", "los vidrios amanecen mojados");
+  assert.match(html, /id="condensacion-vidrios"/);
+  assert.match(html, /Fuente: Manual de uso y mantención de la vivienda, versión 2022/);
+  assert.match(html, /bcn\.cl\/leychile/);
+  const indice = paginaManual("Inmobiliaria X", "");
+  assert.equal((indice.match(/<li><a href="\/manual\?q=/g) ?? []).length, FICHAS.length);
+  const raro = paginaManual("Inmobiliaria X", '<script>alert("x")</script>');
+  assert.ok(!raro.includes("<script>alert"));
 });

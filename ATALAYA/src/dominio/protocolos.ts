@@ -1,0 +1,108 @@
+// Los protocolos de la llamada que configura la jefatura en /gobernanza (guardados en D1):
+// el protocolo de crisis (a quién se avisa, si se corta, frases propias) y la defensa contra loops
+// (cuántos avisos antes de cortar). El servidor los aplica a cada frase de la llamada.
+// Peligro: ninguno de los dos se puede apagar. La jefatura ajusta, no desactiva.
+
+import { ErrorDeDatos } from "./agenda.ts";
+import { exigirPermiso, type Gobernanza } from "./gobernanza.ts";
+import { aTexto } from "./texto.ts";
+
+export interface Protocolos {
+  /** Crisis: quién recibe la alerta, como «Director de postventa». */
+  responsable: string;
+  /** Crisis: su teléfono (+56…) o su correo. Vacío: la alerta queda en la bandeja y en Operación. */
+  destino: string;
+  /** Crisis: si el agente corta la llamada después de dar los números de emergencia. */
+  cortar: boolean;
+  /** Crisis: frases propias que también activan el protocolo, además de las reglas fijas. */
+  frases: readonly string[];
+  /** Loops: cuántas veces se advierte antes de cortar (de 1 a 5). */
+  avisos_max: number;
+}
+
+export const PROTOCOLOS_INICIALES: Protocolos = {
+  responsable: "Jefatura de postventa",
+  destino: "",
+  cortar: true,
+  frases: [],
+  avisos_max: 3,
+};
+
+/**
+ * Los protocolos vigentes: AgendaDO los carga de D1 al despertar y después de cada cambio.
+ * Motivo: igual que la tabla de permisos, la revisión de cada frase es síncrona.
+ */
+let vigentes: Protocolos = PROTOCOLOS_INICIALES;
+
+export function protocolosVigentes(): Protocolos {
+  return vigentes;
+}
+
+/** Sin fila en D1 rigen los iniciales. */
+export function fijarProtocolos(p: Protocolos | null): void {
+  vigentes = p ?? PROTOCOLOS_INICIALES;
+}
+
+export interface RepositorioProtocolos {
+  leer(): Promise<Protocolos | null>;
+  guardar(p: Protocolos): Promise<void>;
+}
+
+export async function cargarProtocolos(repo: RepositorioProtocolos): Promise<void> {
+  fijarProtocolos(await repo.leer());
+}
+
+const TELEFONO = /^\+?\d[\d ]{7,15}$/;
+const CORREO = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
+
+/**
+ * Guarda los protocolos que manda /gobernanza. Exige editar_protocolos con motivo.
+ * Guarda en D1, cambia los vigentes y lo anota en el registro de gobernanza.
+ */
+export async function editarProtocolos(
+  repo: RepositorioProtocolos,
+  gobernanza: Gobernanza,
+  actor: unknown,
+  body: Record<string, unknown>,
+  ahora: Date,
+): Promise<{ protocolos: Protocolos }> {
+  const quien = exigirPermiso(actor, "editar_protocolos", body.motivo);
+  const responsable = aTexto(body.responsable).trim().slice(0, 80);
+  if (!responsable)
+    throw new ErrorDeDatos("Falta a quién se avisa (por ejemplo, Director de postventa).");
+  const destino = aTexto(body.destino).trim().slice(0, 120);
+  if (destino && !TELEFONO.test(destino) && !CORREO.test(destino))
+    throw new ErrorDeDatos("El destino debe ser un teléfono como +56 9 1234 5678 o un correo.");
+  const frases = aTexto(body.frases)
+    .split(/[\n,;]/)
+    .map((f) => f.trim().toLowerCase())
+    .filter(Boolean);
+  const corta = frases.find((f) => f.length < 4);
+  if (corta) throw new ErrorDeDatos(`«${corta}» es muy corta: activaría el protocolo por error.`);
+  if (frases.length > 30) throw new ErrorDeDatos("Son 30 frases como máximo.");
+  const avisos = Number(aTexto(body.avisos_max));
+  if (!Number.isInteger(avisos) || avisos < 1 || avisos > 5)
+    throw new ErrorDeDatos("Los avisos antes de cortar van de 1 a 5.");
+  const protocolos: Protocolos = {
+    responsable,
+    destino,
+    cortar: body.cortar === true || body.cortar === "on" || body.cortar === "true",
+    frases: [...new Set(frases.map((f) => f.slice(0, 60)))],
+    avisos_max: avisos,
+  };
+  await repo.guardar(protocolos);
+  fijarProtocolos(protocolos);
+  await gobernanza.registrar(
+    {
+      autor: quien.actor,
+      accion: "editar_protocolos",
+      detalle:
+        `Crisis: avisa a ${responsable}${destino ? ` (${destino})` : " (sin destino)"}, ` +
+        `${protocolos.cortar ? "corta" : "no corta"} la llamada, ${String(protocolos.frases.length)} frases propias. ` +
+        `Loops: ${String(avisos)} avisos antes de cortar`,
+      motivo: quien.motivo,
+    },
+    ahora,
+  );
+  return { protocolos };
+}

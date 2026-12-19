@@ -26,6 +26,7 @@ const NOMBRES: Readonly<Record<string, string>> = {
   registrar_respuesta_contacto: "Registrar respuesta de contacto",
   verificar_telefonia: "Verificar telefonía",
   aprobar_campana: "Aprobar campaña",
+  editar_protocolos: "Editar protocolos de la llamada",
 };
 
 export function nombreParametro(id: string): string {

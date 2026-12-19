@@ -59,6 +59,7 @@ export const PERMISOS = {
   importar_datos: { actores: ["jefatura", "ejecutivo"], motivo: false },
   editar_edificios: { actores: ["jefatura"], motivo: false },
   editar_permisos: { actores: ["jefatura"], motivo: true },
+  editar_protocolos: { actores: ["jefatura"], motivo: true },
   exportar_respaldo: { actores: ["jefatura"], motivo: false },
   // El antecedente que se reunió es el motivo: sin texto no se completa la solicitud.
   confirmar_antecedentes: { actores: ["administracion", "ejecutivo"], motivo: true },

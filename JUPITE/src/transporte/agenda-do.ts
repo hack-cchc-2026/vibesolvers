@@ -229,6 +229,10 @@ export class AgendaDO extends DurableObject<Env> {
     return this.llamada().guardarNotas(id, basadoEn, notas);
   }
 
+  async notasFallaron(id: string): Promise<void> {
+    await this.llamada().notasFallaron(id, new Date());
+  }
+
   async reiniciar(): Promise<void> {
     await this.agenda().reiniciar();
     await this.llamada().reiniciar();

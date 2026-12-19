@@ -46,12 +46,44 @@ export function leerRespuesta(respuesta: unknown): Notas {
   return limpiarNotas(valor);
 }
 
-export async function extraerNotas(ai: Ai, mensajes: Mensaje[]): Promise<Notas> {
-  const respuesta = await ai.run(MODELO_NOTAS, {
-    // Este modelo no tiene modo JSON; el prompt pide solo JSON y leerRespuesta lo saca del texto.
-    messages: promptNotas(mensajes),
-    max_tokens: 300,
-    temperature: 0.1,
+/**
+ * Lo máximo que se espera a Workers AI: si tarda más, la ficha sigue con lo que ya tenía y con lo
+ * que el cliente confirmó en registrar_reclamo; la próxima frase vuelve a intentar.
+ */
+const PLAZO_NOTAS_MS = 8_000;
+
+/** La promesa, o un error si no termina dentro del plazo. */
+function conPlazo<T>(promesa: Promise<T>, ms: number, que: string): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const vencida = new Promise<never>((_, rechazar) => {
+    reloj = setTimeout(() => {
+      rechazar(new Error(`${que} no respondió en ${String(ms)} ms`));
+    }, ms);
   });
+  return Promise.race([promesa, vencida]).finally(() => {
+    if (reloj !== undefined) clearTimeout(reloj);
+  });
+}
+
+/** Lo mínimo de Workers AI que se usa (el binding AI, o un doble en las pruebas). */
+interface ModeloIA {
+  run(modelo: string, entrada: object): Promise<unknown>;
+}
+
+export async function extraerNotas(
+  ai: ModeloIA,
+  mensajes: Mensaje[],
+  plazoMs = PLAZO_NOTAS_MS,
+): Promise<Notas> {
+  const respuesta = await conPlazo(
+    ai.run(MODELO_NOTAS, {
+      // Este modelo no tiene modo JSON; el prompt pide solo JSON y leerRespuesta lo saca del texto.
+      messages: promptNotas(mensajes),
+      max_tokens: 300,
+      temperature: 0.1,
+    }),
+    plazoMs,
+    "Workers AI",
+  );
   return leerRespuesta(respuesta);
 }

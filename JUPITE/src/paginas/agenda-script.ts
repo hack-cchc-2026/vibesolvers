@@ -384,7 +384,7 @@ function estadoFicha(l, confirmado) {
   ficha.classList.toggle("borrador", !!l && !confirmado);
   if (!l) return;
   chip.className = "chip " + (confirmado ? "confirmado" : "borrador");
-  chip.textContent = confirmado ? "Confirmado ✓ · " + confirmado.id : "Borrador · por confirmar";
+  chip.textContent = (confirmado ? "Confirmado ✓ · " + confirmado.id : "Borrador · por confirmar") + (l.notasFallaron ? " · IA de notas sin respuesta" : "");
 }
 
 function actualizarLlamada(l, reclamos) {
@@ -430,6 +430,9 @@ function actualizarLlamada(l, reclamos) {
     notas.proyecto = confirmado.proyecto;
     notas.unidad = confirmado.unidad;
     notas.urgencia = confirmado.urgencia;
+    // Si la IA de notas no alcanzó a sacarlos (o está caída), van los del reclamo.
+    if (!notas.problema) notas.problema = confirmado.descripcion.slice(0, 140);
+    if (!notas.revisado && confirmado.diagnostico) notas.revisado = confirmado.diagnostico.slice(0, 140);
   }
   for (const campo of Object.keys(notas)) {
     const valor = notas[campo];

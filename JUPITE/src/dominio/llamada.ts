@@ -33,6 +33,8 @@ export interface Llamada {
   mensajes: Mensaje[];
   notas: Notas;
   notasBasadasEn: number; // cuántos mensajes había cuando se sacaron las notas
+  /** Cuándo falló (o no respondió) la IA de las notas por última vez; null si la última vez anduvo. */
+  notasFallaron?: string | null;
 }
 
 const MAX_MENSAJES = 200;
@@ -154,8 +156,17 @@ export class LlamadaEnVivo {
     if (!llamada || llamada.id !== id || basadoEn <= llamada.notasBasadasEn) return false;
     llamada.notas = { ...llamada.notas, ...notas };
     llamada.notasBasadasEn = basadoEn;
+    llamada.notasFallaron = null;
     await this.almacen.put("llamada", llamada);
     return true;
+  }
+
+  /** La IA de las notas falló: la ficha lo muestra y se queda con lo confirmado en las tools. */
+  async notasFallaron(id: string, ahora: Date): Promise<void> {
+    const llamada = await this.actual();
+    if (!llamada || llamada.id !== id) return;
+    llamada.notasFallaron = ahora.toISOString();
+    await this.almacen.put("llamada", llamada);
   }
 
   async reiniciar(): Promise<void> {

@@ -144,8 +144,10 @@ export default {
         ctx.waitUntil(
           extraerNotas(env.AI, mensajes)
             .then((notas) => agenda.guardarNotas(id, mensajes.length, notas))
-            .catch((e: unknown) => {
+            .catch(async (e: unknown) => {
+              // Workers AI caído o lento: la ficha sigue con lo confirmado y lo muestra.
               console.error("notas", e);
+              await agenda.notasFallaron(id);
             }),
         );
       }

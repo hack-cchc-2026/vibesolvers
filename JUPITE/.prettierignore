@@ -1,0 +1,8 @@
+# Generado o de terceros
+node_modules/
+.wrangler/
+worker-configuration.d.ts
+pnpm-lock.yaml
+
+# Documentación y prompts: se mantienen a mano (los prompts los sube scripts/crear-agente.mjs tal cual)
+*.md

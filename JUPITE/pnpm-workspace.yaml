@@ -1,3 +1,11 @@
+# Ninguna versión publicada hace menos de 3 días (4320 minutos; el default de
+# pnpm 11 es 1 día): un paquete comprometido suele detectarse y retirarse del
+# registro en ese plazo. Para un parche de seguridad urgente, exceptuar solo ese
+# paquete y versión con `minimumReleaseAgeExclude` (p. ej. `- wrangler@4.x.y`) y
+# quitar la excepción cuando la versión cumpla los 3 días; nunca bajar el valor.
+minimumReleaseAge: 4320
+
+# Paquetes con scripts de instalación permitidos.
 allowBuilds:
   esbuild: true
   workerd: true

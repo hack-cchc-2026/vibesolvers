@@ -40,14 +40,14 @@ async function pedirVisita() {
   } catch { return null; }
 }
 
+// Cada evento lleva un número correlativo: si se reintenta uno que sí había llegado, el Worker
+// no lo duplica. La cola (enviarSeguro) los manda en orden aunque se corte la conexión.
+let secuencia = 0;
 function enviar(evento) {
   if (!llamadaActual) return;
-  fetch("/api/llamada", {
-    method: "POST",
-    keepalive: true,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(Object.assign({ llamada_id: llamadaActual }, evento)),
-  }).catch(() => {});
+  if (evento.tipo === "inicio") secuencia = 0;
+  secuencia++;
+  enviarSeguro("/api/llamada", Object.assign({ llamada_id: llamadaActual, n: secuencia }, evento));
 }
 
 function estado(texto) { $("estado").textContent = texto; }

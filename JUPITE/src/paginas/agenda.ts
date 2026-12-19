@@ -5,6 +5,7 @@ import { EQUIPO } from "../datos/demo.ts";
 import { CAMPOS_NOTAS, type CampoNota } from "../dominio/llamada.ts";
 import { SCRIPT_AGENDA } from "./agenda-script.ts";
 import { ESTILOS, escapar } from "./comun.ts";
+import { SCRIPT_CONEXION } from "./conexion-script.ts";
 
 const ESTILOS_AGENDA = `
   body { padding-top: 0; max-width: 1500px; }
@@ -239,6 +240,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
   </div>
   <div id="form" role="dialog" aria-label="Formulario del agente"></div>
   <div id="cursor" aria-hidden="true">${CURSOR}</div>
+<script>${SCRIPT_CONEXION}</script>
 <script>${SCRIPT_AGENDA}</script>
 </body>
 </html>`;

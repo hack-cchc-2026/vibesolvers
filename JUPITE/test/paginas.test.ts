@@ -80,7 +80,8 @@ function revisarSintaxis(codigo: string, modulo: boolean): string {
 test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS válido", () => {
   for (const nombre of ["agenda", "llamada", "tecnico", "cierre"] as const) {
     const encontrados = scripts(PAGINAS[nombre]);
-    assert.equal(encontrados.length, 1, nombre);
+    // /agenda, /llamada y /tecnico traen además el script de conexión (reconectar, cola de envíos).
+    assert.equal(encontrados.length, nombre === "cierre" ? 1 : 2, nombre);
     for (const { modulo, codigo } of encontrados) {
       assert.equal(revisarSintaxis(codigo, modulo), "", nombre);
       // La plantilla del servidor no deja nada sin reemplazar.
@@ -90,7 +91,7 @@ test("los scripts del navegador de /agenda, /llamada, /tecnico y /cierre son JS 
 });
 
 test("la agenda del navegador conoce los mismos estados finales que el dominio", () => {
-  const [script] = scripts(PAGINAS.agenda);
+  const script = scripts(PAGINAS.agenda).at(-1);
   const m = /const FINALES = (\[[^\]]*\]);/.exec(script?.codigo ?? "");
   assert.ok(m?.[1], "falta FINALES en el script de /agenda");
   assert.deepEqual(JSON.parse(m[1]), FINALES);

@@ -647,12 +647,12 @@ async function cargar() {
   let datos;
   try {
     const r = await fetch("/api/agenda", { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) return false;
     datos = await r.json();
-  } catch { return; }
+  } catch { return false; }
   desfase = Date.now() - Date.parse(datos.ahora);
   const esPrimera = primera;
-  const nueva = JSON.stringify([datos.reclamos, datos.visitas, datos.contactos, datos.calendario.map((d) => d.dia)]);
+  const nueva = JSON.stringify([datos.reclamos, datos.visitas, datos.contactos, datos.derivaciones, datos.calendario.map((d) => d.dia)]);
   if (nueva !== firma) {
     firma = nueva;
     const nuevos = pintar(datos);
@@ -692,7 +692,6 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
   cargar();
 });
 
-cargar();
-setInterval(cargar, 1000);
+repetirConReconexion(cargar, 1000);
 setInterval(() => { relojLlamada(); relojTel(); }, 500);
 `;

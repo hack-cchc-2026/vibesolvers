@@ -7,6 +7,7 @@ import { EQUIPO } from "../datos/demo.ts";
 import { TODOS } from "../dominio/consultas.ts";
 import { escapar } from "./comun.ts";
 import { scriptTecnico } from "./tecnico-script.ts";
+import { SCRIPT_CONEXION } from "./conexion-script.ts";
 
 const ESTILOS = `
   :root { color-scheme: dark; }
@@ -159,6 +160,7 @@ export function paginaTecnico(
       <div class="control verde" id="b-puedo" hidden><button type="button" aria-label="Sí, puedo">${CHECK}</button>Sí, puedo</div>
     </div>
   </div>
+<script>${SCRIPT_CONEXION}</script>
 <script type="module">${scriptTecnico(agenteTecnico, agente)}</script>
 </body>
 </html>`;

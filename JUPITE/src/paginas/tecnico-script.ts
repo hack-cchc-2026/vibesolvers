@@ -70,8 +70,9 @@ function subtitulo(quien, texto) {
   $("subtitulos").replaceChildren(Object.assign(document.createElement("small"), { textContent: quien }), document.createTextNode(texto));
 }
 
+// Los botones y las frases van por la cola: si se corta la conexión, llegan al volver.
 function enviar(cuerpo) {
-  return fetch("/api/tecnico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ consulta_id: actual }, cuerpo)) }).catch(() => {});
+  enviarSeguro("/api/tecnico", Object.assign({ consulta_id: actual }, cuerpo));
 }
 
 const barras = [...document.querySelectorAll(".barras i")];
@@ -258,9 +259,9 @@ async function revisar() {
   let datos;
   try {
     const r = await fetch("/api/tecnico?id=" + encodeURIComponent(QUIEN), { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) return false;
     datos = await r.json();
-  } catch { return; }
+  } catch { return false; }
   desfase = Date.now() - Date.parse(datos.ahora);
   const c = datos.consulta;
   if (!c || document.body.className === "inactivo") return;
@@ -329,8 +330,7 @@ for (const a of document.querySelectorAll(".elegir a")) a.classList.toggle("acti
 vista("inactivo");
 relojPantalla();
 setInterval(relojPantalla, 500);
-setInterval(revisar, 1000);
-revisar();
+repetirConReconexion(revisar, 1000);
 requestAnimationFrame(animar);
 setInterval(vigilarAudio, 300);
 `;

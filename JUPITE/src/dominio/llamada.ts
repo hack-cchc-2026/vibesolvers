@@ -35,6 +35,8 @@ export interface Llamada {
   notasBasadasEn: number; // cuántos mensajes había cuando se sacaron las notas
   /** Cuándo falló (o no respondió) la IA de las notas por última vez; null si la última vez anduvo. */
   notasFallaron?: string | null;
+  /** El número del último evento que llegó del celular: uno repetido (un reintento) se ignora. */
+  ultimoN?: number;
 }
 
 const MAX_MENSAJES = 200;
@@ -93,6 +95,9 @@ export class LlamadaEnVivo {
     if (!id) return { ok: false, error: "Falta llamada_id" };
 
     if (tipo === "inicio") {
+      // Un «inicio» repetido (el celular reintentó) no borra la llamada que ya empezó.
+      const ya = await this.actual();
+      if (ya?.id === id) return { ok: true, llamada: ya, extraer: false };
       const llamada: Llamada = {
         id,
         estado: "sonando",
@@ -124,6 +129,9 @@ export class LlamadaEnVivo {
       const fuente: Fuente = body.fuente === "user" ? "user" : "ai";
       const t = texto(body.texto, MAX_TEXTO);
       if (!t) return { ok: false, error: "Mensaje vacío" };
+      const n = typeof body.n === "number" ? body.n : null;
+      if (n !== null && n <= (llamada.ultimoN ?? 0)) return { ok: true, llamada, extraer: false };
+      if (n !== null) llamada.ultimoN = n;
       if (llamada.estado === "sonando") {
         llamada.estado = "en_curso";
         llamada.inicio = ahora.toISOString();

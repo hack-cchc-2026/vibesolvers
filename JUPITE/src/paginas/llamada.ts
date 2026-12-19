@@ -4,6 +4,7 @@
 
 import { escapar } from "./comun.ts";
 import { scriptLlamada } from "./llamada-script.ts";
+import { SCRIPT_CONEXION } from "./conexion-script.ts";
 
 const ESTILOS = `
   :root { color-scheme: dark; }
@@ -96,6 +97,7 @@ export function paginaLlamada(inmobiliaria: string, agentId: string): string {
       <div class="control" id="ctrl-cc" hidden><button id="cc" class="encendido" type="button" aria-label="Subtítulos">${ICONOS.cc}</button><span>Subtítulos</span></div>
     </div>
   </div>
+<script>${SCRIPT_CONEXION}</script>
 <script type="module">${scriptLlamada(agentId)}</script>
 </body>
 </html>`;

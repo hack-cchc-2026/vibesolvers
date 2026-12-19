@@ -48,13 +48,16 @@ const ESTILOS_TRAZA = `
   .cab nav { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; font-size: 15px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
   .chip { border: 1px solid var(--borde); border-radius: 999px; padding: 3px 12px; text-decoration: none; font-size: 15px; }
-  .chip.activo { background: #111827; color: #fff; border-color: #111827; }
+  .chip.activo { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 600; }
   .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
   .dato { border: 1px solid var(--borde); border-radius: 12px; padding: 12px 16px; }
   .dato small { display: block; font-size: 13px; opacity: .7; text-transform: uppercase; letter-spacing: .05em; }
   .dato b { font-size: 26px; font-variant-numeric: tabular-nums; }
   .dato span { display: block; font-size: 14px; opacity: .8; }
-  .quien { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+  .quien { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 0; }
+  .quien > span { white-space: nowrap; }
+  .conceptos { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 4px; font-size: 16px; }
+  .conceptos b { font-size: 16px; text-align: right; }
   .linea { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--borde); }
   .ev { display: grid; grid-template-columns: 92px 128px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start;
     padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--borde); scroll-margin-top: 20px; }
@@ -124,9 +127,7 @@ function filaEvento(e: Evento, porId: Map<string, Evento>): string {
 function quienDecidio(eventos: Evento[]): string {
   const cuenta = new Map<Actor, number>();
   for (const e of eventos) cuenta.set(e.actor, (cuenta.get(e.actor) ?? 0) + 1);
-  return [...cuenta]
-    .map(([a, n]) => `${actor(a)}<span style="align-self:center">× ${n}</span>`)
-    .join("");
+  return [...cuenta].map(([a, n]) => `<span>${actor(a)} × ${n}</span>`).join("");
 }
 
 export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
@@ -163,10 +164,12 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
   ${v.falla ? `<p class="aviso">La traza no pudo anotar un evento (${escapar(hora(v.falla.hora))}): ${escapar(v.falla.error)}. El reclamo siguió su curso.</p>` : ""}
   ${chips ? `<p class="chips">${chips}</p>` : ""}
   <div class="resumen">
-    <div class="dato"><small>Costo de este reclamo</small><b>${usd(r.total_usd)}</b>
-      <span>${clp(r.total_usd, c)} · ${resuelto ? "resuelto" : "en curso"}</span></div>
-    <div class="dato"><small>Voz · LLM · Workers AI</small>
-      <span>${usd(r.por_concepto.voz)} · ${usd(r.por_concepto.llm)} · ${usd(r.por_concepto.workers_ai)}</span></div>
+    <div class="dato"><small>${v.reclamo_id ? "Costo de este reclamo" : "Costo total"}</small><b>${usd(r.total_usd)}</b>
+      <span>${clp(r.total_usd, c)}${v.reclamo_id ? ` · ${resuelto ? "resuelto" : "en curso"}` : ""}</span></div>
+    <div class="dato"><small>Por concepto</small><div class="conceptos">
+      <span>Voz</span><b>${usd(r.por_concepto.voz)}</b>
+      <span>LLM</span><b>${usd(r.por_concepto.llm)}</b>
+      <span>Workers AI</span><b>${usd(r.por_concepto.workers_ai)}</b></div></div>
     <div class="dato"><small>Por reclamo resuelto (todos)</small>
       <b>${t.por_reclamo_resuelto_usd === null ? "—" : usd(t.por_reclamo_resuelto_usd)}</b>
       <span>${t.reclamos_resueltos} de ${t.reclamos} reclamos · total ${usd(t.total_usd)}</span></div>

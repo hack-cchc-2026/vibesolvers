@@ -103,11 +103,11 @@ describe('la cola del celular', () => {
 
   test('el cuadro más nuevo sube primero, y el video espera a lo urgente', async () => {
     const s = await armar();
-    s.falla = sinRed;
+    // Detenida mientras se llena: uno que ya fuera en camino llegaría antes que el más nuevo.
+    s.cola.detener();
     await s.cola.agregar({ clase: 'tramo', desde: 0, hasta: 20_000 }, { ...JPEG, tipo: 'video/webm' });
     for (const ms of [1000, 2000, 3000]) await s.cola.agregar(cuadro(ms), JPEG);
     await s.cola.agregar(nota('marcó un punto'));
-    s.falla = null;
     s.cola.despertar();
     await s.calma();
     expect(s.llegaron.filter((x) => x.startsWith('cuadro'))).toEqual(['cuadro 3000', 'cuadro 2000', 'cuadro 1000']);

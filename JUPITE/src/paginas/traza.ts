@@ -38,6 +38,7 @@ const TIPO: Record<TipoEvento, string> = {
   costo: "costo",
   error: "error",
   reintento: "reintento",
+  encuesta: "encuesta",
 };
 
 const ESTILOS_TRAZA = `

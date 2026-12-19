@@ -41,6 +41,7 @@ const TIPOS_EVENTO = [
   "costo",
   "error",
   "reintento",
+  "encuesta",
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
@@ -174,6 +175,11 @@ export class Traza {
   /** El id con que se conoce la conversación aquí (sigue el alias si lo hay). */
   async propia(conversacionId: string): Promise<string> {
     return (await this.vinculos()).alias[conversacionId] ?? conversacionId;
+  }
+
+  /** El reclamo de una conversación (o de su alias), si quedó vinculado. */
+  async reclamoDeConversacion(conversacionId: string): Promise<string | null> {
+    return this.reclamoDe(await this.vinculos(), conversacionId);
   }
 
   private reclamoDe(v: Vinculos, conversacionId: string | null): string | null {

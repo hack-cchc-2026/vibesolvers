@@ -59,7 +59,7 @@ import {
 } from "../dominio/chat-flujo.ts";
 import type { ValidacionFoto } from "../dominio/vision.ts";
 import { recibirEntrante, type Entrante } from "../dominio/mensajeria-entrante.ts";
-import { contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
+import { avisosAlChat, contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
 import { nombreAgente } from "./entorno.ts";
 import { configTwilio, proveedorTwilio } from "./twilio.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
@@ -68,7 +68,7 @@ import { correrEscenario, ESCENARIOS_GUARDIAN } from "./escenarios-guardian.ts";
 import { Incidencias, TAREAS_INCIDENTES } from "./incidencias.ts";
 import type { Importaciones } from "../dominio/importacion.ts";
 import { firmarAvisos, resumenAcceso } from "./acceso.ts";
-import { aplicarProactivo, vistaProactivo } from "./proactivo.ts";
+import { accionProactivo, vistaProactivo } from "./proactivo.ts";
 import type { EscenarioClima } from "../datos/proactivo.ts";
 import {
   accionGobernanza,
@@ -149,6 +149,7 @@ export class AgendaDO extends DurableObject<Env> {
       trazador: () => this.trazador(),
       agente: nombreAgente(this.env),
       terminar: (id, body, dominio) => this.terminarConfirmacion(id, body, dominio),
+      salida: () => this.bandeja(),
       incidente: (reclamo, filtro, ahora) => this.incidencias().alRegistrar(reclamo, filtro, ahora),
     });
   }
@@ -164,7 +165,7 @@ export class AgendaDO extends DurableObject<Env> {
       registrar: (body) => this.tool("/tools/registrar-reclamo", body),
       buscar: (body) => this.tool("/tools/buscar-disponibilidad", body),
       empresa: this.env.NOMBRE_INMOBILIARIA,
-      proveedor: this.proveedor(),
+      salida: () => this.bandeja(),
     });
   }
 
@@ -496,7 +497,11 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
   private bandeja() {
-    return salidaDe(this.almacen(), this.proveedor());
+    return salidaDe(
+      this.almacen(),
+      this.proveedor(),
+      avisosAlChat(() => this.chat()),
+    );
   }
 
   /** /gobernanza: modo, pausas, reglas versionadas, permisos y la bandeja con el estado de cada salida. */
@@ -528,7 +533,8 @@ export class AgendaDO extends DurableObject<Env> {
   ): Promise<ResultadoAccion> {
     const ahora = new Date();
     if (area === "gobernanza") {
-      const r = await accionGobernanza(this.almacen(), actor, body, ahora, this.proveedor());
+      const chat = avisosAlChat(() => this.chat());
+      const r = await accionGobernanza(this.almacen(), actor, body, ahora, this.proveedor(), chat);
       await this.programarAlarma(await this.proximaTarea());
       return r;
     }
@@ -539,16 +545,7 @@ export class AgendaDO extends DurableObject<Env> {
       return r;
     }
     if (area === "proactivo")
-      return conPermisos(async () => {
-        const escenario = (aTexto(body.escenario) || "seco") as EscenarioClima;
-        const vista = await vistaProactivo(
-          this.almacen(),
-          new Date(aTexto(body.reloj)),
-          escenario,
-          this.env.NOMBRE_INMOBILIARIA,
-        );
-        return aplicarProactivo(this.almacen(), actor, body, vista);
-      });
+      return accionProactivo(this.almacen(), actor, body, this.env.NOMBRE_INMOBILIARIA);
     if (area === "activacion")
       return conPermisos(async () => ({
         intento: await this.importaciones().importar(actor, body, ahora),
@@ -837,6 +834,7 @@ export class AgendaDO extends DurableObject<Env> {
       this.env.NOMBRE_INMOBILIARIA,
       () => this.agenda().estado(new Date()),
       (e) => this.trazador().evento(e, new Date()),
+      () => this.catalogo().equipo,
     );
   }
 

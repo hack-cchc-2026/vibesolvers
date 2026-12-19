@@ -22,7 +22,7 @@ import { citaRegla } from "../dominio/reglas.ts";
 import { Tareas } from "../dominio/tareas.ts";
 import { aTexto } from "../dominio/texto.ts";
 import type { Almacen } from "../dominio/tipos.ts";
-import { reglasDe } from "./operacion.ts";
+import { conPermisos, reglasDe, type ResultadoAccion } from "./operacion.ts";
 
 const AGUA = /impermeab|agua|desag|humedad|filtr|ventana/i;
 
@@ -223,4 +223,19 @@ export async function aplicarProactivo(
     if (r.nueva) creadas.push(r.tarea.id);
   }
   return { creadas, motivo: aTexto(body.motivo) };
+}
+
+/** POST /api/proactivo: la vista a la hora del reloj de prueba y lo que se aplica, con permiso. */
+export function accionProactivo(
+  almacen: Almacen,
+  actor: string,
+  body: Record<string, unknown>,
+  inmobiliaria: string,
+): Promise<ResultadoAccion> {
+  return conPermisos(async () => {
+    const escenario = (aTexto(body.escenario) || "seco") as EscenarioClima;
+    const reloj = new Date(aTexto(body.reloj));
+    const vista = await vistaProactivo(almacen, reloj, escenario, inmobiliaria);
+    return aplicarProactivo(almacen, actor, body, vista);
+  });
 }

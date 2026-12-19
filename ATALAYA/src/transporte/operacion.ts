@@ -6,7 +6,7 @@ import { ErrorDeDatos } from "../dominio/agenda.ts";
 import { ErrorDePermiso, exigirPermiso, Gobernanza, PERMISOS } from "../dominio/gobernanza.ts";
 import { telefonoOculto, type ProveedorSalida } from "../dominio/mensajeria.ts";
 import { citaRegla, Reglas } from "../dominio/reglas.ts";
-import { SalidaControlada } from "../dominio/salida.ts";
+import { type AlEnviar, SalidaControlada } from "../dominio/salida.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
 import type { Almacen } from "../dominio/tipos.ts";
 import { normalizarTelefono } from "../dominio/validacion.ts";
@@ -27,12 +27,16 @@ export async function citasDeTool(almacen: Almacen, ruta: string, ahora: Date): 
   );
 }
 
-/** La salida controlada; con `proveedor` (Twilio configurado), lo autorizado sale de verdad. */
+/**
+ * La salida controlada; con `proveedor` (Twilio configurado), lo autorizado sale de verdad. Con
+ * `alEnviar`, lo que cuenta como enviado se publica además en el chat del destinatario.
+ */
 export function salidaDe(
   almacen: Almacen,
   proveedor: ProveedorSalida | null = null,
+  alEnviar: AlEnviar | null = null,
 ): SalidaControlada {
-  return new SalidaControlada(almacen, new Gobernanza(almacen), proveedor);
+  return new SalidaControlada(almacen, new Gobernanza(almacen), proveedor, alEnviar);
 }
 
 /** Convierte los errores esperados (permiso o datos) en una respuesta; el resto se lanza. */
@@ -123,6 +127,7 @@ export async function accionGobernanza(
   body: Record<string, unknown>,
   ahora: Date,
   proveedor: ProveedorSalida | null = null,
+  alEnviar: AlEnviar | null = null,
 ): Promise<ResultadoAccion> {
   const gobernanza = new Gobernanza(almacen);
   return conPermisos(async () => {
@@ -137,7 +142,7 @@ export async function accionGobernanza(
     if (accion === "reanudar") {
       const estado = await gobernanza.reanudar(actor, body, ahora);
       // Al reanudar, los pendientes vencidos se revalidan y salen si ya corresponde.
-      const procesados = await salidaDe(almacen, proveedor).procesarPendientes(ahora);
+      const procesados = await salidaDe(almacen, proveedor, alEnviar).procesarPendientes(ahora);
       return { estado, procesados: procesados.length };
     }
     if (accion === "publicar_regla" || accion === "restaurar_regla") {

@@ -4,9 +4,11 @@
 import { EQUIPO } from "../datos/demo.ts";
 import type { ContextoReclamo } from "../dominio/asistente-chat.ts";
 import { type ActorChat, Chats, type Resumen } from "../dominio/chat.ts";
+import { publicarAviso } from "../dominio/chat-avisos.ts";
 import type { EntornoChat } from "../dominio/chat-flujo.ts";
 import { LIMITES_POR_DEFECTO, type LimitesChat } from "../dominio/chat-limites.ts";
 import { citaRegla } from "../dominio/reglas.ts";
+import type { AlEnviar } from "../dominio/salida.ts";
 import type { Almacen, Reclamo, Tecnico, Visita } from "../dominio/tipos.ts";
 import type { NuevoEvento } from "../dominio/traza.ts";
 import { reglasDe } from "./operacion.ts";
@@ -53,11 +55,13 @@ async function limitesDelChat(almacen: Almacen, ahora: Date): Promise<LimitesCha
   };
 }
 
+/** El entorno del chat; `equipo` da el equipo vigente (el del catálogo importado fuera del demo). */
 export function entornoChat(
   almacen: Almacen,
   inmobiliaria: string,
   estado: () => Promise<Estado>,
   trazar: (e: NuevoEvento) => Promise<void>,
+  equipo: () => readonly Tecnico[] = () => EQUIPO,
 ): EntornoChat {
   return {
     chats: new Chats(almacen),
@@ -66,7 +70,7 @@ export function entornoChat(
       const r = (await estado()).reclamos.find((x) => x.id === id);
       return r ? { id: r.id, categoria: r.categoria, descripcion: r.descripcion } : null;
     },
-    persona: personaDelEquipo,
+    persona: (actor, ref) => personaDelEquipo(actor, ref, equipo()),
     trazar,
     limites: (ahora) => limitesDelChat(almacen, ahora),
   };
@@ -125,6 +129,11 @@ export function contactosDelChat(
     ...c,
     resumen: de(c.id),
   }));
+}
+
+/** Publica en el chat del destinatario cada aviso que cuenta como enviado (src/dominio/chat-avisos.ts). */
+export function avisosAlChat(entorno: () => EntornoChat): AlEnviar {
+  return (m, ahora) => publicarAviso(entorno(), m, ahora);
 }
 
 /** Las visitas de esa persona del equipo, para elegir qué ficha mandar. */

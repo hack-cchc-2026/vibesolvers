@@ -18,6 +18,7 @@ import { horaTrasAceptar } from "../dominio/coordinacion.ts";
 import { filtrar, NOMBRE_RUTA, type Filtro } from "../dominio/filtro.ts";
 import type { ReclamoConGarantia } from "../dominio/garantias.ts";
 import { citaRegla } from "../dominio/reglas.ts";
+import type { SalidaControlada } from "../dominio/salida.ts";
 import { Tareas, type Tarea } from "../dominio/tareas.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
 import type { Almacen, Catalogo, RespuestaTool, Tecnico } from "../dominio/tipos.ts";
@@ -37,6 +38,8 @@ export interface DepsCoordinador {
     body: Record<string, unknown>,
     dominio: string,
   ) => Promise<RespuestaTool>;
+  /** La salida controlada del Worker (publica lo enviado en el chat); sin ella, una sin chat. */
+  salida?: () => SalidaControlada;
   /** Agua activa o gas: el incidente (src/transporte/incidencias.ts). Lo que agrega a la respuesta. */
   incidente?: (
     reclamo: ReclamoConGarantia,
@@ -65,6 +68,11 @@ export class Coordinador {
 
   tareas(): Tareas {
     return new Tareas(this.d.almacen);
+  }
+
+  /** La solicitud y las alertas internas salen por la salida controlada (con el chat del Worker). */
+  private salida(): SalidaControlada {
+    return this.d.salida?.() ?? salidaDe(this.d.almacen);
   }
 
   /** Para Agenda: un recurso de la constructora solo con la solicitud aceptada. */
@@ -156,7 +164,7 @@ export class Coordinador {
       ahora,
     );
     if (!nueva) return solicitud;
-    await salidaDe(this.d.almacen).enviarCon(
+    await this.salida().enviarCon(
       {
         para: "constructora",
         canal: "correo",
@@ -441,7 +449,7 @@ export class Coordinador {
     if (t.tipo === "revisar_solicitud") {
       const vencidas = await this.solicitudes().sinRespuesta(ahora, Number(t.datos.horas) || 24);
       for (const s of vencidas)
-        await salidaDe(this.d.almacen).enviarCon(
+        await this.salida().enviarCon(
           {
             para: "ejecutivo",
             canal: "correo",

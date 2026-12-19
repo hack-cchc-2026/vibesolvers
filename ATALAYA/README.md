@@ -44,7 +44,7 @@ El guion completo de la presentación está en [`docs/guion-demo.md`](docs/guion
 | --- | --- | --- |
 | `/` | Cualquiera | Inicio y widget de voz |
 | `/llamada` | Propietario (celular) | Llamada al agente con subtítulos y la nota del 1 al 7. `/llamada?prueba` reproduce la conversación guionada sin ElevenLabs |
-| `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita |
+| `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita. Cada aviso que el demo da por enviado aparece una sola vez en el chat de quien lo recibe (cliente, técnico o subcontratista, constructora) |
 | `/agenda` | Ejecutivo y jefatura | Llamada en vivo con su ficha, reclamos con su decisión de garantía, contactos pendientes y la semana de cada técnico |
 | `/tecnico` | Técnico o subcontratista | Su teléfono: recibe la llamada del agente y responde por voz o con botones |
 | `/constructora` | Constructora | Solicitudes justificadas: aceptar, pedir antecedentes o declinar con motivo |

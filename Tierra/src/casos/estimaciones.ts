@@ -16,6 +16,9 @@ function marcado(p: SoloDatos, hallazgo: string): number | null {
   return Math.max(0, ...areas) || null;
 }
 
+/** El responsable puso el monto a mano, porque la base no tiene una reparación comparable. */
+export const esFijado = (e: Estimacion): boolean => e.elegidaPor === 'responsable' && !e.fila && e.total !== null;
+
 /**
  * Calcula el costo de un hallazgo y lo guarda con su origen. Sin `eleccion` conserva la reparación
  * que ya tenía, así que sirve también para rehacer la cuenta cuando cambia la cantidad.
@@ -30,6 +33,7 @@ export function estimarHallazgo(
   const proyecto = proyectoDe(p);
   const h = almacen.exigir('hallazgos', id);
   const previa = almacen.uno('estimaciones', { hallazgo: id });
+  if (!eleccion && previa && esFijado(previa)) return previa;
   const { fila: idFila, elegidaPor } = eleccion ?? previa ?? habitual(p, h);
   const fila = idFila && proyecto.pagaReparaciones ? almacen.exigir('costos', idFila) : null;
   const cantidad = fila && cantidadAReparar(h, marcado(p, id), fila);
@@ -46,5 +50,28 @@ export function estimarHallazgo(
     },
     quien,
     'estimar',
+  );
+}
+
+export function fijarMonto(p: SoloDatos, hallazgo: string, total: number, quien: string): Estimacion {
+  const previa = p.almacen.uno('estimaciones', { hallazgo });
+  return p.almacen.guardar(
+    'estimaciones',
+    {
+      id: previa?.id ?? p.almacen.siguienteId('EST'),
+      hallazgo,
+      estado: 'calculada',
+      fila: null,
+      cantidad: null,
+      unitario: null,
+      total,
+      minimo: total,
+      maximo: total,
+      detalle: 'Monto fijado por el responsable',
+      elegidaPor: 'responsable',
+      costoReal: previa?.costoReal ?? null,
+    },
+    quien,
+    'fijar monto',
   );
 }

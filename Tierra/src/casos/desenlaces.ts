@@ -81,6 +81,13 @@ export function resolverCampo(
   cerrar(p, ultimo, final === ultimo.propuesto ? 'confirmado' : 'corregido', final, quien, motivo);
 }
 
+/** Alguien se arrepintió de descartarlo: lo que había propuesto el agente vuelve a esperar respuesta. */
+export function reabrirCampos(p: P, sobre: Sobre, quien: string): void {
+  for (const fila of p.almacen.buscar('desenlaces', { ...filtro(sobre), resultado: 'descartado' })) {
+    cerrar(p, fila, 'pendiente', null, quien, null);
+  }
+}
+
 /** Todo lo que seguía pendiente se da por bueno, o se descarta junto con el hallazgo. */
 export function resolverPendientes(
   p: P,

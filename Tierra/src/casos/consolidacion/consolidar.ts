@@ -50,6 +50,7 @@ function guardarExpediente(t: Trabajo, informe: Pick<Expediente, 'resumen' | 're
         estado: 'en_revision',
         ...informe,
         observaciones: observacionesDe(t),
+        orden: [],
         incluirCostos: previo?.incluirCostos ?? false,
         aprobado: null,
         creado: previo?.creado ?? almacen.ahora().toISOString(),

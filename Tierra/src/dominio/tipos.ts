@@ -448,6 +448,8 @@ export interface Expediente {
   redactadoPor: 'agente' | 'plantilla';
   /** Lo que no se pudo hacer al armarlo, por ejemplo una parte del video que nadie revisó. */
   observaciones: string[];
+  /** Los hallazgos en el orden en que quedaron numerados al aprobarlo. Vacío mientras se revisa. */
+  orden: string[];
   incluirCostos: boolean;
   aprobado: { por: string; cuando: string } | null;
   creado: string;

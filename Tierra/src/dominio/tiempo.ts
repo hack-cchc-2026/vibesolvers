@@ -72,6 +72,16 @@ export function sumarHabiles(dia: string, n: number): string {
   return d;
 }
 
+/** Días hábiles que pasaron entre dos días. El mismo día son cero. */
+export function habilesEntre(desde: string, hasta: string): number {
+  let n = 0;
+  for (let d = desde; d < hasta; ) {
+    d = sumarDias(d, 1);
+    if (esHabil(d)) n += 1;
+  }
+  return n;
+}
+
 const ABRE = 9;
 const CIERRA = 18;
 const HORA = 3_600_000;

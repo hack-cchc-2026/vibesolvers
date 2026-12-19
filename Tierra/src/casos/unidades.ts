@@ -1,0 +1,152 @@
+import { type EstadoUnidad, estadoUnidad, puedeQuedarApta } from '../dominio/cierre.ts';
+import { recintoEn } from '../dominio/geometria.ts';
+import { motivosDeRevision, numerar, ordenarHallazgos } from '../dominio/hallazgos.ts';
+import { cobertura, type Cobertura } from '../dominio/plan.ts';
+import type {
+  Captura,
+  Compromiso,
+  Contraparte,
+  Cuadro,
+  Estimacion,
+  Evidencia,
+  Expediente,
+  FilaCosto,
+  Hallazgo,
+  Inspeccion,
+  Medicion,
+  Planta,
+  Proyecto,
+  PuntoRevision,
+  Tramo,
+  Unidad,
+} from '../dominio/tipos.ts';
+import { proyectoDe } from './datos.ts';
+import { Rechazo } from './errores.ts';
+import type { Puertos } from './puertos.ts';
+
+type P = Pick<Puertos, 'almacen'>;
+
+// ─── El expediente de una unidad, con todo lo que se puede abrir desde él
+
+export interface VistaHallazgo extends Hallazgo {
+  /** Nulo si se descartó antes de aprobar el expediente. */
+  numero: number | null;
+  /** Por qué mirarlo con cuidado: lo que anotó quien lo hizo y lo que dicen las reglas. */
+  motivos: string[];
+  evidencias: Evidencia[];
+  estimacion: Estimacion | null;
+  compromiso: Compromiso | null;
+}
+
+export interface VistaUnidad {
+  ahora: string;
+  proyecto: Pick<Proyecto, 'id' | 'nombre' | 'organizacion' | 'pagaReparaciones'>;
+  unidad: Unidad;
+  estado: EstadoUnidad;
+  apta: { puede: boolean; motivo: string | null };
+  planta: Planta;
+  inspecciones: (Inspeccion & { cobertura: Cobertura })[];
+  /** El vigente. Los anteriores quedan en la traza. */
+  expediente: Expediente | null;
+  hallazgos: VistaHallazgo[];
+  capturas: Captura[];
+  /** Solo los cuadros que respaldan un hallazgo. */
+  cuadros: Cuadro[];
+  mediciones: Medicion[];
+  tramos: Tramo[];
+  puntos: PuntoRevision[];
+  contrapartes: Contraparte[];
+  costos: FilaCosto[];
+}
+
+/** Con cuánta seguridad lo propuso el agente. Nulo si lo registró una persona. */
+function confianzaDe(p: P, hallazgo: string) {
+  const propuesta = p.almacen.uno('desenlaces', { hallazgo, campo: 'hallazgo' });
+  return (propuesta?.decision && p.almacen.leer('decisiones', propuesta.decision)?.confianza) || null;
+}
+
+function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): VistaHallazgo {
+  const { almacen } = p;
+  const evidencias = almacen.buscar('evidencias', { hallazgo: h.id });
+  const estimacion = almacen.uno('estimaciones', { hallazgo: h.id });
+  const medicion = almacen.buscar('mediciones', { hallazgo: h.id }).at(-1);
+  const reglas = motivosDeRevision({
+    hallazgo: h,
+    evidencias: evidencias.filter((e) => ['captura', 'cuadro', 'medicion'].includes(e.tipo)).length,
+    ubicado: recintoEn(planta, h) !== null,
+    confianza: confianzaDe(p, h.id),
+    sinPrecio: estimacion?.estado === 'sin_precio',
+    medicionNoConcluyente: medicion?.resultado === 'no_concluyente',
+  });
+  return {
+    ...h,
+    numero,
+    motivos: [...new Set([...h.revisar, ...reglas])],
+    evidencias,
+    estimacion,
+    compromiso: almacen.uno('compromisos', { hallazgo: h.id, estado: ['vigente', 'atrasado'] }),
+  };
+}
+
+/** Todo lo que hay de una unidad para deducir en qué está. */
+export function situacionDe(p: P, unidad: Unidad) {
+  const propias = { unidad: unidad.id };
+  const inspecciones = p.almacen.buscar('inspecciones', propias);
+  const expedientes = p.almacen.buscar('expedientes', propias);
+  const hallazgos = p.almacen.buscar('hallazgos', propias);
+  const estado = estadoUnidad({ unidad, inspecciones, expedientes, hallazgos });
+  return { inspecciones, expedientes, hallazgos, estado };
+}
+
+export function verUnidad(p: P, id: string): VistaUnidad {
+  const { almacen } = p;
+  const unidad = almacen.exigir('unidades', id);
+  const planta = almacen.exigir('plantas', unidad.planta);
+  const { inspecciones, expedientes, hallazgos, estado } = situacionDe(p, unidad);
+  const numeros = numerar(hallazgos, expedientes.flatMap((e) => e.orden));
+  const vistas = ordenarHallazgos(hallazgos).map((h) => verHallazgo(p, h, planta, numeros.get(h.id) ?? null));
+  const deLaVisita = { inspeccion: inspecciones.map((i) => i.id) };
+  const citados = new Set(vistas.flatMap((h) => h.evidencias.filter((e) => e.tipo === 'cuadro').map((e) => e.ref)));
+  const { nombre, organizacion, pagaReparaciones, id: proyecto } = proyectoDe(p);
+  return {
+    ahora: almacen.ahora().toISOString(),
+    proyecto: { id: proyecto, nombre, organizacion, pagaReparaciones },
+    unidad,
+    estado,
+    apta: puedeQuedarApta({ estado, hallazgos }),
+    planta,
+    inspecciones: inspecciones.map((i) => ({
+      ...i,
+      cobertura: cobertura(almacen.buscar('plan', { inspeccion: i.id }), planta.recorrido),
+    })),
+    expediente: expedientes.at(-1) ?? null,
+    hallazgos: vistas.sort((a, b) => (a.numero ?? Infinity) - (b.numero ?? Infinity)),
+    capturas: almacen.buscar('capturas', deLaVisita),
+    cuadros: [...citados].map((c) => almacen.exigir('cuadros', c)),
+    mediciones: almacen.buscar('mediciones', deLaVisita),
+    tramos: almacen.buscar('tramos', deLaVisita),
+    puntos: almacen.buscar('puntos'),
+    contrapartes: almacen.buscar('contrapartes'),
+    costos: pagaReparaciones ? almacen.buscar('costos') : [],
+  };
+}
+
+// ─── Lo que decide el responsable sobre la unidad
+
+export function fijarEntrega(p: P, id: string, entregaEl: string | null, quien: string): Unidad {
+  return p.almacen.cambiar('unidades', id, { entregaEl }, quien, 'fijar entrega');
+}
+
+/** Nadie más que una persona la da por apta (D12). Lo que quede sin reparar se nombra en la nota. */
+export function darPorApta(p: P, id: string, nota: string, quien: string): Unidad {
+  const unidad = p.almacen.exigir('unidades', id);
+  const { estado, hallazgos } = situacionDe(p, unidad);
+  const { puede, motivo } = puedeQuedarApta({ estado, hallazgos });
+  if (!puede) throw new Rechazo(motivo!);
+  const apta = { por: quien, cuando: p.almacen.ahora().toISOString(), nota };
+  return p.almacen.guardar('unidades', { ...unidad, apta }, quien, 'dar por apta');
+}
+
+export function quitarApta(p: P, id: string, quien: string): Unidad {
+  return p.almacen.cambiar('unidades', id, { apta: null }, quien, 'quitar apta');
+}

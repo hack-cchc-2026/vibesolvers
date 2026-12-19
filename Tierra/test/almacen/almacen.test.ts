@@ -129,6 +129,8 @@ describe('almacén', () => {
     expect(reabierto.contar('unidades')).toBe(0);
     expect(reabierto.eventos()).toEqual([]);
     expect(sembrar(reabierto)).toBe(true);
+    // Un celular puede tener guardado el HAL-0002 de antes.
+    expect(reabierto.siguienteId('HAL')).toBe('HAL-0003');
   });
 });
 

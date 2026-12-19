@@ -364,7 +364,9 @@ export class Almacen {
     });
   }
 
-  eventos(filtro: { tabla?: string; id?: string; desde?: number; limite?: number } = {}): Evento[] {
+  eventos(
+    filtro: { tabla?: string; id?: string; que?: string[]; desde?: number; limite?: number } = {},
+  ): Evento[] {
     const partes: string[] = ['n > ?'];
     const valores: Valor[] = [filtro.desde ?? 0];
     if (filtro.tabla) {
@@ -374,6 +376,10 @@ export class Almacen {
     if (filtro.id) {
       partes.push('id = ?');
       valores.push(filtro.id);
+    }
+    if (filtro.que) {
+      partes.push(`que IN (${filtro.que.map(() => '?').join(', ')})`);
+      valores.push(...filtro.que);
     }
     const tope = filtro.limite ? ` LIMIT ${Math.floor(filtro.limite)}` : '';
     return this.#sql
@@ -393,10 +399,13 @@ export class Almacen {
       }));
   }
 
-  /** Borra todo, también la historia. Solo lo usa el reinicio de la demo. */
+  /**
+   * Borra todo, también la historia. Solo lo usa el reinicio de la demo. Los números siguen donde
+   * iban: un celular puede tener guardada la visita INS-0001 anterior, y no es la misma.
+   */
   vaciar(): void {
     this.#sql.transaccion(() => {
-      for (const tabla of [...NOMBRES_TABLAS, 'eventos', 'contadores', 'operaciones']) {
+      for (const tabla of [...NOMBRES_TABLAS, 'eventos', 'operaciones']) {
         this.#sql.todo(`DELETE FROM ${tabla}`);
       }
     });

@@ -77,6 +77,30 @@ export function ordenarHallazgos<T extends Pick<Hallazgo, 'bloqueaEntrega' | 'se
   );
 }
 
+/**
+ * El número de cada hallazgo en la planta y en los documentos. Los ya aprobados (`fijos`) conservan el
+ * suyo: si la contraparte responde «el 3», tiene que seguir siendo el mismo.
+ */
+export function numerar(
+  hallazgos: Pick<Hallazgo, 'id' | 'estado' | 'bloqueaEntrega' | 'severidad'>[],
+  fijos: string[] = [],
+): Map<string, number> {
+  const nuevos = hallazgos.filter(
+    (h) => h.estado !== 'descartado' && h.estado !== 'propuesto' && !fijos.includes(h.id),
+  );
+  return new Map([...fijos, ...ordenarHallazgos(nuevos).map((h) => h.id)].map((id, i) => [id, i + 1]));
+}
+
+/** Lo que una persona tiene que decidir antes de aprobar el envío. */
+export function faltaParaAprobar<T extends Pick<Hallazgo, 'estado' | 'contraparte'>>(
+  hallazgos: T[],
+): { porConfirmar: T[]; sinContraparte: T[] } {
+  return {
+    porConfirmar: hallazgos.filter((h) => h.estado === 'por_confirmar' || h.estado === 'propuesto'),
+    sinContraparte: hallazgos.filter((h) => h.estado === 'confirmado' && !h.contraparte),
+  };
+}
+
 type Ubicado = Pick<Hallazgo, 'puntoPlan' | 'elemento' | 'partida'>;
 
 /** Si dos hallazgos hablan seguramente del mismo daño: el mismo punto, o el mismo elemento y especialidad. */

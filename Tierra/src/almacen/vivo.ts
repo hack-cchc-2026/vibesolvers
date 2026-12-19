@@ -13,21 +13,16 @@ export interface Cambio {
 }
 
 /** Cambian a cada rato o son internas: nadie las mira en vivo. */
-const SILENCIOSAS = new Set<string>([
-  'tareas',
-  'accesos',
-  'cuadros',
-  'tramos',
-  'desenlaces',
-  'acciones',
-]);
+const SILENCIOSAS = new Set<string>(['tareas', 'accesos', 'tramos', 'desenlaces', 'acciones']);
 
 export function cambioDe(evento: Evento): Cambio | null {
   if (SILENCIOSAS.has(evento.tabla)) return null;
   const fila = (evento.despues ?? evento.antes ?? {}) as Record<string, unknown>;
+  // Las decisiones y los avisos lo llevan dentro del caso.
+  const caso = (fila.caso ?? {}) as Record<string, unknown>;
   const cambio: Cambio = { tabla: evento.tabla as NombreTabla, id: evento.id, que: evento.que };
   for (const campo of ['unidad', 'inspeccion', 'hallazgo', 'envio'] as const) {
-    const valor = fila[campo];
+    const valor = fila[campo] ?? caso[campo];
     if (typeof valor === 'string') cambio[campo] = valor;
   }
   if (evento.tabla === 'inspecciones') cambio.inspeccion = evento.id;
@@ -37,9 +32,9 @@ export function cambioDe(evento: Evento): Cambio | null {
 export interface Oyente {
   id: string;
   rol: Rol;
-  /** Al inspector solo le llega lo de su visita. */
+  /** Al inspector solo le llega lo de su visita, sin los cuadros que manda él mismo. */
   inspeccion: string | null;
 }
 
 export const leInteresa = (cambio: Cambio, oyente: Oyente) =>
-  oyente.rol !== 'inspector' || cambio.inspeccion === oyente.inspeccion;
+  oyente.rol !== 'inspector' || (cambio.tabla !== 'cuadros' && cambio.inspeccion === oyente.inspeccion);

@@ -234,8 +234,9 @@ export function verificacionesDe(
 }
 
 /**
- * Lo que respondió el inspector sobre un hallazgo propuesto. Al aceptarlo se suman al plan las
- * verificaciones que trae. Al descartarlo, el punto queda conforme, salvo que la medición diga otra cosa.
+ * Lo que respondió una persona sobre un hallazgo propuesto: el inspector en la visita, o el responsable
+ * después. Al aceptarlo durante la visita se suman al plan las verificaciones que trae. Al descartarlo,
+ * el punto queda conforme, salvo que la medición diga otra cosa.
  */
 export function responderHallazgo(
   p: P,
@@ -264,7 +265,7 @@ export function responderHallazgo(
           {
             ...punto,
             estado: fuera ? 'no_revisado' : 'conforme',
-            motivo: fuera ? 'La medición está fuera de tolerancia, pero el inspector descartó el hallazgo' : null,
+            motivo: fuera ? 'La medición está fuera de tolerancia, pero se descartó el hallazgo' : null,
             ms: de.ms,
           },
           de.quien,
@@ -276,7 +277,8 @@ export function responderHallazgo(
     if (punto) {
       p.almacen.guardar('plan', { ...punto, estado: 'hallazgo', motivo: null, ms: de.ms }, de.quien, 'resolver');
     }
-    const verificaciones = verificacionesDe(p, hallazgo);
+    const { estado } = p.almacen.exigir('inspecciones', hallazgo.inspeccion);
+    const verificaciones = estado === 'en_curso' ? verificacionesDe(p, hallazgo) : [];
     for (const v of verificaciones) p.almacen.guardar('plan', v, 'sistema', 'verificar por hallazgo');
     return { hallazgo, verificaciones };
   });

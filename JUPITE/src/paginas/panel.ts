@@ -4,14 +4,14 @@
 // sin scripts ni gráficos: HTML simple que se lee en un proyector. Se recarga solo cada 20 s.
 
 import type { Cierre } from "../dominio/cierre.ts";
-import type { Alerta, Nivel, Panel } from "../dominio/panel.ts";
+import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
 import { ESTILOS, escapar } from "./comun.ts";
 
 const ESTILOS_PANEL = `
   body { max-width: 1280px; font-size: 16px; }
   .nav { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin-bottom: 16px; }
   h2 { font-size: 19px; margin: 26px 0 10px; }
-  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
   .cifra { border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
   .cifra b { display: block; font-size: 30px; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .cifra span { font-size: 14px; opacity: .75; }
@@ -33,6 +33,12 @@ const ESTILOS_PANEL = `
   .leyenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
   .leyenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
   .tachado { text-decoration: line-through; opacity: .6; }
+  .encuesta { display: grid; grid-template-columns: minmax(240px, 420px) 1fr; gap: 10px 28px; align-items: start; }
+  @media (max-width: 700px) { .encuesta { grid-template-columns: 1fr; } }
+  .encuesta p { margin: 0 0 8px; }
+  .nota-fila { display: grid; grid-template-columns: 18px 1fr 30px; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+  .nota-barra { height: 16px; background: var(--suave); border-radius: 4px; overflow: hidden; }
+  .nota-barra div { height: 100%; background: #16a34a; }
   .pie { font-size: 13px; opacity: .6; margin-top: 28px; }
 `;
 
@@ -89,6 +95,29 @@ function garantia(g: Panel["garantia"]): string {
   return `<div class="barra">${barra}</div><div class="leyenda">${leyenda}<span>Visitas sin cerrar: <b>${g.sinCerrar}</b></span></div>`;
 }
 
+/** «5,6 / 7» o «—». */
+function nota(p: Promedio): string {
+  return p.promedio === null ? "—" : `${p.promedio.toLocaleString("es-CL")} / 7`;
+}
+
+function encuesta(e: Panel["encuesta"]): string {
+  const max = Math.max(1, ...e.distribucion);
+  const filas = e.distribucion
+    .map(
+      (n, i) =>
+        `<div class="nota-fila"><span>${String(i + 1)}</span><div class="nota-barra"><div style="width:${(n * 100) / max}%"></div></div><span>${String(n)}</span></div>`,
+    )
+    .join("");
+  return `<div class="encuesta">
+    <div>${filas}</div>
+    <div>
+      <p><b>${nota(e)}</b> de promedio en ${String(e.n)} respuestas.</p>
+      <p>Resueltos en la llamada: <b>${nota(e.resueltosEnLlamada)}</b> (${String(e.resueltosEnLlamada.n)}) · Con visita: <b>${nota(e.conVisita)}</b> (${String(e.conVisita.n)})</p>
+      <p class="gris">«Del 1 al 7, ¿qué tan útil te fue esta llamada?»: la pregunta el agente al final o la marca la persona en /llamada al colgar.</p>
+    </div>
+  </div>`;
+}
+
 function correcciones(cierres: readonly Cierre[]): string {
   if (!cierres.length)
     return `<p class="gris">Todavía no hay cierres en la demo. Cierra una visita en <a href="/cierre">/cierre</a> y aparece aquí.</p>`;
@@ -126,7 +155,7 @@ export function paginaPanel(
   const proyectos = p.proyectos
     .map(
       (r) => `<tr><td><b>${escapar(r.proyecto)}</b></td><td class="n">${r.casos}</td>
-        <td class="n">${r.resueltosEnLlamada}</td><td class="n">${r.fallas}</td>
+        <td class="n">${r.resueltosEnLlamada}</td><td class="n">${r.fallas}</td><td class="n">${nota(r.encuesta)}</td>
         <td>${r.partidas
           .slice(0, 4)
           .map((x) => `${escapar(x.partida)} (${x.casos})`)
@@ -151,6 +180,7 @@ export function paginaPanel(
     <div class="cifra"><b>${p.total}</b><span>reclamos (${p.enVivo} de la demo en vivo)</span></div>
     <div class="cifra"><b>${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)}</b><span>resueltos en la llamada, sin visita (${p.resueltosEnLlamada.n} de ${p.resueltosEnLlamada.deVoz} por voz)</span></div>
     <div class="cifra"><b>${duracion(p.primeraRespuesta.voz)}</b><span>primera respuesta con el agente (antes, por correo: ${duracion(p.primeraRespuesta.correo)})</span></div>
+    <div class="cifra"><b>${nota(p.encuesta)}</b><span>nota de la llamada según los clientes (${String(p.encuesta.n)} respuestas)</span></div>
     <div class="cifra"><b>${pct(p.acierto.n, p.acierto.de)}</b><span>acierto del agente: el técnico corrigió ${p.acierto.de - p.acierto.n} de ${p.acierto.de} cierres</span></div>
   </div>
 
@@ -160,6 +190,9 @@ export function paginaPanel(
   <h2>Garantía vs. mal uso <small class="gris">(visitas cerradas)</small></h2>
   ${garantia(p.garantia)}
 
+  <h2>Encuesta al final de la llamada</h2>
+  ${encuesta(p.encuesta)}
+
   <h2>Por subcontratista</h2>
   <div class="tabla"><table>
     <tr><th>Subcontratista</th><th>Partidas</th><th>Proyectos</th><th>Reclamos</th><th>Fallas de construcción</th><th>Mal uso / mantención</th><th>Corregidas por el técnico</th><th>Qué hacer</th></tr>
@@ -168,7 +201,7 @@ export function paginaPanel(
 
   <h2>Por proyecto</h2>
   <div class="tabla"><table>
-    <tr><th>Proyecto</th><th>Reclamos</th><th>Resueltos en la llamada</th><th>Fallas de construcción</th><th>Partidas con más reclamos</th></tr>
+    <tr><th>Proyecto</th><th>Reclamos</th><th>Resueltos en la llamada</th><th>Fallas de construcción</th><th>Nota de la llamada</th><th>Partidas con más reclamos</th></tr>
     ${proyectos}
   </table></div>
 

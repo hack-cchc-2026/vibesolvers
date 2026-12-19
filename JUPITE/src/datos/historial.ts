@@ -96,6 +96,27 @@ const FILAS: readonly Fila[] = [
 
 const CAUSA = { F: "falla_construccion", M: "mal_uso", T: "mantencion" } as const;
 
+/**
+ * La nota que puso cada cliente en la encuesta (solo desde que atiende el agente). Inventada pero
+ * con sentido: quien se resolvió en la llamada queda más contento; si el técnico tuvo que
+ * corregir o era mal uso, menos. Uno de cada cinco no contestó.
+ */
+const NOTA_BASE: Record<Resultado, number> = {
+  L: 6,
+  F: 5,
+  Fc: 4,
+  M: 4,
+  Mc: 3,
+  T: 5,
+  Tc: 4,
+  A: 5,
+};
+
+function notaInventada(resultado: Resultado, i: number): number | null {
+  if (i % 5 === 0) return null;
+  return Math.min(7, NOTA_BASE[resultado] + (i % 3 === 0 ? 1 : 0));
+}
+
 function caso([fecha, p, clave, canal, minutos, resultado]: Fila, i: number): CasoPanel {
   const letra = resultado.charAt(0) as "L" | "F" | "M" | "T" | "A";
   const causa = letra === "L" || letra === "A" ? null : CAUSA[letra];
@@ -119,6 +140,7 @@ function caso([fecha, p, clave, canal, minutos, resultado]: Fila, i: number): Ca
     // Por correo no había diagnóstico del agente que corregir.
     corregido: causa === null || canal === "c" ? null : resultado.endsWith("c"),
     vigente: decision?.vigente ?? true,
+    nota: canal === "v" ? notaInventada(resultado, i) : null,
   };
 }
 

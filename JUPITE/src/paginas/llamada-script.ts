@@ -121,6 +121,37 @@ async function terminar(motivo) {
   if (motivo) aviso(motivo);
   $("llamar-texto").textContent = "Volver a llamar";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (duracion) ofrecerEncuesta(llamadaActual);
+}
+
+// Encuesta de respaldo: si el agente no alcanzó a registrar la nota por voz, se pide con botones.
+async function ofrecerEncuesta(id) {
+  $("encuesta").hidden = true;
+  await esperar(1500); // la tool de la encuesta puede estar terminando
+  try {
+    const r = await fetch("/api/encuesta?llamada=" + encodeURIComponent(id));
+    if ((await r.json()).encuesta || id !== llamadaActual || !colgada) return;
+  } catch { return; }
+  $("encuesta-pregunta").textContent = "¿Qué tan útil fue la llamada?";
+  for (const b of document.querySelectorAll("#encuesta [data-nota]")) b.className = "";
+  $("encuesta").hidden = false;
+}
+
+for (const b of document.querySelectorAll("#encuesta [data-nota]")) {
+  b.addEventListener("click", async () => {
+    try {
+      const r = await fetch("/api/encuesta", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ llamada_id: llamadaActual, nota: Number(b.dataset.nota) }),
+      });
+      if (!(await r.json()).ok) throw new Error();
+      for (const x of document.querySelectorAll("#encuesta [data-nota]")) x.className = x === b ? "elegida" : "";
+      $("encuesta-pregunta").textContent = "¡Gracias! Quedó registrada tu nota.";
+    } catch {
+      $("encuesta-pregunta").textContent = "No se pudo guardar; prueba de nuevo.";
+    }
+  });
 }
 
 async function llamar() {
@@ -129,6 +160,7 @@ async function llamar() {
     document.documentElement.requestFullscreen().catch(() => {});
   }
   colgada = false;
+  $("encuesta").hidden = true;
   llamadaId++;
   llamadaActual = crypto.randomUUID();
   enviar({ tipo: "inicio", prueba: PRUEBA });

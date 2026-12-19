@@ -8,6 +8,7 @@ import {
   armarPanel,
   casoDeReclamo,
   ejecutorDe,
+  resumenEncuesta,
   partidaPorCategoria,
   REGLAS,
   type CasoPanel,
@@ -30,6 +31,7 @@ function caso(c: Partial<CasoPanel>): CasoPanel {
     causa: "falla_construccion",
     corregido: false,
     vigente: true,
+    nota: null,
     ...c,
   };
 }
@@ -167,7 +169,8 @@ test("casoDeReclamo: un reclamo en vivo cuenta con lo corregido en su cierre", (
       vigente: true,
     },
   };
-  const abierto = casoDeReclamo(reclamo, undefined, DATOS_GARANTIA);
+  const abierto = casoDeReclamo(reclamo, undefined, DATOS_GARANTIA, 6);
+  assert.equal(abierto.nota, 6);
   assert.equal(abierto.partida, "Impermeabilización y techumbre");
   // Se le cuenta a quien la ejecutó, aunque hoy responda la constructora.
   assert.equal(abierto.subcontratista, "Impermeabilizaciones Puelche");
@@ -196,4 +199,37 @@ test("casoDeReclamo: un reclamo en vivo cuenta con lo corregido en su cierre", (
   const otro = casoDeReclamo({ ...sinDecision, categoria: "otro" }, undefined, DATOS_GARANTIA);
   assert.equal(otro.partida, "otro");
   assert.equal(otro.subcontratista, null);
+});
+
+test("encuesta: promedio, distribución 1–7, resueltos en la llamada vs con visita y por proyecto", () => {
+  const casos = [
+    caso({ nota: 7, resuelto_en_llamada: true, proyecto: "P1" }),
+    caso({ nota: 6, resuelto_en_llamada: true, proyecto: "P1" }),
+    caso({ nota: 4, proyecto: "P2" }),
+    caso({ nota: null, proyecto: "P2" }),
+  ];
+  const e = resumenEncuesta(casos, [1]);
+  assert.equal(e.n, 4);
+  assert.equal(e.promedio, 4.5);
+  assert.deepEqual(e.distribucion, [1, 0, 0, 1, 0, 1, 1]);
+  assert.deepEqual(e.resueltosEnLlamada, { n: 2, promedio: 6.5 });
+  assert.deepEqual(e.conVisita, { n: 1, promedio: 4 });
+  const p = armarPanel(casos, 0, [1]);
+  assert.deepEqual(p.encuesta, e);
+  assert.deepEqual(
+    p.proyectos.map((r) => [r.proyecto, r.encuesta]),
+    [
+      ["P1", { n: 2, promedio: 6.5 }],
+      ["P2", { n: 1, promedio: 4 }],
+    ],
+  );
+  assert.deepEqual(resumenEncuesta([]).promedio, null);
+});
+
+test("el historial trae notas solo desde que atiende el agente, y la llamada resuelta queda mejor", () => {
+  assert.ok(HISTORIAL.filter((c) => c.canal === "correo").every((c) => c.nota === null));
+  const e = armarPanel(HISTORIAL).encuesta;
+  assert.ok(e.n >= 20);
+  assert.ok((e.resueltosEnLlamada.promedio ?? 0) > (e.conVisita.promedio ?? 7));
+  assert.ok(HISTORIAL.every((c) => c.nota === null || (c.nota >= 1 && c.nota <= 7)));
 });

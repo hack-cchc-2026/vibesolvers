@@ -27,6 +27,8 @@ export interface CasoPanel {
   corregido: boolean | null;
   /** La garantía legal de la partida seguía vigente. */
   vigente: boolean;
+  /** La nota de la encuesta al final de la llamada (1 a 7); null si no contestó. */
+  nota: number | null;
 }
 
 /** Las reglas de las recomendaciones: están aquí para que cualquiera las revise y las cambie. */
@@ -79,6 +81,20 @@ interface FilaProyecto {
   fallas: number;
   /** Las partidas con más reclamos, de mayor a menor. */
   partidas: { partida: string; casos: number }[];
+  encuesta: Promedio;
+}
+
+/** Cuántas notas hay y su promedio (null si no hay ninguna). */
+export interface Promedio {
+  n: number;
+  promedio: number | null;
+}
+
+export interface ResumenEncuesta extends Promedio {
+  /** Cuántas notas hubo de cada valor: [notas 1, notas 2, …, notas 7]. */
+  distribucion: number[];
+  resueltosEnLlamada: Promedio;
+  conVisita: Promedio;
 }
 
 export interface Panel {
@@ -97,6 +113,7 @@ export interface Panel {
   };
   /** Mediana de minutos a la primera respuesta, por canal (null si no hay casos). */
   primeraRespuesta: { voz: number | null; correo: number | null };
+  encuesta: ResumenEncuesta;
   alertas: Alerta[];
   subcontratistas: FilaSubcontratista[];
   proyectos: FilaProyecto[];
@@ -107,6 +124,35 @@ function mediana(valores: readonly number[]): number | null {
   const v = [...valores].sort((a, b) => a - b);
   const m = Math.floor(v.length / 2);
   return v.length % 2 ? (v[m] ?? null) : ((v[m - 1] ?? 0) + (v[m] ?? 0)) / 2;
+}
+
+/** El promedio de las notas, con un decimal. */
+function promedio(notas: readonly number[]): Promedio {
+  if (!notas.length) return { n: 0, promedio: null };
+  return {
+    n: notas.length,
+    promedio: Math.round((notas.reduce((s, x) => s + x, 0) / notas.length) * 10) / 10,
+  };
+}
+
+const notasDe = (casos: readonly CasoPanel[]) =>
+  casos.flatMap((c) => (c.nota === null ? [] : [c.nota]));
+
+/**
+ * La encuesta de todas las llamadas. `sueltas` son notas de llamadas sin reclamo (cuentan en el
+ * total y la distribución, no por proyecto).
+ */
+export function resumenEncuesta(
+  casos: readonly CasoPanel[],
+  sueltas: readonly number[] = [],
+): ResumenEncuesta {
+  const todas = [...notasDe(casos), ...sueltas];
+  return {
+    ...promedio(todas),
+    distribucion: [1, 2, 3, 4, 5, 6, 7].map((v) => todas.filter((x) => x === v).length),
+    resueltosEnLlamada: promedio(notasDe(casos.filter((c) => c.resuelto_en_llamada))),
+    conVisita: promedio(notasDe(casos.filter((c) => !c.resuelto_en_llamada))),
+  };
 }
 
 const esFalla = (c: CasoPanel) => c.causa === "falla_construccion";
@@ -165,7 +211,11 @@ export function alertaPara(
 }
 
 /** Todo lo que muestra /panel. */
-export function armarPanel(casos: readonly CasoPanel[], enVivo = 0): Panel {
+export function armarPanel(
+  casos: readonly CasoPanel[],
+  enVivo = 0,
+  notasSinReclamo: readonly number[] = [],
+): Panel {
   const cerrados = casos.filter((c) => c.causa !== null);
   const conCierre = casos.filter((c) => c.corregido !== null);
   const voz = casos.filter((c) => c.canal === "voz");
@@ -209,6 +259,7 @@ export function armarPanel(casos: readonly CasoPanel[], enVivo = 0): Panel {
       partidas: [...agrupar(grupo, (c) => c.partida)]
         .map(([partida, g]) => ({ partida, casos: g.length }))
         .sort((a, b) => b.casos - a.casos || a.partida.localeCompare(b.partida)),
+      encuesta: promedio(notasDe(grupo)),
     }),
   );
   proyectos.sort((a, b) => a.proyecto.localeCompare(b.proyecto));
@@ -235,6 +286,7 @@ export function armarPanel(casos: readonly CasoPanel[], enVivo = 0): Panel {
         casos.filter((c) => c.canal === "correo").map((c) => c.primera_respuesta_min),
       ),
     },
+    encuesta: resumenEncuesta(casos, notasSinReclamo),
     alertas,
     subcontratistas,
     proyectos,
@@ -274,6 +326,7 @@ export function casoDeReclamo(
   reclamo: ReclamoPanel,
   cierre: Parameters<typeof aplicarCierre>[1],
   datos: DatosGarantia,
+  nota: number | null = null,
 ): CasoPanel {
   const r = aplicarCierre(reclamo, cierre);
   const partida =
@@ -290,5 +343,6 @@ export function casoDeReclamo(
     causa: r.cierre?.causa ?? null,
     corregido: r.cierre ? !r.cierre.acierto : null,
     vigente: reclamo.decision?.vigente ?? true,
+    nota,
   };
 }

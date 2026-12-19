@@ -131,6 +131,7 @@ function pintar(datos) {
         (k.acierto ? " · el agente acertó" : " · corrigió " + k.correcciones.map((x) => x.campo).join(", ")));
       c.append(cierre);
     }
+    if (r.encuesta) c.append(el("div", "vacio", "Encuesta: " + r.encuesta + " de 7"));
     if (v || r.cierre) {
       const a = el("a", null, r.cierre && r.cierre.estado === "cerrado" ? "Ver cierre →" : "Cerrar visita →");
       a.href = "/cierre?reclamo=" + encodeURIComponent(r.id);

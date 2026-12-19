@@ -13,13 +13,14 @@ import {
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
 import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
+import { Encuestas, eventoEncuesta, registrarEncuesta } from "../dominio/encuesta.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { HISTORIAL } from "../datos/historial.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { Derivaciones, derivarAPersona } from "../dominio/derivaciones.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
-import { aTexto } from "../dominio/texto.ts";
+import { aTexto, texto } from "../dominio/texto.ts";
 import { partesLocales } from "../dominio/tiempo.ts";
 import { leerPrecios } from "../dominio/costos.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
@@ -73,14 +74,74 @@ export class AgendaDO extends DurableObject<Env> {
     };
   }
 
+  private encuestas(): Encuestas {
+    return new Encuestas(this.almacen());
+  }
+
+  /** El id propio de una conversación (sigue el alias del id de ElevenLabs) y su reclamo. */
+  private async conversacionYReclamo(id: string) {
+    const traza = this.trazador().traza;
+    const conversacion = id ? await traza.propia(id) : null;
+    return {
+      conversacion,
+      reclamo: conversacion ? await traza.reclamoDeConversacion(conversacion) : null,
+    };
+  }
+
+  /** /tools/registrar-encuesta: el agente registra la nota del 1 al 7 que dio el cliente. */
+  async registrarEncuesta(body: Record<string, unknown>): Promise<RespuestaTool> {
+    const ahora = new Date();
+    const enCurso = await this.llamada().actual();
+    const id =
+      texto(body.conversation_id, 100) ||
+      (enCurso && enCurso.estado !== "terminada" ? enCurso.id : "");
+    const donde = await this.conversacionYReclamo(id);
+    const r = await registrarEncuesta(this.encuestas(), body, ahora, donde);
+    const guardada = donde.conversacion ? await this.encuestas().de(donde.conversacion) : null;
+    if (r.registrada === true && guardada)
+      await this.trazador().traza.registrar(eventoEncuesta(guardada), ahora);
+    return r;
+  }
+
+  /** /llamada al colgar: si la nota no quedó por voz, la persona la marca con los botones 1–7. */
+  async encuestaPagina(body: Record<string, unknown>) {
+    const ahora = new Date();
+    const donde = await this.conversacionYReclamo(texto(body.llamada_id, 100));
+    if (!donde.conversacion) return { ok: false as const, error: "Falta llamada_id" };
+    const r = await this.encuestas().guardar(
+      {
+        conversacion_id: donde.conversacion,
+        reclamo_id: donde.reclamo,
+        nota: body.nota,
+        comentario: body.comentario,
+        canal: "pagina",
+      },
+      ahora,
+    );
+    if (!r) return { ok: false as const, error: "La nota debe ser un entero del 1 al 7" };
+    await this.trazador().traza.registrar(eventoEncuesta(r.encuesta), ahora);
+    return { ok: true as const, encuesta: r.encuesta };
+  }
+
+  /** La encuesta de una llamada de /llamada, si ya la tiene (por voz o por la página). */
+  async encuestaDe(llamadaId: string) {
+    const { conversacion } = await this.conversacionYReclamo(llamadaId);
+    return { encuesta: conversacion ? await this.encuestas().de(conversacion) : null };
+  }
+
   /** Lo que muestra /panel: el historial del demo más los reclamos en vivo, con sus cierres. */
   async panel() {
     const { reclamos } = await this.agenda().estado(new Date());
     const cierres = await this.cierres().lista();
     const ultimos = ultimosCierres(cierres);
-    const enVivo = reclamos.map((r) => casoDeReclamo(r, ultimos.get(r.id), DATOS_GARANTIA));
+    const encuestas = await this.encuestas().lista();
+    const nota = (id: string) => encuestas.findLast((e) => e.reclamo_id === id)?.nota ?? null;
+    const enVivo = reclamos.map((r) =>
+      casoDeReclamo(r, ultimos.get(r.id), DATOS_GARANTIA, nota(r.id)),
+    );
+    const sueltas = encuestas.filter((e) => !e.reclamo_id).map((e) => e.nota);
     return {
-      panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length),
+      panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length, sueltas),
       cierres: [...cierres].reverse().slice(0, 8),
     };
   }
@@ -259,10 +320,14 @@ export class AgendaDO extends DurableObject<Env> {
     const consultas = (await this.consultas().lista(ahora)).slice(-5);
     const estado = await this.agenda().estado(ahora);
     const cierres = ultimosCierres(await this.cierres().lista());
+    const encuestas = await this.encuestas().lista();
     return {
       ...estado,
       // Lo corregido al cerrar la visita manda sobre lo que dijo el agente.
-      reclamos: estado.reclamos.map((r) => aplicarCierre(r, cierres.get(r.id))),
+      reclamos: estado.reclamos.map((r) => ({
+        ...aplicarCierre(r, cierres.get(r.id)),
+        encuesta: encuestas.findLast((e) => e.reclamo_id === r.id)?.nota ?? null,
+      })),
       derivaciones: await new Derivaciones(this.almacen()).lista(),
       llamada: await this.llamada().actual(),
       consultas,
@@ -309,6 +374,7 @@ export class AgendaDO extends DurableObject<Env> {
     await this.llamada().reiniciar();
     await this.consultas().reiniciar();
     await this.cierres().reiniciar();
+    await this.encuestas().reiniciar();
     await this.trazador().traza.reiniciar();
     await new Derivaciones(this.almacen()).reiniciar();
   }

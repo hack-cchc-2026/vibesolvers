@@ -39,6 +39,11 @@ const ESTILOS = `
   .subtitulos.oculto { visibility: hidden; }
   .aviso { color: #fca5a5; font-size: 14px; max-width: 420px; min-height: 20px; }
   .aviso a { color: #fecaca; }
+  .encuesta { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 15px; }
+  .encuesta .notas { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .encuesta button { font: inherit; font-weight: 600; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff44; background: #ffffff14; color: inherit; cursor: pointer; }
+  .encuesta button.elegida { background: #22c55e; border-color: #22c55e; color: #052e16; }
+  .encuesta small { opacity: .6; }
   .abajo { display: flex; justify-content: center; align-items: flex-end; gap: 34px; }
   .control { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; }
   .control button { width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
@@ -89,6 +94,11 @@ export function paginaLlamada(inmobiliaria: string, agentId: string): string {
       <div class="barras" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="subtitulos" id="subtitulos" aria-live="polite"><small id="sub-quien"></small><span id="sub-texto"></span></div>
       <div class="aviso" id="aviso"></div>
+      <div class="encuesta" id="encuesta" hidden>
+        <div id="encuesta-pregunta">¿Qué tan útil fue la llamada?</div>
+        <div class="notas">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" data-nota="${String(n)}">${String(n)}</button>`).join("")}</div>
+        <small>1 = nada útil · 7 = muy útil</small>
+      </div>
     </div>
     <div class="abajo">
       <div class="control" id="ctrl-mic" hidden><button id="mic" type="button" aria-label="Silenciar">${ICONOS.mic}</button><span id="mic-texto">Silenciar</span></div>

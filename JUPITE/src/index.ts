@@ -77,6 +77,8 @@ export default {
       if (url.pathname === "/panel")
         return html(paginaPanel(env.NOMBRE_INMOBILIARIA, await agenda.panel()));
       if (url.pathname === "/api/panel") return json(await agenda.panel());
+      if (url.pathname === "/api/encuesta")
+        return json(await agenda.encuestaDe(url.searchParams.get("llamada") ?? ""));
       if (url.pathname === "/cierre") {
         const datos = await agenda.vistaCierres();
         return html(paginaCierre(env.NOMBRE_INMOBILIARIA, datos, url.searchParams.get("reclamo")));
@@ -92,6 +94,14 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/reiniciar") {
       await agenda.reiniciar();
       return json({ ok: true });
+    }
+
+    // /llamada al colgar: la nota del 1 al 7 si no quedó registrada por voz.
+    if (request.method === "POST" && url.pathname === "/api/encuesta") {
+      const body = await leerObjeto(request);
+      if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
+      const r = await agenda.encuestaPagina(body);
+      return json(r, r.ok ? 200 : 400);
     }
 
     // /cierre: quien fue a la visita confirma o corrige lo que dijo el agente.
@@ -165,7 +175,8 @@ export default {
     if (
       url.pathname in TOOLS ||
       url.pathname === "/tools/responder-consulta" ||
-      url.pathname === "/tools/derivar-persona"
+      url.pathname === "/tools/derivar-persona" ||
+      url.pathname === "/tools/registrar-encuesta"
     ) {
       if (request.method !== "POST") return json({ ok: false, error: "Usa POST" }, 405);
       const secreto = request.headers.get("x-tools-secret") ?? "";
@@ -180,6 +191,7 @@ export default {
           // El agente que habla con el técnico registra lo que él respondió.
           if (ruta === "/tools/responder-consulta") return agenda.registrarRespuestaTecnico(body);
           if (ruta === "/tools/derivar-persona") return agenda.derivar(body);
+          if (ruta === "/tools/registrar-encuesta") return agenda.registrarEncuesta(body);
           if (ruta !== "/tools/agendar-visita") return agenda.tool(ruta, body);
           // Antes de agendar, el agente llama al técnico para confirmar la hora.
           const inicio = await agenda.iniciarConfirmacion(body);

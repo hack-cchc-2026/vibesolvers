@@ -264,6 +264,21 @@ const tools = [
     ["telefono", "motivo"],
   ),
   webhook(
+    "registrar_encuesta",
+    "Registra la nota del 1 al 7 que le puso la persona a la llamada, al final, antes de despedirte. Si no quiso contestar, úsala con no_quiso: true y no insistas.",
+    "/tools/registrar-encuesta",
+    {
+      nota: { type: "integer", description: "La nota que dijo, un entero del 1 al 7" },
+      comentario: texto("Lo que agregó sobre la llamada, corto; si no dijo nada, vacío"),
+      no_quiso: siNo("true si no quiso poner nota"),
+      reclamo_id: texto("El reclamo_id si se registró un reclamo en esta llamada; si no, vacío"),
+      conversation_id: idConversacion,
+    },
+    [],
+    // Es un registro rápido al final: sin anunciarlo («ya, lo anoto»).
+    { pre_tool_speech: "auto", response_timeout_secs: 10 },
+  ),
+  webhook(
     "consultar_manual",
     "Busca en el manual de uso y mantención de la vivienda (CChC) y la ley de garantías qué preguntar, qué puede hacer la persona ahora y cuándo corresponde visita. Úsala apenas el problema suene a uso o mantención (condensación, hongos, fisuras finas, llave que gotea, desagüe lento, automático que salta, puerta o ventana dura) o cuando pregunten por la garantía. Devuelve dos o tres fichas cortas con su fuente.",
     "/tools/consultar-manual",

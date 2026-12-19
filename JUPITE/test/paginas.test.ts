@@ -140,3 +140,11 @@ test("duracion dice los minutos como se hablan", () => {
   assert.equal(duracion(300), "5 h");
   assert.equal(duracion(3600), "2,5 días");
 });
+
+test("/llamada trae los botones 1–7 de la encuesta y /panel su resumen", () => {
+  for (const n of [1, 2, 3, 4, 5, 6, 7])
+    assert.ok(PAGINAS.llamada.includes(`data-nota="${String(n)}"`), String(n));
+  assert.ok(PAGINAS.llamada.includes("/api/encuesta"));
+  assert.ok(PAGINAS.panel.includes("Encuesta al final de la llamada"));
+  assert.ok(PAGINAS.panel.includes("Resueltos en la llamada: <b>"));
+});

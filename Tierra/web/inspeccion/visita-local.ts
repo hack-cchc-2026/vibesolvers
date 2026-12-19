@@ -2,7 +2,7 @@ import { Rechazo } from '../../src/casos/errores.ts';
 import type { EstadoVisita } from '../../src/casos/estado-visita.ts';
 import type { FotoTomada, Operacion } from '../../src/casos/operaciones.ts';
 import type { Captura } from '../../src/dominio/tipos.ts';
-import { ErrorApi, pedir } from '../compartido/api.ts';
+import { ErrorApi, pedir, pedirCrudo } from '../compartido/api.ts';
 import { escuchar } from '../compartido/vivo.ts';
 import { Cola } from './cola.ts';
 import { type Pendiente, porQueNo, SIN_SUBIR, verConPendientes } from './copia.ts';
@@ -31,6 +31,9 @@ const CUADRO_SIN_SENAL = 4000;
 
 const numero = (n: number) => String(Math.max(0, Math.round(n)));
 
+/** Lo que va en la dirección de un archivo: su clave sin el proyecto. */
+const sinProyecto = (clave: string) => clave.slice(clave.indexOf('/') + 1);
+
 /**
  * La visita en el celular: lo que mandó el servidor más lo que falta por subir. Todo lo que hace el
  * inspector pasa por aquí, y se ve de inmediato aunque no haya señal.
@@ -52,6 +55,7 @@ export class VisitaLocal {
   readonly #esperas = new Map<string, (subio: boolean) => void>();
   /** Imágenes que este celular ya tiene, para no bajarlas de vuelta. */
   readonly #fotos = new Map<string, string>();
+  readonly #paraComparar = new Map<string, Promise<string>>();
   #base: EstadoVisita | null = null;
   #conexion: Vista['conexion'] = 'conectando';
   /** Este celular grabó algo de la visita. Quien solo la abre a mirar no avisa que terminó de subir. */
@@ -201,6 +205,7 @@ export class VisitaLocal {
           estado,
           desfase: this.#desfase,
         });
+        this.#bajarFotos(estado);
         const volvio = this.vista.conexion !== 'en_vivo' || this.vista.corte !== null;
         if (volvio) {
           this.#poner({ corte: null });
@@ -307,6 +312,38 @@ export class VisitaLocal {
 
   olvidarRechazo(): void {
     this.#poner({ rechazo: null });
+  }
+
+  // ─── Las fotos con que se compara una reparación
+
+  /** Se bajan apenas se abre la visita: en la vivienda puede no haber señal. */
+  #bajarFotos({ reparaciones }: EstadoVisita): void {
+    for (const { clave } of reparaciones.flatMap((r) => r.fotos)) {
+      // Si no se pudo, se intenta en la próxima respuesta del servidor.
+      this.fotoParaComparar(clave).catch(() => {});
+    }
+  }
+
+  fotoParaComparar(clave: string): Promise<string> {
+    let foto = this.#paraComparar.get(clave);
+    if (!foto) {
+      foto = this.#traerFoto(clave);
+      this.#paraComparar.set(clave, foto);
+      foto.catch(() => this.#paraComparar.delete(clave));
+    }
+    return foto;
+  }
+
+  async #traerFoto(clave: string): Promise<string> {
+    let archivo = await this.#guardado.archivo(clave);
+    if (!archivo) {
+      const r = await pedirCrudo(`${this.camino}/reparaciones/${sinProyecto(clave)}`);
+      archivo = { bytes: await r.arrayBuffer(), tipo: r.headers.get('content-type') ?? 'image/jpeg' };
+      await this.#guardado.guardarArchivo(clave, archivo);
+    }
+    const url = URL.createObjectURL(new Blob([archivo.bytes], { type: archivo.tipo }));
+    this.#fotos.set(clave, url);
+    return url;
   }
 
   /** Dirección de una foto: la que guarda el celular o, si no la tiene, la del servidor. */

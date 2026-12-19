@@ -8,7 +8,7 @@ import { convieneMirar } from '../dominio/muestreo.ts';
 import { recintoNombrado } from '../dominio/plan.ts';
 import { avisarFallo } from './avisos.ts';
 import { fuenteCaptura, fuenteCuadro, fuenteTurno, verImagen } from './citables.ts';
-import { respaldoDe } from './coordinacion/respaldo.ts';
+import { respaldoOriginal } from './coordinacion/respaldo.ts';
 import type { Puertos } from './puertos.ts';
 import { enCurso, indicacionEn, msDeSesion, type Visita, visitaDe } from './visita.ts';
 
@@ -106,7 +106,7 @@ async function ver(p: Puertos, inspeccion: string, cuadro: Cuadro): Promise<Bloq
   const ahora = verImagen(p, fuenteCuadro(cuadro), cuadro.clave);
   const { puntoActual } = p.almacen.exigir('inspecciones', inspeccion);
   const reparacion = puntoActual && p.almacen.exigir('plan', puntoActual).reparacion;
-  const [foto] = reparacion ? respaldoDe(p, reparacion).fotos : [];
+  const [foto] = reparacion ? respaldoOriginal(p, reparacion).fotos : [];
   if (!foto) return [await ahora];
   const fuente = foto.de === 'captura' ? fuenteCaptura(foto.fila) : fuenteCuadro(foto.fila);
   return [

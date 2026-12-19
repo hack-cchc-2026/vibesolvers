@@ -55,6 +55,14 @@ export const NOMBRE_ESTADO_PUNTO: Record<EstadoPunto, string> = {
   no_revisado: 'Sin revisar',
 };
 
+/** Lo mismo, cuando en el punto se comprueba una reparación. */
+export const NOMBRE_ESTADO_REPARACION: Record<EstadoPunto, string> = {
+  pendiente: 'Por comprobar',
+  conforme: 'Quedó bien',
+  hallazgo: 'Sigue mal',
+  no_revisado: 'Sin revisar',
+};
+
 export const NOMBRE_METODO: Record<Metodo, string> = { vista: 'Mirar', medicion: 'Medir', prueba: 'Probar' };
 
 export const NOMBRE_MEDICION: Record<TipoMedicion, string> = { plomo: 'Plomo', nivel: 'Nivel' };

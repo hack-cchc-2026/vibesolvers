@@ -1,15 +1,56 @@
-import { Ban, CalendarCheck, CalendarClock, Hammer, PlayCircle } from 'lucide-react';
+import {
+  Ban,
+  CalendarCheck,
+  CalendarClock,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  Hammer,
+  type LucideIcon,
+  PlayCircle,
+} from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { VistaHallazgo } from '../../src/casos/unidades.ts';
 import { cuandoVa } from '../../src/dominio/calendario.ts';
 import { lugarEn, NOMBRE_ESTADO, NOMBRE_PARTIDA, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
-import { diaEnPalabras, minutoSegundo } from '../../src/dominio/tiempo.ts';
+import type { Comprobacion } from '../../src/dominio/reinspeccion.ts';
+import { diaDe, diaEnPalabras, minutoSegundo } from '../../src/dominio/tiempo.ts';
 import { nombreDe, useExpediente } from './contexto.ts';
 import { Costo } from './Costo.tsx';
 import { Galeria } from './Galeria.tsx';
 import { Medida } from './Medida.tsx';
 import { type Marca, Video } from './Video.tsx';
 import './expediente.css';
+
+const AL_VOLVER: Record<Comprobacion['resultado'], { Icono: LucideIcon; tono: string; texto: string }> = {
+  quedo_bien: { Icono: CircleCheck, tono: 'bien', texto: 'Quedó bien' },
+  sigue_mal: { Icono: CircleX, tono: 'grave', texto: 'No quedó bien' },
+  sin_revisar: { Icono: CircleHelp, tono: 'leve', texto: 'No se alcanzó a revisar' },
+};
+
+/** Lo que se vio cada vez que se volvió a mirar la reparación. */
+const Comprobaciones = ({ lista }: { lista: Comprobacion[] }) => (
+  <ol className="comprobaciones">
+    {lista.map(({ inspeccion, resultado, motivo, cuando, inspector }) => {
+      const { Icono, tono, texto } = AL_VOLVER[resultado];
+      return (
+        <li key={inspeccion} className={tono}>
+          <Icono size={19} aria-hidden />
+          <div>
+            <strong>{texto}</strong>
+            {motivo && <p>{motivo}</p>}
+            <small>
+              Reinspección del {diaEnPalabras(diaDe(new Date(cuando)))}
+              {inspector && `, ${inspector}`}
+            </small>
+          </div>
+        </li>
+      );
+    })}
+  </ol>
+);
+
+const MEDIDO = { antes: 'Antes de repararlo', despues: 'Al volver a revisarlo' } as const;
 
 interface Props {
   hallazgo: VistaHallazgo;
@@ -25,7 +66,10 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
   const { planta, mediciones, puntos, contrapartes, tramos, archivo } = useExpediente();
   const [momento, ponerMomento] = useState<number | null>(null);
   const deLaVisita = tramos.filter((t) => t.inspeccion === h.inspeccion);
-  const medidas = h.evidencias.flatMap((e) => (e.tipo === 'medicion' ? (mediciones.find((m) => m.id === e.ref) ?? []) : []));
+  const medidas = h.evidencias.flatMap(({ tipo, ref, etapa }) => {
+    const medicion = tipo === 'medicion' && mediciones.find((m) => m.id === ref);
+    return medicion ? [{ medicion, etapa }] : [];
+  });
   const notas = h.evidencias.filter((e) => e.tipo === 'nota');
   const enVideo = h.evidencias.find((e) => e.tipo === 'tramo' && e.etapa === 'antes');
   const marcas = todos.flatMap((x): Marca[] =>
@@ -57,6 +101,8 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
       <p>{h.descripcion}</p>
       {h.justificacion && <p className="por-que">{h.justificacion}</p>}
 
+      {h.comprobaciones.length > 0 && <Comprobaciones lista={h.comprobaciones} />}
+
       <Galeria evidencias={h.evidencias} alVerVideo={deLaVisita.length > 0 ? ponerMomento : undefined} />
 
       {momento !== null ? (
@@ -70,8 +116,13 @@ export function Ficha({ hallazgo: h, todos = [], conCosto = false, children }: P
         )
       )}
 
-      {medidas.map((m) => (
-        <Medida key={m.id} medicion={m} punto={puntos.find((p) => p.id === h.punto)} />
+      {medidas.map(({ medicion, etapa }) => (
+        <Medida
+          key={medicion.id}
+          medicion={medicion}
+          punto={puntos.find((p) => p.id === h.punto)}
+          titulo={medidas.length > 1 ? MEDIDO[etapa] : undefined}
+        />
       ))}
 
       {notas.length > 0 && (

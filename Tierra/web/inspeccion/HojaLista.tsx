@@ -1,10 +1,23 @@
-import { Check, CheckCheck, ChevronDown, Circle, Minus, Navigation, Ruler, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Circle,
+  Images,
+  Minus,
+  Navigation,
+  Plus,
+  Ruler,
+  TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
-import { NOMBRE_ESTADO_PUNTO, NOMBRE_METODO } from '../../src/dominio/nombres.ts';
+import type { Resolucion } from '../../src/casos/visita.ts';
+import { NOMBRE_ESTADO_PUNTO, NOMBRE_ESTADO_REPARACION, NOMBRE_METODO } from '../../src/dominio/nombres.ts';
 import { restoConforme } from '../../src/dominio/plan.ts';
 import type { EstadoPunto, PuntoPlan } from '../../src/dominio/tipos.ts';
 import { Hoja } from '../compartido/Hoja.tsx';
-import { useVisita, verPunto } from './contexto.ts';
+import { verPunto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import type { Abierto } from './Recorrido.tsx';
 
 const ICONO: Record<EstadoPunto, typeof Check> = {
@@ -21,7 +34,15 @@ export function HojaLista({ abrir, alCerrar }: { abrir(que: Abierto): void; alCe
   const [recinto, ponerRecinto] = useState(inspeccion.recintoActual ?? planta.recorrido[0] ?? '');
   const [elegido, ponerElegido] = useState<string | null>(inspeccion.puntoActual);
   return (
-    <Hoja titulo={`Lista · faltan ${cobertura.pendientes}`} alCerrar={alCerrar}>
+    <Hoja
+      titulo={`Lista · faltan ${cobertura.pendientes}`}
+      alCerrar={alCerrar}
+      pie={
+        <button type="button" className="boton" onClick={() => abrir({ que: 'hallazgo', puntoPlan: null })}>
+          <Plus size={18} aria-hidden /> Registrar otro problema
+        </button>
+      }
+    >
       <div className="lista">
         {cobertura.porRecinto
           .filter((r) => r.total > 0)
@@ -90,21 +111,25 @@ function Punto({ punto: x, elegido, alElegir, abrir, alCerrar }: PropsPunto) {
   const { estado, hacer } = useVisita();
   const visto = verPunto(estado, x.id);
   if (!visto) return null;
-  const { revision, elemento } = visto;
+  const { indicacion, reparacion, lugar } = visto;
   const Icono = ICONO[x.estado];
+  const nombre = (reparacion ? NOMBRE_ESTADO_REPARACION : NOMBRE_ESTADO_PUNTO)[x.estado];
   const hallazgo = estado.hallazgos.find((h) => h.puntoPlan === x.id && h.estado !== 'descartado');
-  const seMide = revision.metodo === 'medicion';
+  const seMide = indicacion.metodo === 'medicion';
+  const resolver = (resolucion: Resolucion) =>
+    hacer({ tipo: 'resultado', puntoPlan: x.id, resolucion }, '(marcado en la pantalla)');
   return (
     <li className={`punto-lista ${x.estado}${estado.inspeccion.puntoActual === x.id ? ' actual' : ''}`}>
       <button type="button" aria-expanded={elegido} onClick={alElegir}>
-        <span className="marca-estado" title={NOMBRE_ESTADO_PUNTO[x.estado]}>
+        <span className="marca-estado" title={nombre}>
           <Icono size={16} aria-hidden />
-          <span className="solo-lector">{NOMBRE_ESTADO_PUNTO[x.estado]}</span>
+          <span className="solo-lector">{nombre}</span>
         </span>
         <span className="texto">
-          {revision.titulo}
+          {indicacion.titulo}
           <small>
-            {elemento.nombre}
+            {reparacion && reparacion.numero !== null && `Punto ${reparacion.numero} · `}
+            {lugar}
             {x.aplazado && ' · para después'}
           </small>
         </span>
@@ -112,7 +137,7 @@ function Punto({ punto: x, elegido, alElegir, abrir, alCerrar }: PropsPunto) {
       </button>
       {elegido && (
         <div className="detalle">
-          <p>{revision.instruccion}</p>
+          <p>{indicacion.instruccion}</p>
           {x.motivo && <p className="ayuda">{x.motivo}</p>}
           <div className="botones">
             {hallazgo ? (
@@ -125,34 +150,33 @@ function Punto({ punto: x, elegido, alElegir, abrir, alCerrar }: PropsPunto) {
                   <button
                     type="button"
                     className="boton chico principal"
-                    onClick={() =>
-                      hacer(
-                        { tipo: 'resultado', puntoPlan: x.id, resolucion: { estado: 'conforme' } },
-                        '(marcado en la pantalla)',
-                      )
-                    }
+                    onClick={() => resolver({ estado: 'conforme' })}
                   >
-                    <Check size={16} aria-hidden /> Conforme
+                    <Check size={16} aria-hidden /> {reparacion ? 'Quedó bien' : 'Conforme'}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="boton chico"
-                  onClick={() => abrir({ que: 'hallazgo', puntoPlan: x.id })}
-                >
-                  <TriangleAlert size={16} aria-hidden /> Hallazgo
-                </button>
+                {!(reparacion && x.estado === 'hallazgo') && (
+                  <button
+                    type="button"
+                    className="boton chico"
+                    onClick={() => abrir({ que: reparacion ? 'sigue_mal' : 'hallazgo', puntoPlan: x.id })}
+                  >
+                    <TriangleAlert size={16} aria-hidden /> {reparacion ? 'Sigue mal' : 'Hallazgo'}
+                  </button>
+                )}
                 {x.estado !== 'no_revisado' && (
-                  <NoSePuede
-                    alConfirmar={(motivo) =>
-                      hacer(
-                        { tipo: 'resultado', puntoPlan: x.id, resolucion: { estado: 'no_revisado', motivo } },
-                        '(marcado en la pantalla)',
-                      )
-                    }
-                  />
+                  <NoSePuede alConfirmar={(motivo) => resolver({ estado: 'no_revisado', motivo })} />
                 )}
               </>
+            )}
+            {reparacion && (
+              <button
+                type="button"
+                className="boton chico"
+                onClick={() => abrir({ que: 'comparar', hallazgo: reparacion.hallazgo.id })}
+              >
+                <Images size={16} aria-hidden /> Cómo estaba
+              </button>
             )}
             {(seMide || estado.inspeccion.puntoActual !== x.id) && (
               <button

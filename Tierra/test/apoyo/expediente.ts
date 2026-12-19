@@ -19,6 +19,8 @@ interface Reparto {
   lee?(pedido: Pedido, paso: number): Paso;
   /** Qué escribe cuando parte él la conversación. */
   escribe?(pedido: Pedido): string | Paso;
+  /** Qué contesta el Guía en la visita. */
+  guia?(pedido: Pedido): Paso;
 }
 
 const esPaso = (x: object): x is Paso => 'estado' in x || 'negativa' in x;
@@ -28,6 +30,7 @@ export function agentes(reparto: Reparto = {}) {
   const hechos = { tramos: [] as number[], fichas: [] as string[], informes: 0 };
   const contestar = (pedido: Pedido): Paso => {
     const todo = enTexto(pedido);
+    if (todo.includes('Eres el Guía')) return reparto.guia?.(pedido) ?? { texto: 'Sigamos.' };
     if (todo.includes('Eres el Coordinador')) {
       if (!pedido.cuerpo.tools) {
         const r = reparto.escribe?.(pedido) ?? 'Hola, esto lo escribió el agente.';
@@ -98,13 +101,17 @@ export const RAYADA = {
   severidad: 'leve',
 };
 
-export async function cerrada(modelo?: ReturnType<typeof modeloDePrueba>, cuadros = 23) {
+type EnLaVisita = (v: Awaited<ReturnType<typeof visitaDePrueba>>) => Promise<unknown>;
+
+/** Con `ademas`, algo más que se encuentra antes de cerrar. */
+export async function cerrada(modelo?: ReturnType<typeof modeloDePrueba>, cuadros = 23, ademas?: EnLaVisita) {
   const v = await visitaDePrueba(modelo);
   await v.operar({ tipo: 'iniciar' });
   v.tiempo.avanzar(30_000);
   await v.operar({ ...RAYADA, puntoPlan: v.punto('PR-04', 'puerta-bano').id });
   const suelta = { ...RAYADA, puntoPlan: null, elemento: 'lavamanos', partida: 'gasfiteria', severidad: 'media' };
   await v.operar({ ...suelta, titulo: 'Llave suelta', descripcion: 'se mueve la llave' });
+  await ademas?.(v);
   for (let i = 0; i < cuadros; i++) {
     v.tiempo.avanzar(4000);
     await v.subirCuadro();

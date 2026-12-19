@@ -1,7 +1,8 @@
-import { type EstadoUnidad, estadoUnidad, puedeQuedarApta } from '../dominio/cierre.ts';
+import { type EstadoUnidad, estadoUnidad, puedeQuedarApta, visitaQueToca, type VisitaQueToca } from '../dominio/cierre.ts';
 import { recintoEn } from '../dominio/geometria.ts';
 import { motivosDeRevision, numerar, ordenarHallazgos } from '../dominio/hallazgos.ts';
 import { cobertura, type Cobertura } from '../dominio/plan.ts';
+import type { Comprobacion } from '../dominio/reinspeccion.ts';
 import type {
   Aviso,
   Captura,
@@ -21,6 +22,7 @@ import type {
   Tramo,
   Unidad,
 } from '../dominio/tipos.ts';
+import { comprobacionesDe } from './comprobaciones.ts';
 import { compromisoDe } from './compromisos.ts';
 import { proyectoDe } from './datos.ts';
 import { Rechazo } from './errores.ts';
@@ -38,6 +40,8 @@ export interface VistaHallazgo extends Hallazgo {
   evidencias: Evidencia[];
   estimacion: Estimacion | null;
   compromiso: Compromiso | null;
+  /** Cada vez que se volvió a mirar si quedó reparado. */
+  comprobaciones: Comprobacion[];
   /** El caso en que se le envió a quien repara. */
   envio: string | null;
 }
@@ -56,6 +60,8 @@ export interface VistaUnidad {
   unidad: Unidad;
   estado: EstadoUnidad;
   apta: { puede: boolean; motivo: string | null };
+  /** Qué visita se puede programar ahora. */
+  toca: VisitaQueToca;
   planta: Planta;
   inspecciones: (Inspeccion & { cobertura: Cobertura })[];
   /** El vigente. Los anteriores quedan en la traza. */
@@ -91,7 +97,7 @@ function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): 
   const { almacen } = p;
   const evidencias = almacen.buscar('evidencias', { hallazgo: h.id });
   const estimacion = almacen.uno('estimaciones', { hallazgo: h.id });
-  const medicion = almacen.buscar('mediciones', { hallazgo: h.id }).at(-1);
+  const medicion = almacen.buscar('mediciones', { hallazgo: h.id, inspeccion: h.inspeccion }).at(-1);
   const reglas = motivosDeRevision({
     hallazgo: h,
     evidencias: evidencias.filter((e) => ['captura', 'cuadro', 'medicion'].includes(e.tipo)).length,
@@ -107,6 +113,7 @@ function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): 
     evidencias,
     estimacion,
     compromiso: compromisoDe(p, h.id),
+    comprobaciones: comprobacionesDe(p, h.id),
   };
 }
 
@@ -116,8 +123,8 @@ export function situacionDe(p: P, unidad: Unidad) {
   const inspecciones = p.almacen.buscar('inspecciones', propias);
   const expedientes = p.almacen.buscar('expedientes', propias);
   const hallazgos = p.almacen.buscar('hallazgos', propias);
-  const estado = estadoUnidad({ unidad, inspecciones, expedientes, hallazgos });
-  return { inspecciones, expedientes, hallazgos, estado };
+  const situacion = { unidad, inspecciones, expedientes, hallazgos };
+  return { ...situacion, estado: estadoUnidad(situacion), toca: visitaQueToca(situacion) };
 }
 
 /**
@@ -133,7 +140,7 @@ export function verUnidad(p: P, id: string): VistaUnidad {
   const { almacen } = p;
   const unidad = almacen.exigir('unidades', id);
   const planta = almacen.exigir('plantas', unidad.planta);
-  const { inspecciones, expedientes, hallazgos, estado } = situacionDe(p, unidad);
+  const { inspecciones, expedientes, hallazgos, estado, toca } = situacionDe(p, unidad);
   const numeros = numerosDe(p, id);
   const envios = almacen.buscar('envios').filter((e) => e.unidad === id);
   const vistas = ordenarHallazgos(hallazgos).map((h) => ({
@@ -151,6 +158,7 @@ export function verUnidad(p: P, id: string): VistaUnidad {
     unidad,
     estado,
     apta: puedeQuedarApta({ estado, hallazgos }),
+    toca,
     planta,
     inspecciones: inspecciones.map((i) => ({
       ...i,

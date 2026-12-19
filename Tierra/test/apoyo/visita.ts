@@ -4,6 +4,9 @@ import type { Lectura } from '../../src/dominio/medicion.ts';
 import type { modeloDePrueba } from './modelo.ts';
 import { mundoDePrueba, SECRETO_VOZ, URL_PRUEBA } from './mundo.ts';
 
+type Mundo = ReturnType<typeof mundoDePrueba>;
+type Jefe = Awaited<ReturnType<Mundo['entrar']>>;
+
 /** Un JPEG mínimo: lo justo para que el servidor lo reconozca. */
 export const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 1, 2, 3, 4]);
 
@@ -38,20 +41,18 @@ export async function oir(r: Response) {
 let n = 0;
 export const clave = () => `celular-${String(++n).padStart(6, '0')}`;
 
-/** Una visita programada, con su celular ya enlazado. */
-export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>, unidad = 'casa-12') {
-  const m = mundoDePrueba({ modelo, voz: async () => Response.json({ token: 'permiso-de-voz' }) });
-  const jefe = await m.entrar('responsable');
-  const i = (await (
-    await jefe.enProyecto('POST', '/inspecciones', { unidad, inspector: { nombre: 'Inés' } })
-  ).json()) as { id: string };
-  const enlace = (await (await jefe.enProyecto('POST', `/inspecciones/${i.id}/enlace`)).json()) as { url: string };
+/** Programa la visita que toque en esa unidad, y la abre en un celular con su enlace. */
+export async function programada(m: Mundo, jefe: Jefe, unidad: string) {
+  const r = await jefe.enProyecto('POST', '/inspecciones', { unidad, inspector: { nombre: 'Inés' } });
+  if (!r.ok) throw new Error(await r.text());
+  const { id } = (await r.json()) as { id: string };
+  const enlace = (await (await jefe.enProyecto('POST', `/inspecciones/${id}/enlace`)).json()) as { url: string };
   const celular = m.navegador();
   await celular.pedir('POST', '/api/celular', { codigo: enlace.url.split('/i#')[1] });
 
-  const aqui = `/inspecciones/${i.id}`;
+  const aqui = `/inspecciones/${id}`;
   const ms = () => {
-    const { inicio } = m.almacen.exigir('inspecciones', i.id);
+    const { inicio } = m.almacen.exigir('inspecciones', id);
     return inicio ? m.tiempo.reloj().getTime() - new Date(inicio).getTime() : 0;
   };
   const operar = (operacion: Record<string, unknown>, conClave = clave()) =>
@@ -63,7 +64,7 @@ export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>,
     });
   const ver = async () => (await (await celular.enProyecto('GET', aqui)).json()) as EstadoVisita;
   const punto = (base: string, elemento: string) =>
-    m.almacen.buscar('plan', { inspeccion: i.id, punto: base, elemento })[0]!;
+    m.almacen.buscar('plan', { inspeccion: id, punto: base, elemento })[0]!;
   const subirCuadro = (cuando = ms()) =>
     celular.enProyecto('PUT', `${aqui}/cuadros/${cuando}?cambio=0.5`, JPEG, { 'content-type': 'image/jpeg' });
 
@@ -103,5 +104,25 @@ export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>,
     return { permiso, mensajes, mandar, decir };
   }
 
-  return { ...m, id: i.id, aqui, jefe, celular, ms, operar, ver, punto, subirCuadro, conversar };
+  /** Sube una foto, y responde con la clave que le puso el celular. */
+  async function fotografiar(de: { puntoPlan?: string; hallazgo?: string; orden?: string }): Promise<string> {
+    const foto = clave();
+    const { puntoPlan: punto = '', hallazgo = '', orden = '' } = de;
+    const datos = { ms: String(ms()), ancho: '100', alto: '100', punto, hallazgo, orden };
+    const consulta = new URLSearchParams(Object.entries(datos).filter(([, valor]) => valor));
+    const subida = await celular.enProyecto('PUT', `${aqui}/capturas/${foto}?${consulta}`, JPEG, {
+      'content-type': 'image/jpeg',
+    });
+    if (!subida.ok) throw new Error(await subida.text());
+    return foto;
+  }
+
+  return { id, aqui, celular, ms, operar, ver, punto, subirCuadro, fotografiar, conversar };
+}
+
+/** Una visita programada, con su celular ya enlazado. */
+export async function visitaDePrueba(modelo?: ReturnType<typeof modeloDePrueba>, unidad = 'casa-12') {
+  const m = mundoDePrueba({ modelo, voz: async () => Response.json({ token: 'permiso-de-voz' }) });
+  const jefe = await m.entrar('responsable');
+  return { ...m, jefe, ...(await programada(m, jefe, unidad)) };
 }

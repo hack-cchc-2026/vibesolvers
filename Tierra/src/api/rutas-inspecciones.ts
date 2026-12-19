@@ -1,7 +1,12 @@
 import * as z from 'zod';
 import { alcanza } from '../acceso/permisos.ts';
 import { reconsolidar } from '../casos/consolidacion/consolidar.ts';
-import { crearEnlaceInspector, programarInspeccion, revocarEnlace } from '../casos/inspecciones.ts';
+import {
+  cancelarInspeccion,
+  crearEnlaceInspector,
+  programarInspeccion,
+  revocarEnlace,
+} from '../casos/inspecciones.ts';
 import { dia, texto } from './formas.ts';
 import { ruta } from './ruta.ts';
 
@@ -20,6 +25,9 @@ export const rutasInspecciones = [
     },
     ({ p, entrada, quien }) => programarInspeccion(p, entrada, quien.id),
   ),
+  ruta('DELETE', '/inspecciones/:id', { permiso: 'gestionar' }, ({ p, de, quien }) => {
+    cancelarInspeccion(p, de('id'), quien.id);
+  }),
   ruta('POST', '/inspecciones/:id/enlace', { permiso: 'gestionar' }, async ({ p, de, quien }) => {
     const { enlace, url } = await crearEnlaceInspector(p, de('id'), quien.id);
     return { id: enlace.id, para: enlace.para, vence: enlace.vence, url };

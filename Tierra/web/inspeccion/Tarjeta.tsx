@@ -1,13 +1,17 @@
 import { Camera, Check, CornerUpRight, Ruler, TriangleAlert, X } from 'lucide-react';
-import { evaluarMedicion } from '../../src/dominio/medicion.ts';
+import { textoMedicion } from '../../src/dominio/medicion.ts';
 import { NOMBRE_METODO, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import type { Hallazgo } from '../../src/dominio/tipos.ts';
-import { nombreRecinto, useVisita, verPunto } from './contexto.ts';
+import { nombreRecinto, type PuntoVisto, verPunto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import type { Abierto } from './Recorrido.tsx';
+import { TarjetaReparacion } from './Reparacion.tsx';
 
 /** Una foto que espera a que la persona apunte la cámara. */
 export interface PorTomar {
   titulo: string;
+  pide: string;
+  ayuda: string;
   tomar(): void;
   dejar(): void;
 }
@@ -24,15 +28,22 @@ export function Tarjeta({ abrir, alMedir, porTomar }: Props) {
   const propuesto = estado.hallazgos.find((h) => h.estado === 'propuesto');
   if (propuesto) return <Propuesta hallazgo={propuesto} />;
   if (porTomar) return <Foto {...porTomar} />;
-  return estado.inspeccion.puntoActual ? <Punto abrir={abrir} alMedir={alMedir} /> : <Listo abrir={abrir} />;
+  const punto = verPunto(estado, estado.inspeccion.puntoActual);
+  if (!punto) return <Listo abrir={abrir} />;
+  const { reparacion } = punto;
+  return reparacion ? (
+    <TarjetaReparacion punto={punto} reparacion={reparacion} abrir={abrir} alMedir={alMedir} />
+  ) : (
+    <Punto punto={punto} abrir={abrir} alMedir={alMedir} />
+  );
 }
 
-function Foto({ titulo, tomar, dejar }: PorTomar) {
+function Foto({ titulo, pide, ayuda, tomar, dejar }: PorTomar) {
   return (
     <article className="tarjeta propuesta">
       <p className="sobre">{titulo}</p>
-      <h2>Apunta la cámara al daño</h2>
-      <p className="instruccion">De cerca y con luz. Después puedes marcarlo con el dedo.</p>
+      <h2>{pide}</h2>
+      <p className="instruccion">{ayuda}</p>
       <div className="botones">
         <button type="button" className="boton" onClick={dejar}>
           Sin foto
@@ -73,12 +84,10 @@ function Propuesta({ hallazgo: h }: { hallazgo: Hallazgo }) {
   );
 }
 
-function Punto({ abrir, alMedir }: Omit<Props, 'porTomar'>) {
+function Punto({ punto, abrir, alMedir }: Omit<Props, 'porTomar'> & { punto: PuntoVisto }) {
   const { estado, hacer } = useVisita();
-  const punto = verPunto(estado, estado.inspeccion.puntoActual);
-  if (!punto) return null;
-  const { plan, revision, elemento } = punto;
-  const seMide = revision.metodo === 'medicion';
+  const { plan, indicacion, lugar } = punto;
+  const seMide = indicacion.metodo === 'medicion';
   const medida = estado.mediciones.findLast((m) => m.puntoPlan === plan.id);
   const fuera = medida?.resultado === 'fuera';
   const resolver = (resolucion: Parameters<typeof hacer>[0] & { tipo: 'resultado' }) =>
@@ -87,7 +96,7 @@ function Punto({ abrir, alMedir }: Omit<Props, 'porTomar'>) {
     <article className="tarjeta">
       <header>
         <p className="sobre">
-          {elemento.nombre} · {NOMBRE_METODO[revision.metodo]}
+          {lugar} · {NOMBRE_METODO[indicacion.metodo]}
         </p>
         <button
           type="button"
@@ -99,13 +108,11 @@ function Punto({ abrir, alMedir }: Omit<Props, 'porTomar'>) {
           Después <CornerUpRight size={16} aria-hidden />
         </button>
       </header>
-      <h2>{revision.titulo}</h2>
+      <h2>{indicacion.titulo}</h2>
       {medida ? (
-        <p className={`etiqueta ${fuera ? 'grave' : 'media'}`}>
-          {evaluarMedicion(medida.valor, medida.margen, revision.medicion?.tolerancia).texto}
-        </p>
+        <p className={`etiqueta ${fuera ? 'grave' : 'media'}`}>{textoMedicion(medida)}</p>
       ) : (
-        <p className="instruccion">{revision.instruccion}</p>
+        <p className="instruccion">{indicacion.instruccion}</p>
       )}
       <div className="botones">
         {seMide ? (

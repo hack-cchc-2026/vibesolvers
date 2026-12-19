@@ -1,5 +1,4 @@
 import { alAzar, type Firmado, firmar } from '../acceso/firmas.ts';
-import { visitaQueToca } from '../dominio/cierre.ts';
 import { armarPlan } from '../dominio/plan.ts';
 import { planReinspeccion } from '../dominio/reinspeccion.ts';
 import type { Antecedentes } from '../dominio/riesgo.ts';
@@ -45,8 +44,7 @@ function inspectorDe(p: Puertos, datos: DatosInspeccion['inspector']): Inspeccio
  */
 export function programarInspeccion(p: Puertos, datos: DatosInspeccion, quien: string): Inspeccion {
   const unidad = p.almacen.exigir('unidades', datos.unidad);
-  const { hallazgos, ...situacion } = situacionDe(p, unidad);
-  const toca = visitaQueToca({ ...situacion, unidad, hallazgos });
+  const { hallazgos, toca } = situacionDe(p, unidad);
   if (!toca.tipo) throw new Rechazo(`${unidad.nombre} ${toca.motivo}`);
   const { tipo } = toca;
   const inspector = inspectorDe(p, datos.inspector);

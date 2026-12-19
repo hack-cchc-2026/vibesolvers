@@ -178,6 +178,6 @@ export function plantilla(caso: CasoEnvio, motivo: Iniciativa, { puntos, fecha, 
     case 'atraso':
       return `El ${dia} tenían agendado ${cuales} de ${unidad.nombre} y no supimos si quedó listo. Si ya lo repararon, mándennos una foto. Si no, ¿qué día van?`;
     case 'reabrir':
-      return `Volvimos a revisar ${unidad.nombre} y ${cuales} no ${uno ? 'quedó' : 'quedaron'} bien${nota ? `: ${nota}` : ''}. ¿Qué día pueden volver?`;
+      return `Volvimos a revisar ${unidad.nombre} y ${cuales} no ${uno ? 'quedó' : 'quedaron'} bien. Abajo va lo que falta. ¿Qué día pueden volver?`;
   }
 }

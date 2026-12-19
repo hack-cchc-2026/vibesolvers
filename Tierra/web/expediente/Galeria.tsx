@@ -1,7 +1,7 @@
 import { PlayCircle } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { minutoSegundo } from '../../src/dominio/tiempo.ts';
-import type { Evidencia } from '../../src/dominio/tipos.ts';
+import type { Captura, Evidencia } from '../../src/dominio/tipos.ts';
 import { diaCorto } from '../compartido/fechas.ts';
 import { Foto } from '../compartido/Foto.tsx';
 import { Hoja } from '../compartido/Hoja.tsx';
@@ -18,20 +18,29 @@ interface Imagen {
   dibujar(entera: boolean): ReactNode;
 }
 
+/** Una foto de la visita en que se encontró, o de una en que se volvió a mirar. */
+function deLaCaptura(c: Captura): Pick<Imagen, 'pie' | 'cuando'> & { titulo: string } {
+  if (c.etapa === 'despues') {
+    return { titulo: 'Cómo estaba al volver', pie: 'Al volver a revisarlo', cuando: diaCorto(c.cuando) };
+  }
+  const pie = c.areaM2 ? 'Foto con el daño medido' : c.marca ? 'Foto con el daño marcado' : 'Foto';
+  return { titulo: 'Foto del daño', pie, cuando: minutoSegundo(c.ms) };
+}
+
 function useImagenes(evidencias: Evidencia[]): Imagen[] {
   const { capturas, cuadros, adjuntos, planta, archivo, adjunto } = useExpediente();
   return evidencias.flatMap((e): Imagen[] => {
     if (e.tipo === 'captura') {
       const c = capturas.find((x) => x.id === e.ref);
       if (!c) return [];
+      const { titulo, ...resto } = deLaCaptura(c);
       return [
         {
           id: c.id,
           etapa: c.etapa,
           ms: c.ms,
-          cuando: minutoSegundo(c.ms),
-          pie: c.areaM2 ? 'Foto con el daño medido' : c.marca ? 'Foto con el daño marcado' : 'Foto',
-          dibujar: (entera) => <Foto captura={c} imagen={archivo(c.clave)} entera={entera} titulo="Foto del daño" />,
+          ...resto,
+          dibujar: (entera) => <Foto captura={c} imagen={archivo(c.clave)} entera={entera} titulo={titulo} />,
         },
       ];
     }

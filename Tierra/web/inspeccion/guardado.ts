@@ -81,9 +81,17 @@ export class Guardado {
     return { ...envio, inspeccion, n };
   }
 
-  async archivo(n: number): Promise<Archivo | null> {
+  /** Lo que espera para subir se busca por su número en la cola; lo que se bajó, por su clave. */
+  async archivo(cual: number | string): Promise<Archivo | null> {
     const t = this.#db.transaction('archivos');
-    return (await esperar<Archivo | undefined>(t.objectStore('archivos').get(n))) ?? null;
+    return (await esperar<Archivo | undefined>(t.objectStore('archivos').get(cual))) ?? null;
+  }
+
+  /** Algo que se bajó del servidor y que hace falta tener sin señal. */
+  async guardarArchivo(clave: string, archivo: Archivo): Promise<void> {
+    const t = this.#db.transaction('archivos', 'readwrite');
+    t.objectStore('archivos').put(archivo, clave);
+    await terminar(t);
   }
 
   async sacar(n: number): Promise<void> {

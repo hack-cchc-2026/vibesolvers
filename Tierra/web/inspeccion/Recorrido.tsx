@@ -1,10 +1,11 @@
-import { Camera, Flashlight, FlashlightOff, List, LogOut, Map as Mapa, RefreshCw } from 'lucide-react';
+import { Camera, Flashlight, FlashlightOff, Layers, List, LogOut, Map as Mapa, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { minutoSegundo } from '../../src/dominio/tiempo.ts';
 import type { Orden } from '../../src/dominio/tipos.ts';
+import { nombreRecinto } from '../compartido/visita.ts';
 import { type Foto, fotoDeArchivo } from './camara.ts';
 import { useCamara, useDespierta } from './camara-react.ts';
-import { nombreRecinto, useVisita } from './contexto.ts';
+import { useVisita } from './contexto.ts';
 import { Ficha } from './Ficha.tsx';
 import { Hablar } from './Hablar.tsx';
 import { HojaCierre } from './HojaCierre.tsx';
@@ -13,6 +14,7 @@ import { HojaLista } from './HojaLista.tsx';
 import { HojaPlanta } from './HojaPlanta.tsx';
 import { PanelFoto } from './PanelFoto.tsx';
 import { PanelMedir } from './PanelMedir.tsx';
+import { Encima, fotoOriginal, HojaComparar, HojaSigueMal } from './Reparacion.tsx';
 import { senal } from './senales.ts';
 import { Subtitulos } from './Subtitulos.tsx';
 import { type PorTomar, Tarjeta } from './Tarjeta.tsx';
@@ -21,11 +23,15 @@ import type { VisitaLocal, Vista } from './visita-local.ts';
 export type Abierto =
   | { que: 'lista' | 'planta' | 'cierre' }
   | { que: 'hallazgo'; puntoPlan: string | null }
-  | { que: 'ficha'; hallazgo: string }
+  | { que: 'ficha' | 'comparar'; hallazgo: string }
+  | { que: 'sigue_mal'; puntoPlan: string }
   | { que: 'foto'; captura: string };
 
 /** A qué queda asociada una foto. */
 type Destino = { puntoPlan: string | null; hallazgo: string | null; orden: string | null };
+
+const DEL_DANO = { pide: 'Apunta la cámara al daño', ayuda: 'De cerca y con luz. Después puedes marcarlo con el dedo.' };
+const DE_LA_REPARACION = { pide: 'Muestra cómo quedó', ayuda: 'De cerca y desde el mismo lado que antes.' };
 
 /** La pantalla con que se recorre la vivienda: la cámara, el punto actual y el botón para hablar. */
 export function Recorrido({ vista }: { vista: Vista }) {
@@ -91,8 +97,11 @@ export function Recorrido({ vista }: { vista: Vista }) {
   /** Una foto que hay que apuntar primero: la de un hallazgo registrado a mano, u otra desde su ficha. */
   const [otraFoto, ponerOtraFoto] = useState<{ destino: Destino; titulo: string } | null>(null);
   const aMano = inspeccion.ordenes.find((o) => o.tipo === 'capturar' && o.de === 'celular');
+  const reparacionDe = (hallazgo: string | null | undefined) =>
+    estado.reparaciones.find((r) => r.hallazgo.id === hallazgo) ?? null;
   const porTomar: PorTomar | null = otraFoto
     ? {
+        ...DEL_DANO,
         titulo: otraFoto.titulo,
         tomar() {
           fotografiar(otraFoto.destino);
@@ -102,11 +111,21 @@ export function Recorrido({ vista }: { vista: Vista }) {
       }
     : aMano
       ? {
+          ...(reparacionDe(aMano.hallazgo) ? DE_LA_REPARACION : DEL_DANO),
           titulo: aMano.texto,
           tomar: () => fotografiar(deOrden(aMano)),
           dejar: () => void hacer({ tipo: 'cancelar_orden', orden: aMano.id, motivo: null }),
         }
       : null;
+
+  // ─── Comparar: la foto original se pone encima sola al ir a mostrar cómo quedó
+
+  const puntoActual = inspeccion.puntoActual;
+  const planActual = estado.plan.find((x) => x.id === puntoActual);
+  const comparando = otraFoto ? null : reparacionDe(aMano ? aMano.hallazgo : planActual?.reparacion);
+  const original = fotoOriginal(comparando);
+  const [eligio, ponerEligio] = useState<{ hallazgo: string; encima: boolean } | null>(null);
+  const encima = eligio && eligio.hallazgo === comparando?.hallazgo.id ? eligio.encima : porTomar !== null;
 
   // ─── Medir: la pide el agente o la persona, y el panel se abre solo
 
@@ -116,7 +135,6 @@ export function Recorrido({ vista }: { vista: Vista }) {
     if (porMedir?.puntoPlan) ponerMidiendo(porMedir.puntoPlan);
   }, [porMedir?.id, porMedir?.puntoPlan]);
 
-  const puntoActual = inspeccion.puntoActual;
   const recinto = nombreRecinto(estado, inspeccion.recintoActual);
   const foto = ultimaFoto && estado.capturas.find((c) => c.id === estado.hechas[ultimaFoto]);
 
@@ -124,6 +142,7 @@ export function Recorrido({ vista }: { vista: Vista }) {
     <main className="recorrido">
       <section className="escena" aria-label="Cámara">
         <video ref={video} playsInline muted autoPlay />
+        {original && encima && <Encima foto={original} />}
         {destello > 0 && <div key={destello} className="destello" />}
         {verCamara !== 'encendida' && verCamara !== 'pidiendo' && (
           <div className="sin-camara">
@@ -174,6 +193,17 @@ export function Recorrido({ vista }: { vista: Vista }) {
               {luz ? <FlashlightOff size={20} aria-hidden /> : <Flashlight size={20} aria-hidden />}
             </button>
           )}
+          {comparando && original && (
+            <button
+              type="button"
+              className="redondo"
+              aria-label="Poner encima la foto de cómo estaba"
+              aria-pressed={encima}
+              onClick={() => ponerEligio({ hallazgo: comparando.hallazgo.id, encima: !encima })}
+            >
+              <Layers size={20} aria-hidden />
+            </button>
+          )}
           <button
             type="button"
             className="redondo"
@@ -186,7 +216,8 @@ export function Recorrido({ vista }: { vista: Vista }) {
 
         {foto && (
           <button type="button" className="ultima-foto" onClick={() => abrir({ que: 'foto', captura: foto.id })}>
-            <Camera size={16} aria-hidden /> Foto guardada · {foto.hallazgo ? 'marcar el daño' : 'ver'}
+            <Camera size={16} aria-hidden /> Foto guardada ·{' '}
+            {foto.hallazgo && foto.etapa === 'antes' ? 'marcar el daño' : 'ver'}
           </button>
         )}
         <Subtitulos />
@@ -237,7 +268,8 @@ export function Recorrido({ vista }: { vista: Vista }) {
           orden={porMedir}
           alCerrar={() => ponerMidiendo(null)}
           alRegistrar={() => {
-            abrir({ que: 'hallazgo', puntoPlan: midiendo });
+            const esReparacion = estado.plan.some((x) => x.id === midiendo && x.reparacion);
+            abrir({ que: esReparacion ? 'sigue_mal' : 'hallazgo', puntoPlan: midiendo });
             ponerMidiendo(null);
           }}
         />
@@ -246,6 +278,8 @@ export function Recorrido({ vista }: { vista: Vista }) {
       {abierto?.que === 'planta' && <HojaPlanta abrir={abrir} alCerrar={cerrar} />}
       {abierto?.que === 'cierre' && <HojaCierre abrir={abrir} alCerrar={cerrar} />}
       {abierto?.que === 'hallazgo' && <HojaHallazgo puntoPlan={abierto.puntoPlan} alCerrar={cerrar} />}
+      {abierto?.que === 'comparar' && <HojaComparar hallazgo={abierto.hallazgo} alCerrar={cerrar} />}
+      {abierto?.que === 'sigue_mal' && <HojaSigueMal puntoPlan={abierto.puntoPlan} alCerrar={cerrar} />}
       {abierto?.que === 'ficha' && (
         <Ficha
           hallazgo={abierto.hallazgo}

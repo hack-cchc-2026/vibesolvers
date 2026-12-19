@@ -1,8 +1,17 @@
-import type { EstadoUnidad } from '../dominio/cierre.ts';
+import type { EstadoUnidad, VisitaQueToca } from '../dominio/cierre.ts';
 import { bloqueos } from '../dominio/cierre.ts';
 import { estaAbierto, faltaParaAprobar } from '../dominio/hallazgos.ts';
 import { cobertura, type Cobertura } from '../dominio/plan.ts';
-import type { Aviso, Caso, Expediente, Inspeccion, Persona, Proyecto, Unidad } from '../dominio/tipos.ts';
+import type {
+  Aviso,
+  Caso,
+  Expediente,
+  Hallazgo,
+  Inspeccion,
+  Persona,
+  Proyecto,
+  Unidad,
+} from '../dominio/tipos.ts';
 import { type PorAbrir, viviendasPorAbrir } from './coordinacion/vista.ts';
 import { proyectoDe } from './datos.ts';
 import type { Puertos } from './puertos.ts';
@@ -13,7 +22,7 @@ type P = Pick<Puertos, 'almacen'>;
 /** Algo que no avanza hasta que una persona decida. */
 export interface Pendiente {
   id: string;
-  tipo: 'aprobar' | 'apta' | Aviso['tipo'];
+  tipo: 'aprobar' | 'comprobar' | 'apta' | Aviso['tipo'];
   titulo: string;
   detalle: string;
   caso: Caso;
@@ -27,6 +36,8 @@ export interface FilaUnidad extends Unidad {
   abiertos: number;
   bloquean: number;
   expediente: Pick<Expediente, 'id' | 'estado'> | null;
+  /** Qué visita se puede programar ahora. */
+  toca: VisitaQueToca;
 }
 
 export interface VisitaEnMarcha extends Inspeccion {
@@ -70,12 +81,26 @@ function porAprobar(unidad: FilaUnidad, e: Expediente, hallazgos: ReturnType<typ
   };
 }
 
+/** Alguien avisó que reparó algo: hay que volver a mirarlo. Si faltan otros, el responsable ve si espera. */
+function porComprobar(unidad: FilaUnidad, listas: number, faltan: number, avisadas: Hallazgo[]): Pendiente {
+  const otros = cuantos(faltan, 'hallazgo más sigue', 'hallazgos más siguen');
+  return {
+    id: `comprobar:${unidad.id}`,
+    tipo: 'comprobar',
+    titulo: `${unidad.nombre}: ${cuantos(listas, 'reparación', 'reparaciones')} por comprobar`,
+    detalle: `Hay que volver a la vivienda.${faltan > 0 ? ` ${otros} en reparación` : ''}`,
+    caso: { unidad: unidad.id },
+    falta: null,
+    desde: avisadas.map((h) => h.actualizado).sort()[0]!,
+  };
+}
+
 /** Lo primero que ve el responsable: qué espera por él, qué está pasando y en qué va cada unidad. */
 export function verInicio(p: P): Inicio {
   const { almacen } = p;
   const bandeja: Pendiente[] = [];
   const unidades = almacen.buscar('unidades').map((u): FilaUnidad => {
-    const { estado, hallazgos, expedientes } = situacionDe(p, u);
+    const { estado, hallazgos, expedientes, inspecciones, toca } = situacionDe(p, u);
     const vigente = expedientes.at(-1) ?? null;
     const fila: FilaUnidad = {
       ...u,
@@ -83,8 +108,13 @@ export function verInicio(p: P): Inicio {
       abiertos: hallazgos.filter(estaAbierto).length,
       bloquean: bloqueos(hallazgos).length,
       expediente: vigente && { id: vigente.id, estado: vigente.estado },
+      toca,
     };
     if (vigente?.estado === 'en_revision') bandeja.push(porAprobar(fila, vigente, hallazgos));
+    if (toca.tipo === 'reinspeccion') {
+      const avisadas = hallazgos.filter((h) => h.estado === 'por_verificar');
+      bandeja.push(porComprobar(fila, toca.listas, toca.faltan, avisadas));
+    }
     if (estado === 'por_decidir') {
       const menores = fila.abiertos;
       bandeja.push({
@@ -94,7 +124,8 @@ export function verInicio(p: P): Inicio {
         detalle: menores > 0 ? `Quedan ${cuantos(menores, 'hallazgo menor', 'hallazgos menores')}` : 'No quedan hallazgos abiertos',
         caso: { unidad: u.id },
         falta: null,
-        desde: vigente!.aprobado!.cuando,
+        // Espera desde que se aprobó el expediente, o desde que se volvió a comprobar lo reparado.
+        desde: [vigente!.aprobado!.cuando, ...inspecciones.map((i) => i.fin ?? '')].sort().at(-1)!,
       });
     }
     return fila;

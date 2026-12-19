@@ -6,7 +6,8 @@ import type { Captura, Hallazgo } from '../../src/dominio/tipos.ts';
 import { Foto } from '../compartido/Foto.tsx';
 import { Hoja } from '../compartido/Hoja.tsx';
 import { Planta } from '../compartido/Planta.tsx';
-import { nombreRecinto, useVisita } from './contexto.ts';
+import { nombreRecinto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import type { Abierto } from './Recorrido.tsx';
 
 interface Props {

@@ -1,8 +1,17 @@
 import type { Tarea } from '../dominio/tipos.ts';
 import type { Avance } from './consolidacion/trabajo.ts';
-import { type EstadoVisita, verVisita } from './estado-visita.ts';
+import { disponible, type EstadoVisita, verVisita } from './estado-visita.ts';
 import type { Puertos } from './puertos.ts';
 import { Rechazo } from './errores.ts';
+import { reparacionesDe } from './reinspeccion.ts';
+
+/** La visita, con lo que solo sabe el servidor: si hay agente y voz, y qué reparaciones se comprueban. */
+export const abrirVisita = (p: Pick<Puertos, 'almacen' | 'arnes' | 'voz'>, id: string): EstadoVisita =>
+  verVisita(p, id, {
+    guia: disponible(p.arnes.falta),
+    voz: disponible(p.voz.falta),
+    reparaciones: reparacionesDe(p, id),
+  });
 
 /** Una visita vista desde el panel mientras ocurre, y después, mientras se arma su expediente. */
 export interface Marcha {
@@ -17,12 +26,8 @@ export interface Marcha {
   expediente: string | null;
 }
 
-export function verMarcha(
-  p: Pick<Puertos, 'almacen'>,
-  id: string,
-  servicios: Pick<EstadoVisita, 'guia' | 'voz'>,
-): Marcha {
-  const visita = verVisita(p, id, servicios);
+export function verMarcha(p: Pick<Puertos, 'almacen' | 'arnes' | 'voz'>, id: string): Marcha {
+  const visita = abrirVisita(p, id);
   const tarea = visita.inspeccion.estado === 'cerrada' ? p.almacen.leer('tareas', `consolidar:${id}`) : null;
   const avance = tarea?.datos as Partial<Avance> | undefined;
   return {

@@ -8,7 +8,7 @@ import { bloqueMedicion, fuenteCaptura, fuenteCuadro, verImagen } from '../citab
 import type { Puertos } from '../puertos.ts';
 import { datosDe } from './cartas.ts';
 import type { CasoEnvio, PuntoDeCaso } from './caso.ts';
-import { respaldoDe } from './respaldo.ts';
+import { loQueFalta, respaldoDe } from './respaldo.ts';
 
 /** Lo que recibe el Coordinador sobre un caso. Cada cosa lleva la referencia con que se puede citar. */
 
@@ -60,12 +60,17 @@ export async function bloquesDeRespaldo(
   p: Pick<Puertos, 'almacen' | 'archivos'>,
   { numero, hallazgo: h, lugar }: PuntoDeCaso,
 ): Promise<Bloque[]> {
-  const { fotos, mediciones, videoMs } = respaldoDe(p, h.id);
-  const video = videoMs === null ? '' : ` Se ve en el video desde el minuto ${minutoSegundo(videoMs)}.`;
+  const { deRegreso, fotos, mediciones, videoMs } = respaldoDe(p, h.id);
   return [
     {
       fuente: { ref: h.id, tipo: 'hallazgo', detalle: `respaldo del punto ${numero}: ${h.titulo}` },
-      texto: `${lugar}. ${h.descripcion} ${h.justificacion}${video}`,
+      texto: [
+        `${lugar}. ${h.descripcion} ${h.justificacion}`,
+        videoMs !== null && `Se ve en el video desde el minuto ${minutoSegundo(videoMs)}.`,
+        deRegreso && `La empresa avisó que lo reparó. ${loQueFalta(deRegreso)} Lo que sigue es de esa vez.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
     },
     ...mediciones.map(bloqueMedicion),
     ...(await Promise.all(

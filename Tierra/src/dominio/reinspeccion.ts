@@ -32,7 +32,7 @@ export function indicacionDe(
   const revision = punto.punto ? base.get(punto.punto) : undefined;
   const reparacion = punto.reparacion ? reparaciones.get(punto.reparacion) : undefined;
   if (!reparacion) {
-    return revision ?? { titulo: punto.punto ?? '', instruccion: '', metodo: 'vista' };
+    return revision ?? { titulo: 'Un punto que ya no está en la base', instruccion: '', metodo: 'vista' };
   }
   const { titulo } = reparacion.hallazgo;
   if (reparacion.medicion && revision?.medicion) {
@@ -76,8 +76,9 @@ export const planReinspeccion = (inspeccion: string, planta: Planta, hallazgos: 
 export interface Comprobacion {
   inspeccion: string;
   cuando: string;
-  inspector: string;
-  quedoBien: boolean;
-  /** Qué le falta, si no quedó bien. */
+  /** Nulo para quien repara: no necesita saber quién fue. */
+  inspector: string | null;
+  resultado: 'quedo_bien' | 'sigue_mal' | 'sin_revisar';
+  /** Qué le falta, o por qué no se pudo mirar. */
   motivo: string | null;
 }

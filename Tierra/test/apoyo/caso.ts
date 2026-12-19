@@ -27,6 +27,9 @@ interface Opciones {
   /** Qué hace el Coordinador al leer, paso a paso desde 1. */
   lee?(pedido: Pedido, paso: number): Paso;
   escribe?(pedido: Pedido): string | Paso;
+  guia?(pedido: Pedido): Paso;
+  /** Algo más que se encuentra en la visita: queda como HAL-0003, y la mancha del Revisor como HAL-0004. */
+  ademas?: Parameters<typeof cerrada>[2];
   contactos?: Partial<Record<'CON-01' | 'CON-02' | 'CON-03', Pick<Contraparte, 'correo' | 'whatsapp'>>>;
   incluirCostos?: boolean;
   /** Como sin la clave de Anthropic, una vez aprobado. */
@@ -37,7 +40,8 @@ interface Opciones {
  * El expediente de Casa 12 aprobado. Gasfitería (WhatsApp) tiene HAL-0003, que es grave, y HAL-0002;
  * Terminaciones (correo) tiene HAL-0001. Los últimos dos son del baño.
  */
-export async function aprobado({ lee, escribe, contactos, incluirCostos = false, sinAgente }: Opciones = {}) {
+export async function aprobado(opciones: Opciones = {}) {
+  const { lee, escribe, guia, ademas, contactos, incluirCostos = false, sinAgente } = opciones;
   const citando = (paso: Paso): Paso => {
     const ultimo = v.almacen.buscar('mensajes', { direccion: 'entrante' }, { orden: 'id' }).at(-1)?.id ?? '';
     return JSON.parse(JSON.stringify(paso).replaceAll(EL_MENSAJE, ultimo));
@@ -46,8 +50,9 @@ export async function aprobado({ lee, escribe, contactos, incluirCostos = false,
     revisor: (tramo) => (tramo === 1 ? [{}] : []),
     lee: lee && ((pedido, paso) => citando(lee(pedido, paso))),
     escribe,
+    guia,
   });
-  const v = await cerrada(modelo);
+  const v = await cerrada(modelo, undefined, ademas);
   const suyos = { 'CON-01': GASFITERIA, 'CON-02': TERMINACIONES, 'CON-03': CARPINTERIA, ...contactos };
   for (const [id, { correo, whatsapp }] of Object.entries(suyos)) {
     v.almacen.cambiar('contrapartes', id, { correo, whatsapp }, 'prueba', 'crear');
@@ -56,7 +61,9 @@ export async function aprobado({ lee, escribe, contactos, incluirCostos = false,
   }
   await v.esperar(3000);
   const pedir = (metodo: string, camino: string, datos?: unknown) => v.jefe.enProyecto(metodo, camino, datos);
-  await pedir('POST', '/hallazgos/HAL-0003/decision', { accion: 'confirmar' });
+  for (const { id } of v.almacen.buscar('hallazgos', { estado: 'por_confirmar' })) {
+    await pedir('POST', `/hallazgos/${id}/decision`, { accion: 'confirmar' });
+  }
   if (sinAgente) v.quitarAgente();
   const r = await pedir('POST', '/expedientes/EXP-0001/aprobar', { incluirCostos });
   if (!r.ok) throw new Error(await r.text());

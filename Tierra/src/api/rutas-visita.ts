@@ -1,10 +1,12 @@
 import * as z from 'zod';
 import { alAzar, firmar } from '../acceso/firmas.ts';
-import { disponible, exportarSesion, verVisita } from '../casos/estado-visita.ts';
+import { exportarSesion } from '../casos/estado-visita.ts';
+import { abrirVisita } from '../casos/marcha.ts';
 import { operar, type Operacion, recibirFoto } from '../casos/operaciones.ts';
 import { proyectoDe } from '../casos/datos.ts';
 import type { Puertos } from '../casos/puertos.ts';
 import { Rechazo } from '../casos/errores.ts';
+import { fotoParaComparar } from '../casos/reinspeccion.ts';
 import { contestar } from '../casos/turno.ts';
 import { anotarCuadro, anotarTramo, enCurso } from '../casos/visita.ts';
 import { leerBinario } from './binario.ts';
@@ -36,6 +38,7 @@ const operacion = z.discriminatedUnion('tipo', [
       z.object({ estado: z.literal('conforme') }),
       z.object({ estado: z.literal('no_revisado'), motivo: texto(300) }),
       z.object({ estado: z.literal('pendiente'), motivo }),
+      z.object({ estado: z.literal('hallazgo'), motivo: texto(300) }),
     ]),
   }),
   z.object({ tipo: z.literal('resto_conforme'), recinto: texto(40) }),
@@ -89,7 +92,7 @@ const carpeta = (p: Puertos, id: string) => `${proyectoDe(p).id}/${id}`;
 
 export const rutasVisita = [
   ruta('GET', '/inspecciones/:id', { permiso: ['leer', 'inspeccionar'], inspeccion: 'id' }, ({ p, de }) =>
-    verVisita(p, de('id'), { guia: disponible(p.arnes.falta), voz: disponible(p.voz.falta) }),
+    abrirVisita(p, de('id')),
   ),
 
   ruta(
@@ -207,6 +210,19 @@ export const rutasVisita = [
     async ({ p, de, peticion }) => {
       const donde = `${carpeta(p, de('id'))}/${de('archivo')}`;
       const archivo = await p.archivos.servir(donde, peticion.headers.get('range'));
+      if (!archivo) throw new Rechazo('Ese archivo no existe', 404);
+      return archivo;
+    },
+  ),
+
+  /** Las fotos con que se comparan las reparaciones. Son de otra visita, que este celular no puede abrir. */
+  ruta(
+    'GET',
+    '/inspecciones/:id/reparaciones/*archivo',
+    { permiso: ['leer', 'inspeccionar'], inspeccion: 'id', constancia: true },
+    async ({ p, de, peticion }) => {
+      const donde = fotoParaComparar(p, de('id'), de('archivo'));
+      const archivo = donde && (await p.archivos.servir(donde, peticion.headers.get('range')));
       if (!archivo) throw new Rechazo('Ese archivo no existe', 404);
       return archivo;
     },

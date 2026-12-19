@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { EstadoUnidad } from '../../src/dominio/cierre.ts';
-import { NOMBRE_ESTADO_UNIDAD, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
+import { conMayuscula, NOMBRE_ESTADO_UNIDAD, NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import type { Cobertura } from '../../src/dominio/plan.ts';
-import type { Severidad } from '../../src/dominio/tipos.ts';
+import type { Inspeccion, Severidad } from '../../src/dominio/tipos.ts';
 import type { ErrorApi } from '../compartido/api.ts';
 
 const TONO_UNIDAD: Record<EstadoUnidad, string> = {
@@ -46,14 +46,23 @@ export function Cargando({ error }: { error?: ErrorApi | undefined }) {
   );
 }
 
-/** Cuánto del plan se revisó: lo conforme, lo que tiene un hallazgo y lo que falta. */
-export function Avance({ cobertura: c }: { cobertura: Cobertura }) {
+const DEL_PLAN: Record<Inspeccion['tipo'], { hechos: string; mal(n: number): string }> = {
+  inicial: { hechos: 'puntos revisados', mal: (n) => `${n} con hallazgo` },
+  reinspeccion: {
+    hechos: 'reparaciones comprobadas',
+    mal: (n) => (n === 1 ? '1 no quedó bien' : `${n} no quedaron bien`),
+  },
+};
+
+/** Cuánto del plan se revisó: lo que está bien, lo que no y lo que falta. */
+export function Avance({ cobertura: c, tipo }: { cobertura: Cobertura; tipo: Inspeccion['tipo'] }) {
   const hechos = c.conformes + c.hallazgos;
+  const nombre = DEL_PLAN[tipo];
   return (
     <div className="avance">
       <div
         role="progressbar"
-        aria-label="Puntos revisados"
+        aria-label={conMayuscula(nombre.hechos)}
         aria-valuemin={0}
         aria-valuemax={c.total}
         aria-valuenow={hechos}
@@ -67,9 +76,9 @@ export function Avance({ cobertura: c }: { cobertura: Cobertura }) {
         <b className="dato">
           {hechos}/{c.total}
         </b>{' '}
-        puntos revisados
-        {c.hallazgos > 0 && `, ${c.hallazgos} con hallazgo`}
-        {c.noRevisados > 0 && `, ${c.noRevisados} quedaron sin revisar`}
+        {nombre.hechos}
+        {c.hallazgos > 0 && `, ${nombre.mal(c.hallazgos)}`}
+        {c.noRevisados > 0 && `, ${c.noRevisados} sin revisar`}
       </small>
     </div>
   );

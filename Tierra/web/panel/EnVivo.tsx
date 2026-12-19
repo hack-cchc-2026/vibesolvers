@@ -1,12 +1,13 @@
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, VideoOff } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
+import type { EstadoVisita } from '../../src/casos/estado-visita.ts';
 import type { Marcha } from '../../src/casos/marcha.ts';
-import { numerar } from '../../src/dominio/hallazgos.ts';
-import { NOMBRE_PARTIDA } from '../../src/dominio/nombres.ts';
+import { NOMBRE_ESTADO_REPARACION, NOMBRE_PARTIDA } from '../../src/dominio/nombres.ts';
 import { minutoSegundo } from '../../src/dominio/tiempo.ts';
-import type { Turno } from '../../src/dominio/tipos.ts';
-import { type Pin, Planta } from '../compartido/Planta.tsx';
+import type { EstadoPunto, Turno } from '../../src/dominio/tipos.ts';
+import { Planta } from '../compartido/Planta.tsx';
+import { encontrados, esReinspeccion, nombreRecinto, pinesDe, verPunto } from '../compartido/visita.ts';
 import { useDatos, usePanel, useUltimoCuadro } from './datos.ts';
 import { Avance, Cabecera, Cargando, EtiquetaSeveridad } from './piezas.tsx';
 
@@ -15,11 +16,9 @@ export function EnVivo({ id }: { id: string }) {
   const { data, error } = useDatos<Marcha>(`/inspecciones/${id}/marcha`);
   if (!data) return <Cargando error={error} />;
   const { visita, expediente } = data;
-  const { inspeccion, unidad, planta, plan, base, cobertura } = visita;
+  const { inspeccion, unidad, cobertura } = visita;
   const enCurso = inspeccion.estado === 'en_curso';
-  const actual = enCurso ? plan.find((p) => p.id === inspeccion.puntoActual) : undefined;
-  const punto = base.find((b) => b.id === actual?.punto);
-  const recinto = planta.recintos.find((r) => r.id === inspeccion.recintoActual);
+  const actual = enCurso ? verPunto(visita, inspeccion.puntoActual) : null;
   return (
     <div className="pagina ancha en-vivo">
       <Cabecera
@@ -27,6 +26,7 @@ export function EnVivo({ id }: { id: string }) {
         bajada={
           <>
             {inspeccion.inspector.nombre}
+            {esReinspeccion(visita) && ', reinspección'}
             {enCurso && (
               <>
                 , <Reloj inicio={inspeccion.inicio!} ahora={visita.ahora} />
@@ -38,9 +38,9 @@ export function EnVivo({ id }: { id: string }) {
         <Link href="/" className="boton plano">
           <ArrowLeft size={18} aria-hidden /> Inicio
         </Link>
-        {expediente && inspeccion.estado === 'consolidada' && (
+        {inspeccion.estado === 'consolidada' && (
           <Link href={`/unidad/${unidad.id}`} className="boton principal">
-            Abrir el expediente <ArrowRight size={18} aria-hidden />
+            {expediente ? 'Abrir el expediente' : 'Abrir la unidad'} <ArrowRight size={18} aria-hidden />
           </Link>
         )}
       </Cabecera>
@@ -49,12 +49,12 @@ export function EnVivo({ id }: { id: string }) {
         <section className="tarjeta mapa">
           <header>
             <div>
-              <h2>{enCurso ? (recinto?.nombre ?? 'Por empezar') : 'Recorrido terminado'}</h2>
-              {punto && <p>{punto.titulo}</p>}
+              <h2>{enCurso ? nombreRecinto(visita, inspeccion.recintoActual) || 'Por empezar' : 'Recorrido terminado'}</h2>
+              {actual && <p>{actual.reparacion?.hallazgo.titulo ?? actual.indicacion.titulo}</p>}
             </div>
-            <Avance cobertura={cobertura} />
+            <Avance cobertura={cobertura} tipo={inspeccion.tipo} />
           </header>
-          <MapaEnVivo marcha={data} />
+          <MapaEnVivo visita={visita} />
         </section>
 
         <div className="lado">
@@ -66,37 +66,23 @@ export function EnVivo({ id }: { id: string }) {
           ) : (
             <Armado marcha={data} />
           )}
-          <Encontrados marcha={data} />
+          {esReinspeccion(visita) && <Reparaciones visita={visita} />}
+          <Encontrados visita={visita} />
         </div>
       </div>
     </div>
   );
 }
 
-const visibles = ({ visita }: Marcha) => visita.hallazgos.filter((h) => h.estado !== 'descartado');
-
-function MapaEnVivo({ marcha }: { marcha: Marcha }) {
-  const { planta, inspeccion, plan, cobertura } = marcha.visita;
-  const hallazgos = visibles(marcha);
-  const numeros = useMemo(() => numerar(hallazgos), [hallazgos]);
-  const pines = hallazgos.map(
-    (h): Pin => ({
-      id: h.id,
-      x: h.x,
-      y: h.y,
-      marca: numeros.get(h.id) ?? '?',
-      tono: h.severidad,
-      hueco: h.estado === 'propuesto' || h.estado === 'por_confirmar',
-      titulo: h.titulo,
-    }),
-  );
+function MapaEnVivo({ visita }: { visita: EstadoVisita }) {
+  const { planta, inspeccion, plan, cobertura } = visita;
   const enCurso = inspeccion.estado === 'en_curso';
   const aqui = enCurso ? plan.find((p) => p.id === inspeccion.puntoActual) : null;
   const revisados = new Set(cobertura.porRecinto.filter((r) => r.revisado).map((r) => r.recinto));
   return (
     <Planta
       planta={planta}
-      pines={pines}
+      pines={pinesDe(visita)}
       recintoActual={enCurso ? inspeccion.recintoActual : null}
       revisados={revisados}
       aqui={aqui ?? null}
@@ -155,13 +141,46 @@ function Conversacion({ turnos }: { turnos: Turno[] }) {
   );
 }
 
-function Encontrados({ marcha }: { marcha: Marcha }) {
-  const hallazgos = visibles(marcha).toSorted((a, b) => b.creado.localeCompare(a.creado));
+const TONO_REPARACION: Record<EstadoPunto, string> = {
+  pendiente: '',
+  conforme: 'bien',
+  hallazgo: 'grave',
+  no_revisado: 'leve',
+};
+
+/** Qué se ha visto de cada reparación. */
+function Reparaciones({ visita }: { visita: EstadoVisita }) {
+  return (
+    <section>
+      <h2>Reparaciones</h2>
+      <ul className="encontrados">
+        {visita.reparaciones.map(({ hallazgo, numero, contraparte }) => {
+          const punto = visita.plan.find((x) => x.reparacion === hallazgo.id);
+          if (!punto) return null;
+          return (
+            <li key={hallazgo.id}>
+              <div>
+                <strong>
+                  {numero}. {hallazgo.titulo}
+                </strong>
+                <small>{punto.motivo ?? contraparte}</small>
+              </div>
+              <span className={`etiqueta ${TONO_REPARACION[punto.estado]}`}>{NOMBRE_ESTADO_REPARACION[punto.estado]}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Encontrados({ visita }: { visita: EstadoVisita }) {
+  const hallazgos = encontrados(visita).toSorted((a, b) => b.creado.localeCompare(a.creado));
   if (hallazgos.length === 0) return null;
   return (
     <section>
       <h2>
-        Hallazgos <span className="cuenta">{hallazgos.length}</span>
+        {esReinspeccion(visita) ? 'Problemas nuevos' : 'Hallazgos'} <span className="cuenta">{hallazgos.length}</span>
       </h2>
       <ul className="encontrados">
         {hallazgos.map((h) => (
@@ -169,7 +188,7 @@ function Encontrados({ marcha }: { marcha: Marcha }) {
             <div>
               <strong>{h.titulo}</strong>
               <small>
-                {marcha.visita.planta.recintos.find((r) => r.id === h.recinto)?.nombre}, {NOMBRE_PARTIDA[h.partida].toLowerCase()}
+                {nombreRecinto(visita, h.recinto)}, {NOMBRE_PARTIDA[h.partida].toLowerCase()}
                 {h.estado === 'propuesto' && ', esperando que el inspector confirme'}
                 {h.estado === 'por_confirmar' && ', lo vio el Revisor en el video'}
               </small>
@@ -182,13 +201,31 @@ function Encontrados({ marcha }: { marcha: Marcha }) {
   );
 }
 
-/** Qué falta para tener el expediente, con lo que se sabe de cada paso. */
-function Armado({ marcha: { visita, armado, expediente } }: { marcha: Marcha }) {
-  const listo = visita.inspeccion.estado === 'consolidada' && expediente;
+interface Paso {
+  nombre: string;
+  listo: boolean;
+}
+
+/** Lo que pasa al cerrar una reinspección. Solo se escribe algo si apareció un problema nuevo. */
+function pasosDeReinspeccion(visita: EstadoVisita, listo: boolean): Paso[] {
+  const resueltas = visita.plan.filter((x) => x.reparacion && (x.estado === 'conforme' || x.estado === 'hallazgo'));
+  const aplicada = resueltas.every(
+    (x) => visita.reparaciones.find((r) => r.hallazgo.id === x.reparacion)?.hallazgo.estado !== 'por_verificar',
+  );
+  return [
+    { nombre: 'Llegan las últimas fotos', listo: listo || aplicada },
+    { nombre: 'Se cierra lo que quedó bien y se pide que vuelvan por lo que no', listo: listo || aplicada },
+    ...(encontrados(visita).length > 0
+      ? [{ nombre: 'El Redactor escribe la ficha de cada problema nuevo, y la regla calcula su costo', listo }]
+      : []),
+  ];
+}
+
+function pasosDeInspeccion({ armado }: Marcha, listo: boolean): Paso[] {
   const { tramos = null, revisados = 0 } = armado ?? {};
   const conVideo = tramos !== null && tramos > 0;
   const pasadaLista = listo || (tramos !== null && revisados >= tramos);
-  const pasos = [
+  return [
     { nombre: 'Llega el resto del video y las fotos', listo: listo || tramos !== null },
     {
       nombre: conVideo ? `El Revisor mira el video completo, ${revisados} de ${tramos} partes` : 'El Revisor mira el video completo',
@@ -197,10 +234,21 @@ function Armado({ marcha: { visita, armado, expediente } }: { marcha: Marcha }) 
     { nombre: 'El Redactor escribe cada ficha, y la regla calcula su costo', listo },
     { nombre: 'Se escribe el resumen para el responsable', listo },
   ];
+}
+
+/** Qué falta para que la visita quede procesada, con lo que se sabe de cada paso. */
+function Armado({ marcha }: { marcha: Marcha }) {
+  const { visita, armado } = marcha;
+  const listo = visita.inspeccion.estado === 'consolidada';
+  const reinspeccion = esReinspeccion(visita);
+  const pasos = reinspeccion ? pasosDeReinspeccion(visita, listo) : pasosDeInspeccion(marcha, listo);
   const enEsto = pasos.findIndex((p) => !p.listo);
+  const titulo = reinspeccion
+    ? ['Anotando lo que se vio', 'La reinspección quedó anotada']
+    : ['Armando el expediente', 'El expediente está listo'];
   return (
     <section className="tarjeta armado">
-      <h2>{listo ? 'El expediente está listo' : 'Armando el expediente'}</h2>
+      <h2>{titulo[listo ? 1 : 0]}</h2>
       <ol>
         {pasos.map((p, i) => (
           <li key={p.nombre} className={p.listo ? 'bien' : i === enEsto ? 'ahora' : ''}>

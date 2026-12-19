@@ -90,7 +90,11 @@ describe('qué visita toca', () => {
 
   test('la primera es completa, y la reinspección espera a que avisen de una reparación', () => {
     expect(visitaQueToca(nueva)).toEqual({ tipo: 'inicial' });
-    expect(visitaQueToca({ ...revisada, hallazgos: [h('enviado'), h('por_verificar')] })).toEqual({ tipo: 'reinspeccion' });
+    expect(visitaQueToca({ ...revisada, hallazgos: [h('enviado'), h('por_verificar')] })).toEqual({
+      tipo: 'reinspeccion',
+      listas: 1,
+      faltan: 1,
+    });
     expect(visitaQueToca({ ...revisada, hallazgos: [h('comprometido'), h('cerrado')] })).toEqual({
       tipo: null,
       motivo: 'todavía no tiene reparaciones listas para comprobar',

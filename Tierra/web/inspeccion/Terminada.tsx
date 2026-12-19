@@ -1,15 +1,17 @@
 import { CircleCheck, CloudUpload } from 'lucide-react';
 import { NOMBRE_SEVERIDAD } from '../../src/dominio/nombres.ts';
 import { Marca } from '../compartido/Marca.tsx';
-import { nombreRecinto, useVisita } from './contexto.ts';
+import { encontrados, esReinspeccion, nombreRecinto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import type { Vista } from './visita-local.ts';
 
 /** La visita ya se cerró. Queda subir lo que falte. */
 export function Terminada({ vista }: { vista: Vista }) {
   const { estado } = useVisita();
   const { unidad, cobertura, hallazgos } = estado;
+  const reinspeccion = esReinspeccion(estado);
   const faltan = vista.porSubir + vista.archivosPorSubir;
-  const vigentes = hallazgos.filter((h) => h.estado !== 'descartado');
+  const vigentes = encontrados(estado);
   return (
     <main className="inicio">
       <Marca />
@@ -30,17 +32,21 @@ export function Terminada({ vista }: { vista: Vista }) {
         <div className="aviso bien" role="status">
           <CircleCheck size={20} aria-hidden />
           <div>
-            <strong>Todo quedó guardado.</strong> El responsable ya puede revisar el expediente. Puedes cerrar esta página.
+            <strong>Todo quedó guardado.</strong>{' '}
+            {reinspeccion
+              ? 'Lo que quedó bien se cierra, y lo demás vuelve a quien lo reparó.'
+              : 'El responsable ya puede revisar el expediente.'}{' '}
+            Puedes cerrar esta página.
           </div>
         </div>
       )}
       <dl className="cifras">
         <div>
-          <dt>Conformes</dt>
+          <dt>{reinspeccion ? 'Quedaron bien' : 'Conformes'}</dt>
           <dd className="dato">{cobertura.conformes}</dd>
         </div>
         <div>
-          <dt>Con hallazgo</dt>
+          <dt>{reinspeccion ? 'Siguen mal' : 'Con hallazgo'}</dt>
           <dd className="dato">{cobertura.hallazgos}</dd>
         </div>
         <div>
@@ -50,7 +56,7 @@ export function Terminada({ vista }: { vista: Vista }) {
       </dl>
       {vigentes.length > 0 && (
         <section className="columna">
-          <h2>Hallazgos</h2>
+          <h2>{reinspeccion ? 'Problemas nuevos' : 'Hallazgos'}</h2>
           <ul className="lista-hallazgos">
             {vigentes.map((h) => (
               <li key={h.id}>

@@ -4,12 +4,20 @@ import type { Medicion, PuntoRevision } from '../../src/dominio/tipos.ts';
 
 const TONO = { dentro: 'bien', fuera: 'grave', no_concluyente: 'leve', sin_tolerancia: '' } as const;
 
+interface Props {
+  medicion: Medicion;
+  punto: PuntoRevision | undefined;
+  /** Si hay más de una: cuál es esta. */
+  titulo?: string | undefined;
+}
+
 /** Una medición contra lo que admite la base, con su margen de error a la vista. */
-export function Medida({ medicion: m, punto }: { medicion: Medicion; punto: PuntoRevision | undefined }) {
+export function Medida({ medicion: m, punto, titulo }: Props) {
   const tope = Math.max(m.valor + m.margen, (m.tolerancia ?? 0) * 2) * 1.12;
   const en = (mm: number) => `${(100 * Math.max(0, Math.min(tope, mm))) / tope}%`;
   return (
     <figure className={`medida ${TONO[m.resultado]}`}>
+      {titulo && <h4>{titulo}</h4>}
       <div className="regla" aria-hidden>
         {m.tolerancia !== null && (
           <>

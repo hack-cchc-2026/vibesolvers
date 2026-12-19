@@ -2,7 +2,8 @@ import { Check, RotateCw, Smartphone, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { evaluarMedicion, GIRO_MINIMO } from '../../src/dominio/medicion.ts';
 import type { Medicion, Orden, TipoMedicion } from '../../src/dominio/tipos.ts';
-import { useVisita, verPunto } from './contexto.ts';
+import { verPunto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import { type EstadoMedidor, Medidor } from './medidor.ts';
 import { senal } from './senales.ts';
 import { leerSensor, permitirSensores } from './sensor.ts';
@@ -32,7 +33,7 @@ const SEGUNDA: Record<TipoMedicion, string> = {
 export function PanelMedir({ puntoPlan, orden, alCerrar, alRegistrar }: Props) {
   const { estado, voz, hacer } = useVisita();
   const punto = verPunto(estado, puntoPlan);
-  const tipo = punto?.revision.medicion?.tipo ?? 'plomo';
+  const tipo = punto?.indicacion.medicion?.tipo ?? 'plomo';
   const [intento, ponerIntento] = useState(0);
   const [previas] = useState(() => new Set(estado.mediciones.map((m) => m.id)));
   const hecha = estado.mediciones.findLast((m) => m.puntoPlan === puntoPlan && !previas.has(m.id));
@@ -44,11 +45,11 @@ export function PanelMedir({ puntoPlan, orden, alCerrar, alRegistrar }: Props) {
 
   if (!punto) return null;
   return (
-    <section className="medir" role="dialog" aria-modal="true" aria-label={`Medir: ${punto.revision.titulo}`}>
+    <section className="medir" role="dialog" aria-modal="true" aria-label={`Medir: ${punto.indicacion.titulo}`}>
       <header>
         <div>
-          <p className="sobre">{punto.elemento.nombre}</p>
-          <h2>{punto.revision.titulo}</h2>
+          <p className="sobre">{punto.lugar}</p>
+          <h2>{punto.indicacion.titulo}</h2>
         </div>
         <button type="button" className="redondo" aria-label="Cerrar" onClick={hecha ? alCerrar : cancelar}>
           <X size={20} aria-hidden />
@@ -57,7 +58,8 @@ export function PanelMedir({ puntoPlan, orden, alCerrar, alRegistrar }: Props) {
       {hecha ? (
         <Resultado
           medicion={hecha}
-          tolerancia={punto.revision.medicion?.tolerancia?.maximo ?? null}
+          tolerancia={punto.indicacion.medicion?.tolerancia?.maximo ?? null}
+          antes={punto.reparacion?.medicion ?? null}
           alRepetir={() => {
             previas.add(hecha.id);
             ponerIntento(intento + 1);
@@ -299,17 +301,19 @@ const TITULO: Record<Medicion['resultado'], string> = {
 interface PropsResultado {
   medicion: Medicion;
   tolerancia: number | null;
+  /** Lo que dio antes de la reparación, si se está comprobando una. */
+  antes: Medicion | null;
   alRepetir(): void;
   alSeguir(): void;
   alRegistrar(): void;
 }
 
-function Resultado({ medicion: m, tolerancia, alRepetir, alSeguir, alRegistrar }: PropsResultado) {
+function Resultado({ medicion: m, tolerancia, antes, alRepetir, alSeguir, alRegistrar }: PropsResultado) {
   const { vozVista } = useVisita();
   const { texto } = evaluarMedicion(m.valor, m.margen, tolerancia === null ? null : { maximo: tolerancia });
   const tono = m.resultado === 'dentro' ? 'bien' : m.resultado === 'fuera' ? 'grave' : 'media';
   // La escala llega bastante más allá del límite, para que se vea cuánto se pasa.
-  const tope = Math.max(tolerancia ? tolerancia * 2.5 : 0, m.valor + m.margen, 5) * 1.05;
+  const tope = Math.max(tolerancia ? tolerancia * 2.5 : 0, m.valor + m.margen, antes?.valor ?? 0, 5) * 1.05;
   const en = (v: number) => `${Math.max(0, Math.min(100, (v / tope) * 100))}%`;
   // Con el agente conversando, él pregunta si se registra: aquí no hay que decidir dos veces.
   const conversa = vozVista.estado !== 'apagada';
@@ -326,6 +330,7 @@ function Resultado({ medicion: m, tolerancia, alRepetir, alSeguir, alRegistrar }
           className="banda"
           style={{ left: en(m.valor - m.margen), right: `calc(100% - ${en(m.valor + m.margen)})` }}
         />
+        {antes && <i className="marca antes" style={{ left: en(antes.valor) }} />}
         <i className="marca" style={{ left: en(m.valor) }} />
         {tolerancia !== null && (
           <span className="dato" style={{ left: en(tolerancia) }}>
@@ -334,6 +339,7 @@ function Resultado({ medicion: m, tolerancia, alRepetir, alSeguir, alRegistrar }
         )}
       </div>
       <p className="ayuda">
+        {antes && <strong>Antes de repararlo daba {decimal(antes.valor)}. </strong>}
         Se midió con ± {decimal(m.margen)} de margen. El error del sensor, {decimal(Math.abs(m.sesgo))}, ya está
         descontado.
       </p>
@@ -343,7 +349,7 @@ function Resultado({ medicion: m, tolerancia, alRepetir, alSeguir, alRegistrar }
         </button>
         {m.resultado === 'fuera' && !conversa ? (
           <button type="button" className="boton principal" onClick={alRegistrar}>
-            <TriangleAlert size={18} aria-hidden /> Registrar
+            <TriangleAlert size={18} aria-hidden /> {antes ? 'Sigue mal' : 'Registrar'}
           </button>
         ) : (
           <button type="button" className="boton principal" onClick={alSeguir}>

@@ -3,7 +3,6 @@ import { resolverAviso } from '../casos/avisos.ts';
 import { decidir } from '../casos/coordinacion/decisiones.ts';
 import { proyectoDe } from '../casos/datos.ts';
 import { Rechazo } from '../casos/errores.ts';
-import { disponible } from '../casos/estado-visita.ts';
 import { verGestion } from '../casos/gestion.ts';
 import { verInicio } from '../casos/inicio.ts';
 import { ultimaImagen, verMarcha } from '../casos/marcha.ts';
@@ -59,9 +58,7 @@ export const rutasPanel = [
 
   // ─── La visita, vista desde el panel
 
-  ruta('GET', '/inspecciones/:id/marcha', { permiso: 'leer', inspeccion: 'id' }, ({ p, de }) =>
-    verMarcha(p, de('id'), { guia: disponible(p.arnes.falta), voz: disponible(p.voz.falta) }),
-  ),
+  ruta('GET', '/inspecciones/:id/marcha', { permiso: 'leer', inspeccion: 'id' }, ({ p, de }) => verMarcha(p, de('id'))),
   ruta(
     'GET',
     '/inspecciones/:id/camara',

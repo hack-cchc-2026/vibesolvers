@@ -1,8 +1,19 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, KeyRound, Plus, RefreshCw, Send, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Send,
+  Undo2,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'wouter';
 import type { VistaHallazgo, VistaUnidad } from '../../src/casos/unidades.ts';
-import { estaAbierto } from '../../src/dominio/hallazgos.ts';
+import { estaAbierto, estaEnviado } from '../../src/dominio/hallazgos.ts';
+import { NOMBRE_ESTADO } from '../../src/dominio/nombres.ts';
 import { diaDe, diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import type { Punto2D } from '../../src/dominio/tipos.ts';
 import { cuantoFalta, haceCuanto } from '../compartido/fechas.ts';
@@ -11,6 +22,7 @@ import { Filtros, useFiltro } from '../expediente/Filtros.tsx';
 import { Mapa } from '../expediente/Mapa.tsx';
 import { useDatos, useHacer, usePanel } from './datos.ts';
 import { Avance, Cabecera, Cargando, EtiquetaSeveridad, EtiquetaUnidad } from './piezas.tsx';
+import { Programar } from './Programar.tsx';
 import { Agregar } from './unidad/Agregar.tsx';
 import { Aprobar } from './unidad/Aprobar.tsx';
 import { Apta } from './unidad/Apta.tsx';
@@ -33,7 +45,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
   const [busqueda, buscar] = useSearchParams();
   const [apuntando, apuntar] = useState<Apuntando>(null);
   const [nuevo, ponerNuevo] = useState<Punto2D | null>(null);
-  const [abierto, abrir] = useState<'aprobar' | 'apta' | null>(null);
+  const [abierto, abrir] = useState<'aprobar' | 'apta' | 'programar' | null>(null);
   const { filtro, filtrar, visibles } = useFiltro(u.hallazgos);
   const elegido = u.hallazgos.find((h) => h.id === busqueda.get('hallazgo')) ?? null;
   const elegir = (id: string | null) => buscar(id ? { hallazgo: id } : {}, { replace: elegido !== null });
@@ -56,6 +68,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
   const { expediente, unidad } = u;
   const ultima = u.inspecciones.findLast((i) => i.estado !== 'programada');
   const armando = ultima?.estado === 'cerrada';
+  const reinspeccion = ultima?.tipo === 'reinspeccion';
   const puedeCorregir = puede('gestionar') && expediente?.estado === 'en_revision' && !armando;
   return (
     <ContextoExpediente value={expuesto}>
@@ -71,6 +84,11 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
           {puedeCorregir && (
             <button type="button" className="boton principal" onClick={() => abrir('aprobar')}>
               <Send size={17} aria-hidden /> Aprobar el expediente
+            </button>
+          )}
+          {puede('gestionar') && u.toca.tipo === 'reinspeccion' && (
+            <button type="button" className="boton principal" onClick={() => abrir('programar')}>
+              <ClipboardList size={17} aria-hidden /> Programar la reinspección
             </button>
           )}
           {puede('gestionar') && u.apta.puede && !unidad.apta && (
@@ -92,7 +110,8 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
         {ultima && (ultima.estado === 'en_curso' || armando) && (
           <p className={`aviso ${armando ? 'leve' : 'ia'}`}>
             <span>
-              {armando ? 'Se está armando el expediente.' : `${ultima.inspector.nombre} está inspeccionando ahora.`}{' '}
+              {!armando && `${ultima.inspector.nombre} está ${reinspeccion ? 'comprobando las reparaciones' : 'inspeccionando'} ahora.`}
+              {armando && (reinspeccion ? 'Se está anotando lo que se vio en la reinspección.' : 'Se está armando el expediente.')}{' '}
               <Link href={`/vivo/${ultima.id}`}>{armando ? 'Ver en qué va' : 'Seguir en vivo'}</Link>
             </span>
           </p>
@@ -119,7 +138,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
               alElegir={elegir}
               alTocarLugar={apuntando ? tocarLugar : undefined}
             />
-            {ultima && <Avance cobertura={ultima.cobertura} />}
+            {ultima && <Avance cobertura={ultima.cobertura} tipo={ultima.tipo} />}
           </section>
 
           <div className="lado">
@@ -130,7 +149,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
                   key={elegido.id}
                   unidad={u}
                   hallazgo={elegido}
-                  puedeCorregir={puedeCorregir}
+                  puedeCorregir={puedeCorregir && elegido.inspeccion === expediente.inspeccion}
                   alMover={() => apuntar({ que: 'mover', hallazgo: elegido })}
                 />
               </>
@@ -158,7 +177,12 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
                 )}
                 {u.inspecciones.length === 0 && (
                   <p className="vacio">
-                    Todavía no se inspecciona. <Link href="/">Programa la visita desde Inicio</Link>.
+                    Todavía no se inspecciona.{' '}
+                    {puede('gestionar') && (
+                      <button type="button" className="enlace" onClick={() => abrir('programar')}>
+                        Programar la visita
+                      </button>
+                    )}
                   </p>
                 )}
               </>
@@ -173,6 +197,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
           <Aprobar unidad={u} expediente={expediente} elegir={elegir} alCerrar={() => abrir(null)} />
         )}
         {abierto === 'apta' && <Apta unidad={u} alCerrar={() => abrir(null)} />}
+        {abierto === 'programar' && <Programar unidad={unidad.id} alCerrar={() => abrir(null)} />}
       </div>
     </ContextoExpediente>
   );
@@ -295,6 +320,7 @@ function Lista({ hallazgos, contrapartes, elegir, children }: PropsLista) {
                   {nombreDe(contrapartes, h.contraparte) ?? 'Falta decir quién repara'}
                   {h.estado === 'por_confirmar' && ', falta confirmarlo'}
                   {h.estado === 'confirmado' && h.motivos.length > 0 && ', conviene mirarlo'}
+                  {estaEnviado(h) && `, ${NOMBRE_ESTADO[h.estado].toLowerCase()}`}
                 </small>
               </span>
               <EtiquetaSeveridad severidad={h.severidad} />

@@ -27,8 +27,8 @@ function cargar(base: EstadoVisita, reloj: () => Date): AlmacenMemoria {
   almacen.cargar('inspecciones', [base.inspeccion]);
   almacen.cargar('puntos', base.base);
   almacen.cargar('plan', base.plan);
-  almacen.cargar('hallazgos', base.hallazgos);
-  almacen.cargar('mediciones', base.mediciones);
+  almacen.cargar('hallazgos', [...base.reparaciones.map((r) => r.hallazgo), ...base.hallazgos]);
+  almacen.cargar('mediciones', [...base.reparaciones.flatMap((r) => r.medicion ?? []), ...base.mediciones]);
   almacen.cargar('capturas', base.capturas);
   almacen.cargar('turnos', base.turnos);
   // De lo que ya subió basta saber qué creó cada operación: con eso se resuelven las referencias.
@@ -58,7 +58,8 @@ export function verConPendientes(
       if (!(e instanceof Rechazo)) console.warn('copia local:', e);
     }
   }
-  return verVisita(p, base.inspeccion.id, { guia: base.guia, voz: base.voz });
+  const { guia, voz, reparaciones } = base;
+  return verVisita(p, base.inspeccion.id, { guia, voz, reparaciones });
 }
 
 /** Por qué las reglas no dejan hacer esto ahora, o nulo si se puede. Se sabe sin preguntar al servidor. */

@@ -58,6 +58,9 @@ export function verCasoExterno(p: P, envio: string): VistaExterna {
         motivos: [],
         revisar: [],
         evidencias: h.evidencias.filter(esSuyo),
+        comprobaciones: h.comprobaciones
+          .filter((c) => c.resultado !== 'sin_revisar')
+          .map((c) => ({ ...c, inspector: null })),
         estimacion: conCostos ? h.estimacion : null,
       }),
     );

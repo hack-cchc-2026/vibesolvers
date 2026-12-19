@@ -6,6 +6,7 @@ import { Rechazo } from '../errores.ts';
 import type { Puertos } from '../puertos.ts';
 import { escribirFichas, hallazgosDe, sinFicha } from './fichas.ts';
 import { escribirInforme } from './informe.ts';
+import { aplicarReinspeccion } from './reinspeccion.ts';
 import { segundaPasada } from './segunda-pasada.ts';
 import { Trabajo } from './trabajo.ts';
 
@@ -15,19 +16,27 @@ import { Trabajo } from './trabajo.ts';
  * a la mitad, sigue desde ahí. Sin agentes, el expediente sale igual, con las reglas, y lo dice.
  */
 
+const esReinspeccion = ({ visita }: Trabajo) => visita.inspeccion.tipo === 'reinspeccion';
+
+/** Cuánto del video se volvió a mirar en busca de fallas que no se registraron. */
+function delVideo({ avance }: Trabajo): string | null {
+  const total = avance.tramos?.length ?? 0;
+  const sinMirar = total - avance.revisados.length;
+  if (total === 0) return 'La visita no tiene video, así que no hubo segunda pasada';
+  if (sinMirar === total) return 'Nadie revisó el video para buscar fallas que no se registraron';
+  return sinMirar > 0 ? `${sinMirar} de ${total} tramos del video quedaron sin la segunda pasada` : null;
+}
+
 /** Lo que el expediente tiene que decir de sí mismo para que nadie crea que se hizo más. */
 function observacionesDe(t: Trabajo): string[] {
   const observaciones: string[] = [];
-  const total = t.avance.tramos?.length ?? 0;
-  const sinMirar = total - t.avance.revisados.length;
   const pendientes = hallazgosDe(t).filter(sinFicha).length;
   if (t.sinAgentes) observaciones.push(`${t.sinAgentes}. Se armó solo con las reglas`);
-  if (total === 0) {
-    observaciones.push('La visita no tiene video, así que no hubo segunda pasada');
-  } else if (sinMirar === total) {
-    observaciones.push('Nadie revisó el video para buscar fallas que no se registraron');
-  } else if (sinMirar > 0) {
-    observaciones.push(`${sinMirar} de ${total} tramos del video quedaron sin la segunda pasada`);
+  if (esReinspeccion(t)) {
+    observaciones.push('Son daños que aparecieron al volver a comprobar las reparaciones');
+  } else {
+    const video = delVideo(t);
+    if (video) observaciones.push(video);
   }
   if (pendientes > 0) {
     const cuales = pendientes === 1 ? '1 hallazgo quedó' : `${pendientes} hallazgos quedaron`;
@@ -58,17 +67,29 @@ function guardarExpediente(t: Trabajo, informe: Pick<Expediente, 'resumen' | 're
       informe.redactadoPor === 'agente' ? 'redactor' : 'sistema',
       'armar',
     );
-    almacen.cambiar('inspecciones', t.id, { estado: 'consolidada' }, 'sistema', 'consolidar');
-    resolverAvisosDe(t.p, { inspeccion: t.id }, ['agente_fallo'], 'sistema', 'El expediente quedó armado');
+    terminar(t, 'El expediente quedó armado');
   });
+}
+
+function terminar({ p, id }: Trabajo, como: string): void {
+  p.almacen.cambiar('inspecciones', id, { estado: 'consolidada' }, 'sistema', 'consolidar');
+  resolverAvisosDe(p, { inspeccion: id }, ['agente_fallo'], 'sistema', como);
 }
 
 export async function consolidar(p: Puertos, tarea: Tarea): Promise<void> {
   if (p.almacen.exigir('inspecciones', tarea.clave).estado !== 'cerrada') return;
   const t = new Trabajo(p, tarea);
   if (tarea.intentos === 1) programarCuentas(p, t.id);
+  if (esReinspeccion(t)) {
+    aplicarReinspeccion(p, t.id);
+    // Si no apareció ningún daño nuevo, no hay otro expediente que aprobar.
+    if (hallazgosDe(t).length === 0) return terminar(t, 'La reinspección quedó al día');
+  }
   // Las fichas no esperan al video. Las de lo que aparezca en él se escriben después.
-  const partes = await Promise.allSettled([segundaPasada(t), escribirFichas(t)]);
+  const partes = await Promise.allSettled([
+    esReinspeccion(t) ? undefined : segundaPasada(t),
+    escribirFichas(t),
+  ]);
   for (const parte of partes) if (parte.status === 'rejected') throw parte.reason;
   await escribirFichas(t);
   t.exigirCompleto();

@@ -1,6 +1,7 @@
-import { AudioLines, CloudOff, Ruler, Video } from 'lucide-react';
+import { AudioLines, CloudOff, Layers, Ruler, Video } from 'lucide-react';
 import { useState } from 'react';
 import { Marca } from '../compartido/Marca.tsx';
+import { esReinspeccion } from '../compartido/visita.ts';
 import { useVisita } from './contexto.ts';
 import { permitirSonido } from './senales.ts';
 import { permitirSensores } from './sensor.ts';
@@ -11,6 +12,8 @@ export function Inicio({ alEntrar }: { alEntrar(): void }) {
   const { inspeccion, unidad, proyecto, cobertura, guia } = estado;
   const [entrando, ponerEntrando] = useState(false);
   const sigue = inspeccion.estado === 'en_curso';
+  const reinspeccion = esReinspeccion(estado);
+  const recintos = cobertura.porRecinto.filter((r) => r.total > 0).length;
 
   async function entrar(conversando: boolean) {
     ponerEntrando(true);
@@ -30,14 +33,20 @@ export function Inicio({ alEntrar }: { alEntrar(): void }) {
       <Marca />
       <header>
         <p className="sobre">
-          {inspeccion.tipo === 'reinspeccion' ? 'Reinspección' : 'Inspección'} · {proyecto.nombre}
+          {reinspeccion ? 'Reinspección' : 'Inspección'} · {proyecto.nombre}
         </p>
         <h1>{unidad.nombre}</h1>
         <p className="ayuda">
           {inspeccion.inspector.nombre} ·{' '}
           {sigue
             ? `quedan ${cobertura.pendientes} de ${cobertura.total} puntos`
-            : `${cobertura.total} puntos en ${cobertura.porRecinto.filter((r) => r.total > 0).length} recintos`}
+            : `${cobertura.total} ${
+                reinspeccion
+                  ? cobertura.total === 1
+                    ? 'reparación por comprobar'
+                    : 'reparaciones por comprobar'
+                  : 'puntos'
+              } en ${recintos} ${recintos === 1 ? 'recinto' : 'recintos'}`}
         </p>
       </header>
 
@@ -46,8 +55,19 @@ export function Inicio({ alEntrar }: { alEntrar(): void }) {
           <li>
             <AudioLines size={22} aria-hidden />
             <div>
-              <strong>Un agente de IA te guía por voz.</strong> Te dice qué mirar y anota lo que encuentres. Nada queda
-              registrado sin que tú lo aceptes.
+              <strong>Un agente de IA te guía por voz.</strong>{' '}
+              {reinspeccion
+                ? 'Te lleva a cada reparación y anota si quedó bien. Eso lo decides tú.'
+                : 'Te dice qué mirar y anota lo que encuentres. Nada queda registrado sin que tú lo aceptes.'}
+            </div>
+          </li>
+        )}
+        {reinspeccion && (
+          <li>
+            <Layers size={22} aria-hidden />
+            <div>
+              <strong>Comparas con la foto original.</strong> Puedes ponerla encima de la cámara para mirar desde el
+              mismo lugar.
             </div>
           </li>
         )}

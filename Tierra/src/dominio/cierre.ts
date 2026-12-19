@@ -44,21 +44,26 @@ export function estadoUnidad(datos: Situacion): EstadoUnidad {
 }
 
 /** Qué visita corresponde hacer ahora, o por qué todavía ninguna: el motivo sigue al nombre de la unidad. */
-export type VisitaQueToca = { tipo: Inspeccion['tipo'] } | { tipo: null; motivo: string };
+export type VisitaQueToca =
+  | { tipo: 'inicial' }
+  /** Con cuántas reparaciones avisadas se vuelve, y cuántos hallazgos siguen esperando la suya. */
+  | { tipo: 'reinspeccion'; listas: number; faltan: number }
+  | { tipo: null; motivo: string };
 
 /**
  * Se vuelve a la vivienda cuando alguien avisó que reparó algo. Una inspección completa se hace al
  * principio, o de nuevo si ya no queda nada abierto.
  */
 export function visitaQueToca({ unidad, inspecciones, expedientes, hallazgos }: Situacion): VisitaQueToca {
-  const no = (motivo: string) => ({ tipo: null, motivo });
+  const no = (motivo: string): VisitaQueToca => ({ tipo: null, motivo });
   if (unidad.apta) return no('ya está apta');
   const abierta = inspecciones.find((i) => i.estado !== 'consolidada');
   if (abierta) return no(`ya tiene la inspección ${abierta.id} sin terminar`);
   if (expedientes.some((e) => e.estado !== 'aprobado')) return no('tiene un expediente sin aprobar');
-  if (hallazgos.some((h) => h.estado === 'por_verificar')) return { tipo: 'reinspeccion' };
-  if (hallazgos.some(estaAbierto)) return no('todavía no tiene reparaciones listas para comprobar');
-  return { tipo: 'inicial' };
+  const abiertos = hallazgos.filter(estaAbierto).length;
+  const listas = hallazgos.filter((h) => h.estado === 'por_verificar').length;
+  if (listas > 0) return { tipo: 'reinspeccion', listas, faltan: abiertos - listas };
+  return abiertos > 0 ? no('todavía no tiene reparaciones listas para comprobar') : { tipo: 'inicial' };
 }
 
 /** Si el responsable puede darla por apta, y si no, por qué. */

@@ -1,12 +1,29 @@
 import { useState } from 'react';
+import type { Cobertura } from '../../src/dominio/plan.ts';
 import { Hoja } from '../compartido/Hoja.tsx';
-import { nombreRecinto, useVisita } from './contexto.ts';
+import { esReinspeccion, nombreRecinto } from '../compartido/visita.ts';
+import { useVisita } from './contexto.ts';
 import type { Abierto } from './Recorrido.tsx';
+
+const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
+
+/** Qué pasa al cerrar una reinspección: no hay nada más que aprobar, lo visto en terreno decide. */
+function Comprobadas({ conformes, hallazgos }: Cobertura) {
+  return (
+    <p>
+      {conformes > 0 && `${cuantas(conformes, 'reparación quedó bien y se cierra', 'reparaciones quedaron bien y se cierran')}. `}
+      {hallazgos > 0 &&
+        `${cuantas(hallazgos, 'sigue mal: se le pide a quien la hizo que vuelva', 'siguen mal: se les pide a quienes las hicieron que vuelvan')}, con la foto y lo que anotaste. `}
+      Después de cerrar no se puede seguir agregando.
+    </p>
+  );
+}
 
 /** Cerrar la visita. Si falta algo se puede igual, pero queda escrito por qué. */
 export function HojaCierre({ abrir, alCerrar }: { abrir(que: Abierto): void; alCerrar(): void }) {
   const { estado, voz, hacer } = useVisita();
   const { cobertura, hallazgos } = estado;
+  const reinspeccion = esReinspeccion(estado);
   const sinResponder = hallazgos.filter((h) => h.estado === 'propuesto').length;
   const [motivo, ponerMotivo] = useState('');
   const faltan = cobertura.pendientes;
@@ -18,7 +35,7 @@ export function HojaCierre({ abrir, alCerrar }: { abrir(que: Abierto): void; alC
 
   return (
     <Hoja
-      titulo={faltan > 0 ? `Faltan ${faltan} puntos` : 'Cerrar la visita'}
+      titulo={faltan > 0 ? `Faltan ${cuantas(faltan, 'punto', 'puntos')}` : 'Cerrar la visita'}
       alCerrar={alCerrar}
       pie={
         <>
@@ -60,9 +77,15 @@ export function HojaCierre({ abrir, alCerrar }: { abrir(que: Abierto): void; alC
                 placeholder="Por ejemplo: el segundo dormitorio está con llave"
                 onChange={(e) => ponerMotivo(e.target.value)}
               />
-              <small>Lo que falta queda como «sin revisar», con este motivo a la vista del responsable.</small>
+              <small>
+                {reinspeccion
+                  ? 'Lo que falta queda esperando otra visita, con este motivo a la vista del responsable.'
+                  : 'Lo que falta queda como «sin revisar», con este motivo a la vista del responsable.'}
+              </small>
             </label>
           </>
+        ) : reinspeccion ? (
+          <Comprobadas {...cobertura} />
         ) : (
           <p>
             Se revisaron los {cobertura.total} puntos: {cobertura.conformes} conformes y {cobertura.hallazgos} con

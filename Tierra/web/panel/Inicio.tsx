@@ -5,6 +5,7 @@ import {
   CalendarX,
   ChevronRight,
   ClipboardCheck,
+  ClipboardList,
   DoorOpen,
   Hand,
   KeyRound,
@@ -31,6 +32,7 @@ import { EnlaceCelular, Programar } from './Programar.tsx';
 
 const CASO: Record<Pendiente['tipo'], { Icono: LucideIcon; tono: string; boton: string }> = {
   aprobar: { Icono: ClipboardCheck, tono: 'leve', boton: 'Revisar' },
+  comprobar: { Icono: ClipboardList, tono: 'leve', boton: 'Ver' },
   apta: { Icono: KeyRound, tono: 'bien', boton: 'Decidir' },
   rechazo: { Icono: Hand, tono: 'grave', boton: 'Decidir' },
   ambiguo: { Icono: MessageCircleQuestionMark, tono: 'media', boton: 'Leer' },
@@ -57,7 +59,7 @@ function destinoDe({ tipo, caso }: Pendiente): string | null {
 export function Inicio() {
   const { data, error } = useDatos<DatosInicio>('/inicio');
   const { puede } = usePanel();
-  const [programando, ponerProgramando] = useState(false);
+  const [programando, programar] = useState<{ unidad?: string | undefined } | null>(null);
   if (!data) return <Cargando error={error} />;
   const { bandeja, visitas, unidades, porAbrir, ahora } = data;
   const hoy = diaDe(new Date(ahora));
@@ -65,7 +67,7 @@ export function Inicio() {
     <div className="pagina">
       <Cabecera titulo={data.proyecto.nombre} bajada={diaEnPalabras(hoy)}>
         {puede('gestionar') && (
-          <button type="button" className="boton principal" onClick={() => ponerProgramando(true)}>
+          <button type="button" className="boton principal" onClick={() => programar({})}>
             <Plus size={18} aria-hidden /> Programar inspección
           </button>
         )}
@@ -80,7 +82,7 @@ export function Inicio() {
         ) : (
           <ul className="bandeja">
             {bandeja.map((x) => (
-              <Espera key={x.id} pendiente={x} ahora={ahora} />
+              <Espera key={x.id} pendiente={x} ahora={ahora} programar={() => programar({ unidad: x.caso.unidad })} />
             ))}
           </ul>
         )}
@@ -169,17 +171,24 @@ export function Inicio() {
         </div>
       </section>
 
-      {programando && <Programar inicio={data} alCerrar={() => ponerProgramando(false)} />}
+      {programando && <Programar {...programando} alCerrar={() => programar(null)} />}
     </div>
   );
 }
 
-function Espera({ pendiente: x, ahora }: { pendiente: Pendiente; ahora: string }) {
+interface PropsEspera {
+  pendiente: Pendiente;
+  ahora: string;
+  programar(): void;
+}
+
+function Espera({ pendiente: x, ahora, programar }: PropsEspera) {
   const { Icono, tono, boton } = CASO[x.tipo];
   const { puede } = usePanel();
   const { hacer, ocupado } = useHacer();
   const destino = destinoDe(x);
-  const esAviso = x.tipo !== 'aprobar' && x.tipo !== 'apta';
+  // Lo demás se va solo cuando se hace lo que pide.
+  const esAviso = x.tipo !== 'aprobar' && x.tipo !== 'apta' && x.tipo !== 'comprobar';
   return (
     <li className={tono}>
       <Icono size={20} aria-hidden />
@@ -200,23 +209,31 @@ function Espera({ pendiente: x, ahora }: { pendiente: Pendiente; ahora: string }
           </button>
         )}
         {destino && (
-          <Link href={destino} className="boton chico">
+          <Link href={destino} className={`boton chico${x.tipo === 'comprobar' ? ' plano' : ''}`}>
             {boton}
           </Link>
+        )}
+        {x.tipo === 'comprobar' && puede('gestionar') && (
+          <button type="button" className="boton chico" onClick={programar}>
+            Programar
+          </button>
         )}
       </span>
     </li>
   );
 }
 
-const QUE_PASA: Record<string, string> = {
-  programada: 'Por empezar',
-  en_curso: 'En curso',
-  cerrada: 'Armando el expediente',
-};
+function queHace({ estado, tipo }: VisitaEnMarcha): string {
+  if (estado === 'programada') return 'Por empezar';
+  if (estado === 'en_curso') return 'En curso';
+  return tipo === 'reinspeccion' ? 'Anotando lo que se vio' : 'Armando el expediente';
+}
+
+const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
 
 function EnTerreno({ visita: v }: { visita: VisitaEnMarcha }) {
   const { puede } = usePanel();
+  const { hacer, ocupado } = useHacer();
   const [, ir] = useLocation();
   const [enlace, ponerEnlace] = useState(false);
   const vivo = v.estado !== 'programada';
@@ -225,26 +242,45 @@ function EnTerreno({ visita: v }: { visita: VisitaEnMarcha }) {
       <header>
         <h3>{v.nombreUnidad}</h3>
         <span className={`etiqueta ${vivo ? 'ia' : ''}`}>
-          {v.estado === 'en_curso' && <Radio size={13} aria-hidden />} {QUE_PASA[v.estado]}
+          {v.estado === 'en_curso' && <Radio size={13} aria-hidden />} {queHace(v)}
         </span>
       </header>
       <p>
         {v.inspector.nombre}
-        {v.programadaPara && !vivo && <small>, {diaEnPalabras(v.programadaPara)}</small>}
+        <small>
+          {v.tipo === 'reinspeccion' && ', reinspección'}
+          {v.programadaPara && !vivo && `, ${diaEnPalabras(v.programadaPara)}`}
+        </small>
       </p>
-      {vivo && <Avance cobertura={v.cobertura} />}
+      {vivo && <Avance cobertura={v.cobertura} tipo={v.tipo} />}
       <footer>
         {vivo ? (
           <button type="button" className="boton chico" onClick={() => ir(`/vivo/${v.id}`)}>
             {v.estado === 'en_curso' ? 'Seguir en vivo' : 'Ver el avance'}
           </button>
         ) : (
-          <small>{v.cobertura.total} puntos por revisar</small>
+          <small>
+            {v.tipo === 'reinspeccion'
+              ? cuantas(v.cobertura.total, 'reparación por comprobar', 'reparaciones por comprobar')
+              : cuantas(v.cobertura.total, 'punto por revisar', 'puntos por revisar')}
+          </small>
         )}
         {v.estado !== 'cerrada' && puede('gestionar') && (
-          <button type="button" className="boton plano chico" onClick={() => ponerEnlace(true)}>
-            <Smartphone size={16} aria-hidden /> Abrir en el celular
-          </button>
+          <span className="acciones">
+            {!vivo && (
+              <button
+                type="button"
+                className="boton plano chico"
+                disabled={ocupado}
+                onClick={() => hacer('DELETE', `/inspecciones/${v.id}`, undefined, 'Visita cancelada')}
+              >
+                Cancelar
+              </button>
+            )}
+            <button type="button" className="boton plano chico" onClick={() => ponerEnlace(true)}>
+              <Smartphone size={16} aria-hidden /> Abrir en el celular
+            </button>
+          </span>
         )}
       </footer>
       {enlace && <EnlaceCelular inspeccion={v.id} alCerrar={() => ponerEnlace(false)} />}

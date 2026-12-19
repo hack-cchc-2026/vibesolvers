@@ -1,5 +1,6 @@
 import { cobertura, type Cobertura, proximosPuntos } from '../dominio/plan.ts';
 import { ordenarHallazgos } from '../dominio/hallazgos.ts';
+import type { Reparacion } from '../dominio/reinspeccion.ts';
 import type {
   Captura,
   Hallazgo,
@@ -22,6 +23,22 @@ export interface Disponible {
   falta: string | null;
 }
 
+/** Una foto para comparar: cómo estaba, cómo se vio la última vez que se volvió, o la que mandó quien reparó. */
+export interface FotoParaComparar {
+  momento: 'antes' | 'regreso' | 'empresa';
+  clave: string;
+  /** Sus medidas y el daño marcado, si la tomó el inspector. */
+  captura: Pick<Captura, 'ancho' | 'alto' | 'marca'> | null;
+}
+
+/** Una reparación por comprobar, con lo que hace falta para saber si quedó bien. */
+export interface ReparacionVista extends Reparacion {
+  /** Como se la nombra a quien repara: «punto 3». */
+  numero: number | null;
+  contraparte: string | null;
+  fotos: FotoParaComparar[];
+}
+
 export interface EstadoVisita {
   /** Hora del servidor, para que el celular cuente los segundos igual que nosotros. */
   ahora: string;
@@ -41,9 +58,14 @@ export interface EstadoVisita {
   turnos: Turno[];
   /** Lo que el celular ya subió: la clave de cada operación y lo que creó. */
   hechas: Record<string, string | null>;
+  /** Vacío si no es una reinspección. */
+  reparaciones: ReparacionVista[];
   guia: Disponible;
   voz: Disponible;
 }
+
+/** Lo que el celular no puede deducir solo: se lo queda de la última vez que habló con el servidor. */
+export type DelServidor = Pick<EstadoVisita, 'guia' | 'voz' | 'reparaciones'>;
 
 export const disponible = (falta: { message: string; falta: string } | null): Disponible => ({
   disponible: falta === null,
@@ -52,11 +74,7 @@ export const disponible = (falta: { message: string; falta: string } | null): Di
 });
 
 /** Todo lo que necesita el celular para seguir la visita, también sin señal. */
-export function verVisita(
-  p: SoloDatos,
-  id: string,
-  servicios: Pick<EstadoVisita, 'guia' | 'voz'>,
-): EstadoVisita {
+export function verVisita(p: SoloDatos, id: string, delServidor: DelServidor): EstadoVisita {
   const { inspeccion, unidad, planta, base, plan } = visitaDe(p, id);
   const { almacen } = p;
   const actual = plan.find((x) => x.id === inspeccion.puntoActual);
@@ -83,7 +101,7 @@ export function verVisita(
     hechas: Object.fromEntries(
       almacen.buscar('acciones', { inspeccion: id }).map((a) => [a.id, a.creado] as const),
     ),
-    ...servicios,
+    ...delServidor,
   };
 }
 

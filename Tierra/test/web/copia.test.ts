@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { EstadoVisita } from '../../src/casos/estado-visita.ts';
 import type { Operacion } from '../../src/casos/operaciones.ts';
 import { type Pendiente, porQueNo, verConPendientes } from '../../web/inspeccion/copia.ts';
-import { clave, JPEG, lecturas, visitaDePrueba } from '../apoyo/visita.ts';
+import { enReparacion } from '../apoyo/reinspeccion.ts';
+import { clave, JPEG, lecturas, programada, visitaDePrueba } from '../apoyo/visita.ts';
 
 const CUANDO = '2026-12-19T15:00:00.000Z';
 
@@ -35,6 +36,20 @@ function comparable(e: EstadoVisita) {
     mediciones,
     capturas,
   });
+}
+
+/** Sube la cola en orden, como la sube el celular cuando vuelve la señal. */
+async function subir({ celular, aqui }: Pick<Awaited<ReturnType<typeof programada>>, 'celular' | 'aqui'>, cola: Pendiente[]) {
+  for (const { clave, ms, cuando, ...x } of cola) {
+    const { puntoPlan: punto, hallazgo, orden } = x.clase === 'captura' ? x.foto : ({} as Record<string, null>);
+    const de = Object.entries({ punto, hallazgo, orden }).flatMap(([k, valor]) => (valor ? [[k, valor]] : []));
+    const consulta = new URLSearchParams([['ms', String(ms)], ['ancho', '100'], ['alto', '100'], ...de]);
+    const r =
+      x.clase === 'captura'
+        ? await celular.enProyecto('PUT', `${aqui}/capturas/${clave}?${consulta}`, JPEG, { 'content-type': 'image/jpeg' })
+        : await celular.enProyecto('POST', `${aqui}/operaciones`, { clave, ms, cuando, operacion: x.operacion });
+    expect(r.status, await r.clone().text()).toBe(200);
+  }
 }
 
 describe('la copia del celular', () => {
@@ -80,27 +95,51 @@ describe('la copia del celular', () => {
     expect(local.hallazgos).toMatchObject([{ titulo: 'Marco desaplomado', x: 4400, y: 2900 }]);
     expect(local.capturas).toMatchObject([{ clave: `sin-subir:${foto}`, hallazgo: local.hallazgos[0]!.id }]);
 
-    for (const x of cola) {
-      const r =
-        x.clase === 'captura'
-          ? await v.celular.enProyecto(
-              'PUT',
-              `${v.aqui}/capturas/${x.clave}?ms=${x.ms}&ancho=100&alto=100&hallazgo=${registrado}`,
-              JPEG,
-              { 'content-type': 'image/jpeg' },
-            )
-          : await v.celular.enProyecto('POST', `${v.aqui}/operaciones`, {
-              clave: x.clave,
-              ms: x.ms,
-              cuando: x.cuando,
-              operacion: x.operacion,
-            });
-      expect(r.status, await r.clone().text()).toBe(200);
-    }
+    await subir(v, cola);
     const servidor = await v.ver();
     expect(comparable(local)).toEqual(comparable(servidor));
     // Lo que el servidor ya tiene no se vuelve a aplicar, aunque siga en la cola.
     expect(verConPendientes(servidor, cola, v.tiempo.reloj)).toBe(servidor);
+  });
+
+  test('en una reinspección también: lo medido, cómo quedó cada reparación y sus fotos', async () => {
+    const v = await enReparacion({
+      ademas: async (x) => {
+        const puntoPlan = x.punto('PR-01', 'puerta-bano').id;
+        await x.operar({ tipo: 'medicion', puntoPlan, lecturas: lecturas(7), giro: 176 });
+        const marco = { elemento: 'puerta-bano', titulo: 'Marco desaplomado', descripcion: 'Está inclinado' };
+        await x.operar({ tipo: 'hallazgo', puntoPlan, ...marco, partida: 'puertas', severidad: 'media' });
+      },
+    });
+    await v.reparan('HAL-0001', 'HAL-0003');
+    const visita = await programada(v, v.jefe, 'casa-12');
+    const base = await visita.ver();
+    const punto = (hallazgo: string) => base.plan.find((x) => x.reparacion === hallazgo)!.id;
+    const sobre = (n: number, conClave = clave()) => ({ clave: conClave, ms: n * 10_000, cuando: CUANDO });
+    const sigueMal = clave();
+    const operaciones: [string, Operacion][] = [
+      [clave(), { tipo: 'iniciar' }],
+      [clave(), { tipo: 'medicion', puntoPlan: punto('HAL-0003'), lecturas: lecturas(5), giro: 176 }],
+      [sigueMal, { tipo: 'resultado', puntoPlan: punto('HAL-0003'), resolucion: { estado: 'hallazgo', motivo: 'Sigue chueco' } }],
+      [clave(), { tipo: 'resultado', puntoPlan: punto('HAL-0001'), resolucion: { estado: 'conforme' } }],
+    ];
+    const foto = { ancho: 100, alto: 100, puntoPlan: punto('HAL-0003'), hallazgo: 'HAL-0003', orden: `ORD-${sigueMal}` };
+    const cola: Pendiente[] = [
+      ...operaciones.map(([c, operacion], i): Pendiente => ({ ...sobre(i, c), clase: 'operacion', operacion })),
+      { ...sobre(5), clase: 'captura', foto },
+    ];
+
+    const local = verConPendientes(base, cola, v.tiempo.reloj);
+    expect(local.cobertura).toMatchObject({ conformes: 1, hallazgos: 1, pendientes: 0 });
+    expect(local.capturas).toMatchObject([{ hallazgo: 'HAL-0003', etapa: 'despues' }]);
+    // Falta la foto de la otra, que se pide al anotar cómo quedó.
+    expect(local.inspeccion.ordenes).toMatchObject([{ tipo: 'capturar', hallazgo: 'HAL-0001', de: 'celular' }]);
+    // Las reparaciones no son hallazgos de esta visita, aunque el celular las tenga a mano.
+    expect(local.hallazgos).toEqual([]);
+    expect(local.reparaciones).toEqual(base.reparaciones);
+
+    await subir(visita, cola);
+    expect(comparable(local)).toEqual(comparable(await visita.ver()));
   });
 
   test('lo que se hace sobre algo recién creado se entiende antes y después de subir', async () => {

@@ -47,11 +47,12 @@ export interface Visita {
   reparaciones: Map<string, Reparacion>;
 }
 
-function reparacionDe(p: P, hallazgo: string): Reparacion {
-  return {
-    hallazgo: p.almacen.exigir('hallazgos', hallazgo),
-    medicion: p.almacen.buscar('mediciones', { hallazgo }).findLast((m) => m.resultado === 'fuera') ?? null,
-  };
+/** Con la última medida que no cumplía, sin contar lo que se mida en esta visita. */
+function reparacionDe(p: P, inspeccion: string, hallazgo: string): Reparacion {
+  const medicion = p.almacen
+    .buscar('mediciones', { hallazgo })
+    .findLast((m) => m.resultado === 'fuera' && m.inspeccion !== inspeccion);
+  return { hallazgo: p.almacen.exigir('hallazgos', hallazgo), medicion: medicion ?? null };
 }
 
 export function visitaDe(p: P, id: string): Visita {
@@ -65,7 +66,7 @@ export function visitaDe(p: P, id: string): Visita {
     base: new Map(p.almacen.buscar('puntos').map((x) => [x.id, x])),
     plan,
     reparaciones: new Map(
-      plan.flatMap(({ reparacion }) => (reparacion ? [[reparacion, reparacionDe(p, reparacion)] as const] : [])),
+      plan.flatMap(({ reparacion }) => (reparacion ? [[reparacion, reparacionDe(p, id, reparacion)] as const] : [])),
     ),
   };
 }

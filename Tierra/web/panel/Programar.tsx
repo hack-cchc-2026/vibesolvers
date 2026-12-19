@@ -1,25 +1,48 @@
 import { Check, Copy } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { encode } from 'uqr';
-import type { Inicio } from '../../src/casos/inicio.ts';
+import type { FilaUnidad, Inicio } from '../../src/casos/inicio.ts';
 import { diaDe, diaEnPalabras } from '../../src/dominio/tiempo.ts';
 import type { Inspeccion } from '../../src/dominio/tipos.ts';
 import { Hoja } from '../compartido/Hoja.tsx';
-import { useHacer } from './datos.ts';
+import { useDatos, useHacer } from './datos.ts';
 
-/** Elige la unidad y quién la inspecciona; después muestra cómo abrirla en el celular. */
-export function Programar({ inicio, alCerrar }: { inicio: Inicio; alCerrar(): void }) {
-  const ocupadas = new Set(inicio.visitas.map((v) => v.unidad));
-  const libres = inicio.unidades.filter((u) => !ocupadas.has(u.id) && u.estado !== 'apta');
-  const [unidad, ponerUnidad] = useState(libres[0]?.id ?? '');
+interface Props {
+  /** La que viene elegida. */
+  unidad?: string | undefined;
+  alCerrar(): void;
+}
+
+/** Elige la unidad y quién va. Después muestra cómo abrir la visita en el celular. */
+export function Programar({ unidad, alCerrar }: Props) {
+  const { data } = useDatos<Inicio>('/inicio');
+  const [creada, ponerCreada] = useState<string | null>(null);
+  if (creada) return <EnlaceCelular inspeccion={creada} alCerrar={alCerrar} />;
+  return data ? <Formulario inicio={data} unidad={unidad} alCerrar={alCerrar} alCrear={ponerCreada} /> : null;
+}
+
+/** Qué visita le corresponde a la unidad. Lo dice la regla, no se elige. */
+function Corresponde({ toca }: Pick<FilaUnidad, 'toca'>) {
+  if (toca.tipo === 'inicial') return <small>Recorre la vivienda completa, partiendo por lo que más falla.</small>;
+  if (toca.tipo === null) return null;
+  const { listas, faltan } = toca;
+  return (
+    <small>
+      Es una reinspección: {listas === 1 ? 'se comprueba 1 reparación' : `se comprueban ${listas} reparaciones`} que ya
+      avisaron. {faltan > 0 && `${faltan === 1 ? 'Otro hallazgo sigue' : `Otros ${faltan} hallazgos siguen`} en reparación.`}
+    </small>
+  );
+}
+
+function Formulario({ inicio, unidad: elegida, alCerrar, alCrear }: Props & { inicio: Inicio; alCrear(id: string): void }) {
+  const libres = inicio.unidades.filter((u) => u.toca.tipo !== null);
+  const [unidad, ponerUnidad] = useState((libres.find((u) => u.id === elegida) ?? libres[0])?.id ?? '');
   const [persona, ponerPersona] = useState(inicio.inspectores[0]?.id ?? '');
   const [nombre, ponerNombre] = useState('');
   const [modo, ponerModo] = useState<'guiada' | 'lista'>('guiada');
   const [programadaPara, ponerDia] = useState('');
-  const [creada, ponerCreada] = useState<string | null>(null);
   const { hacer, ocupado } = useHacer();
-
-  if (creada) return <EnlaceCelular inspeccion={creada} alCerrar={alCerrar} />;
+  const fila = libres.find((u) => u.id === unidad);
 
   async function programar(e: FormEvent) {
     e.preventDefault();
@@ -30,7 +53,7 @@ export function Programar({ inicio, alCerrar }: { inicio: Inicio; alCerrar(): vo
       inspector,
       programadaPara: programadaPara || null,
     });
-    if (i) ponerCreada(i.id);
+    if (i) alCrear(i.id);
   }
 
   return (
@@ -53,7 +76,11 @@ export function Programar({ inicio, alCerrar }: { inicio: Inicio; alCerrar(): vo
               </option>
             ))}
           </select>
-          {libres.length === 0 && <small>Todas tienen una inspección en marcha o ya están aptas.</small>}
+          {fila ? (
+            <Corresponde toca={fila.toca} />
+          ) : (
+            <small>Ninguna unidad necesita una visita ahora: están en reparación, en marcha o ya son aptas.</small>
+          )}
         </label>
         <label className="campo">
           <span>Quién la hace</span>

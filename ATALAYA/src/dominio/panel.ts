@@ -45,7 +45,7 @@ export const REGLAS = {
   usoFraccion: 1 / 3,
 } as const;
 
-export type Nivel = "retencion" | "revision" | "uso";
+type Nivel = "retencion" | "revision" | "uso";
 
 export interface Alerta {
   nivel: Nivel;
@@ -85,7 +85,7 @@ interface FilaProyecto {
 }
 
 /** Cuántas notas hay y su promedio (null si no hay ninguna). */
-export interface Promedio {
+interface Promedio {
   n: number;
   promedio: number | null;
 }

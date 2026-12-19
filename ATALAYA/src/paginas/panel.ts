@@ -1,240 +1,27 @@
-// /panel: lo que el agente le entrega a la constructora. Fallas repetidas por partida y
-// subcontratista (para decidir retenciones y con quién seguir), garantía vs mal uso, acierto del
-// agente según los técnicos, resueltos en la llamada y primera respuesta. Se arma en el servidor,
-// sin scripts ni gráficos: HTML simple que se lee en un proyector. Se recarga solo cada 20 s.
+// /panel: por ahora solo la fila de las cuatro cifras, con «~» en vez de un número. El panel de
+// observación y de resultados llegará con los datos reales de la operación; hasta entonces la
+// página no muestra nada inventado.
 
-import type { Cierre } from "../dominio/cierre.ts";
-import type { Indicadores } from "../dominio/indicadores.ts";
-import type { Alerta, Nivel, Panel, Promedio } from "../dominio/panel.ts";
-import type { Patrones } from "../dominio/patrones.ts";
-import type { Retenciones } from "../dominio/retenciones.ts";
-import { cambiosDe } from "./cierre.ts";
 import { escapar } from "./comun.ts";
-import { ESTILOS_INDICADORES, seccionIndicadores } from "./indicadores.ts";
-import { encabezado, paginaConMarco, sinDatos } from "./marco.ts";
-import { ESTILOS_PATRONES, seccionPatrones } from "./patrones.ts";
-import { ESTILOS_RETENCIONES, seccionContratos, seccionRetenciones } from "./retenciones.ts";
+import { paginaConMarco } from "./marco.ts";
 
-// Los bloques del panel los comparten retenciones.ts, patrones.ts e indicadores.ts: una sección
-// con título y, dentro, un solo nivel de recuadro (una tabla o una lista de decisiones).
-const ESTILOS_PANEL = `
-  .kpis { grid-template-columns: repeat(3, 1fr); }
-  @media (min-width: 1280px) { .kpis { grid-template-columns: repeat(6, 1fr); } }
-  .bloque { margin-top: 2.75rem; scroll-margin-top: 4rem; }
-  .bloque > header { display: flex; align-items: baseline; gap: .375rem 1rem; flex-wrap: wrap; margin-bottom: .875rem; }
-  .bloque > header h2 { margin: 0; font-size: 1.5rem; }
-  .bloque > header .etiqueta-seccion { margin-left: auto; font-size: .8125rem; }
-  .bloque > .sub { margin: -.375rem 0 1.125rem; }
-  .bloque h3 { margin: 1.75rem 0 .625rem; font-size: 1.0625rem; }
-  .recuadro { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); padding: .375rem 1.25rem; overflow-x: auto; }
-  .recuadro th, .recuadro td { padding-block: .625rem; }
-  .recuadro th { vertical-align: bottom; }
-  .decision { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: .25rem 1.25rem; padding: .9375rem 0; border-bottom: 1px solid var(--linea); }
-  .decision:last-child { border-bottom: 0; }
-  .decision > div:first-child { padding-top: .125rem; }
-  .decision strong { display: block; font-size: 1.0625rem; line-height: 1.4; font-weight: 600; }
-  .decision p { margin: .25rem 0 0; }
-  .decision .regla { font-size: .8125rem; color: var(--tinta-2); }
-  .barras { display: grid; grid-template-columns: max-content minmax(4rem, 1fr) max-content; gap: .5rem .875rem; align-items: center; margin: 0; font-variant-numeric: tabular-nums; }
-  .barras > div { display: contents; }
-  .barras dt { color: var(--tinta-2); }
-  .barras dd { margin: 0; text-align: right; }
-  .barras .riel { height: .625rem; background: var(--tablero); border-radius: 0; overflow: hidden; }
-  .barras .riel i { display: block; height: 100%; background: var(--acento); border-radius: 0; }
-  .tachado { text-decoration: line-through; color: var(--tinta-3); }
-  .pie { font-size: .8125rem; color: var(--tinta-2); margin-top: 2.75rem; max-width: 80ch; }
-  @media (max-width: 700px) {
-    .bloque { margin-top: 2.25rem; }
-    .recuadro { padding: .25rem 1rem; }
-    .recuadro:not(.indicadores) > table { min-width: 46rem; }
-    .kpi .valor { font-size: 1.5rem; }
-    .decision { grid-template-columns: 1fr; }
-    .kpis { grid-template-columns: 1fr 1fr; }
-    .barras { grid-template-columns: max-content minmax(2rem, 1fr) max-content; gap: .5rem .625rem; }
-  }
-`;
+const CIFRAS = ["Reclamos", "Resueltos en la llamada", "Acierto del agente", "Pendientes vencidos"];
 
-const ETIQUETA: Record<Nivel, string> = {
-  retencion: "Retención",
-  revision: "Revisar partida",
-  uso: "Mal uso o mantención",
-};
+export const BAJADA =
+  "Aquí irá el panel de observación y de resultados, con los datos reales de la operación.";
 
-const CHIP_NIVEL: Record<Nivel, string> = { retencion: "mal", revision: "alerta", uso: "" };
+const kpi = (rotulo: string) =>
+  `<div class="kpi"><span class="rotulo">${escapar(rotulo)}</span><span class="valor">~</span></div>`;
 
-const QUE_HACER: Record<Nivel | "ninguno", string> = {
-  retencion: "<b>Revisar antes de liquidar la retención</b>",
-  revision: "Pedir revisión de la partida",
-  uso: "Explicar uso y mantención al propietario",
-  ninguno: `<span class="gris">Sin fallas repetidas</span>`,
-};
-
-const pct = (n: number, de: number) => (de ? `${Math.round((n * 100) / de)}%` : "—");
-
-/** Minutos como se dicen: «al instante», «5 h», «2,5 días». */
-function alerta(a: Alerta): string {
-  return `<div class="decision">
-    <div><span class="chip ${CHIP_NIVEL[a.nivel]}">${ETIQUETA[a.nivel]}</span></div>
-    <div><strong>${escapar(a.texto)}</strong>
-      <p>${escapar(a.accion)}</p>
-      <p class="regla">Proyectos: ${escapar(a.proyectos.join(", ") || "—")} · ${a.casos} reclamos en total · Regla: ${escapar(a.regla)}</p></div>
-  </div>`;
-}
-
-/** Una distribución en barras de un solo color: el nombre, la barra y la cifra, sin leyenda. */
-function barras(filas: readonly { rotulo: string; n: number; cifra: string }[], max: number) {
-  return `<dl class="barras">${filas
-    .map(
-      (f) =>
-        `<div><dt>${f.rotulo}</dt><span class="riel"><i style="width:${String((f.n * 100) / Math.max(1, max))}%"></i></span><dd>${f.cifra}</dd></div>`,
-    )
-    .join("")}</dl>`;
-}
-
-function garantia(g: Panel["garantia"]): string {
-  const partes = [
-    ["Cubiertas por garantía", g.cubiertas],
-    ["Falla, fuera de plazo legal", g.fueraDePlazo],
-    ["Mal uso", g.malUso],
-    ["Falta de mantención", g.mantencion],
-  ] as const;
-  const total = partes.reduce((s, [, n]) => s + n, 0);
-  return `${barras(
-    partes.map(([rotulo, n]) => ({
-      rotulo,
-      n,
-      cifra: `<b>${String(n)}</b> <small>de ${String(total)} (${pct(n, total)})</small>`,
-    })),
-    total,
-  )}
-  <p class="gris">Visitas sin cerrar, que todavía no cuentan: <b>${String(g.sinCerrar)}</b>. Se cierran en <a href="/cierre">Cierre de visitas</a>.</p>`;
-}
-
-/** «5,6 / 7» o «—». */
-function nota(p: Promedio): string {
-  return p.promedio === null ? "—" : `${p.promedio.toLocaleString("es-CL")}&nbsp;/&nbsp;7`;
-}
-
-function correcciones(cierres: readonly Cierre[]): string {
-  if (!cierres.length)
-    return sinDatos(
-      "Todavía no hay cierres en la demostración",
-      "Cuando quien fue a la visita la cierra, aquí se ve qué dijo el agente y qué corrigió la persona.",
-      `<a class="boton" href="/cierre">Cerrar una visita</a>`,
-    );
-  const filas = cierres
-    .map((c) => {
-      const cambios = cambiosDe(c) || `<span class="chip ok">El agente acertó</span>`;
-      return `<tr><td><a href="/traza?reclamo=${encodeURIComponent(c.reclamo_id)}">${escapar(c.reclamo_id)}</a></td><td>${escapar(c.por.nombre)}</td><td>${cambios}</td><td>${c.estado === "cerrado" ? `<span class="chip ok">Cerrado</span>` : `<span class="chip mal">Reabierto</span>`}</td></tr>`;
-    })
-    .join("");
-  return `<div class="recuadro"><table><tr><th>Reclamo</th><th>Quién cerró</th><th>Agente → corregido</th><th>Estado</th></tr>${filas}</table></div>`;
-}
-
-/** Los pendientes vencidos suben al resumen: son lo primero que hay que atender. */
-function kpiVencidos(ind: Indicadores): string {
-  const i = ind.indicadores.find((x) => x.id === "pendientes_vencidos");
-  if (!i) return "";
-  const n = i.numerador ?? 0;
-  return `<div class="kpi"><div class="rotulo">Pendientes vencidos</div><div class="valor">${i.numerador === null ? "—" : String(n)}${i.denominador === null ? "" : `<small> / ${String(i.denominador)}</small>`}</div><div class="detalle">${
-    i.denominador === null
-      ? "sin datos en el período"
-      : n > 0
-        ? `<span class="chip mal">Requieren atención</span>`
-        : i.denominador > 0
-          ? "todos dentro de plazo"
-          : "no hay tareas pendientes"
-  }</div></div>`;
-}
-
-export function paginaPanel(
-  inmobiliaria: string,
-  {
-    panel: p,
-    cierres,
-    patrones,
-    retenciones,
-    indicadores,
-  }: {
-    panel: Panel;
-    cierres: readonly Cierre[];
-    patrones?: Patrones;
-    retenciones?: Retenciones;
-    indicadores?: Indicadores;
-  },
-): string {
-  const alertas = p.alertas.length
-    ? p.alertas.map(alerta).join("")
-    : `<p class="gris">Sin fallas repetidas.</p>`;
-  const subs = p.subcontratistas
-    .map(
-      (
-        s,
-      ) => `<tr><td><b>${escapar(s.nombre)}</b></td><td class="n">${s.casos}</td><td class="n"><b>${s.fallas}</b></td>
-        <td>${QUE_HACER[s.nivel ?? "ninguno"]}</td></tr>`,
-    )
-    .join("");
-  const proyectos = p.proyectos
-    .map(
-      (r) => `<tr><td><b>${escapar(r.proyecto)}</b></td><td class="n">${r.casos}</td>
-        <td class="n">${r.resueltosEnLlamada}</td><td class="n">${r.fallas}</td><td class="n">${nota(r.encuesta)}</td></tr>`,
-    )
-    .join("");
-  const kpi = (rotulo: string, valor: string, detalle: string) =>
-    `<div class="kpi"><div class="rotulo">${rotulo}</div><div class="valor">${valor}</div><div class="detalle">${detalle}</div></div>`;
-  const bloque = (id: string, titulo: string, contenido: string, etiqueta = "") =>
-    `<section class="bloque" id="${id}"><header><h2>${titulo}</h2>${etiqueta ? `<span class="etiqueta-seccion">${etiqueta}</span>` : ""}</header>${contenido}</section>`;
+export function paginaPanel(inmobiliaria: string): string {
   return paginaConMarco({
     titulo: "Panel de postventa",
     inmobiliaria,
     ruta: "/panel",
-    cabeza: `\n<meta http-equiv="refresh" content="20">`,
-    estilos: `${ESTILOS_PANEL}${ESTILOS_PATRONES}${ESTILOS_RETENCIONES}${ESTILOS_INDICADORES}`,
-    cuerpo: `${encabezado(
-      "Panel de postventa",
-      "Qué retener y con quién trabajar en el próximo proyecto.",
-      `<span class="gris">Se actualiza solo cada 20 segundos</span>`,
-    )}
-
-  <div class="kpis">
-    ${kpi("Reclamos", String(p.total), `${String(p.enVivo)} de la demostración`)}
-    ${kpi("Resueltos en la llamada", `${String(p.resueltosEnLlamada.n)}<small> / ${String(p.resueltosEnLlamada.deVoz)}</small>`, `${pct(p.resueltosEnLlamada.n, p.resueltosEnLlamada.deVoz)}, sin visita`)}
-    ${kpi("Acierto del agente", `${String(p.acierto.n)}<small> / ${String(p.acierto.de)}</small>`, `${pct(p.acierto.n, p.acierto.de)} sin corrección del técnico`)}
-    ${indicadores ? kpiVencidos(indicadores) : ""}
-  </div>
-
-  ${retenciones ? seccionRetenciones(retenciones) : ""}
-
-  ${bloque("decisiones", "Decisiones sugeridas", `<div class="recuadro">${alertas}</div>`, "Cada una cita la regla que la disparó")}
-
-  ${indicadores ? seccionIndicadores(indicadores) : ""}
-
-  ${bloque("garantia", "Garantía vs. mal uso", garantia(p.garantia), "visitas cerradas")}
-
-  ${bloque(
-    "subcontratistas",
-    "Por subcontratista",
-    `<div class="recuadro"><table>
-    <tr><th>Subcontratista</th><th class="n">Reclamos</th><th class="n">Fallas de construcción</th><th>Qué hacer</th></tr>
-    ${subs}
-  </table></div>`,
-  )}
-
-  ${bloque(
-    "proyectos",
-    "Por proyecto",
-    `<div class="recuadro"><table>
-    <tr><th>Proyecto</th><th class="n">Reclamos</th><th class="n">Resueltos en la llamada</th><th class="n">Fallas de construcción</th><th class="n">Nota</th></tr>
-    ${proyectos}
-  </table></div>`,
-  )}
-
-  ${retenciones ? seccionContratos(retenciones) : ""}
-
-  ${bloque("cierres", "Cierres", correcciones(cierres), "Lo que dijo el agente y lo que corrigió el técnico")}
-
-  ${patrones ? seccionPatrones(patrones) : ""}
-
-  <p class="pie">Historial ficticio de la demostración más los reclamos que crees en ella.</p>`,
+    // Las «~» quedan a la misma altura aunque un rótulo ocupe dos líneas.
+    estilos: ".kpi .valor { margin-top: auto; padding-top: 1.5rem; }",
+    cuerpo: `<header class="cabeza"><div><h1>Panel de postventa</h1></div></header>
+<div class="kpis">${CIFRAS.map(kpi).join("")}</div>
+<p class="sub">${BAJADA}</p>`,
   });
 }

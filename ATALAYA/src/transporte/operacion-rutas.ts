@@ -22,6 +22,7 @@ const AREAS = [
   "activacion",
   "proactivo",
   "conversaciones",
+  "edificios",
 ] as const;
 type Area = (typeof AREAS)[number];
 

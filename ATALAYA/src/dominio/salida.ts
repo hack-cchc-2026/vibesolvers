@@ -121,7 +121,8 @@ export function decidirSalida(
       estado: "bloqueado_observacion",
       motivo: "Modo observación: las salidas están bloqueadas",
     };
-  if (ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
+  // En producción salen todos los edificios propios; en piloto, solo los habilitados.
+  if (g.modo === "piloto" && ctx.proyecto && !g.edificios_piloto.includes(ctx.proyecto))
     return { estado: "fuera_de_piloto", motivo: `${ctx.proyecto} no está habilitado en el piloto` };
   if (!g.telefonia_verificada)
     return {

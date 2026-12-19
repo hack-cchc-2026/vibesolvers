@@ -38,6 +38,7 @@ import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Control } from "../dominio/guardian.ts";
 import type { Almacen, Catalogo, RespuestaTool } from "../dominio/tipos.ts";
 import { CatalogoVivo, importacionesDe } from "./catalogo-vivo.ts";
+import { accionEnD1, EdificiosD1 } from "./edificios-d1.ts";
 import { visitaDelGuion } from "./guion-prueba.ts";
 import { respaldo, salud } from "./mantenimiento.ts";
 import { Trazador } from "../dominio/trazador.ts";
@@ -86,7 +87,7 @@ const PARTIDAS = DATOS_GARANTIA.partidas.map(({ id, nombre }) => ({ id, nombre }
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
 export class AgendaDO extends DurableObject<Env> {
   /** El catálogo del demo o el importado (src/transporte/catalogo-vivo.ts). */
-  private readonly vivo = new CatalogoVivo();
+  private readonly vivo = new CatalogoVivo(() => new EdificiosD1(this.env.DB).listar());
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -509,6 +510,7 @@ export class AgendaDO extends DurableObject<Env> {
     return {
       ...(await vistaGobernanza(this.almacen(), new Date(), this.proveedor())),
       proyectos: await this.vivo.edificios(this.almacen()),
+      edificios: await new EdificiosD1(this.env.DB).listar(),
     };
   }
 
@@ -521,7 +523,8 @@ export class AgendaDO extends DurableObject<Env> {
   ): Promise<ResultadoAccion> {
     const r = await this.accionEn(area, actor, body, dominio);
     // Un cambio de modo o una importación cambia el catálogo con que trabaja el agente.
-    if (area === "gobernanza" || area === "activacion") await this.vivo.refrescar(this.almacen());
+    if (["gobernanza", "activacion", "edificios"].includes(area))
+      await this.vivo.refrescar(this.almacen());
     return r;
   }
 
@@ -544,6 +547,7 @@ export class AgendaDO extends DurableObject<Env> {
       await this.programarAlarma(await this.proximaTarea());
       return r;
     }
+    if (area === "edificios") return accionEnD1(this.env.DB, actor, body, ahora);
     if (area === "proactivo")
       return accionProactivo(this.almacen(), actor, body, this.env.NOMBRE_INMOBILIARIA);
     if (area === "activacion")

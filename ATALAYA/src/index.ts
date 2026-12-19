@@ -169,8 +169,7 @@ async function atender(
     }
     if (url.pathname === "/manual")
       return html(paginaManual(env.NOMBRE_INMOBILIARIA, url.searchParams.get("q") ?? ""));
-    if (url.pathname === "/panel")
-      return html(paginaPanel(env.NOMBRE_INMOBILIARIA, await agenda.panel()));
+    if (url.pathname === "/panel") return html(paginaPanel(env.NOMBRE_INMOBILIARIA));
     if (url.pathname === "/api/panel") return json(await agenda.panel());
     // La memoria de patrones (focos, concentraciones, dotación) con sus reglas, en JSON.
     if (url.pathname === "/api/patrones") return json(await agenda.patrones());

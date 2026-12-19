@@ -73,7 +73,7 @@ export function nombreCategoria(categoria: string): string {
 const NOMBRE_CAMPO = { categoria: "Categoría", partida: "Partida", causa: "Causa" } as const;
 
 /** Lo que dijo el agente tachado y lo que corrigió la persona; vacío si el agente acertó. */
-export function cambiosDe(c: Cierre): string {
+function cambiosDe(c: Cierre): string {
   return c.correcciones
     .map((k) => {
       const leer = (v: string) => escapar(k.campo === "categoria" ? nombreCategoria(v) : v);

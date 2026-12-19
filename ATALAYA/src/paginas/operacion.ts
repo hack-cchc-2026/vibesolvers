@@ -100,8 +100,15 @@ const ROTULO_MODO = {
   demo: "Modo demo",
   observacion: "Modo observación",
   piloto: "Modo piloto",
+  produccion: "Producción",
 } as const;
-const CHIP_MODO = { demo: "curso", observacion: "alerta", piloto: "ok" } as const;
+const CHIP_MODO = { demo: "curso", observacion: "alerta", piloto: "ok", produccion: "ok" } as const;
+const LINEA_MODO = {
+  demo: "Datos ficticios",
+  observacion: "Nada sale a terceros",
+  piloto: "Salidas con límites por edificio",
+  produccion: "Datos propios en D1",
+} as const;
 
 /**
  * El encabezado de las páginas de operación: título, para qué sirve, el modo vigente y el
@@ -120,7 +127,7 @@ export function cabecera(
       `<option value="${a}"${a === actorPorDefecto ? " selected" : ""}>${escapar(NOMBRE_ACTOR[a])}</option>`,
   ).join("");
   const lado = `<div class="control">
-    <span class="modo" title="${escapar(NOMBRE_MODO[g.modo])}"><span class="chip ${CHIP_MODO[g.modo]}">${ROTULO_MODO[g.modo]}</span>${g.modo === "demo" ? "Datos ficticios" : g.modo === "observacion" ? "Nada sale a terceros" : "Salidas con límites por edificio"}</span>
+    <span class="modo" title="${escapar(NOMBRE_MODO[g.modo])}"><span class="chip ${CHIP_MODO[g.modo]}">${ROTULO_MODO[g.modo]}</span>${LINEA_MODO[g.modo]}</span>
     <label id="actuar-como">Actuar como
       <select id="actor" data-pagina="${escapar(pagina)}">${opciones}</select></label>
   </div>`;

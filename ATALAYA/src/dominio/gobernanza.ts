@@ -1,4 +1,5 @@
-// Gobernanza: en qué modo opera ATALAYA (demo, observación o piloto), qué está en pausa, quién
+// Gobernanza: en qué modo opera ATALAYA (demo o producción; observación y piloto quedan para
+// una puesta en marcha por etapas), qué está en pausa, quién
 // puede hacer qué (los permisos se revisan en el servidor en cada acción, también si alguien
 // llama la API directo) y el registro de cada cambio con su autor y su motivo. Las reglas
 // versionadas están en reglas.ts; la revalidación justo antes de cada envío, en salida.ts.
@@ -7,13 +8,14 @@ import { ErrorDeDatos } from "./agenda.ts";
 import { aTexto, esVerdadero, texto } from "./texto.ts";
 import { guardarJuntas, type Almacen } from "./tipos.ts";
 
-export const MODOS = ["demo", "observacion", "piloto"] as const;
+const MODOS = ["demo", "observacion", "piloto", "produccion"] as const;
 export type Modo = (typeof MODOS)[number];
 
 export const NOMBRE_MODO: Readonly<Record<Modo, string>> = {
   demo: "Demo: datos ficticios, las salidas quedan en la bandeja",
   observacion: "Observación: propuestas internas, salidas bloqueadas",
   piloto: "Piloto: acciones autorizadas, con límites por edificio",
+  produccion: "Producción: edificios y departamentos propios, guardados en D1",
 };
 
 export const ACTORES = [
@@ -54,6 +56,7 @@ export const PERMISOS = {
   aprobar_campana: { actores: ["jefatura"], motivo: true },
   asignar_turnos: { actores: ["jefatura"], motivo: false },
   importar_datos: { actores: ["jefatura", "ejecutivo"], motivo: false },
+  editar_edificios: { actores: ["jefatura"], motivo: false },
   exportar_respaldo: { actores: ["jefatura"], motivo: false },
   confirmar_antecedentes: { actores: ["administracion"], motivo: false },
   acusar_alerta: { actores: ["administracion", "jefatura", "ejecutivo"], motivo: false },
@@ -179,7 +182,7 @@ export class Gobernanza {
     const quien = exigirPermiso(actor, "cambiar_modo", body.motivo);
     const modo = aTexto(body.modo);
     if (!(MODOS as readonly string[]).includes(modo))
-      throw new ErrorDeDatos(`Modo desconocido: ${modo}. Usa demo, observacion o piloto.`);
+      throw new ErrorDeDatos(`Modo desconocido: ${modo}. Usa demo o produccion.`);
     const e = await this.estado();
     const edificios = Array.isArray(body.edificios)
       ? body.edificios.map((x) => texto(x, 80)).filter(Boolean)

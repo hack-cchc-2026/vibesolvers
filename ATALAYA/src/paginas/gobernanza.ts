@@ -1,16 +1,11 @@
-// /gobernanza: el control de ATALAYA. El modo (demo, observación, piloto), las pausas, la
-// mensajería, la bandeja con el estado de cada salida, las reglas versionadas con su historial y
-// restauración, la matriz de permisos por actor y el registro de cambios. Se arma en el servidor;
+// /gobernanza: el control de ATALAYA. El modo (demo o producción), los edificios y departamentos
+// propios (guardados en D1), la matriz de permisos por actor, las pausas, las reglas versionadas, la
+// bandeja con el estado de cada salida, la mensajería y el registro de cambios. Se arma en el servidor;
 // el script de operación solo envía los formularios.
 
-import { PROYECTOS } from "../datos/demo.ts";
-import {
-  ACTORES,
-  MODOS,
-  NOMBRE_ACTOR,
-  type EstadoGobernanza,
-  type Modo,
-} from "../dominio/gobernanza.ts";
+import { CATALOGO } from "../datos/demo.ts";
+import type { Edificio } from "../dominio/edificios.ts";
+import { ACTORES, NOMBRE_ACTOR, type EstadoGobernanza, type Modo } from "../dominio/gobernanza.ts";
 import { citaRegla, type VersionRegla } from "../dominio/reglas.ts";
 import { cuentaComoEnviado, NOMBRE_ESTADO_SALIDA, type Enviado } from "../dominio/salida.ts";
 import { escapar } from "./comun.ts";
@@ -32,11 +27,14 @@ export interface DatosGobernanza {
   permisos: Readonly<Record<string, { actores: readonly string[]; motivo: boolean }>>;
   /** Los edificios que se pueden habilitar en el piloto (los importados, o los del demo). */
   proyectos?: readonly string[];
+  /** Los edificios y departamentos propios, leídos de D1. Solo cuentan fuera del demo. */
+  edificios?: readonly Edificio[];
   /** El proveedor de SMS/WhatsApp configurado (Twilio), o null si no hay. */
   proveedor?: { nombre: string; canales: readonly string[] } | null;
 }
 
 const API = "/api/gobernanza";
+const API_EDIFICIOS = "/api/edificios";
 const MOTIVO = `<input name="motivo" aria-label="Motivo (obligatorio)" placeholder="Motivo (obligatorio)" size="26">`;
 
 const ESTILOS_GOBERNANZA = `
@@ -48,8 +46,18 @@ const ESTILOS_GOBERNANZA = `
   .modos input { margin-top: .25rem; }
   .modos b { font-family: var(--display); font-size: 1.0625rem; }
   .modos span { grid-column: 2; font-size: .875rem; color: var(--tinta-2); }
-  .edificios { width: 100%; display: flex; gap: .375rem 1.25rem; flex-wrap: wrap; font-size: .9rem; border: 0; margin: .5rem 0 .25rem; padding: 0; }
-  .edificios legend { padding: 0; margin-bottom: .25rem; font-size: .84375rem; color: var(--tinta-2); }
+  .edificios { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 4px; width: 100%; margin-top: .75rem; }
+  .edificio { border: 1px solid var(--linea); border-radius: var(--radio); background: var(--superficie); padding: .875rem 1rem; display: grid; gap: .5rem; align-content: start; }
+  .edificio header { display: flex; justify-content: space-between; align-items: start; gap: .75rem; }
+  .edificio header form { margin: 0; }
+  .edificio h3 { margin: 0; font-size: 1rem; }
+  .edificio p { margin: 0; }
+  .deptos { display: flex; flex-wrap: wrap; gap: 4px; }
+  .depto { display: inline-flex; align-items: center; border: 1px solid var(--linea); font-family: var(--mono); font-size: .8125rem; }
+  .depto > span { padding: .125rem .375rem; }
+  .depto form { margin: 0; }
+  .depto button { border: 0; border-left: 1px solid var(--linea); border-radius: 0; padding: .125rem .375rem; min-height: 0; background: none; color: var(--tinta-2); line-height: 1.4; }
+  .depto button:hover { color: var(--error); }
   .pausa { display: flex; gap: .375rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: .75rem 0; border-top: 1px solid var(--linea); }
   .pausa p { margin: 0; } .pausa form { margin: 0; }
   .regla { border-top: 1px solid var(--linea); }
@@ -67,13 +75,14 @@ const ESTILOS_GOBERNANZA = `
 `;
 
 const MODO: Readonly<Record<Modo, readonly [string, string]>> = {
-  demo: ["Demo", "Datos ficticios. Los avisos quedan en la bandeja y nadie los recibe."],
-  observacion: [
-    "Observación",
-    "Casos reales. El agente atiende y registra, y todo aviso queda bloqueado.",
-  ],
-  piloto: ["Piloto", "Los avisos autorizados salen, solo en los edificios que habilites."],
+  demo: ["Demo", "3 edificios ficticios. Nada sale a terceros."],
+  observacion: ["Observación", "Casos reales; todo aviso queda bloqueado."],
+  piloto: ["Piloto", "Los avisos salen solo en los edificios habilitados."],
+  produccion: ["Producción", "Tus edificios y departamentos, guardados en D1."],
 };
+
+/** Las dos tarjetas que se ofrecen; observación y piloto siguen en el dominio, sin tarjeta. */
+const MODOS_VISIBLES: readonly Modo[] = ["demo", "produccion"];
 
 /** El proveedor de mensajería: la prueba con un destinatario interno y la telefonía verificada. */
 function mensajeria(g: EstadoGobernanza, p: DatosGobernanza["proveedor"]): string {
@@ -116,24 +125,67 @@ function chipSalida(m: Enviado): string {
   return `<span class="chip ${clase}">${escapar(nombre)}</span>${canal}<br><span class="gris">${escapar(m.motivo || NOMBRE_ESTADO_SALIDA[m.estado])}</span>${id}`;
 }
 
-function modo(g: EstadoGobernanza, proyectos: readonly string[]): string {
-  const modos = MODOS.map(
+function modo(g: EstadoGobernanza): string {
+  const modos = MODOS_VISIBLES.map(
     (m) =>
       `<label><input type="radio" name="modo" value="${m}"${m === g.modo ? " checked" : ""}><b>${MODO[m][0]}</b><span>${MODO[m][1]}</span></label>`,
   ).join("");
-  const edificios = proyectos
-    .map(
-      (p) =>
-        `<label><input type="checkbox" name="edificios" value="${escapar(p)}"${g.edificios_piloto.includes(p) ? " checked" : ""}> ${escapar(p)}</label>`,
-    )
-    .join(" ");
   return formulario(
     API,
     "cambiar_modo",
     `<fieldset class="modos">${modos}</fieldset>
-    <fieldset class="edificios"><legend>Edificios habilitados en el piloto</legend>${edificios}</fieldset>
     ${MOTIVO}<button type="submit" class="primario">Cambiar modo</button>`,
   );
+}
+
+/** Los edificios del demo, de solo lectura: lo que se ve mientras no haya datos propios. */
+function edificiosDemo(): string {
+  const tarjetas = CATALOGO.proyectos
+    .map((p) => {
+      const deptos = (CATALOGO.unidades?.[p] ?? [])
+        .map((n) => `<span class="depto"><span>${String(n)}</span></span>`)
+        .join("");
+      return `<article class="edificio"><h3>${escapar(p)}</h3><p class="gris">${escapar(CATALOGO.direcciones[p] ?? "")}</p><div class="deptos">${deptos}</div></article>`;
+    })
+    .join("");
+  return `<p class="gris">Datos ficticios del demo. Cambia a Producción para cargar los tuyos.</p><div class="edificios">${tarjetas}</div>`;
+}
+
+/** El mantenedor de producción: crear y borrar edificios y departamentos, guardados en D1. */
+function edificiosPropios(edificios: readonly Edificio[]): string {
+  const crear = formulario(
+    API_EDIFICIOS,
+    "crear_edificio",
+    `<input name="nombre" aria-label="Nombre del edificio" placeholder="Nombre del edificio" size="22" required><input name="direccion" aria-label="Dirección" placeholder="Dirección" size="30"><button type="submit" class="primario">Crear edificio</button>`,
+  );
+  if (!edificios.length)
+    return `${crear}<p class="gris">Aún no hay edificios. Crea el primero.</p>`;
+  const tarjetas = edificios
+    .map((e) => {
+      const deptos = e.departamentos
+        .map(
+          (d) =>
+            `<span class="depto"><span title="${d.entrega ? `Entrega ${escapar(d.entrega)}` : "Sin fecha de entrega"}">${String(d.numero)}</span>${formulario(API_EDIFICIOS, "borrar_departamento", `<button type="submit" aria-label="Borrar el departamento ${String(d.numero)}">×</button>`, { id: d.id }, "")}</span>`,
+        )
+        .join("");
+      const borrar = formulario(
+        API_EDIFICIOS,
+        "borrar_edificio",
+        `<button type="submit" class="peligro">Borrar</button>`,
+        { id: e.id },
+        "",
+      );
+      const agregar = formulario(
+        API_EDIFICIOS,
+        "crear_departamentos",
+        `<input name="numeros" aria-label="Departamentos" placeholder="101-104, 201" size="14" required><input type="date" name="entrega" aria-label="Fecha de entrega (opcional)"><button type="submit">Agregar</button>`,
+        { edificio_id: e.id },
+      );
+      return `<article class="edificio"><header><div><h3>${escapar(e.nombre)}</h3><p class="gris">${escapar(e.direccion || "Sin dirección")}</p></div>${borrar}</header>
+        <div class="deptos">${deptos || '<span class="gris">Sin departamentos</span>'}</div>${agregar}</article>`;
+    })
+    .join("");
+  return `${crear}<div class="edificios">${tarjetas}</div>`;
 }
 
 const ALCANCE = { global: "Todas las salidas", caso: "Caso", campana: "Campaña" } as const;
@@ -243,9 +295,11 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     [
       "Modo de operación",
       MODO[g.modo][0],
-      g.modo === "piloto"
-        ? `En ${escapar(g.edificios_piloto.join(", ") || "ningún edificio")}`
-        : "Ningún aviso llega a terceros",
+      g.modo === "produccion"
+        ? "Salen avisos en tus edificios"
+        : g.modo === "piloto"
+          ? `En ${escapar(g.edificios_piloto.join(", ") || "ningún edificio")}`
+          : "Ningún aviso llega a terceros",
     ],
     [
       "Salidas",
@@ -268,12 +322,13 @@ export function paginaGobernanza(inmobiliaria: string, d: DatosGobernanza): stri
     ESTILOS_GOBERNANZA,
     `${cabecera("Gobernanza", "Modo, pausas y reglas de ATALAYA.", g, "gobernanza", "jefatura")}
     ${resumen}
-    ${seccion("modo", "Modo de operación", "Avanza de izquierda a derecha, y vuelve a observación cuando quieras.", modo(g, d.proyectos ?? PROYECTOS))}
+    ${seccion("modo", "Modo de operación", "", modo(g))}
+    ${seccion("edificios", "Edificios y departamentos", "", g.modo === "demo" ? edificiosDemo() : edificiosPropios(d.edificios ?? []))}
+    ${seccion("permisos", "Permisos por actor", "El servidor los revisa en cada acción.", tablaPermisos(d.permisos))}
     ${seccion("pausas", "Pausas", "Detienen también lo programado, que queda retenido hasta que la jefatura reanude.", pausas(g))}
+    ${seccion("reglas", "Reglas versionadas", "Solo la jefatura publica. Cada versión guarda autor, fecha y motivo, y la anterior se puede restaurar.", d.reglas.map(regla).join(""))}
     ${seccion("salida", "Bandeja de salida", "Cada aviso se revisa otra vez justo antes de salir: modo, pausa, edificio y telefonía.", tablaBandeja(d.bandeja))}
     ${seccion("mensajeria", "Mensajería (SMS y WhatsApp)", "", mensajeria(g, d.proveedor ?? null))}
-    ${seccion("reglas", "Reglas versionadas", "Solo la jefatura publica. Cada versión guarda autor, fecha y motivo, y la anterior se puede restaurar.", d.reglas.map(regla).join(""))}
-    ${seccion("permisos", "Permisos por actor", "El servidor los revisa en cada acción.", tablaPermisos(d.permisos))}
     ${seccion("cambios", "Registro de cambios", "", tablaCambios(g))}`,
   );
 }

@@ -1,11 +1,12 @@
-// El catálogo con que trabaja el agente: el del demo en modo demo, y fuera de él el que la
-// inmobiliaria importó en /activacion (proyectos, equipo, subcontratos y unidades; ver
-// src/dominio/catalogo-importado.ts). AgendaDO lo arma al despertar y después de cada cambio de
+// El catálogo con que trabaja el agente: el del demo en modo demo, y fuera de él los edificios y
+// departamentos propios (D1, src/dominio/edificios.ts) sobre lo que la inmobiliaria importó en
+// /activacion (equipo, subcontratos; ver src/dominio/catalogo-importado.ts). AgendaDO lo arma al despertar y después de cada cambio de
 // modo o importación, así las llamadas síncronas del dominio lo leen al día.
 
 import { CATALOGO } from "../datos/demo.ts";
 import { DATOS_GARANTIA } from "../datos/garantias.ts";
 import { armarCatalogo, type CatalogoImportado } from "../dominio/catalogo-importado.ts";
+import { catalogoDeEdificios, type Edificio } from "../dominio/edificios.ts";
 import { Gobernanza } from "../dominio/gobernanza.ts";
 import { evaluarRequisitos, type EntradaRequisitos } from "../dominio/requisitos.ts";
 import { Importaciones } from "../dominio/importacion.ts";
@@ -22,6 +23,13 @@ export class CatalogoVivo {
   private actual: Catalogo = CATALOGO;
   private origen: CatalogoImportado | null = null;
 
+  /** `edificios` lee los edificios propios (D1); fuera del demo el catálogo sale de ahí. */
+  private readonly edificiosPropios: () => Promise<Edificio[]>;
+
+  constructor(edificiosPropios: () => Promise<Edificio[]> = () => Promise.resolve([])) {
+    this.edificiosPropios = edificiosPropios;
+  }
+
   get catalogo(): Catalogo {
     return this.actual;
   }
@@ -33,7 +41,11 @@ export class CatalogoVivo {
       DATOS_GARANTIA,
     );
     this.origen = importado;
-    this.actual = modo !== "demo" && importado.catalogo ? importado.catalogo : CATALOGO;
+    // Fuera del demo nunca se cae en los datos ficticios: sin nada cargado, el catálogo está vacío.
+    this.actual =
+      modo === "demo"
+        ? CATALOGO
+        : catalogoDeEdificios(await this.edificiosPropios(), importado.catalogo ?? null);
   }
 
   /** De dónde sale el catálogo vigente: para /activacion, /salud y las páginas. */

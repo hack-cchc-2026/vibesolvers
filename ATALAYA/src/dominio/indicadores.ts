@@ -42,7 +42,7 @@ export interface Indicador {
   motivos: string[];
 }
 
-export interface LatenciaTool {
+interface LatenciaTool {
   tool: string;
   /** Intentos con tiempo medido en el período (el denominador de la mediana y el p95). */
   intentos: number;

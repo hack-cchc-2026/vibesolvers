@@ -11,7 +11,6 @@ import {
   percentil,
 } from "../src/dominio/indicadores.ts";
 import type { Costo, Evento, Intento } from "../src/dominio/traza.ts";
-import { seccionIndicadores } from "../src/paginas/indicadores.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z"); // viernes 15:00 en Chile
 const antes = (h: number) => new Date(AHORA.getTime() - h * 3_600_000).toISOString();
@@ -141,10 +140,6 @@ test("cada indicador trae período, numerador y denominador; con denominador cer
   // Sin costos no hay tipo: es desconocido, no «US$ 0 medido».
   assert.equal(por(indicadores, "costo_por_incidente").tipo_costo, "desconocido");
   assert.equal(por(indicadores, "urgencias_no_detectadas").estado, "no_medible");
-  const html = seccionIndicadores(calcularIndicadores(vacia(), AHORA));
-  assert.ok(html.includes("sin datos"));
-  assert.ok(html.includes("no medible aún"));
-  assert.ok(html.includes("18-11-2026 a 18-12-2026"));
 });
 
 test("sin el registro de incidentes, sus indicadores dicen «sin datos»", () => {
@@ -283,12 +278,10 @@ test("costo por incidente y por caso resuelto: sin doble conteo y con su tipo", 
   const res = por(medidos, "costo_por_caso_resuelto");
   assert.deepEqual([res.numerador, res.denominador, res.tipo_costo], [0.6, 1, "medido"]);
 
-  // Basta una parte estimada para que el costo sea estimado (y la página lo diga).
+  // Basta una parte estimada para que el costo sea estimado.
   const conEstimado = [...eventos, evento({ reclamo_id: "REC-1", costo: costo(0.05, "estimado") })];
   const ind = calcularIndicadores(vacia({ eventos: conEstimado, incidentes }), AHORA);
   const estimado = por(ind.indicadores, "costo_por_incidente");
   assert.equal(estimado.tipo_costo, "estimado");
   assert.match(estimado.detalle, /Medido US\$0\.3000 \+ estimado US\$0\.0500/);
-  const html = seccionIndicadores(ind);
-  assert.ok(html.includes('class="tipo-costo estimado"'));
 });

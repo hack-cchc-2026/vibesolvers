@@ -8,22 +8,14 @@ import { EQUIPO } from "../src/datos/demo.ts";
 import { FINALES } from "../src/dominio/consultas.ts";
 import { paginaAgenda } from "../src/paginas/agenda.ts";
 import { paginaCierre } from "../src/paginas/cierre.ts";
-import { paginaPanel } from "../src/paginas/panel.ts";
-import { HISTORIAL } from "../src/datos/historial.ts";
-import { armarPanel } from "../src/dominio/panel.ts";
-import { CONFIG_RETENCIONES } from "../src/datos/retenciones.ts";
-import { armarRetenciones } from "../src/dominio/retenciones.ts";
+import { BAJADA, paginaPanel } from "../src/paginas/panel.ts";
 import { escapar } from "../src/paginas/comun.ts";
 import { paginaDemo } from "../src/paginas/inicio.ts";
 import { paginaLlamada } from "../src/paginas/llamada.ts";
 import { paginaTecnico } from "../src/paginas/tecnico.ts";
 
 const PAGINAS = {
-  panel: paginaPanel("Inmobiliaria <Prueba>", {
-    panel: armarPanel(HISTORIAL),
-    cierres: [],
-    retenciones: armarRetenciones(HISTORIAL, CONFIG_RETENCIONES, new Date("2026-12-18T18:00:00Z")),
-  }),
+  panel: paginaPanel("Inmobiliaria <Prueba>"),
   inicio: paginaDemo("Inmobiliaria <Prueba>", "agent_x"),
   agenda: paginaAgenda("Inmobiliaria <Prueba>", "localhost:8787"),
   llamada: paginaLlamada("Inmobiliaria <Prueba>", "agent_x"),
@@ -137,35 +129,29 @@ test("/cierre escapa lo que llega del reclamo y propone al técnico de la visita
   assert.ok(PAGINAS.cierre.includes('<option value="" selected>— sin identificar —</option>'));
 });
 
-test("/panel se lee sin scripts y muestra la decisión de retención del historial", () => {
-  assert.equal(scripts(PAGINAS.panel).length, 0);
-  assert.ok(
-    PAGINAS.panel.includes(
-      "Gasfitería Los Aromos: 8 fallas de grifería y artefactos sanitarios en 3 proyectos",
-    ),
-  );
-  assert.ok(PAGINAS.panel.includes("Revisar antes de liquidar la retención"));
-  assert.ok(PAGINAS.panel.includes('href="/cierre"'));
+test("/panel solo muestra las cuatro cifras con «~» y la línea de lo que vendrá, sin scripts", () => {
+  const p = PAGINAS.panel;
+  assert.equal(scripts(p).length, 0);
+  for (const rotulo of [
+    "Reclamos",
+    "Resueltos en la llamada",
+    "Acierto del agente",
+    "Pendientes vencidos",
+  ])
+    assert.ok(
+      p.includes(`<span class="rotulo">${rotulo}</span><span class="valor">~</span>`),
+      rotulo,
+    );
+  assert.equal(p.match(/class="valor">~</g)?.length, 4);
+  assert.ok(p.includes(BAJADA));
+  assert.ok(p.includes("<h1>Panel de postventa</h1>"));
+  for (const fuera of ["Retenciones", "Decisiones sugeridas", "Patrones", "Seguimiento", "<table"])
+    assert.ok(!p.includes(fuera), fuera);
   assert.ok(PAGINAS.inicio.includes('href="/panel"'));
 });
 
-test("/panel muestra arriba «Retenciones y decisiones» con montos en pesos", () => {
-  const p = PAGINAS.panel;
-  const i = p.indexOf("Retenciones y decisiones");
-  assert.ok(i > 0 && i < p.indexOf("Decisiones sugeridas"), "va antes de las alertas");
-  assert.ok(p.includes("lo que dijo la IA no basta"));
-  assert.match(
-    p,
-    /Retener \$1\.295\.000 de la liquidación de Gasfitería Los Aromos: 16 reclamos de su partida, 8 confirmados como falla en \/cierre/,
-  );
-  assert.match(p, /cobrarle \$940\.000 de diferencia/);
-  assert.ok(p.includes("liberada (08-2021)"));
-  assert.ok(p.includes(">03-2027<"));
-});
-
-test("/llamada trae los botones 1–7 de la encuesta y /panel la nota por proyecto", () => {
+test("/llamada trae los botones 1–7 de la encuesta", () => {
   for (const n of [1, 2, 3, 4, 5, 6, 7])
     assert.ok(PAGINAS.llamada.includes(`data-nota="${String(n)}"`), String(n));
   assert.ok(PAGINAS.llamada.includes("/api/encuesta"));
-  assert.ok(PAGINAS.panel.includes('<th class="n">Nota</th>'));
 });

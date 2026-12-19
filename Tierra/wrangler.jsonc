@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tierra",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // La aplicación web compilada. Las rutas de abajo pasan primero por el Worker; el resto son archivos.
+  "assets": {
+    "directory": "./dist/web",
+    "binding": "WEB",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/voz/*", "/webhooks/*", "/entrar", "/i/*", "/c/*"],
+  },
+
+  // Un objeto por proyecto con todo su estado, y uno solo como índice entre proyectos.
+  "durable_objects": {
+    "bindings": [
+      { "name": "PROYECTO", "class_name": "ProyectoDO" },
+      { "name": "DIRECTORIO", "class_name": "DirectorioDO" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProyectoDO", "DirectorioDO"] }],
+
+  // Video, cuadros, capturas, adjuntos y documentos. Nunca es público.
+  "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "tierra-archivos" }],
+
+  // Valores que no son secretos. Los secretos van con `wrangler secret put` (ver .dev.vars.example).
+  "vars": {
+    "URL_PUBLICA": "http://localhost:8787",
+    "MODELO_GUIA": "claude-haiku-5-5",
+    "MODELO_REVISOR": "claude-opus-5-5",
+    "MODELO_REDACTOR": "claude-opus-5-5",
+    "MODELO_COORDINADOR": "claude-opus-5-5",
+    "CORREO_DESDE": "",
+    "WHATSAPP_DESDE": "",
+    "VOZ_AGENTE_ID": "",
+  },
+}

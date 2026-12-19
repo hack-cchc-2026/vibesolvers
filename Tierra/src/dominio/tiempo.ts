@@ -63,6 +63,13 @@ export function habilDesde(dia: string): string {
   return d;
 }
 
+/** El día hábil anterior. */
+export function habilAntes(dia: string): string {
+  let d = sumarDias(dia, -1);
+  while (!esHabil(d)) d = sumarDias(d, -1);
+  return d;
+}
+
 export function sumarHabiles(dia: string, n: number): string {
   let d = dia;
   for (let faltan = n; faltan > 0; ) {
@@ -85,6 +92,13 @@ export function habilesEntre(desde: string, hasta: string): number {
 const ABRE = 9;
 const CIERRA = 18;
 const HORA = 3_600_000;
+
+/** Instante en que ese día abre el horario hábil en Chile. */
+export function alAbrir(dia: string): Date {
+  const supuesto = new Date(`${dia}T12:00:00Z`);
+  const { hora, minuto } = enChile(supuesto);
+  return new Date(supuesto.getTime() + (ABRE - hora) * HORA - minuto * 60_000);
+}
 
 /** Suma horas hábiles (lunes a viernes, de 9 a 18). */
 export function sumarHorasHabiles(desde: Date, horas: number): Date {

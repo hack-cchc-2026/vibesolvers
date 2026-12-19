@@ -15,7 +15,9 @@ async function conTodos() {
   const ajena = programarInspeccion(m.puertos, { unidad: 'casa-07', modo: 'guiada', inspector: { nombre: 'Otra persona' }, programadaPara: null }, 'prueba');
   m.almacen.guardar('envios', {
     id: 'ENV-0001', expediente: 'EXP-0001', unidad: 'casa-12', contraparte: 'CON-01', codigo: 'T-7KQ2M', canal: 'correo', hallazgos: [],
-    estado: 'enviado', insistencias: 0, aclaraciones: 0, ultimoContacto: null, documento: null, creado: '2026-12-21T13:00:00Z',
+    estado: 'enviado', propuesta: null,
+      propuestas: 0,
+      insistencias: 0, aclaraciones: 0, ultimoContacto: null, documento: null, creado: '2026-12-21T13:00:00Z',
   }, 'prueba', 'crear');
   m.almacen.guardar('enlaces', {
     id: 'ENL-9999', tipo: 'contraparte', alcance: 'ENV-0001', para: 'Gasfitería', vence: '2027-12-31T00:00:00Z', revocado: false, dispositivo: null, abierto: null,

@@ -11,6 +11,8 @@ export interface ServicioVoz {
   permiso(): Promise<string>;
   /** Lo que costó una conversación ya terminada, en dólares. */
   cuenta(conversacion: string): Promise<number>;
+  /** Pasa a texto un audio que mandó una contraparte. Basta la clave: no usa el agente de voz. */
+  transcribir: ((audio: Uint8Array, tipo: string) => Promise<string>) | null;
 }
 
 interface Claves {
@@ -19,7 +21,8 @@ interface Claves {
   VOZ_SECRETO?: string;
 }
 
-const API = 'https://api.elevenlabs.io/v1/convai';
+const API = 'https://api.elevenlabs.io/v1';
+const MODELO_ESCUCHA = 'scribe_v2';
 
 export function vozDe(claves: Claves, pedir: typeof fetch = fetch): ServicioVoz {
   const { ELEVENLABS_API_KEY: clave, VOZ_AGENTE_ID: agente, VOZ_SECRETO: secreto } = claves;
@@ -29,11 +32,12 @@ export function vozDe(claves: Claves, pedir: typeof fetch = fetch): ServicioVoz 
       ? new FaltaAcceso('Falta crear el agente de voz con «npm run voz:crear»', 'A5')
       : null;
 
-  async function consultar<T>(camino: string): Promise<T> {
-    if (falta) throw falta;
+  async function consultar<T>(camino: string, cuerpo?: FormData): Promise<T> {
     const r = await pedir(`${API}${camino}`, {
       headers: { 'xi-api-key': clave! },
-      signal: AbortSignal.timeout(8000),
+      // Un audio se demora bastante más que una consulta.
+      signal: AbortSignal.timeout(cuerpo ? 60_000 : 8000),
+      ...(cuerpo && { method: 'POST', body: cuerpo }),
     }).catch((e) => {
       console.error('voz:', e);
       throw new Rechazo('El servicio de voz no responde', 502);
@@ -51,14 +55,26 @@ export function vozDe(claves: Claves, pedir: typeof fetch = fetch): ServicioVoz 
   return {
     falta,
     async permiso() {
-      const camino = `/conversation/token?agent_id=${encodeURIComponent(agente)}`;
+      if (falta) throw falta;
+      const camino = `/convai/conversation/token?agent_id=${encodeURIComponent(agente)}`;
       return (await consultar<{ token: string }>(camino)).token;
     },
+    transcribir: clave
+      ? async (audio, tipo) => {
+          const cuerpo = new FormData();
+          cuerpo.set('model_id', MODELO_ESCUCHA);
+          cuerpo.set('language_code', 'es');
+          cuerpo.set('tag_audio_events', 'false');
+          cuerpo.set('file', new Blob([audio as Uint8Array<ArrayBuffer>], { type: tipo }), 'audio');
+          return (await consultar<{ text: string }>('/speech-to-text', cuerpo)).text.trim();
+        }
+      : null,
     async cuenta(conversacion) {
+      if (falta) throw falta;
       const { status, metadata } = await consultar<{
         status: string;
         metadata: { cost_fiat?: number | null };
-      }>(`/conversations/${encodeURIComponent(conversacion)}`);
+      }>(`/convai/conversations/${encodeURIComponent(conversacion)}`);
       const lista = status === 'done' || status === 'failed';
       if (!lista || typeof metadata.cost_fiat !== 'number') {
         throw new Rechazo('El servicio de voz todavía no tiene la cuenta de la conversación', 502);

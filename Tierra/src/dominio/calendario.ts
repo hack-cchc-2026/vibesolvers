@@ -1,4 +1,4 @@
-import { esHabil, habilDesde, sumarHabiles } from './tiempo.ts';
+import { diaEnPalabras, esHabil, habilDesde, sumarHabiles } from './tiempo.ts';
 import type { Compromiso, Hallazgo, Partida } from './tipos.ts';
 
 /**
@@ -23,7 +23,10 @@ export interface Tope {
   mover: string[];
   contraparte: string;
   hallazgos: string[];
+  /** Qué pasa, para quien mira el calendario. */
   texto: string;
+  /** Por qué ese día no sirve, dicho a quien lo propuso. */
+  motivo: string;
 }
 
 type Vigente = Pick<
@@ -63,7 +66,8 @@ export function revisarCalendario(
         {
           tipo: 'no_habil',
           contraparte: c.contraparte,
-          texto: `${nombre(c.contraparte)} comprometió el ${c.fecha}, que no es día hábil`,
+          texto: `${nombre(c.contraparte)} comprometió el ${diaEnPalabras(c.fecha)}, que no es hábil`,
+          motivo: `el ${diaEnPalabras(c.fecha)} no es hábil`,
         },
         c,
       );
@@ -73,7 +77,8 @@ export function revisarCalendario(
         {
           tipo: 'despues_de_entrega',
           contraparte: c.contraparte,
-          texto: `${nombre(c.contraparte)} comprometió el ${c.fecha}, después de la entrega (${entregaEl})`,
+          texto: `${nombre(c.contraparte)} comprometió el ${diaEnPalabras(c.fecha)}, después de la entrega (${diaEnPalabras(entregaEl)})`,
+          motivo: `la vivienda se entrega el ${diaEnPalabras(entregaEl)}`,
         },
         c,
       );
@@ -99,7 +104,8 @@ export function revisarCalendario(
         {
           tipo: 'orden',
           contraparte: despues.contraparte,
-          texto: `${nombre(despues.contraparte)} iría el ${despues.fecha}, pero antes tiene que terminar ${nombre(previo.contraparte)} (${previo.fecha})`,
+          texto: `${nombre(despues.contraparte)} iría el ${diaEnPalabras(despues.fecha)}, pero antes tiene que terminar ${nombre(previo.contraparte)} (${diaEnPalabras(previo.fecha)})`,
+          motivo: `antes tiene que terminar ${nombre(previo.contraparte)}, que va el ${diaEnPalabras(previo.fecha)}`,
         },
         despues,
       );
@@ -118,7 +124,8 @@ export function revisarCalendario(
         {
           tipo: 'mismo_dia',
           contraparte: despues.contraparte,
-          texto: `${nombre(despues.contraparte)} y ${nombre(coincide.contraparte)} coinciden en la unidad el ${despues.fecha}`,
+          texto: `${nombre(despues.contraparte)} y ${nombre(coincide.contraparte)} coinciden en la unidad el ${diaEnPalabras(despues.fecha)}`,
+          motivo: `el ${diaEnPalabras(despues.fecha)} la vivienda la ocupa ${nombre(coincide.contraparte)}`,
         },
         despues,
       );
@@ -157,7 +164,7 @@ export function proponerFechas(
     if (tope.tipo === 'despues_de_entrega') continue;
     const grupo = porContraparte.get(tope.contraparte) ?? { ids: new Set(), motivos: new Set() };
     for (const id of tope.mover) grupo.ids.add(id);
-    grupo.motivos.add(tope.texto);
+    grupo.motivos.add(tope.motivo);
     porContraparte.set(tope.contraparte, grupo);
   }
   const ordenDe = (ids: Set<string>) =>
@@ -197,7 +204,7 @@ export function proponerFechas(
       compromisos: mios.map((c) => c.id),
       desde,
       fecha,
-      motivo: [...motivos].join('; '),
+      motivo: [...motivos].join(', y '),
     });
   }
   return propuestas;

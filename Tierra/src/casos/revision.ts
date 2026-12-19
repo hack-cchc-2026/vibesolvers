@@ -1,3 +1,4 @@
+import { programar } from '../almacen/tareas.ts';
 import { estaEnviado, faltaParaAprobar, numerar } from '../dominio/hallazgos.ts';
 import { recintoEn } from '../dominio/geometria.ts';
 import type { Expediente, Hallazgo, Partida, Punto2D, Severidad } from '../dominio/tipos.ts';
@@ -185,7 +186,7 @@ const enLista = (hallazgos: Hallazgo[]) => hallazgos.map((h) => h.id).join(', ')
 
 /**
  * El responsable da el visto bueno. Lo que no corrigió queda confirmado, y la numeración, fija: desde
- * aquí la conocen las contrapartes.
+ * aquí la conocen las contrapartes. El envío parte solo, en cuanto se guarda.
  */
 export function aprobarExpediente(p: P, id: string, incluirCostos: boolean, quien: string): Expediente {
   const expediente = p.almacen.exigir('expedientes', id);
@@ -198,6 +199,7 @@ export function aprobarExpediente(p: P, id: string, incluirCostos: boolean, quie
   if (sinContraparte.length > 0) throw new Rechazo(`Falta decir quién repara ${enLista(sinContraparte)}`);
   return p.almacen.transaccion(() => {
     for (const h of hallazgos) resolverPendientes(p, { hallazgo: h.id }, 'confirmado', quien);
+    programar(p.almacen, 'repartir', id, p.almacen.ahora());
     return p.almacen.guardar(
       'expedientes',
       {

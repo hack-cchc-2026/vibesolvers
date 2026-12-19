@@ -3,7 +3,8 @@ import { Almacen } from '../../src/almacen/almacen.ts';
 import { correrTareas } from '../../src/almacen/tareas.ts';
 import { Directorio, type DirectorioRemoto } from '../../src/almacen/directorio.ts';
 import { servirProyecto } from '../../src/api/proyecto.ts';
-import { atenderApi, type Mundo } from '../../src/api/puerta.ts';
+import type { Buzon } from '../../src/api/entrada.ts';
+import { atenderApi } from '../../src/api/puerta.ts';
 import type { CorreoSaliente } from '../../src/canales/correo.ts';
 import { vozDe } from '../../src/canales/voz.ts';
 import type { Puertos } from '../../src/casos/puertos.ts';
@@ -12,6 +13,7 @@ import { PROYECTO_DEMO } from '../../src/datos/proyecto.ts';
 import { sembrar } from '../../src/datos/semilla.ts';
 import type { Persona } from '../../src/dominio/tipos.ts';
 import { archivosEnMemoria } from './archivos.ts';
+import { canalesDePrueba, CLAVE_TWILIO } from './canales.ts';
 import type { modeloDePrueba } from './modelo.ts';
 import { relojDePrueba } from './reloj.ts';
 import { sqlDeNode } from './sqlite.ts';
@@ -49,16 +51,15 @@ export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
   sembrar(almacen);
   const directorio = remoto(new Directorio(sqlDeNode(), tiempo.reloj));
   const archivos = archivosEnMemoria();
+  const { canales, ...servicios } = canalesDePrueba();
+  const arnesCon = (clave: string | undefined) =>
+    crearArnes({ almacen, clave, modelos: MODELOS, fetch: modelo?.fetch });
   const puertos: Puertos = {
     almacen,
     archivos,
     directorio,
-    arnes: crearArnes({
-      almacen,
-      clave: modelo && 'clave-de-prueba',
-      modelos: MODELOS,
-      fetch: modelo?.fetch,
-    }),
+    canales,
+    arnes: arnesCon(modelo && 'clave-de-prueba'),
     voz: vozDe(
       voz
         ? { ELEVENLABS_API_KEY: 'clave-de-prueba', VOZ_AGENTE_ID: 'agente-1', VOZ_SECRETO: SECRETO_VOZ }
@@ -70,7 +71,7 @@ export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
   };
   const proyecto = servirProyecto(puertos);
   const correos: CorreoSaliente[] = [];
-  const mundo: Mundo = {
+  const mundo: Buzon = {
     secreto: SECRETO,
     secretoVoz: SECRETO_VOZ,
     modoLocal: false,
@@ -84,6 +85,10 @@ export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
       return `correo-${correos.length}`;
     },
     ahora: tiempo.reloj,
+    archivos,
+    claveTwilio: CLAVE_TWILIO,
+    urlPublica: URL_PRUEBA,
+    proyectoPorDefecto: PROYECTO_DEMO.id,
   };
 
   /** Un navegador con sus cookies. */
@@ -145,5 +150,23 @@ export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
     return correrTareas(almacen, manejadores(puertos), alFallar(puertos));
   }
 
-  return { tiempo, almacen, archivos, directorio, puertos, proyecto, mundo, correos, navegador, persona, entrar, esperar };
+  /** Desde aquí, como si nunca hubiera estado la clave de Anthropic. */
+  const quitarAgente = () => void Object.assign(puertos, { arnes: arnesCon(undefined) });
+
+  return {
+    ...servicios,
+    tiempo,
+    almacen,
+    archivos,
+    directorio,
+    puertos,
+    proyecto,
+    mundo,
+    correos,
+    navegador,
+    persona,
+    entrar,
+    esperar,
+    quitarAgente,
+  };
 }

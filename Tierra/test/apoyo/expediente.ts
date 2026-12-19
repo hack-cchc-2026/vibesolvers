@@ -15,6 +15,10 @@ interface Reparto {
   revisor?(tramo: number, cuadros: string[], pedido: Pedido): Partial<Candidato>[] | Paso;
   ficha?(hallazgo: string, pedido: Pedido): Partial<Ficha> | Paso;
   informe?(pedido: Pedido): Partial<Informe> | Paso;
+  /** Qué hace el Coordinador al leer una respuesta, paso a paso desde 1. */
+  lee?(pedido: Pedido, paso: number): Paso;
+  /** Qué escribe cuando parte él la conversación. */
+  escribe?(pedido: Pedido): string | Paso;
 }
 
 const esPaso = (x: object): x is Paso => 'estado' in x || 'negativa' in x;
@@ -24,6 +28,14 @@ export function agentes(reparto: Reparto = {}) {
   const hechos = { tramos: [] as number[], fichas: [] as string[], informes: 0 };
   const contestar = (pedido: Pedido): Paso => {
     const todo = enTexto(pedido);
+    if (todo.includes('Eres el Coordinador')) {
+      if (!pedido.cuerpo.tools) {
+        const r = reparto.escribe?.(pedido) ?? 'Hola, esto lo escribió el agente.';
+        return typeof r === 'string' ? { json: { texto: r } } : r;
+      }
+      const paso = 1 + pedido.cuerpo.messages.filter((m: { role: string }) => m.role === 'assistant').length;
+      return reparto.lee?.(pedido, paso) ?? { usar: [{ nombre: 'escalar', entrada: { motivo: 'Sin guion' } }] };
+    }
     if (todo.includes('Eres el Revisor')) {
       const tramo = Number(todo.match(/EL RECORRIDO, TRAMO (\d+) DE/)![1]);
       hechos.tramos.push(tramo);

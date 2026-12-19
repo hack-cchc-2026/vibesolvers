@@ -2,6 +2,7 @@ import type { Arnes } from '../agentes/arnes.ts';
 import type { Almacen } from '../almacen/almacen.ts';
 import type { Archivos } from '../almacen/archivos.ts';
 import type { DirectorioRemoto } from '../almacen/directorio.ts';
+import type { Canales } from '../canales/canal.ts';
 import type { ServicioVoz } from '../canales/voz.ts';
 
 export interface Ajustes {
@@ -20,6 +21,8 @@ export interface Puertos {
   directorio: DirectorioRemoto;
   arnes: Arnes;
   voz: ServicioVoz;
+  /** Por dónde se habla con quien repara. */
+  canales: Canales;
   ajustes: Ajustes;
   /** Deja algo terminando aunque quien lo pidió ya se haya ido. */
   enFondo(trabajo: Promise<unknown>): void;

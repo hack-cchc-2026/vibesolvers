@@ -7,14 +7,19 @@ type P = Pick<Puertos, 'almacen'>;
 const mismoCaso = (a: Caso, b: Caso) =>
   (['unidad', 'inspeccion', 'hallazgo', 'envio', 'mensaje'] as const).every((k) => a[k] === b[k]);
 
-/** Deja algo esperando a una persona. Si ya hay uno igual sin resolver, se actualiza. */
+/**
+ * Deja algo esperando a una persona. Si ya hay uno igual sin resolver, se actualiza. Una cuenta que
+ * falta se avisa una sola vez, aunque detenga varios casos.
+ */
 export function avisar(
   p: P,
   nuevo: Pick<Aviso, 'tipo' | 'titulo' | 'detalle' | 'caso'> & { falta?: string | null },
 ): Aviso {
   const igual = p.almacen
     .buscar('avisos', { tipo: nuevo.tipo, resuelto: null })
-    .find((a) => a.falta === (nuevo.falta ?? null) && (nuevo.falta || mismoCaso(a.caso, nuevo.caso)));
+    .find((a) =>
+      nuevo.tipo === 'falta_acceso' ? a.falta === nuevo.falta : mismoCaso(a.caso, nuevo.caso),
+    );
   return p.almacen.guardar(
     'avisos',
     {

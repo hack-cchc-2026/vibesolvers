@@ -469,18 +469,46 @@ export interface Envio {
   estado: EstadoEnvio;
   insistencias: number;
   aclaraciones: number;
+  /** Fecha que le propusimos para salir de un tope, mientras no contesta. */
+  propuesta: PropuestaFecha | null;
+  /** Cuántas veces se le ha propuesto otra fecha. */
+  propuestas: number;
   /** Última vez que le escribimos. */
   ultimoContacto: string | null;
   documento: string | null;
   creado: string;
 }
 
+export interface PropuestaFecha {
+  fecha: string;
+  hallazgos: string[];
+  motivo: string;
+}
+
 export interface Adjunto {
   nombre: string;
   tipo: string;
-  clave: string;
+  /** Dónde quedó guardado. Nulo mientras no se ha traído del servicio de mensajería. */
+  clave: string | null;
   bytes: number;
+  /** De dónde traerlo, si el mensaje llegó sin él. */
+  url?: string;
+  /** Lo que dice, si es un audio. */
+  transcripcion?: string;
 }
+
+/** Para qué se escribió un mensaje. */
+export type MotivoMensaje =
+  | 'primero'
+  | 'insistir'
+  | 'sostener'
+  | 'retirar'
+  | 'proponer'
+  | 'recordar'
+  | 'atraso'
+  | 'reabrir'
+  | 'responder'
+  | 'aclarar';
 
 export interface Mensaje {
   id: string;
@@ -495,13 +523,23 @@ export interface Mensaje {
   adjuntos: Adjunto[];
   /** El mensaje tal como llegó. */
   original: string | null;
-  estado: 'enviado' | 'fallido' | 'por_leer' | 'leido' | 'ambiguo' | 'sin_asignar';
+  estado: 'por_enviar' | 'enviado' | 'fallido' | 'por_leer' | 'leido' | 'ambiguo' | 'sin_asignar';
+  /** Para qué lo escribimos. Nulo si es entrante. */
+  motivo: MotivoMensaje | null;
   /** Lo que el agente entendió, en una frase. */
   entendido: string | null;
   error: string | null;
+  /** Canales que ya lo rechazaron. */
+  descartados: NombreCanal[];
+  /** Con qué decisión del agente se escribió o se leyó. */
+  decision: string | null;
   /** Identificador que le puso el servicio de mensajería. */
   externo: string | null;
   redactadoPor: 'agente' | 'plantilla' | 'persona' | 'contraparte';
+  /** Versión con formato, para el correo. */
+  html: string | null;
+  /** Hallazgos de los que van fotos. */
+  fotosDe: string[];
   cuando: string;
 }
 

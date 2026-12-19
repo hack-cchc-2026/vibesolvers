@@ -3,11 +3,13 @@ import type { SoloDatos } from './datos.ts';
 
 type P = SoloDatos;
 
-/** Sobre qué decidió el agente: un hallazgo o un mensaje. */
-export type Sobre = { hallazgo: string } | { mensaje: string };
+/** Sobre qué decidió el agente: un hallazgo, o lo que un mensaje dice de él. */
+export interface Sobre {
+  hallazgo: string;
+  mensaje?: string;
+}
 
-const filtro = (sobre: Sobre) =>
-  'hallazgo' in sobre ? { hallazgo: sobre.hallazgo } : { mensaje: sobre.mensaje };
+const filtro = ({ hallazgo, mensaje }: Sobre) => ({ hallazgo, ...(mensaje && { mensaje }) });
 
 const enTexto = (valor: unknown) => (valor === null || valor === undefined ? '' : String(valor));
 
@@ -45,8 +47,8 @@ export function proponerCampos(
       {
         id: p.almacen.siguienteId('DES', 6),
         decision,
-        hallazgo: 'hallazgo' in sobre ? sobre.hallazgo : null,
-        mensaje: 'mensaje' in sobre ? sobre.mensaje : null,
+        hallazgo: sobre.hallazgo,
+        mensaje: sobre.mensaje ?? null,
         campo,
         propuesto,
         final: null,

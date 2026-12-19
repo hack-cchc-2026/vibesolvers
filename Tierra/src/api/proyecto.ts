@@ -3,11 +3,13 @@ import type { Credencial, Identidad } from '../acceso/permisos.ts';
 import { identidades, sigueDentro } from '../acceso/permisos.ts';
 import { fundar } from '../casos/configuracion.ts';
 import { Rechazo } from '../casos/errores.ts';
-import { abrirEnlaceInspector } from '../casos/inspecciones.ts';
+import { type Entrante, recibir } from '../casos/coordinacion/llegada.ts';
+import { entregaFallida } from '../casos/coordinacion/salida.ts';
 import { proyectoDe } from '../casos/datos.ts';
+import { abrirEnlaceInspector } from '../casos/inspecciones.ts';
 import type { Puertos } from '../casos/puertos.ts';
 import { contestar, type Dicho } from '../casos/turno.ts';
-import type { Persona, Rol } from '../dominio/tipos.ts';
+import type { NombreCanal, Persona, Rol } from '../dominio/tipos.ts';
 import { despachar, fallo } from './ruta.ts';
 import { RUTAS } from './rutas.ts';
 import { formatoVoz, transmitir } from './transmitir.ts';
@@ -44,6 +46,10 @@ export interface ProyectoRemoto {
   atender(peticion: Request, camino: string, credencial: Credencial): Promise<Response>;
   /** Un turno que llegó por el servicio de voz. */
   conversar(visita: Firmado<'voz'>, dicho: Dicho): Promise<Response>;
+  /** Un mensaje de una contraparte, ya guardado y leído. */
+  recibir(entrante: Entrante): Promise<void>;
+  /** El servicio avisó que un mensaje nuestro no llegó. */
+  noSeEntrego(mensaje: string, canal: NombreCanal, motivo: string): Promise<void>;
 }
 
 export function servirProyecto(p: Puertos): ProyectoRemoto {
@@ -76,6 +82,8 @@ export function servirProyecto(p: Puertos): ProyectoRemoto {
         (e) => (e instanceof Rechazo ? `${e.message}.` : 'Se me cortó, repite por favor.'),
       );
     },
+    recibir: async (entrante) => recibir(p, entrante),
+    noSeEntrego: async (mensaje, canal, motivo) => entregaFallida(p, mensaje, canal, motivo),
   };
 }
 

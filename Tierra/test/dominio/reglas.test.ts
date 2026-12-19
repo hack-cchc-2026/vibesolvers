@@ -64,7 +64,8 @@ describe('estados de un hallazgo', () => {
   test('un rechazo lo resuelve el responsable', () => {
     expect(cambiarEstado('rechazado', 'insistir')).toBe('enviado');
     expect(cambiarEstado('rechazado', 'reasignar')).toBe('confirmado');
-    expect(cambiarEstado('rechazado', 'comprometer')).toBeNull();
+    expect(cambiarEstado('rechazado', 'comprometer')).toBe('comprometido');
+    expect(cambiarEstado('cerrado', 'comprometer')).toBeNull();
   });
 
   test('ordena primero lo que bloquea y luego por severidad', () => {

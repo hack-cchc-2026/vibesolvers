@@ -15,7 +15,13 @@ export function canalesDe(contraparte: Contraparte): NombreCanal[] {
   return [contraparte.canalPreferido, otro].filter((c) => direccionDe(contraparte, c) !== null);
 }
 
-/** Código de caso dentro de un texto. No usa letras ni números que se confundan al copiarlos. */
+/** Lo que usan los códigos de caso: nada que se confunda al copiarlo. */
+const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** Un código de caso, a partir de cinco bytes al azar. */
+export const codigoDe = (azar: Uint8Array) => `T-${[...azar].map((b) => ALFABETO[b & 31]).join('')}`;
+
+/** Código de caso dentro de un texto. */
 export const PATRON_CODIGO = /\bT-([A-HJ-NP-Z2-9]{5})\b/i;
 
 export function codigoEn(...textos: (string | null | undefined)[]): string | null {

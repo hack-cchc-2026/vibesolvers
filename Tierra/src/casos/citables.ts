@@ -1,4 +1,4 @@
-import type { Bloque } from '../agentes/fuentes.ts';
+import type { Bloque, Imagen } from '../agentes/fuentes.ts';
 import { evaluarMedicion } from '../dominio/medicion.ts';
 import { NOMBRE_MEDICION } from '../dominio/nombres.ts';
 import { minutoSegundo } from '../dominio/tiempo.ts';
@@ -44,7 +44,7 @@ export const bloqueMedicion = (m: Medicion): Bloque => ({
   texto: evaluarMedicion(m.valor, m.margen, m.tolerancia === null ? null : { maximo: m.tolerancia }).texto,
 });
 
-function aBase64(bytes: Uint8Array): string {
+export function aBase64(bytes: Uint8Array): string {
   let binario = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
     binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -56,9 +56,14 @@ function aBase64(bytes: Uint8Array): string {
 const MAXIMO_IMAGEN = 7_000_000;
 
 /** Una imagen guardada, lista para que la vea el modelo. Si no se puede, se le dice. */
-export async function verImagen(p: Pick<Puertos, 'archivos'>, fuente: Entrada, clave: string): Promise<Bloque> {
+export async function verImagen(
+  p: Pick<Puertos, 'archivos'>,
+  fuente: Entrada,
+  clave: string,
+  tipo: Imagen['tipo'] = 'image/jpeg',
+): Promise<Bloque> {
   const archivo = await p.archivos.leer(clave);
   if (!archivo) return { fuente, texto: 'La imagen no se pudo abrir.' };
   if (archivo.bytes.length > MAXIMO_IMAGEN) return { fuente, texto: 'La imagen es demasiado pesada para verla.' };
-  return { fuente, imagen: { tipo: 'image/jpeg', datos: aBase64(archivo.bytes) } };
+  return { fuente, imagen: { tipo, datos: aBase64(archivo.bytes) } };
 }

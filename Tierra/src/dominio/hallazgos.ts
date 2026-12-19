@@ -38,7 +38,14 @@ const CAMBIOS: Record<EstadoHallazgo, Partial<Record<AccionHallazgo, EstadoHalla
     reasignar: 'confirmado',
     descartar: 'descartado',
   },
-  rechazado: { insistir: 'enviado', reasignar: 'confirmado', descartar: 'descartado' },
+  rechazado: {
+    insistir: 'enviado',
+    reasignar: 'confirmado',
+    descartar: 'descartado',
+    // Quien lo rechazó puede arrepentirse antes de que decida el responsable.
+    comprometer: 'comprometido',
+    informar_reparacion: 'por_verificar',
+  },
   por_verificar: { aprobar_reparacion: 'cerrado', reabrir: 'enviado', descartar: 'descartado' },
   cerrado: { reabrir: 'enviado' },
 };

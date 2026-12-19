@@ -20,6 +20,7 @@ import type {
   Tramo,
   Unidad,
 } from '../dominio/tipos.ts';
+import { compromisoDe } from './compromisos.ts';
 import { proyectoDe } from './datos.ts';
 import { Rechazo } from './errores.ts';
 import type { Puertos } from './puertos.ts';
@@ -84,7 +85,7 @@ function verHallazgo(p: P, h: Hallazgo, planta: Planta, numero: number | null): 
     motivos: [...new Set([...h.revisar, ...reglas])],
     evidencias,
     estimacion,
-    compromiso: almacen.uno('compromisos', { hallazgo: h.id, estado: ['vigente', 'atrasado'] }),
+    compromiso: compromisoDe(p, h.id),
   };
 }
 
@@ -98,12 +99,21 @@ export function situacionDe(p: P, unidad: Unidad) {
   return { inspecciones, expedientes, hallazgos, estado };
 }
 
+/**
+ * El número de cada hallazgo de una unidad. Los de un expediente aprobado no cambian más: es como los
+ * nombra quien repara.
+ */
+export function numerosDe(p: P, unidad: string): Map<string, number> {
+  const fijos = p.almacen.buscar('expedientes', { unidad }).flatMap((e) => e.orden);
+  return numerar(p.almacen.buscar('hallazgos', { unidad }), fijos);
+}
+
 export function verUnidad(p: P, id: string): VistaUnidad {
   const { almacen } = p;
   const unidad = almacen.exigir('unidades', id);
   const planta = almacen.exigir('plantas', unidad.planta);
   const { inspecciones, expedientes, hallazgos, estado } = situacionDe(p, unidad);
-  const numeros = numerar(hallazgos, expedientes.flatMap((e) => e.orden));
+  const numeros = numerosDe(p, id);
   const vistas = ordenarHallazgos(hallazgos).map((h) => verHallazgo(p, h, planta, numeros.get(h.id) ?? null));
   const deLaVisita = { inspeccion: inspecciones.map((i) => i.id) };
   const citados = new Set(vistas.flatMap((h) => h.evidencias.filter((e) => e.tipo === 'cuadro').map((e) => e.ref)));

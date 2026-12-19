@@ -4,13 +4,15 @@ import type { Credencial } from '../acceso/permisos.ts';
 import { crearArnes } from '../agentes/arnes.ts';
 import { oyente, type ProyectoRemoto, servirProyecto } from '../api/proyecto.ts';
 import { fallo } from '../api/ruta.ts';
+import { crearCanales } from '../canales/canal.ts';
 import { vozDe } from '../canales/voz.ts';
+import type { Entrante } from '../casos/coordinacion/llegada.ts';
 import type { Puertos } from '../casos/puertos.ts';
 import { alFallar, manejadores } from '../casos/tareas.ts';
 import type { Dicho } from '../casos/turno.ts';
 import { PROYECTO_DEMO } from '../datos/proyecto.ts';
 import { sembrar } from '../datos/semilla.ts';
-import type { Evento } from '../dominio/tipos.ts';
+import type { Evento, NombreCanal } from '../dominio/tipos.ts';
 import type { Entorno } from '../entorno.ts';
 import { Almacen } from './almacen.ts';
 import { archivosR2 } from './archivos-r2.ts';
@@ -49,6 +51,7 @@ export class ProyectoDO extends DurableObject<Entorno> {
         },
       }),
       voz: vozDe(entorno),
+      canales: crearCanales(entorno),
       ajustes: { urlPublica: entorno.URL_PUBLICA, secreto: entorno.SECRETO_FIRMA },
       enFondo: (trabajo) => ctx.waitUntil(trabajo),
     };
@@ -76,6 +79,15 @@ export class ProyectoDO extends DurableObject<Entorno> {
 
   async abrirCelular(contenido: Firmado<'inspector'>, dispositivo: string | null) {
     return this.#servidor.abrirCelular(contenido, dispositivo);
+  }
+
+  async recibir(proyecto: string, entrante: Entrante) {
+    if (!this.#existe(proyecto)) throw new Error(`No existe el proyecto ${proyecto}`);
+    return this.#servidor.recibir(entrante);
+  }
+
+  async noSeEntrego(mensaje: string, canal: NombreCanal, motivo: string) {
+    return this.#servidor.noSeEntrego(mensaje, canal, motivo);
   }
 
   override async fetch(peticion: Request): Promise<Response> {
@@ -167,5 +179,7 @@ export function proyectoRemoto(entorno: Entorno, proyecto: string): ProyectoRemo
         method: 'POST',
         body: JSON.stringify({ visita, dicho }),
       }),
+    recibir: async (entrante) => objeto.recibir(proyecto, entrante),
+    noSeEntrego: async (mensaje, canal, motivo) => objeto.noSeEntrego(mensaje, canal, motivo),
   };
 }

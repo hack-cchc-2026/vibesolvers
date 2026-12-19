@@ -35,6 +35,7 @@ const NAV = [
   ["/incidentes", "Incidentes"],
   ["/constructora", "Constructora"],
   ["/agenda", "Agenda"],
+  ["/chat", "Chat"],
   ["/panel", "Panel"],
   ["/traza", "Traza"],
 ] as const;

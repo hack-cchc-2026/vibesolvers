@@ -1,158 +1,155 @@
-# ATALAYA · código y operación técnica
+# ATALAYA
 
-Esta carpeta contiene todo el sistema. **Qué es ATALAYA, por qué importa y cómo responde a las bases de la hackathon** está en el [README principal](../README.md). Aquí está cómo correrlo, probarlo y recorrer sus pantallas.
+Postventa inmobiliaria atendida por un agente de voz con IA, con un servidor que decide qué puede hacer ese agente y deja registro de cada paso.
+
+El propietario llama, o escribe, y habla con **Javi**, el asistente virtual (un agente conversacional de ElevenLabs). Javi registra el reclamo, consulta el manual del propietario, pide la visita del técnico o del subcontratista, recibe fotos y avisa con anticipación. El equipo de postventa ve todo en paneles: la agenda, los incidentes, la traza y la gobernanza.
+
+La arquitectura y el porqué de cada decisión están en [ARQUITECTURA.md](ARQUITECTURA.md). El resto de la documentación, en [docs/](docs/).
+
+## El problema
+
+- La postventa se satura: los reclamos llegan por teléfono, correo y mensajes, y una parte se pierde.
+- El propietario llama y nadie contesta, o contesta alguien que no sabe en qué va su caso.
+- Las visitas se coordinan a mano entre inmobiliaria, constructora y subcontratistas, y se cruzan.
+- Muchas consultas son dudas de uso que el manual ya responde, pero nadie lo tiene a mano.
+- Cuando una IA atiende, nadie puede reconstruir después qué decidió, por qué y cuánto costó.
+
+## Qué hace
+
+- **Atiende la llamada** desde el navegador o el celular, con subtítulos y la ficha del reclamo que se llena en vivo.
+- **Registra el reclamo** y aplica reglas de garantía (partida, plazo legal del art. 18 LGUC, vigencia, quién responde). La IA solo extrae hechos; las reglas deciden.
+- **Consulta el manual** del propietario y resuelve dudas de uso con la ficha y su fuente.
+- **Coordina la visita**: llama al técnico propio para confirmar la hora, o manda una solicitud justificada a la constructora cuando responde un subcontratista.
+- **Revisa fotos** en el chat (con Claude, si está configurado); el resultado es preliminar y lo revisa una persona.
+- **Se anticipa**: detecta incidentes de edificio (filtraciones entre pisos, gas), propone contactos preventivos y avisa por clima o después de una mudanza.
+
+## Por qué es un harness
+
+ATALAYA no es el agente: es el arnés que lo rodea. El agente conversa y propone; **el servidor decide** qué se ejecuta, con qué permiso, y deja traza. Ninguna acción del agente toca datos ni sale hacia una persona sin pasar por el Worker.
+
+- **Tools por HTTP.** Cada acción del agente es un llamado a `/tools/*` con un secreto. El agente no tiene acceso directo a la base ni a los canales de salida.
+- **Permisos por actor.** La tabla «Permisos por actor» de `/gobernanza` dice quién puede hacer cada acción y cuáles exigen motivo. Se edita en pantalla y se guarda en D1. El servidor la revisa en cada acción (`exigirPermiso`), también si alguien llama la API directo. Sin nada guardado rigen los permisos del código. Solo la jefatura la cambia, con motivo, y nunca pierde el permiso de editarla.
+- **Modos de operación.** Demo (edificios ficticios, nada sale) y Producción (edificios y departamentos propios, guardados en D1). En Producción nunca aparecen datos ficticios. El dominio también tiene observación y piloto para una puesta en marcha por etapas.
+- **Pausas.** Global, por caso o por campaña, con motivo. Lo pendiente queda retenido.
+- **Reglas versionadas.** Cada regla de operación tiene versión, autor, vigencia y motivo. Restaurar una versión crea otra nueva: nada se borra.
+- **Guardián de la conversación.** Revisa cada tool antes y después, sin depender del modelo: duración, cantidad de acciones, ráfagas, intentos de agendar, datos inválidos, gasto estimado. Puede reconducir, derivar a una persona o cerrar la llamada. Neutraliza órdenes escondidas en los datos. Una emergencia nunca se bloquea.
+- **Revalidación antes de cada salida.** Todo mensaje pasa por la salida controlada, que revisa modo, pausas, edificio y telefonía justo antes de enviar. Lo que no sale queda en la bandeja con su motivo y nunca se cuenta como enviado.
+- **Traza.** Cada paso queda con quién lo decidió (IA, regla, persona o sistema), qué regla aplicó, qué lo disparó, cuánto tardó y cuánto costó (medido, estimado o desconocido).
+
+## Pantallas
+
+El menú lateral (`src/paginas/marco.ts`) agrupa las pantallas del equipo que contrata el servicio. «Entrar a la demo» en `/` abre `/agenda`.
+
+### Operación
+
+| Ruta            | Para qué                                                                                                                                | Quién           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `/agenda`       | Llamadas en vivo (varias a la vez, cada una con su ficha en una ventana), reclamos con su decisión de garantía y la semana de cada técnico | Ejecutivo, jefatura |
+| `/incidentes`   | Incidentes de edificio, contactos preventivos por aprobar y alertas de gas con acuse                                                    | Postventa, administración |
+| `/constructora` | Solicitudes justificadas: aceptar y coordinar, pedir antecedentes o declinar con motivo                                                 | Constructora    |
+| `/chat`         | Bandeja de chat de postventa: texto, fotos revisadas y la ficha de la visita                                                             | Postventa       |
+| `/cierre`       | Quien fue a la visita confirma o corrige categoría, partida y causa; lo corregido manda sobre lo que dijo el agente                     | Técnico, ejecutivo |
+| `/proactivo`    | Proactividad: avisos por clima y llamadas después de la mudanza, con reloj de prueba                                                    | Jefatura        |
+| `/manual`       | Busca en las fichas del manual del propietario y muestra lo que recibiría el agente                                                     | Cualquiera      |
+
+En las páginas de Operación una flecha muestra lo que hizo el agente. Solo se mueve con eventos reales de la traza.
+
+### Supervisión
+
+| Ruta              | Para qué                                                                                                      | Quién                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `/panel`          | Fallas por partida y subcontratista, garantía frente a mal uso, acierto del agente, retenciones y patrones. El historial es ficticio | Constructora, jefatura |
+| `/traza`          | Línea de tiempo de cada caso: actor, regla, disparador, duración y costo. Se exporta en JSON                   | Auditoría, jefatura   |
+| `/conversaciones` | Lo que el guardián reconduce, deriva o corta, con casos extremos para probar                                  | Jefatura              |
+
+### Administración
+
+| Ruta          | Para qué                                                                                                    | Quién                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------- | --------------------- |
+| `/gobernanza` | Modo, pausas, bandeja de salida, mensajería, reglas versionadas, permisos por actor, edificios de producción y registro de cambios | Jefatura              |
+| `/activacion` | Implementación por etapas: requisitos, plantillas CSV, importación con errores por fila y preguntas de un cliente | Jefatura, TI          |
+
+### Fuera del menú
+
+| Ruta           | Para qué                                                                                                    | Quién        |
+| -------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
+| `/llamada`     | El teléfono del propietario como app de mensajería: el hilo con postventa y el botón de llamar al agente por voz. `/llamada?prueba` simula la conversación sin ElevenLabs | Propietario  |
+| `/chat/cliente`| El chat del propietario en el celular: escribir, mandar fotos, recibir la ficha y llamar                    | Propietario  |
+| `/tecnico`     | El teléfono del técnico: suena cuando el agente necesita confirmar una hora y responde por voz o con botones | Técnico, subcontratista |
+| `/orden/VIS-…` | Orden de trabajo imprimible; `/api/orden/VIS-….ics` es la invitación de calendario                          | Técnico      |
+
+También existen `/chat/tecnico` y `/chat/constructora` (vista de celular de cada actor) y `/salud` (estado sin datos personales).
 
 ## Correrlo
 
-Requiere Node 24 y pnpm. Este repo no se instala con npm: `npm install` falla a propósito.
+Requiere Node 24 y pnpm. Solo pnpm: `npm install` falla a propósito.
 
 ```bash
 pnpm install
 cp wrangler.example.jsonc wrangler.jsonc
-cp .dev.vars.example .dev.vars
-pnpm run dev      # http://localhost:8787
+cp .dev.vars.example .dev.vars   # secretos de prueba para local
+pnpm run db:local                # tablas de D1 en local (edificios, departamentos, permisos)
+pnpm run dev                     # http://localhost:8787
 ```
 
-Sin ninguna cuenta funcionan en local todas las páginas, las reglas y `/llamada?prueba`, la conversación simulada que ejecuta las mismas tools que una llamada real. La ficha en vivo usa Workers AI en remoto, así que necesita una sesión de Cloudflare (`pnpm exec wrangler login`). Sin ella, la llamada sigue y la ficha no aparece.
+`db:local` y el Worker necesitan el binding `DB` de D1 en `wrangler.jsonc`. Si tu copia no lo trae, agrega:
 
-## Probarlo
+```jsonc
+"d1_databases": [
+  { "binding": "DB", "database_name": "atalaya", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migraciones" }
+],
+```
+
+Para probar sin gastar créditos abre `/llamada?prueba`: reproduce una conversación guionada y ejecuta en el Worker las mismas tools que una llamada real. Ábrela junto a `/agenda` y `/tecnico` para ver el recorrido. La ficha en vivo usa Workers AI en remoto y necesita sesión de Cloudflare (`pnpm exec wrangler login`); sin ella la llamada sigue y la ficha no aparece.
+
+Antes de cada commit:
 
 ```bash
-pnpm run check    # Prettier + tsc + ESLint strictTypeChecked + knip + node --test
+pnpm run check   # Prettier, tsc, ESLint, knip y node --test
 ```
 
-```bash
-pnpm run test     # solo las pruebas
-```
+`pnpm exec wrangler deploy --dry-run` compila el Worker sin subir nada.
 
-```bash
-pnpm exec wrangler deploy --dry-run   # compila el Worker sin subir nada
-```
+### Lo que gasta plata o toca producción
 
-**Recorrido sin voz (5 minutos):**
-1. Abre `/agenda` y `/tecnico` en dos pestañas. En `/tecnico`, toca «Activar teléfono».
-2. Abre `/llamada?prueba`. Pedro, del 1204, reclama por humedad. El reclamo se registra, las reglas deciden que la partida es agua y desagües (5 años, vigente) y que responde un subcontratista. La solicitud sale a la constructora y el agente dice que todavía no hay visita confirmada.
-3. En `/constructora`, toca «Aceptar y coordinar». Suena `/tecnico` con la hora que eligió el residente; al tocar «Sí, puedo», la visita queda confirmada y el aviso queda en la bandeja.
-4. En `/incidentes`, abre «Registrar un caso de prueba»: «Filtración en el 1204», «Aprobar y enviar», «Segundo reporte» y «Posible fuga de gas».
-5. Revisa `/traza?reclamo=REC-1001`, `/gobernanza`, `/panel` y `/cierre`.
+No corras esto sin decidirlo:
 
-El guion completo de la presentación está en [`docs/guion-demo.md`](docs/guion-demo.md).
+- `pnpm run deploy` publica el Worker.
+- `pnpm run agente` crea o cambia los agentes reales de ElevenLabs y sus tools.
+- Cualquier conversación o simulación en ElevenLabs gasta créditos. `/llamada` sin `?prueba` usa el agente real.
+- `POST /api/reiniciar` en el Worker desplegado borra los datos del demo en vivo (solo responde en modo demo).
+- Con las variables `TWILIO_*` configuradas, en piloto o producción y con la telefonía verificada, los SMS y WhatsApp salen de verdad.
 
-## Pantallas
+### Antes de desplegar
 
-El menú de la aplicación agrupa las pantallas por función. Este es el mismo orden.
+1. `pnpm exec wrangler d1 create atalaya` y poner el `database_id` en `wrangler.jsonc`.
+2. `pnpm exec wrangler d1 migrations apply atalaya --remote`.
+3. `pnpm exec wrangler secret put TOOLS_SECRET` (y `ELEVENLABS_WEBHOOK_SECRET` para el webhook post-llamada).
+4. `pnpm run deploy`, luego `pnpm run agente` con `.env` (ver `.env.example`) y los ids que imprime en `wrangler.jsonc`; se despliega otra vez.
 
-### Inicio y demostración
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/` | Cualquiera | Bienvenida: qué hace ATALAYA, los paneles de cada persona, una llamada de muestra, quién decide y cómo se implementa. «Entrar a la demo» abre `/agenda`, con el menú lateral de los paneles |
-
-### Operación
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/agenda` | Ejecutivo y jefatura | Llamada en vivo con su ficha, reclamos con su decisión de garantía, contactos pendientes y la semana de cada técnico |
-| `/incidentes` | Postventa y administración | Incidentes de edificio, contactos preventivos por aprobar y alertas de gas con acuse |
-| `/constructora` | Constructora | Solicitudes justificadas: aceptar, pedir antecedentes o declinar con motivo |
-| `/chat`, `/chat/cliente`, `/chat/tecnico`, `/chat/constructora` | Postventa y cada actor | Chat tipo WhatsApp: texto, fotos revisadas y la ficha de la visita. Cada aviso que el demo da por enviado aparece una sola vez en el chat de quien lo recibe (cliente, técnico o subcontratista, constructora) |
-| `/cierre` | Quien fue a la visita | Confirma o corrige categoría, partida y causa, con auditoría |
-| `/proactivo` | Jefatura | Proactividad: llamadas a quienes compraron hace poco y avisos de clima, con reloj de prueba |
-
-### Supervisión
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/panel` | Constructora y jefatura | Fallas por partida y subcontratista, garantía frente a mal uso, acierto del agente, retenciones, patrones e indicadores con numerador y denominador. El historial es ficticio |
-| `/traza` | Auditoría | Línea de tiempo de cada caso: actor, regla, disparador, duración y costo. `/api/traza?descargar=1` la exporta |
-| `/conversaciones` | Jefatura | Lo que el guardián reconduce, deriva o corta, con casos extremos para probar |
-
-### Administración
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/gobernanza` | Jefatura | Modo, pausas, bandeja de salida, mensajería, reglas versionadas con historial, permisos y registro de cambios |
-| `/activacion` | Jefatura, TI y quien evalúa el producto | La implementación en seis etapas: quién hace cada una, cómo se comprueba y qué requisitos faltan. Incluye plantillas CSV, la importación con errores por fila y las preguntas de un cliente |
-| `/manual` | Cualquiera | Busca en las 58 fichas del manual y muestra lo que recibiría el agente |
-
-### Simuladores
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/llamada` | Propietario (celular) | Llamada al agente con subtítulos y la nota del 1 al 7. `/llamada?prueba` reproduce la conversación guionada sin ElevenLabs |
-| `/tecnico` | Técnico o subcontratista | Su teléfono: recibe la llamada del agente y responde por voz o con botones |
-
-### Fuera del menú
-
-| Ruta | Quién la usa | Qué muestra |
-| --- | --- | --- |
-| `/orden/VIS-…` | Técnico | Orden de trabajo imprimible; `/api/orden/VIS-….ics` es la invitación de calendario |
-| `/salud`, `/api/respaldo`, `/api/reporte.csv` | TI, jefatura, constructora | Estado sin datos personales, respaldo JSON (solo jefatura) y reporte para Excel sin datos personales |
-
-## Estructura
-
-```
-src/index.ts          entrada del Worker: rutas, portero de acceso y guardián
-src/dominio/          52 módulos de lógica pura (garantía, filtro, agenda, incidentes,
-                      gobernanza, salida, traza, guardián…), probados en Node
-src/transporte/       Durable Objects (AgendaDO, ChatDO), adaptadores y tareas programadas
-src/paginas/          HTML generado en el servidor; scripts del navegador embebidos
-src/datos/            la inmobiliaria ficticia, las reglas iniciales y los umbrales
-src/conocimiento/     58 fichas del manual de uso y mantención, con fuente y página
-agent/                prompts de los dos agentes de voz
-scripts/              crear-agente.mjs (ElevenLabs) y alta-cliente.mjs (instalación nueva)
-test/                 node --test con type stripping
-```
-
-Las convenciones (capas, el dominio que no nombra a nadie, scripts embebidos sin comillas invertidas, límites de ESLint) están en [`CLAUDE.md`](CLAUDE.md). La arquitectura y los agentes están en [`docs/arquitectura.md`](docs/arquitectura.md).
-
-## Desplegar
-
-Desplegar requiere una cuenta de Cloudflare y otra de ElevenLabs. Estos pasos gastan dinero y cambian servicios reales.
-
-1. `pnpm run deploy` publica el Worker.
-2. `pnpm exec wrangler secret put TOOLS_SECRET` guarda el secreto de las tools.
-3. `pnpm run agente` crea o actualiza los dos agentes y sus tools a partir de `.env` (ver `.env.example`). Con `LLM=claude-…` y `ANTHROPIC_API_KEY`, el agente usa Claude.
-4. Los ids que imprime van en `wrangler.jsonc`, y se despliega otra vez.
-
-Para una inmobiliaria nueva, `pnpm run alta -- <id> "Nombre"` crea `clientes/<id>/`, que no se sube a git. Ver [`docs/producto.md`](docs/producto.md#9-una-inmobiliaria-nueva-sin-tocar-el-código).
-
-El Worker de la demo conserva su nombre histórico (`vibesolvers-postventa`), porque su URL está registrada en las tools de los agentes de ElevenLabs.
-
-## Servicios externos
-
-- **ElevenLabs Agents:** voz, reconocimiento de voz y los dos agentes.
-- **Claude (Anthropic):** el modelo del agente de voz (Claude Sonnet 5.5) y la revisión preliminar de fotos, solo si existe `ANTHROPIC_API_KEY`.
-- **Cloudflare:** Workers, Durable Objects con SQLite, Workers AI (`@cf/mistralai/mistral-small-3.1-24b-instruct`) y, opcionalmente, Access.
-- **Twilio** (opcional, apagado sin `TWILIO_*`): SMS y WhatsApp detrás de la salida controlada ([`docs/mensajeria.md`](docs/mensajeria.md)).
-
-## Fuentes públicas
-
-- *Manual de uso y mantención de la vivienda*, versión 2022, Cámara Chilena de la Construcción (Grupo de Calidad y Postventa del Comité Inmobiliario y Corporación de Desarrollo Tecnológico). Es la base de las fichas de `src/conocimiento/`, cada una con su sección y página. Las fichas son un resumen escrito por el equipo, no una copia.
-- Ley General de Urbanismo y Construcciones (DFL 458 de 1975), art. 18: plazos de 10, 5 y 3 años, en `src/dominio/garantias.ts`.
-- Ordenanza General de Urbanismo y Construcciones (DS 47 de 1992).
-
-## Documentos
-
-| Documento | Contenido |
-| --- | --- |
-| [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura, agentes, tools, flujos, gobernanza, herramientas y decisiones técnicas |
-| [`docs/producto.md`](docs/producto.md) | Implementación en una inmobiliaria: plazos, arquitectura, costos, telefonía, datos, operación, mantenimiento y estado |
-| [`docs/activacion.md`](docs/activacion.md) | Instalación, carga de datos, prueba, activación gradual, pausa y reversión |
-| [`docs/integracion-real.md`](docs/integracion-real.md) | De dónde sale cada dato en una empresa real, permisos y datos personales |
-| [`docs/acceso.md`](docs/acceso.md) | Cloudflare Access y enlaces firmados |
-| [`docs/mensajeria.md`](docs/mensajeria.md) | SMS y WhatsApp con Twilio (opcional) |
-| [`docs/trazabilidad.md`](docs/trazabilidad.md) | Traza, costos y comparación de herramientas de observabilidad |
-| [`docs/robustez.md`](docs/robustez.md) | Qué pasa cuando falla cada pieza |
-| [`docs/guion-demo.md`](docs/guion-demo.md) | Guion de la presentación y plan B |
-| [`docs/lamina-valor.md`](docs/lamina-valor.md) | Lámina de valor de uso ([versión para proyectar](docs/lamina-valor.html)) |
-| [`docs/hackathon.md`](docs/hackathon.md) | Bases, criterios de evaluación, cinco preguntas y exploraciones descartadas |
-| [`docs/declaracion-estado-inicial.md`](docs/declaracion-estado-inicial.md) | Qué existía antes del evento y qué se construyó durante |
-| [`docs/plan-implementacion.md`](docs/plan-implementacion.md) | Plan de cortes de la versión activable |
+El Worker conserva su nombre histórico, `vibesolvers-postventa`, porque su URL está registrada en las tools de los agentes. El detalle de convenciones y comandos está en [CLAUDE.md](CLAUDE.md).
 
 ## Límites conocidos
 
-- Todos los datos son inventados: inmobiliaria, proyectos, equipo, subcontratistas, fechas, contratos, costos e historial del panel.
-- La demo en línea no tiene acceso por rol. Cualquiera con el enlace puede verla, y en modo demo también reiniciarla. Las tools sí exigen un secreto.
-- No hay telefonía real: el propietario y el técnico «llaman» desde el navegador.
-- En `/llamada?prueba` los costos de voz de la traza quedan en cero, porque no hay minutos ni tokens reales.
+- Todos los datos del modo demo son inventados: inmobiliaria, proyectos, equipo, subcontratistas, contratos e historial del panel.
+- Sin Cloudflare Access configurado todo es público y el actor se elige en la página (encabezado `x-actor`). Las tools sí exigen el secreto. Ver [docs/acceso.md](docs/acceso.md).
+- Las tools del agente pasan por el secreto, el guardián, las reglas del dominio y la salida controlada, pero hoy no revisan la tabla de permisos: las acciones `registrar_caso` y `coordinar_visita` están en la tabla y ninguna ruta las exige todavía.
+- No hay telefonía real: propietario y técnico «llaman» desde el navegador.
+- En `/llamada?prueba` los costos de voz de la traza quedan en cero.
+
+## Documentación
+
+| Documento                                                   | Contenido                                                        |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| [ARQUITECTURA.md](ARQUITECTURA.md)                          | Arquitectura, capas, almacenamiento, voz, gobernanza y decisiones |
+| [docs/arquitectura.md](docs/arquitectura.md)                | Agentes, tools, recorrido de un caso y herramientas elegidas     |
+| [docs/producto.md](docs/producto.md)                        | Implementación en una inmobiliaria real                          |
+| [docs/activacion.md](docs/activacion.md)                    | Instalación, carga de datos, activación gradual y reversión      |
+| [docs/trazabilidad.md](docs/trazabilidad.md)                | Traza y costos                                                   |
+| [docs/robustez.md](docs/robustez.md)                        | Qué pasa cuando falla cada pieza                                 |
+| [docs/acceso.md](docs/acceso.md)                            | Cloudflare Access y enlaces firmados                             |
+| [docs/mensajeria.md](docs/mensajeria.md)                    | SMS y WhatsApp con Twilio (opcional)                             |
+| [docs/integracion-real.md](docs/integracion-real.md)        | De dónde sale cada dato en una empresa real                      |
+| [docs/guion-demo.md](docs/guion-demo.md)                    | Guion de la presentación y plan B                                |
+| [docs/plan-implementacion.md](docs/plan-implementacion.md)  | Plan de cortes de la versión activable                           |
+| [docs/hackathon.md](docs/hackathon.md)                      | Bases y criterios de la hackathon                                |

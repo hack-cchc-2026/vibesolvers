@@ -1,8 +1,11 @@
 // Las tools que llama el agente de ElevenLabs. Cada respuesta trae un campo
 // `para_decir` con el texto listo para que el agente lo diga con sus palabras.
+// El `para_decir` solo comunica hechos respaldados por la operación que terminó bien, y distingue
+// lo registrado (quedó en el sistema) de lo recibido por una persona y de lo que está en atención.
+// Nunca promete plazos, visitas no confirmadas, reparaciones, cobertura, pagos ni compensaciones.
 
 import { consultarManual } from "../conocimiento/tool.ts";
-import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import { type Agenda, ErrorDeDatos } from "./agenda.ts";
 import { type Consulta, type Consultas, FINALES, primerNombre } from "./consultas.ts";
 import { type DecisionGarantia, correspondeVisita } from "./garantias.ts";
 import { avisoParaCliente } from "./patrones.ts";
@@ -37,7 +40,7 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
       resuelto_en_llamada: r.resuelto_en_llamada,
       repetido: true,
       para_decir:
-        `Este reclamo ya estaba registrado en esta llamada con el número ${numero}; no se creó otro. ` +
+        `Este reclamo ya estaba registrado en esta llamada con el folio ${numero}; no se creó otro. ` +
         "Sigue desde donde ibas, sin volver a pedir los datos.",
     };
   }
@@ -71,49 +74,72 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
       corresponde_visita: correspondeVisita(d),
     },
     para_decir: r.resuelto_en_llamada
-      ? `Reclamo registrado con el número ${numero} como resuelto en la llamada; no hace falta visita. ` +
-        "Dile que si vuelve a pasar llame de nuevo citando ese número."
-      : `Reclamo registrado con el número ${numero}. ${aviso ? `${aviso.frase} ` : ""}${d ? queDecirDeLaGarantia(d) : "Ahora pregunta qué día le acomoda y busca disponibilidad para la visita técnica."}`,
+      ? `Aviso registrado con el folio ${numero} como resuelto en la llamada; no hace falta visita. ` +
+        "Dile que si vuelve a pasar llame de nuevo citando ese folio."
+      : `Aviso registrado con el folio ${numero}. ${avisoRegistrado(numero)} ${aviso ? `${aviso.frase} ` : ""}${d ? queDecirDeLaGarantia(d) : "Después pregunta qué día le acomoda y busca disponibilidad para la visita de inspección."}`,
     // La regla de patrones que se usó (la traza la anota como regla aplicada).
     ...(aviso ? { patron: aviso.regla } : {}),
   };
 };
 
+/** Lo que se dice apenas queda guardado el caso: el folio y que todavía no hay visita confirmada. */
+function avisoRegistrado(numero: string): string {
+  return (
+    `Díselo así: «Registré tu aviso con el folio ${numero}». Si te contó cuándo puede recibir la visita y lo anotaste ` +
+    "en la descripción, agrega «Dejé anotada tu disponibilidad». Y aclara: «Por ahora no hay una visita confirmada»."
+  );
+}
+
 function mayuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Lo que el agente dice según las reglas de garantía: quién va, o por qué no lo cubre. */
+/**
+ * Lo que el agente dice según las reglas de garantía. Es una evaluación preliminar: nunca una
+ * aceptación ni un rechazo definitivo (la cobertura la confirma la revisión), y no culpa a nadie.
+ */
 function queDecirDeLaGarantia(d: DecisionGarantia): string {
   const garantia = `${d.partida.nombre}, plazo legal de ${d.plazoAnios} años`;
   if (!d.vigente)
     return (
-      `Según las reglas de garantía, ${garantia}: el plazo para reclamar venció el ${fechaLarga(d.vence)}, así que no corresponde visita en garantía. ` +
-      `Explícaselo con respeto, sin culpar a nadie: ${d.consejo ?? ""}. Dile que el reclamo queda registrado por si quiere cotizar. No busques horario ni agendes.`
+      `Evaluación preliminar de garantía (${garantia}): según las fechas registradas, el plazo para reclamar venció el ${fechaLarga(d.vence)}, ` +
+      "así que, según lo que contó, podría no estar cubierto; queda registrado para revisión. " +
+      `Explícaselo con respeto, sin culpar a nadie y sin presentarlo como un rechazo definitivo: ${d.consejo ?? ""}. ` +
+      "No busques horario ni agendes."
     );
   if (!correspondeVisita(d))
     return (
-      `Por lo que te contó, esto no lo cubre la garantía. ${mayuscula(d.consejo ?? "")}. ` +
-      "Explícaselo con respeto y sin juicio, como un consejo, sin hacerla sentir culpable. " +
-      "Dile que si después de eso sigue igual, llame de nuevo citando el número. No busques horario ni agendes."
+      "Evaluación preliminar de garantía: según lo que contó, podría no estar cubierto; queda registrado para revisión. " +
+      `${mayuscula(d.consejo ?? "")}. ` +
+      "Explícaselo con respeto y sin juicio, como un consejo, sin atribuir culpa ni hacerla sentir culpable, " +
+      "y sin presentarlo como un rechazo definitivo. " +
+      "Dile que si después de eso sigue igual, llame de nuevo citando el folio. No busques horario ni agendes."
     );
   const quien =
     d.responsable.tipo === "subcontratista"
-      ? `la visita la hace ${d.responsable.nombre}, la empresa que instaló esa partida, y la inmobiliaria sigue a cargo del reclamo` +
-        (d.responsable.contacto ? `; va ${primerNombre(d.responsable.contacto)}` : "")
-      : `la visita la hace directamente el equipo de postventa de ${d.responsable.nombre}`;
+      ? `la visita de inspección la haría ${d.responsable.nombre}, la empresa que instaló esa partida, y la inmobiliaria sigue a cargo del reclamo` +
+        (d.responsable.contacto ? `; si se agenda, va ${primerNombre(d.responsable.contacto)}` : "")
+      : "la visita de inspección la haría el equipo de postventa";
   return (
-    `Está en garantía (${garantia}, vigente hasta el ${fechaLarga(d.vence)}): ${quien}. ` +
-    "Díselo en una frase y pregunta qué día le acomoda para buscar disponibilidad."
+    `Cobertura preliminar (${garantia}, vigente hasta el ${fechaLarga(d.vence)} según las reglas): queda pendiente de revisión; ${quien}. ` +
+    "Díselo en una frase, sin prometer cobertura, reparación ni plazos: la cobertura la confirma la revisión. " +
+    "Después pregunta qué día le acomoda para buscar disponibilidad."
   );
 }
+
+/** Una solicitud registrada no es una solicitud recibida ni en atención: que el agente no lo confunda. */
+const SIN_ACUSE =
+  "No hay confirmación de que ya la haya recibido: no digas que la vio ni que la está atendiendo, " +
+  "y no prometas cuándo lo va a llamar ni un plazo de respuesta o de solución.";
 
 const COMO_AGENDAR =
   "Antes de agendar, repite el día, la hora y quién va, y espera que la persona diga que sí. " +
   "Para agendar usa exactamente el tecnico_id y el inicio de la opción elegida, con confirmado_por_cliente: true.";
 const OFRECER_CONTACTO =
-  `Además ofrece la otra opción: que un técnico lo llame dentro de ${HORAS_PARA_CONTACTAR} horas para coordinar ` +
-  "(tool solicitar_contacto_tecnico, con el teléfono confirmado dígito por dígito).";
+  "Además ofrece la otra opción: dejar registrada una solicitud para que un técnico lo contacte y coordine un horario " +
+  "(tool solicitar_contacto_tecnico, con el teléfono confirmado dígito por dígito), sin prometer cuándo lo van a llamar.";
+const SIN_RESERVA =
+  "Son horas libres, no reservadas: ninguna visita queda confirmada hasta que agendar_visita lo confirme.";
 
 const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
   const r = await agenda.disponibilidad(body.reclamo_id, body.preferencia_horario, ahora, {
@@ -137,7 +163,7 @@ const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
       ...base,
       para_decir:
         `${pedido.cuando} no se puede: ${pedido.motivo}. Díselo con empatía y ofrece estas alternativas, que son las más cercanas a ese día. ` +
-        `${OFRECER_CONTACTO} ${COMO_AGENDAR}`,
+        `${SIN_RESERVA} ${OFRECER_CONTACTO} ${COMO_AGENDAR}`,
     };
   }
   const aviso = pedido?.motivo ? `Ojo: ${pedido.motivo}. ` : "";
@@ -148,8 +174,8 @@ const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
     ...base,
     para_decir:
       `${noEntendi}${aviso}Ofrece como máximo dos o tres de estas opciones, diciendo el día, la hora y el nombre de quien va. ` +
-      "Si ninguna le sirve, busca otro día con fecha_preferida u " +
-      `ofrece que un técnico lo llame dentro de ${HORAS_PARA_CONTACTAR} horas. ${COMO_AGENDAR}`,
+      `${SIN_RESERVA} Si ninguna le sirve, busca otro día con fecha_preferida u ` +
+      `ofrece dejar registrada una solicitud de contacto con un técnico (solicitar_contacto_tecnico), sin prometer cuándo lo llaman. ${COMO_AGENDAR}`,
   };
 };
 
@@ -182,14 +208,18 @@ const agendarVisita: Tool = async (agenda, body, ahora) => {
     cuando,
     reagendada,
     ...(repetida ? { repetida: true } : {}),
+    // Solo lo que respalda la reserva guardada: la visita de inspección. La cobertura y la
+    // solución las define la revisión, así que no se prometen.
     para_decir:
-      `${reagendada ? "Visita reagendada" : "Visita agendada"}: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}, ` +
-      `va ${cuando}, con una ventana de dos horas. Al cliente le llegará un mensaje de confirmación.`,
+      `${reagendada ? "Quedó reagendada" : "Quedó confirmada"} la visita de inspección para ${cuando}, con una ventana de dos horas: ` +
+      `va ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}. ` +
+      "El técnico va a evaluar el problema. La cobertura y el tipo de solución siguen pendientes de revisión. " +
+      "Díselo con esas palabras; no prometas reparación, cobertura, pagos ni plazos de solución.",
   };
 };
 
 const solicitarContacto: Tool = async (agenda, body, ahora) => {
-  const { contacto, tecnico, plazo } = await agenda.solicitarContacto(body.reclamo_id, body, ahora);
+  const { contacto, tecnico } = await agenda.solicitarContacto(body.reclamo_id, body, ahora);
   return {
     ok: true,
     contacto_id: contacto.id,
@@ -198,11 +228,13 @@ const solicitarContacto: Tool = async (agenda, body, ahora) => {
     cargo: tecnico.cargo,
     empresa: tecnico.empresa ?? null,
     telefono: contacto.telefono,
-    plazo: contacto.plazo,
+    // Vencimiento del seguimiento interno: no se le dice al cliente.
+    seguimiento_interno_hasta: contacto.plazo,
     escalado: Boolean(contacto.escalado),
     para_decir:
-      `Listo: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}, lo va a llamar al ${contacto.telefono} dentro de ${HORAS_PARA_CONTACTAR} horas, ` +
-      `a más tardar ${plazo}, para coordinar. Ya tiene todo el detalle del reclamo, no va a tener que contarlo de nuevo.`,
+      `Quedó registrada la solicitud de contacto para coordinar, con el teléfono ${contacto.telefono}, asignada a ` +
+      `${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}; el detalle del reclamo quedó asociado a la solicitud. ` +
+      `Dile que quedó registrada y a quién quedó asignada. ${SIN_ACUSE}`,
   };
 };
 
@@ -246,9 +278,11 @@ export const FALLA_TECNICA: RespuestaTool = {
   ok: false,
   error: "Falla técnica del sistema de postventa.",
   para_decir:
-    "Hubo un problema técnico en el sistema. No inventes números de reclamo, horarios ni nombres. " +
-    "Discúlpate con naturalidad, intenta una vez más y, si vuelve a fallar, usa derivar_a_persona para que una persona de postventa " +
-    `lo llame dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+    "Hubo un problema técnico en el sistema y no hay confirmación de que la operación haya quedado registrada. " +
+    "No inventes folios, números de reclamo, horarios ni nombres, y no digas que algo quedó registrado o agendado. " +
+    "Discúlpate con naturalidad e intenta una vez más. Si vuelve a fallar, ofrece un canal humano: usa derivar_a_persona " +
+    "para dejar registrada una devolución de llamada de una persona de postventa (di que quedó registrada solo si esa tool responde ok: true). " +
+    "Si eso también falla, pídele que vuelva a llamar más tarde a este mismo número de postventa, sin prometer plazos.",
 };
 
 /** Corre una tool y, si lanza cualquier error, responde FALLA_TECNICA (y avisa para el log). */
@@ -344,7 +378,8 @@ export async function terminarConfirmacion(
     alternativa,
     para_decir:
       `No se agendó: ${motivo}.${dijo} Discúlpate con la persona, sin culpar al técnico.${ofrecer} de nuevo con buscar_disponibilidad ` +
-      `para ofrecer otra hora, o ofrece que un técnico la llame dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+      "para ofrecer otra hora, o ofrece dejar registrada una solicitud para que un técnico la contacte y coordine " +
+      "(solicitar_contacto_tecnico), sin prometer cuándo.",
   };
 }
 
@@ -370,8 +405,9 @@ export async function terminarConHistorial(
 }
 
 /**
- * Nadie del equipo pudo confirmar: el caso pasa a la jefatura, que llama a la persona dentro del
- * plazo. Sin teléfono, el agente lo pide y deja el contacto con solicitar_contacto_tecnico.
+ * Nadie del equipo pudo confirmar: queda registrada una solicitud de contacto asignada a la
+ * jefatura (con vencimiento interno, sin plazo prometido al cliente). Sin teléfono, el agente lo
+ * pide y deja el contacto con solicitar_contacto_tecnico.
  */
 async function escalar(
   agenda: Agenda,
@@ -386,12 +422,12 @@ async function escalar(
     return {
       escalada: true,
       para_decir:
-        `No se agendó: ${motivo}, y ya van ${String(intentos)} intentos con el equipo. Discúlpate con calma y dile que vas a dejar el caso ` +
-        `a la jefatura de postventa para que lo llamen dentro de ${HORAS_PARA_CONTACTAR} horas. Pídele un teléfono, léelo de vuelta ` +
-        "dígito por dígito y usa solicitar_contacto_tecnico con escalar: true.",
+        `No se agendó: ${motivo}, y ya van ${String(intentos)} intentos con el equipo. Discúlpate con calma, sin culpar a nadie, ` +
+        "y dile que vas a dejar registrado el caso para la jefatura de postventa, sin prometer cuándo la contactan. " +
+        "Pídele un teléfono, léelo de vuelta dígito por dígito y usa solicitar_contacto_tecnico con escalar: true.",
     };
   }
-  const { contacto, tecnico, plazo } = await agenda.solicitarContacto(
+  const { contacto, tecnico } = await agenda.solicitarContacto(
     reclamo.id,
     { telefono: reclamo.telefono_contacto, motivo: porque, escalar: true },
     ahora,
@@ -401,8 +437,9 @@ async function escalar(
     contacto_id: contacto.id,
     para_decir:
       `No se agendó: ${motivo}, y ya van ${String(intentos)} intentos con el equipo, así que el caso quedó escalado: ` +
-      `${tecnico.nombre}, ${tecnico.cargo}, lo va a llamar al ${contacto.telefono} a más tardar ${plazo} para coordinar la visita. ` +
-      "Discúlpate con calma, sin culpar a nadie, y díselo. Si igual prefiere probar otro día, puedes buscar disponibilidad.",
+      `${tecnico.nombre}, ${tecnico.cargo}, tiene asignada la solicitud de contacto al ${contacto.telefono} para coordinar la visita. ` +
+      `Discúlpate con calma, sin culpar a nadie, y dile que el caso quedó registrado para la jefatura. ${SIN_ACUSE} ` +
+      "Si igual prefiere probar otro día, puedes buscar disponibilidad.",
   };
 }
 

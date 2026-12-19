@@ -50,6 +50,10 @@ test("en garantía con subcontratista: lo dice, guarda la decisión y solo ofrec
   assert.match(decir, /Gasfitería Los Aromos/);
   assert.match(decir, /va Rodrigo/);
   assert.match(decir, /10 de marzo de 2028/);
+  // Evaluación preliminar, no una aceptación: la cobertura queda pendiente de revisión.
+  assert.match(decir, /Cobertura preliminar/);
+  assert.match(decir, /pendiente de revisión/);
+  assert.doesNotMatch(decir, /Está en garantía/i);
 
   const [guardado] = (await agenda.estado(AHORA)).reclamos;
   assert.equal(guardado?.decision?.responsable.tipo, "subcontratista");
@@ -81,7 +85,9 @@ test("responde la constructora: va su equipo de postventa, nunca un subcontratis
     partida: "impermeabilizacion", // el contrato del impermeabilizador ya terminó
     descripcion: "Entra agua por la terraza cuando llueve",
   });
-  assert.match(aTexto(r.para_decir), /equipo de postventa de Constructora Cordillera Azul/);
+  // Los técnicos sin empresa son el equipo propio: «el equipo de postventa», sin nombrar a la constructora.
+  assert.match(aTexto(r.para_decir), /la haría el equipo de postventa/);
+  assert.doesNotMatch(aTexto(r.para_decir), /Constructora Cordillera Azul/);
   const { opciones } = await agenda.disponibilidad(r.reclamo_id, "", AHORA);
   const equipo = Object.fromEntries(CATALOGO.equipo.map((t) => [t.id, t]));
   assert.ok(opciones.length > 0);
@@ -103,7 +109,8 @@ test("mal uso: se registra, el agente explica qué hacer y no se agenda ni se of
     false,
   );
   const decir = aTexto(r.para_decir);
-  assert.match(decir, /no lo cubre la garantía/);
+  assert.match(decir, /podría no estar cubierto; queda registrado para revisión/);
+  assert.doesNotMatch(decir, /no lo cubre/);
   assert.match(decir, /ventilando/);
   assert.match(decir, /sin juicio/);
   assert.match(decir, /No busques horario ni agendes/);

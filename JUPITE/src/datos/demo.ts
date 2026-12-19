@@ -243,7 +243,7 @@ export const GUION: readonly FraseGuion[] = [
   ],
   [
     "ai",
-    "Uy, Rodrigo no me pudo confirmar esa hora. Le pido que te llame dentro de 72 horas para dejarla coordinada, ¿te parece?",
+    "Uy, Rodrigo no me pudo confirmar esa hora. Puedo dejar registrada una solicitud para que un técnico te contacte y coordine otro horario, ¿te parece?",
     null,
     "otro",
   ],

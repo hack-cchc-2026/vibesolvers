@@ -3,7 +3,7 @@
 // imprimible) para el subcontratista, el aviso por SMS/WhatsApp al cliente, y el reporte en CSV
 // para la constructora (sin datos personales). Ver docs/integracion-real.md.
 
-import { HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import { HORAS_SEGUIMIENTO_INTERNO } from "./agenda.ts";
 import { cuandoHablado } from "./tiempo.ts";
 import type { Contacto, Reclamo, Tecnico, Visita } from "./tipos.ts";
 
@@ -255,7 +255,7 @@ function mensajeDeEscalamiento(
     asunto: `Caso escalado: ${reclamo.id} · ${reclamo.proyecto} ${reclamo.unidad}`,
     texto:
       `${jefatura.nombre}: ${contacto.motivo} Hay que llamar al cliente al ${contacto.telefono} antes de ` +
-      `${HORAS_PARA_CONTACTAR} horas (${contacto.plazo}).`,
+      `${HORAS_SEGUIMIENTO_INTERNO} horas (${contacto.plazo}; seguimiento interno, no se le prometió un plazo al cliente).`,
     adjuntos: [],
     reclamo_id: reclamo.id,
   };

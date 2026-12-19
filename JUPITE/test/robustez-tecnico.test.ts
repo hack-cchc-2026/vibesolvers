@@ -64,7 +64,7 @@ test("si el técnico no contesta, se ofrece a otro del equipo libre a esa misma 
   assert.match(aTexto(r.para_decir), /Felipe Rojas.*misma hora.*tecnico_id felipe/);
 });
 
-test("si el segundo tampoco confirma, el caso se escala a la jefatura con un contacto en 72 h", async () => {
+test("si el segundo tampoco confirma, el caso se escala a la jefatura con un contacto registrado", async () => {
   const { agenda, llamar } = await preparar("987654321");
   await llamar("jorge", 0, [["rechazar", 3]]);
   const r = await llamar("felipe", 60, [
@@ -73,6 +73,7 @@ test("si el segundo tampoco confirma, el caso se escala a la jefatura con un con
   ]);
   assert.equal(r.escalada, true);
   assert.match(aTexto(r.para_decir), /escalado: Carolina Muñoz, supervisora de postventa/);
+  assert.doesNotMatch(aTexto(r.para_decir), /72|a más tardar|dentro de/);
   const [contacto] = (await agenda.estado(AHORA)).contactos;
   assert.equal(contacto?.tecnico_id, "carolina");
   assert.equal(contacto.escalado, true);

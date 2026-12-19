@@ -230,7 +230,8 @@ test("si el día pedido está lleno ofrece los días más cercanos y el contacto
     (r.opciones as { inicio: string }[]).map((o) => partesLocales(new Date(o.inicio)).dia),
   );
   assert.deepEqual([...dias].sort(), [22, 24]); // martes y jueves
-  assert.match(aTexto(r.para_decir), /72 horas/);
+  assert.match(aTexto(r.para_decir), /registrada una solicitud para que un técnico lo contacte/);
+  assert.doesNotMatch(aTexto(r.para_decir), /72|dentro de|a más tardar/);
   assert.match(aTexto(r.para_decir), /solicitar_contacto_tecnico/);
 
   // El domingo nadie trabaja.
@@ -240,7 +241,7 @@ test("si el día pedido está lleno ofrece los días más cercanos y el contacto
   assert.ok(domingo.opciones.length > 0);
 });
 
-test("el contacto de un técnico pide teléfono y vence en 72 horas", async () => {
+test("el contacto de un técnico pide teléfono y vence en 72 horas solo para el seguimiento interno", async () => {
   const agenda = new Agenda(almacenEnMemoria(), CATALOGO);
   await agenda.registrarReclamo({ ...RECLAMO, categoria: "electrico" }, AHORA);
   const sinFono = await ejecutarTool(
@@ -259,8 +260,13 @@ test("el contacto de un técnico pide teléfono y vence en 72 horas", async () =
   );
   assert.equal(r.ok, true);
   assert.equal(r.tecnico, "Felipe Rojas");
-  assert.equal(r.plazo, "2026-12-21T18:00:00.000Z");
-  assert.match(aTexto(r.para_decir), /a más tardar el lunes 21 de diciembre/);
+  assert.equal(r.seguimiento_interno_hasta, "2026-12-21T18:00:00.000Z");
+  const [guardado] = (await agenda.estado(AHORA)).contactos;
+  assert.equal(guardado?.plazo, "2026-12-21T18:00:00.000Z");
+  // Al cliente: registrada y asignada, sin plazo prometido.
+  assert.match(aTexto(r.para_decir), /Quedó registrada la solicitud de contacto/);
+  assert.match(aTexto(r.para_decir), /asignada a Felipe Rojas/);
+  assert.doesNotMatch(aTexto(r.para_decir), /72|a más tardar|lunes 21|dentro de/);
   // Pedirlo de nuevo reemplaza el anterior.
   await ejecutarTool(
     "/tools/solicitar-contacto",

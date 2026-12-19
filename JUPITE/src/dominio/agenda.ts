@@ -35,8 +35,11 @@ const BLOQUES = [9, 11, 14, 16];
 const BLOQUES_SABADO = [9, 11];
 const DURACION_HORAS = 2;
 const DIAS_A_BUSCAR = 14;
-/** Plazo para que un técnico llame a la persona. */
-export const HORAS_PARA_CONTACTAR = 72;
+/**
+ * Vencimiento interno para el seguimiento de una solicitud de contacto (alerta en /agenda y aviso a
+ * la jefatura). Es solo de uso interno: el agente no lo dice ni lo promete al cliente.
+ */
+export const HORAS_SEGUIMIENTO_INTERNO = 72;
 
 function bloquesDelDia(diaSemana: number): number[] {
   return diaSemana === 6 ? BLOQUES_SABADO : BLOQUES;
@@ -310,8 +313,9 @@ export class Agenda {
     const decision = reclamo.decision;
     if (decision && !correspondeVisita(decision)) {
       throw new ErrorDeDatos(
-        `El reclamo ${reclamo.id} no tiene visita en garantía: ${decision.consejo ?? decision.responsable.nombre}. ` +
-          "Explícaselo con respeto y sin juicio; no agendes ni ofrezcas que llame un técnico.",
+        `El reclamo ${reclamo.id} no tiene visita en garantía según la evaluación preliminar: ${decision.consejo ?? decision.responsable.nombre}. ` +
+          "Explícaselo con respeto y sin juicio, sin presentarlo como un rechazo definitivo: queda registrado para revisión. " +
+          "No agendes ni ofrezcas que llame un técnico.",
       );
     }
   }
@@ -491,14 +495,15 @@ export class Agenda {
   }
 
   /**
-   * Un técnico de la especialidad llamará a la persona dentro de 72 horas para coordinar.
-   * Va el que tenga menos contactos pendientes; si el reclamo ya tenía uno, lo reemplaza.
+   * Registra una solicitud para que un técnico de la especialidad contacte a la persona y coordine.
+   * Se asigna al que tenga menos contactos pendientes; si el reclamo ya tenía uno, lo reemplaza.
+   * El `plazo` es el vencimiento del seguimiento interno, no una promesa al cliente.
    */
   async solicitarContacto(
     reclamoId: unknown,
     datos: { telefono?: unknown; motivo?: unknown; escalar?: unknown },
     ahora: Date,
-  ): Promise<{ contacto: Contacto; tecnico: Tecnico; plazo: string }> {
+  ): Promise<{ contacto: Contacto; tecnico: Tecnico }> {
     const escalar = esVerdadero(datos.escalar);
     const reclamo = await this.reclamo(reclamoId);
     // Escalar a una persona siempre se puede, aunque la garantía no lo cubra.
@@ -518,12 +523,7 @@ export class Agenda {
         c.reclamo_id === reclamo.id && c.telefono === telefono && Boolean(c.escalado) === escalar,
     );
     const delEquipo = igual && this.catalogo.equipo.find((t) => t.id === igual.tecnico_id);
-    if (igual && delEquipo)
-      return {
-        contacto: igual,
-        tecnico: delEquipo,
-        plazo: fechaHablada(new Date(igual.plazo), ahora),
-      };
+    if (igual && delEquipo) return { contacto: igual, tecnico: delEquipo };
     const contactos = todos.filter((c) => c.reclamo_id !== reclamo.id);
     const pendientes = (t: Tecnico) => contactos.filter((c) => c.tecnico_id === t.id).length;
     // Un caso escalado lo toma la jefatura; si no, el de la especialidad con menos pendientes.
@@ -534,7 +534,7 @@ export class Agenda {
       ? [jefatura]
       : [...this.tecnicosPara(reclamo)].sort((a, b) => pendientes(a) - pendientes(b));
     if (!tecnico) throw new ErrorDeDatos("No hay técnicos en el equipo.");
-    const plazo = new Date(ahora.getTime() + HORAS_PARA_CONTACTAR * 3600_000);
+    const plazo = new Date(ahora.getTime() + HORAS_SEGUIMIENTO_INTERNO * 3600_000);
     const n = await this.siguiente("seq_contacto", 301);
     const contacto: Contacto = {
       id: `CON-${String(n)}`,
@@ -547,7 +547,7 @@ export class Agenda {
       ...(escalar ? { escalado: true } : {}),
     };
     await guardarJuntas(this.almacen, { seq_contacto: n, contactos: [...contactos, contacto] });
-    return { contacto, tecnico, plazo: fechaHablada(plazo, ahora) };
+    return { contacto, tecnico };
   }
 
   /** Todo lo que muestra la página /agenda. */

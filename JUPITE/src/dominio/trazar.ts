@@ -3,7 +3,7 @@
 // eventos (el Durable Object la guarda con Traza.cadena). Así se ve quién decidió cada cosa:
 // la IA (clasificó, propuso), una regla (en código, con su texto) o una persona.
 
-import { HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import { HORAS_SEGUIMIENTO_INTERNO } from "./agenda.ts";
 import type { Cierre } from "./cierre.ts";
 import { type Consulta, primerNombre } from "./consultas.ts";
 import type { DecisionGarantia } from "./garantias.ts";
@@ -46,11 +46,11 @@ export const REGLAS = {
   },
   escalar: {
     id: "R-ESCALAR",
-    texto: `Tras dos llamadas al equipo sin confirmar hora, el caso pasa a la jefatura, que llama al cliente dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+    texto: `Tras dos llamadas al equipo sin confirmar hora, queda una solicitud de contacto asignada a la jefatura (seguimiento interno de ${HORAS_SEGUIMIENTO_INTERNO} horas; al cliente no se le promete plazo).`,
   },
   contacto: {
-    id: "R-CONTACTO-72H",
-    texto: `Si ninguna hora sirve, un técnico de la especialidad llama al cliente dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+    id: "R-CONTACTO",
+    texto: `Si ninguna hora sirve, queda una solicitud de contacto asignada a un técnico de la especialidad (seguimiento interno de ${HORAS_SEGUIMIENTO_INTERNO} horas; al cliente no se le promete plazo).`,
   },
 } satisfies Record<string, Regla>;
 
@@ -213,8 +213,8 @@ export function eventosDeTool(
       {
         actor: "cliente",
         tipo: "contacto_solicitado",
-        resumen: `El cliente prefirió que lo llamen; plazo: ${aTexto(r.plazo)}`,
-        datos: { plazo: r.plazo },
+        resumen: `El cliente prefirió que lo contacten; seguimiento interno hasta ${aTexto(r.seguimiento_interno_hasta)}`,
+        datos: { seguimiento_interno_hasta: r.seguimiento_interno_hasta },
       },
     ];
     return eventos.map(conReclamo);
@@ -245,10 +245,10 @@ export function eventosDeTool(
       {
         actor: "agente_ia",
         tipo: "contacto_solicitado",
-        resumen: `Derivado a una persona de postventa, que llama dentro de ${HORAS_PARA_CONTACTAR} horas`,
+        resumen: `Solicitud de devolución de llamada registrada para una persona de postventa (seguimiento interno de ${HORAS_SEGUIMIENTO_INTERNO} horas)`,
         datos: {
           motivo: aTexto(body.motivo) || null,
-          plazo: r.plazo,
+          seguimiento_interno_hasta: r.seguimiento_interno_hasta,
           derivacion_id: r.derivacion_id,
         },
       },

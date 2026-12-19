@@ -81,6 +81,11 @@ const MESES = [
   "noviembre",
   "diciembre",
 ];
+/** El nombre del mes siguiente al de esa fecha, en hora de Chile («enero» si es diciembre). */
+export function mesSiguiente(fecha: Date): string {
+  return MESES[partesLocales(fecha).mes % 12] ?? "";
+}
+
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 function horaHablada(hora: number): string {

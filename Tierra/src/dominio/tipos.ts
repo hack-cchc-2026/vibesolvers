@@ -193,12 +193,12 @@ export interface FilaCosto {
 export type EstadoInspeccion = 'programada' | 'en_curso' | 'cerrada' | 'consolidada';
 
 /**
- * Algo que el celular tiene que hacer con el inspector. Queda guardado en la inspección, así la
- * aplicación la recupera si perdió la conexión justo en ese momento.
+ * Algo que el celular tiene que hacer. Una foto la toma solo; medir necesita al inspector. Queda
+ * guardada en la inspección, así la aplicación la recupera si perdió la conexión en ese momento.
  */
 export interface Orden {
   id: string;
-  tipo: 'medir' | 'capturar' | 'ubicar';
+  tipo: 'medir' | 'capturar';
   puntoPlan: string | null;
   hallazgo: string | null;
   medicion: TipoMedicion | null;
@@ -221,7 +221,7 @@ export interface Inspeccion {
   puntoActual: string | null;
   recintoActual: string | null;
   /** Lo que el celular tiene pendiente de hacer. */
-  orden: Orden | null;
+  ordenes: Orden[];
   resumen: string | null;
 }
 
@@ -323,8 +323,35 @@ export interface Turno {
   ms: number;
   cuando: string;
   conversacion: string | null;
+  /** Identifica la petición del servicio de voz, que puede llegar repetida. */
+  clave: string | null;
   /** Decisión del agente que produjo este turno. */
   decision: string | null;
+  /** Cuadros que vio el agente en este turno. */
+  cuadros: string[];
+  /** Lo que el inspector había hecho en la pantalla desde el turno anterior del agente. */
+  acciones: string[];
+}
+
+/**
+ * Algo que el inspector hizo en la pantalla, tal como llegó del celular. Se le cuenta al agente, queda
+ * en la traza y permite repetir la visita.
+ */
+export interface Accion {
+  /** La clave que le puso el celular. */
+  id: string;
+  inspeccion: string;
+  quien: string;
+  ms: number;
+  cuando: string;
+  tipo: string;
+  datos: unknown;
+  /** Qué pasó, en palabras. */
+  resumen: string;
+  /** Identificador de lo que se creó. Sin señal, el celular se refiere a ello por la clave. */
+  creado: string | null;
+  /** Lo que el agente puede citar. */
+  fuente: Entrada | null;
 }
 
 // ───────────────────────── Hallazgos

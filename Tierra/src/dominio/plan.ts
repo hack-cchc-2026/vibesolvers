@@ -91,6 +91,26 @@ export function siguientePunto(
   return null;
 }
 
+/** Los próximos puntos, en el orden en que se van a pedir si cada uno se resuelve. */
+export function proximosPuntos(
+  plan: PuntoPlan[],
+  recorrido: string[],
+  recintoActual: string | null,
+  cuantos: number,
+): PuntoPlan[] {
+  const proximos: PuntoPlan[] = [];
+  let resto = plan;
+  let recinto = recintoActual;
+  while (proximos.length < cuantos) {
+    const punto = siguientePunto(resto, recorrido, recinto);
+    if (!punto) break;
+    proximos.push(punto);
+    recinto = punto.recinto;
+    resto = resto.filter((p) => p.id !== punto.id);
+  }
+  return proximos;
+}
+
 export interface Cobertura {
   total: number;
   conformes: number;

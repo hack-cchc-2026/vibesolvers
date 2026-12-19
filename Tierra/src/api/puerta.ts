@@ -17,6 +17,8 @@ const VIGENCIA_SESION = 3 * 24 * 60 * MINUTO;
 /** Lo que la entrada necesita para atender. La arma el Worker, o las pruebas. */
 export interface Mundo {
   secreto: string;
+  /** Lo comparten el servicio de voz y nosotros. Sin él, esa puerta no abre. */
+  secretoVoz: string | null;
   /** En un computador de desarrollo el enlace de ingreso se muestra en pantalla. */
   modoLocal: boolean;
   directorio: DirectorioRemoto;

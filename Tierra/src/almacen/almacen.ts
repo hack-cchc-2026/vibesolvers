@@ -1,5 +1,6 @@
 import type {
   Acceso,
+  Accion,
   Aviso,
   Captura,
   Caso,
@@ -46,6 +47,7 @@ export interface Tablas {
   cuadros: Cuadro;
   tramos: Tramo;
   turnos: Turno;
+  acciones: Accion;
   hallazgos: Hallazgo;
   evidencias: Evidencia;
   estimaciones: Estimacion;
@@ -82,6 +84,7 @@ const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
   cuadros: ['inspeccion'],
   tramos: ['inspeccion'],
   turnos: ['inspeccion'],
+  acciones: ['inspeccion'],
   hallazgos: ['unidad', 'inspeccion', 'estado'],
   evidencias: ['hallazgo'],
   estimaciones: ['hallazgo'],
@@ -100,7 +103,7 @@ const INDICES: { [T in NombreTabla]: Campo<T>[] } = {
 export const NOMBRES_TABLAS = Object.keys(INDICES) as NombreTabla[];
 
 /** Súbela al cambiar los índices: los que falten se crean al abrir. */
-const VERSION_ESQUEMA = 2;
+const VERSION_ESQUEMA = 3;
 
 type Filtro<T extends NombreTabla> = {
   [C in Campo<T>]?: Valor | boolean | readonly (string | number)[];

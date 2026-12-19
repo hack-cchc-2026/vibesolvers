@@ -13,7 +13,14 @@ export interface Cambio {
 }
 
 /** Cambian a cada rato o son internas: nadie las mira en vivo. */
-const SILENCIOSAS = new Set<string>(['tareas', 'accesos', 'cuadros', 'tramos', 'desenlaces']);
+const SILENCIOSAS = new Set<string>([
+  'tareas',
+  'accesos',
+  'cuadros',
+  'tramos',
+  'desenlaces',
+  'acciones',
+]);
 
 export function cambioDe(evento: Evento): Cambio | null {
   if (SILENCIOSAS.has(evento.tabla)) return null;

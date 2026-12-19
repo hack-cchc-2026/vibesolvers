@@ -49,8 +49,8 @@ export interface Salida {
   /** Qué decidió, en una frase, para la traza. */
   conclusion?: string;
   /**
-   * El encargo puede terminar aquí sin volver a llamar al modelo. Si el modelo no alcanzó a decir
-   * nada, se dice esto.
+   * Si está, el encargo puede terminar aquí sin volver a llamar al modelo. Es lo que falta por decir:
+   * vacío, si el modelo ya dijo lo necesario.
    */
   cierre?: string;
 }
@@ -60,7 +60,7 @@ export interface Herramienta<C> {
   descripcion: string;
   entrada: z.ZodObject;
   decide: boolean;
-  usar(entrada: any, c: C, de: { decision: string; juicio: any }): Salida | Promise<Salida>;
+  usar(entrada: any, c: C, de: { decision: string; juicio: any; dicho: string }): Salida | Promise<Salida>;
 }
 
 /** A veces el modelo devuelve una opción con otras mayúsculas. */
@@ -90,7 +90,7 @@ export const herramientasDe =
     usar(
       entrada: z.infer<z.ZodObject<S>>,
       c: C,
-      de: { decision: string; juicio: D extends true ? Juicio : null },
+      de: { decision: string; juicio: D extends true ? Juicio : null; dicho: string },
     ): Salida | Promise<Salida>;
   }): Herramienta<C> => ({
     ...h,
@@ -107,13 +107,25 @@ export const herramientasDe =
 
 // ─── Encargos
 
+/** Algo que ya se dijo en la conversación. */
+export interface Previo {
+  id: string;
+  quien: 'persona' | 'agente';
+  bloques: Bloque[];
+  /**
+   * Las herramientas que usó el agente en ese turno. Van con el historial: si el modelo solo ve sus
+   * palabras, aprende a decir que hizo algo sin hacerlo.
+   */
+  herramientas?: LlamadaHerramienta[];
+}
+
 export interface Encargo<T, C> {
   /** Qué paso del trabajo es, para la traza. */
   paso: string;
   caso: Caso;
   /** Lo que no cambia durante la sesión. Va con las instrucciones y el modelo lo guarda en caché. */
   marco?: Bloque[];
-  previos?: { quien: 'persona' | 'agente'; texto: string; fuente?: Entrada }[];
+  previos?: Previo[];
   bloques: Bloque[];
   /**
    * Lo que sabe el servidor en este momento. Va como mensaje de sistema: nada que diga una persona o
@@ -249,6 +261,50 @@ function gastoDe(m: Recibido, cache: '5m' | '1h'): { uso: UsoModelo; costo: numb
   return { uso, costo };
 }
 
+type Parte = Anthropic.Beta.Messages.BetaContentBlockParam;
+
+/**
+ * Rehace la conversación anterior y marca hasta dónde se puede leer de la caché. Los resultados de las
+ * últimas herramientas quedan `sueltos`: van al principio de lo que la persona diga ahora.
+ */
+function rehacer(
+  previos: Previo[],
+  marca: Anthropic.Beta.Messages.BetaCacheControlEphemeral,
+  anotar: (f: Entrada) => void,
+) {
+  const mensajes: { role: 'user' | 'assistant'; content: Parte[] }[] = [];
+  let sueltos: Parte[] = [];
+  for (const previo of previos) {
+    const dicho = entregar(previo.bloques, anotar).filter((b) => b.type !== 'text' || b.text.trim());
+    if (previo.quien === 'persona') {
+      mensajes.push({ role: 'user', content: [...sueltos, ...dicho] });
+      sueltos = [];
+      continue;
+    }
+    const usos = (previo.herramientas ?? []).map((h, i) => ({ ...h, id: `${previo.id}_${i}` }));
+    if (dicho.length + usos.length === 0) continue;
+    // El modelo exige que la conversación la abra la otra parte.
+    if (mensajes.length === 0) sueltos = [{ type: 'text', text: '(comienza)' }];
+    if (sueltos.length > 0) mensajes.push({ role: 'user', content: sueltos });
+    mensajes.push({
+      role: 'assistant',
+      content: [
+        ...dicho,
+        ...usos.map((u) => ({ type: 'tool_use' as const, id: u.id, name: u.nombre, input: u.argumentos })),
+      ],
+    });
+    sueltos = usos.map((u) => ({
+      type: 'tool_result',
+      tool_use_id: u.id,
+      content: String(u.resultado),
+      is_error: u.error,
+    }));
+  }
+  const ultimo = mensajes.at(-1)?.content;
+  if (ultimo) ultimo[ultimo.length - 1] = { ...ultimo.at(-1)!, cache_control: marca } as Parte;
+  return { mensajes, sueltos };
+}
+
 /** Todas las listas `citas` de una salida, para comprobarlas y limpiarlas en su lugar. */
 function listasDeCitas(dato: unknown): string[][] {
   if (Array.isArray(dato)) return dato.flatMap(listasDeCitas);
@@ -308,21 +364,12 @@ async function correr<T, C>(
     ...entregar(e.marco ?? [], previa).filter((b) => b.type === 'text'),
   ];
   system[system.length - 1] = { ...system.at(-1)!, cache_control: marca };
-  const previos = [...(e.previos ?? [])];
-  // El modelo exige que la conversación la abra la otra parte.
-  if (previos[0]?.quien === 'agente') previos.unshift({ quien: 'persona', texto: '(comienza)' });
-  const mensajes: Mensaje[] = previos.map((previo, i) => {
-    if (previo.fuente) previa(previo.fuente);
-    const text = previo.fuente ? `[${previo.fuente.ref}] ${previo.texto}` : previo.texto;
-    return {
-      role: previo.quien === 'agente' ? 'assistant' : 'user',
-      content: [{ type: 'text', text, ...(i === previos.length - 1 && { cache_control: marca }) }],
-    };
-  });
-  const actual = entregar(e.bloques, (f) => fuentes.anotar(f));
+  const { mensajes: historia, sueltos } = rehacer(e.previos ?? [], marca, previa);
+  const mensajes: Mensaje[] = historia;
+  const actual: Parte[] = [...sueltos, ...entregar(e.bloques, (f) => fuentes.anotar(f))];
   if (!agente.enVivo && tools.length > 0) {
     // En un bucle largo, cada paso vuelve a leer el caso completo.
-    actual[actual.length - 1] = { ...actual.at(-1)!, cache_control: marca };
+    actual[actual.length - 1] = { ...actual.at(-1)!, cache_control: marca } as Parte;
   }
   mensajes.push({ role: 'user', content: actual });
   if (e.estado) mensajes.push({ role: 'system', content: e.estado });
@@ -433,7 +480,7 @@ async function correr<T, C>(
         juicio = { fundamento, citas: validas, confianza };
         entrada = resto;
       }
-      salida = await herramienta.usar(entrada, e.contexto, { decision: decision.id, juicio });
+      salida = await herramienta.usar(entrada, e.contexto, { decision: decision.id, juicio, dicho });
       if (juicio) juicios.push(juicio);
       if (salida.conclusion) conclusiones.push(salida.conclusion);
     } catch (problema) {
@@ -521,7 +568,7 @@ async function correr<T, C>(
       const hechas = [];
       for (const pedida of pedidas) hechas.push(await usar(pedida));
       if (hechas.every((h) => h.cierre !== undefined)) {
-        if (!dicho.trim()) decir(hechas.at(-1)!.cierre!, true);
+        decir(hechas.at(-1)!.cierre!, true);
         break;
       }
       if (ultimo || limite.signal.aborted) {

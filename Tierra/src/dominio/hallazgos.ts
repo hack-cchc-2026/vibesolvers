@@ -1,6 +1,7 @@
 import type { EstadoHallazgo, Hallazgo } from './tipos.ts';
 
 export type AccionHallazgo =
+  | 'dejar_pendiente'
   | 'confirmar'
   | 'descartar'
   | 'recuperar'
@@ -18,7 +19,8 @@ export type AccionHallazgo =
  * decide una persona (descartar, reasignar, insistir, aprobar una reparación) está a su alcance.
  */
 const CAMBIOS: Record<EstadoHallazgo, Partial<Record<AccionHallazgo, EstadoHallazgo>>> = {
-  propuesto: { confirmar: 'confirmado', descartar: 'descartado' },
+  // Si la visita termina sin que el inspector responda, decide el responsable.
+  propuesto: { confirmar: 'confirmado', descartar: 'descartado', dejar_pendiente: 'por_confirmar' },
   por_confirmar: { confirmar: 'confirmado', descartar: 'descartado' },
   confirmado: { enviar: 'enviado', descartar: 'descartado' },
   descartado: { recuperar: 'confirmado' },

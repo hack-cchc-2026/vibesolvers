@@ -4,6 +4,7 @@ import { Directorio, type DirectorioRemoto } from '../../src/almacen/directorio.
 import { servirProyecto } from '../../src/api/proyecto.ts';
 import { atenderApi, type Mundo } from '../../src/api/puerta.ts';
 import type { CorreoSaliente } from '../../src/canales/correo.ts';
+import { vozDe } from '../../src/canales/voz.ts';
 import type { Puertos } from '../../src/casos/puertos.ts';
 import { PROYECTO_DEMO } from '../../src/datos/proyecto.ts';
 import { sembrar } from '../../src/datos/semilla.ts';
@@ -14,6 +15,7 @@ import { relojDePrueba } from './reloj.ts';
 import { sqlDeNode } from './sqlite.ts';
 
 export const SECRETO = 'secreto-de-prueba-con-mas-de-32-caracteres';
+export const SECRETO_VOZ = 'secreto-del-servicio-de-voz';
 export const URL_PRUEBA = 'https://tierra.test';
 
 /** El directorio de verdad, visto con `await` como desde otro objeto. */
@@ -31,11 +33,15 @@ export const MODELOS = {
   coordinador: 'claude-opus-5-5',
 };
 
-/** Sin `modelo`, el mundo está como sin la clave de Anthropic. */
-export function mundoDePrueba({
-  inicio,
-  modelo,
-}: { inicio?: string; modelo?: ReturnType<typeof modeloDePrueba> } = {}) {
+interface Opciones {
+  inicio?: string;
+  /** Sin él, el mundo está como sin la clave de Anthropic. */
+  modelo?: ReturnType<typeof modeloDePrueba>;
+  /** Responde por el servicio de voz. Sin él, es como no tener la cuenta. */
+  voz?: typeof fetch;
+}
+
+export function mundoDePrueba({ inicio, modelo, voz }: Opciones = {}) {
   const tiempo = relojDePrueba(inicio);
   const almacen = new Almacen(sqlDeNode(), tiempo.reloj);
   sembrar(almacen);
@@ -51,12 +57,20 @@ export function mundoDePrueba({
       modelos: MODELOS,
       fetch: modelo?.fetch,
     }),
+    voz: vozDe(
+      voz
+        ? { ELEVENLABS_API_KEY: 'clave-de-prueba', VOZ_AGENTE_ID: 'agente-1', VOZ_SECRETO: SECRETO_VOZ }
+        : { VOZ_AGENTE_ID: '' },
+      voz,
+    ),
     ajustes: { urlPublica: URL_PRUEBA, secreto: SECRETO },
+    enFondo: () => {},
   };
   const proyecto = servirProyecto(puertos);
   const correos: CorreoSaliente[] = [];
   const mundo: Mundo = {
     secreto: SECRETO,
+    secretoVoz: SECRETO_VOZ,
     modoLocal: false,
     directorio,
     proyecto: (id) => {
@@ -74,16 +88,17 @@ export function mundoDePrueba({
   function navegador() {
     const cookies = new Map<string, string>();
     async function pedir(metodo: string, camino: string, datos?: unknown, cabeceras: Record<string, string> = {}) {
+      const archivo = datos instanceof Uint8Array;
       const respuesta = await atenderApi(
         new Request(`${URL_PRUEBA}${camino}`, {
           method: metodo,
           headers: {
             origin: URL_PRUEBA,
             cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; '),
-            ...(datos === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(datos === undefined || archivo ? {} : { 'content-type': 'application/json' }),
             ...cabeceras,
           },
-          ...(datos === undefined ? {} : { body: JSON.stringify(datos) }),
+          ...(datos === undefined ? {} : { body: archivo ? (datos as Uint8Array<ArrayBuffer>) : JSON.stringify(datos) }),
         }),
         mundo,
       );
@@ -96,8 +111,8 @@ export function mundoDePrueba({
       }
       return respuesta;
     }
-    const enProyecto = (metodo: string, camino: string, datos?: unknown) =>
-      pedir(metodo, `/api/p/${PROYECTO_DEMO.id}${camino}`, datos);
+    const enProyecto = (metodo: string, camino: string, datos?: unknown, cabeceras?: Record<string, string>) =>
+      pedir(metodo, `/api/p/${PROYECTO_DEMO.id}${camino}`, datos, cabeceras);
     return { pedir, enProyecto, cookies };
   }
 

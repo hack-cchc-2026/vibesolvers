@@ -26,9 +26,13 @@ const proponer = de({
   descripcion: 'Propone un hallazgo.',
   entrada: { titulo: z.string(), severidad: opcion(['leve', 'media', 'grave']) },
   decide: true,
-  usar(entrada, c, { juicio, decision }) {
+  usar(entrada, c, { juicio, decision, dicho }) {
     c.hechas.push({ ...entrada, ...juicio, decision });
-    return { bloques: [{ texto: 'anotado' }], conclusion: `Propuso «${entrada.titulo}».`, cierre: '¿Lo registro?' };
+    return {
+      bloques: [{ texto: 'anotado' }],
+      conclusion: `Propuso «${entrada.titulo}».`,
+      cierre: dicho.includes('?') ? '' : '¿Lo registro?',
+    };
   },
 });
 
@@ -151,10 +155,12 @@ describe('el bucle', () => {
     expect(r.decision.primeraPalabraMs).not.toBeNull();
   });
 
-  it('si el modelo no habló, dice el cierre de la herramienta', async () => {
+  it('la herramienta completa lo que el modelo no alcanzó a decir', async () => {
     const t = preparar({ usar: [{ nombre: 'proponer', entrada: buena }] });
     const r = await t.arnes.correr(guia, t.encargo);
     expect(r.texto).toBe('¿Lo registro?');
+    const a = preparar({ texto: 'Está chueco.', usar: [{ nombre: 'proponer', entrada: buena }] });
+    expect((await a.arnes.correr(guia, a.encargo)).texto).toBe('Está chueco. ¿Lo registro?');
   });
 
   it('separa lo que dijo en pasos distintos', async () => {
@@ -326,19 +332,46 @@ describe('lo que se le manda a cada modelo', () => {
       ...t.encargo,
       marco: [{ fuente: { ref: 'PV-03', tipo: 'punto', detalle: 'Aplomo del marco' }, texto: 'Máximo 3.' }],
       previos: [
-        { quien: 'agente', texto: 'Partamos por la puerta.' },
-        { quien: 'persona', texto: 'Ya.', fuente: { ...turno, ref: 'TUR-000001' } },
+        { id: 'a', quien: 'agente', bloques: [{ texto: 'Partamos por la puerta.' }] },
+        { id: 'b', quien: 'persona', bloques: [{ fuente: { ...turno, ref: 'TUR-000001' }, texto: 'Ya.' }] },
       ],
     });
     const { system, messages } = t.modelo.pedidos[0]!.cuerpo;
     expect(system.map((s: any) => s.cache_control?.ttl)).toEqual([undefined, '1h']);
     expect(messages.map((m: any) => m.role)).toEqual(['user', 'assistant', 'user', 'user']);
-    expect(messages[2].content[0]).toMatchObject({ text: '[TUR-000001] Ya.', cache_control: { ttl: '1h' } });
+    expect(messages[2].content[0]).toMatchObject({ text: `[TUR-000001] ${turno.detalle}\nYa.`, cache_control: { ttl: '1h' } });
     expect(messages[3].content[0]).not.toHaveProperty('cache_control');
   });
 
+  it('las herramientas de turnos anteriores siguen en la conversación, con su resultado', async () => {
+    const t = preparar({ texto: 'a' });
+    await t.arnes.correr(guia, {
+      ...t.encargo,
+      previos: [
+        { id: 'TUR-1', quien: 'persona', bloques: [{ texto: 'Está bien.' }] },
+        {
+          id: 'TUR-2',
+          quien: 'agente',
+          bloques: [{ texto: 'Ahora la ventana.' }],
+          herramientas: [{ nombre: 'registrar', argumentos: { punto: 'P-1' }, resultado: 'Listo', error: false, ms: 3 }],
+        },
+      ],
+    });
+    const { messages } = t.modelo.pedidos[0]!.cuerpo;
+    expect(messages.map((m: any) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(messages[1].content).toEqual([
+      { type: 'text', text: 'Ahora la ventana.' },
+      { type: 'tool_use', id: 'TUR-2_0', name: 'registrar', input: { punto: 'P-1' }, cache_control: { type: 'ephemeral', ttl: '1h' } },
+    ]);
+    // El resultado pendiente va antes de lo nuevo que dijo la persona.
+    expect(messages[2].content.map((b: any) => b.type)).toEqual(['tool_result', 'text']);
+    expect(messages[2].content[0]).toMatchObject({ tool_use_id: 'TUR-2_0', content: 'Listo', is_error: false });
+  });
+
   it('lo previo se puede citar, y solo entonces aparece entre las entradas', async () => {
-    const previos = [{ quien: 'persona' as const, texto: 'Hay agua.', fuente: { ...turno, ref: 'TUR-000001' } }];
+    const previos = [
+      { id: 'a', quien: 'persona' as const, bloques: [{ fuente: { ...turno, ref: 'TUR-000001' }, texto: 'Hay agua.' }] },
+    ];
     const a = preparar({ texto: 'Bien.' });
     const sin = await a.arnes.correr(guia, { ...a.encargo, previos });
     expect(sin.decision.entradas.map((e) => e.ref)).toEqual(['TUR-000002']);

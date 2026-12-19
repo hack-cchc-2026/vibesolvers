@@ -4,7 +4,9 @@ import type { Credencial } from '../acceso/permisos.ts';
 import { crearArnes } from '../agentes/arnes.ts';
 import { oyente, type ProyectoRemoto, servirProyecto } from '../api/proyecto.ts';
 import { fallo } from '../api/ruta.ts';
+import { vozDe } from '../canales/voz.ts';
 import type { Puertos } from '../casos/puertos.ts';
+import type { Dicho } from '../casos/turno.ts';
 import { PROYECTO_DEMO } from '../datos/proyecto.ts';
 import { sembrar } from '../datos/semilla.ts';
 import type { Evento } from '../dominio/tipos.ts';
@@ -17,6 +19,9 @@ import { correrTareas, proximaTarea, rescatarTareas } from './tareas.ts';
 import { type Cambio, cambioDe, leInteresa, type Oyente } from './vivo.ts';
 
 const CREDENCIAL = 'x-tierra-credencial';
+
+/** Solo lo pide el Worker: lo que viene de afuera siempre entra por `/api/p/…`. */
+const CAMINO_VOZ = '/interno/voz';
 
 /** Todo lo de un proyecto: estado, tareas programadas y conexiones en vivo. */
 export class ProyectoDO extends DurableObject<Entorno> {
@@ -41,7 +46,9 @@ export class ProyectoDO extends DurableObject<Entorno> {
           coordinador: entorno.MODELO_COORDINADOR,
         },
       }),
+      voz: vozDe(entorno),
       ajustes: { urlPublica: entorno.URL_PUBLICA, secreto: entorno.SECRETO_FIRMA },
+      enFondo: (trabajo) => ctx.waitUntil(trabajo),
     };
     this.#servidor = servirProyecto(this.#p);
     almacen.observar((evento) => this.#alCambiar(evento));
@@ -71,6 +78,10 @@ export class ProyectoDO extends DurableObject<Entorno> {
 
   override async fetch(peticion: Request): Promise<Response> {
     const url = new URL(peticion.url);
+    if (url.pathname === CAMINO_VOZ) {
+      const { visita, dicho } = (await peticion.json()) as { visita: Firmado<'voz'>; dicho: Dicho };
+      return this.#servidor.conversar(visita, dicho);
+    }
     const [proyecto = '', ...resto] = url.pathname.split('/').slice(3);
     const credencial: Credencial = JSON.parse(
       decodeURIComponent(peticion.headers.get(CREDENCIAL) ?? '%7B%7D'),
@@ -149,5 +160,10 @@ export function proyectoRemoto(entorno: Entorno, proyecto: string): ProyectoRemo
       interna.headers.set(CREDENCIAL, encodeURIComponent(JSON.stringify(credencial)));
       return objeto.fetch(interna);
     },
+    conversar: (visita, dicho) =>
+      objeto.fetch(`https://tierra${CAMINO_VOZ}`, {
+        method: 'POST',
+        body: JSON.stringify({ visita, dicho }),
+      }),
   };
 }

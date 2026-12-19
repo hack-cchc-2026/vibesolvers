@@ -58,7 +58,7 @@ export function programarInspeccion(p: Puertos, datos: DatosInspeccion, quien: s
       fin: null,
       puntoActual: null,
       recintoActual: null,
-      orden: null,
+      ordenes: [],
       resumen: null,
     };
     p.almacen.guardar('inspecciones', inspeccion, quien, 'programar');

@@ -13,7 +13,7 @@ interface Contenidos {
   celular: { proyecto: string; inspeccion: string; enlace: string; dispositivo: string };
   contraparte: { proyecto: string; envio: string; enlace: string };
   /** Identifica la inspección en cada turno que manda el servicio de voz. */
-  voz: { proyecto: string; inspeccion: string };
+  voz: { proyecto: string; inspeccion: string; quien: string };
 }
 
 export type TipoFirma = keyof Contenidos;

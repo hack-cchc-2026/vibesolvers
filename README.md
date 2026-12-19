@@ -218,7 +218,7 @@ Una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conve
 
 ## Implementación en una inmobiliaria real
 
-**Se puede empezar en una semana, en modo observación.** La inmobiliaria no cambia su número, su ERP, su correo ni la forma en que la constructora recibe solicitudes.
+**La instalación y la carga de datos toman una semana, en modo observación.** La inmobiliaria no cambia su número, su ERP, su correo ni la forma en que la constructora recibe solicitudes. Antes de atender casos reales faltan tareas de código y requisitos legales (exigir el acceso por rol, el aviso de grabación, una cola para los casos sin visita, el contrato y el tratamiento de datos): están en [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md), con su esfuerzo, cómo se mide y cuándo se detiene.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ATALAYA/docs/img/etapas-oscuro.svg">
@@ -283,7 +283,7 @@ La **jefatura de postventa** de la inmobiliaria. Define los proyectos, el equipo
 
 ### 2. ¿Cuándo actúa?
 
-- En **cada llamada o chat** de un propietario. En cada frase de la llamada, el servidor revisa si hay una crisis, troleo, un loop o silencio.
+- En **cada llamada o chat** de un propietario. En las llamadas por `/llamada`, el servidor revisa cada frase en busca de una crisis, troleo, un loop o silencio. Una llamada telefónica entra directo a ElevenLabs: ahí la crisis depende de la tool `alerta_crisis` y de la revisión de la transcripción al colgar.
 - Cuando **otro reclamo coincide** con un incidente abierto o con un foco del edificio.
 - Cuando la **constructora acepta** una solicitud: entonces llama al técnico con la hora que eligió el residente.
 - Ante una **posible emergencia de gas**, al instante.
@@ -298,7 +298,7 @@ Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabl
 | Conversar, diagnosticar y orientar con el manual | Contactar preventivamente a un vecino: postventa aprueba el destinatario y la versión exacta del mensaje |
 | Registrar el caso con los datos confirmados | Coordinar la visita de un subcontratista: la constructora acepta, pide antecedentes o declina |
 | Aplicar la garantía y el filtro por reglas | Cambiar de modo, pausar todo, publicar o restaurar una regla: jefatura, con motivo |
-| Agendar al equipo propio (el técnico confirma la hora) | Pasar a piloto: requisitos listos y edificio habilitado |
+| Agendar al equipo propio (el técnico confirma la hora) | Pasar a piloto: jefatura, con motivo y al menos un edificio habilitado (los 16 requisitos de `/activacion` se muestran, pero el cambio de modo no los exige) |
 | Alertar una emergencia de gas según el protocolo aprobado | Corregir un caso o separarlo de un incidente: ejecutivo, jefatura o técnico, con motivo |
 | Ante una crisis, dar los números de emergencia, cortar y alertar a la jefatura | Ajustar los protocolos de la llamada (a quién se alerta, cuántos avisos antes de cortar): jefatura, con motivo |
 
@@ -430,7 +430,7 @@ Las bases, las rúbricas completas y las reglas están resumidas en [`docs/hacka
 | Para | Documento |
 | --- | --- |
 | Entender cómo está construido | [Arquitectura, agentes y decisiones técnicas](ATALAYA/docs/arquitectura.md) |
-| Implementarlo en una inmobiliaria | [ATALAYA como producto](ATALAYA/docs/producto.md) · [Activación, pausa y reversión](ATALAYA/docs/activacion.md) · [Integración con sistemas reales](ATALAYA/docs/integracion-real.md) |
+| Implementarlo en una inmobiliaria | [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md) · [ATALAYA como producto](ATALAYA/docs/producto.md) · [Activación, pausa y reversión](ATALAYA/docs/activacion.md) · [Integración con sistemas reales](ATALAYA/docs/integracion-real.md) |
 | Seguridad y canales | [Acceso por rol](ATALAYA/docs/acceso.md) · [Mensajería SMS y WhatsApp](ATALAYA/docs/mensajeria.md) |
 | Auditar | [Trazabilidad y costos](ATALAYA/docs/trazabilidad.md) · [Robustez](ATALAYA/docs/robustez.md) |
 | Presentar | [Guion de la demo](ATALAYA/docs/guion-demo.md) · [Lámina de valor](ATALAYA/docs/lamina-valor.md) · [Guía de identidad](ATALAYA/identidad/README.md) |

@@ -22,6 +22,11 @@ export interface EntradaRequisitos {
   gobernanza: Pick<EstadoGobernanza, "modo" | "telefonia_verificada" | "pausas">;
   /** Versión vigente de cada importación (null si no hay). */
   importado: Partial<Record<TipoImportacion, number | null>>;
+  /**
+   * Cloudflare Access (docs/acceso.md): configurado con roles válidos o no, y lo que se leyó de
+   * las variables. Sin este dato se toma como no configurado.
+   */
+  acceso?: { configurado: boolean; detalle: string };
 }
 
 export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
@@ -36,14 +41,31 @@ export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
       : { estado: "pendiente", evidencia: `Falta importar ${t} en /activacion` };
   };
   const demo = e.gobernanza.modo === "demo";
+  const acceso = e.acceso?.configurado === true;
+  const detalleAcceso = e.acceso?.detalle ?? "Sin ACCESO_EQUIPO ni ACCESO_AUD";
   return [
+    {
+      id: "acceso_configurado",
+      grupo: "Antes de usar datos reales",
+      requisito: "Acceso por rol configurado",
+      // Fuera del modo demo, sin Access cualquiera con la URL ve los datos y elige su actor.
+      estado: acceso ? "cumplido" : demo ? "pendiente" : "bloqueado",
+      evidencia: acceso
+        ? `${detalleAcceso}: cada pedido exige identidad y el actor sale del rol, no de la página`
+        : demo
+          ? `${detalleAcceso}: en el demo las páginas son públicas y el actor se elige en la página`
+          : `Modo ${e.gobernanza.modo} sin Cloudflare Access (${detalleAcceso}): cualquiera con la URL ve los datos y elige su actor`,
+      responsable: "TI con jefatura de postventa (docs/acceso.md)",
+      bloquea: "Observación y piloto con datos reales",
+    },
     {
       id: "acceso_por_rol",
       grupo: "Antes de usar datos reales",
       requisito: "Acceso por rol y aislamiento por proyecto",
       estado: "pendiente",
-      evidencia:
-        "Los permisos se revisan en el servidor por acción, pero el actor se elige en la página: falta un proveedor de identidad (p. ej. Cloudflare Access) y el filtro por proyecto",
+      evidencia: acceso
+        ? "El actor sale del rol de Cloudflare Access y cada rol ve solo sus páginas; falta el filtro por proyecto"
+        : "Los permisos se revisan en el servidor por acción, pero el actor se elige en la página: falta un proveedor de identidad (p. ej. Cloudflare Access) y el filtro por proyecto",
       responsable: "Jefatura de postventa con TI",
       bloquea: "Datos reales en cualquier modo",
     },
@@ -51,9 +73,10 @@ export function evaluarRequisitos(e: EntradaRequisitos): Requisito[] {
       id: "proteccion_paneles",
       grupo: "Antes de usar datos reales",
       requisito: "Paneles, APIs, exportaciones y trazas protegidos",
-      estado: "pendiente",
-      evidencia:
-        "Hoy /panel, /traza, /api/* y /api/reporte.csv son públicos para quien tenga la URL",
+      estado: acceso ? "cumplido" : "pendiente",
+      evidencia: acceso
+        ? "Con Cloudflare Access, páginas, /api/* y exportaciones exigen identidad; /tools/* va con TOOLS_SECRET, el webhook con firma y los enlaces externos con firma y vencimiento"
+        : "Hoy /panel, /traza, /api/* y /api/reporte.csv son públicos para quien tenga la URL",
       responsable: "TI",
       bloquea: "Datos reales en cualquier modo",
     },

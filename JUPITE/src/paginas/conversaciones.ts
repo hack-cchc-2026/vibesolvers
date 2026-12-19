@@ -81,7 +81,10 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
     .join("");
   const tareas = d.tareas.filter(
     (t) =>
-      (t.tipo === "modo_degradado" || t.clave.startsWith("fallas:")) && t.estado === "pendiente",
+      (t.tipo === "modo_degradado" ||
+        t.clave.startsWith("fallas:") ||
+        t.clave.startsWith("fin_llamada:")) &&
+      t.estado === "pendiente",
   );
   return documento(
     "Conversaciones",
@@ -102,7 +105,7 @@ export function paginaConversaciones(inmobiliaria: string, d: DatosConversacione
     <div class="tarjeta"><h2>Conversaciones recientes</h2>
       ${g.sesiones.length ? `<div class="tabla"><table><tr><th>Conversación</th><th>Acciones</th><th>Fallas / datos inválidos</th><th>Decisiones del guardián</th><th>Fin de la llamada</th></tr>${g.sesiones.map(filaSesion).join("")}</table></div>` : `<p class="gris">Todavía no hay conversaciones con el agente.</p>`}
     </div>
-    ${tareas.length ? `<div class="tarjeta"><h2>Pendientes del guardián</h2><table><tr><th>Tarea</th><th>Responsable</th><th>Vence</th><th>Qué</th></tr>${tareas.map((t) => `<tr><td>${escapar(t.id)}</td><td>${escapar(t.responsable)}</td><td>${fechaCorta(t.vence)}</td><td>${escapar(t.siguiente_paso)}</td></tr>`).join("")}</table></div>` : ""}
+    ${tareas.length ? `<div class="tarjeta"><h2>Pendientes al terminar las llamadas</h2><p class="gris">Cerrar la llamada no resuelve el reclamo: lo que quedó abierto, cortado o con fallas espera a una persona.</p><table><tr><th>Tarea</th><th>Responsable</th><th>Vence</th><th>Qué</th></tr>${tareas.map((t) => `<tr><td>${escapar(t.id)}</td><td>${escapar(t.responsable)}</td><td>${fechaCorta(t.vence)}</td><td>${escapar(t.siguiente_paso)}</td></tr>`).join("")}</table></div>` : ""}
     <div class="tarjeta"><h2>Topes vigentes</h2>
       <p class="gris">La jefatura los cambia publicando una versión nueva de <code>limites_conversacion</code> en /gobernanza; cada decisión cita la versión que aplicó.</p>
       <table>${topes}</table>

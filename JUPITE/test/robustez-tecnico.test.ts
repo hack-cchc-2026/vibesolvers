@@ -7,7 +7,12 @@ import { CATALOGO } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
 import { Consultas } from "../src/dominio/consultas.ts";
 import { desdeLocal } from "../src/dominio/tiempo.ts";
-import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "../src/dominio/tools.ts";
+import {
+  ejecutarTool,
+  iniciarConfirmacion,
+  terminarConfirmacion,
+  terminarConHistorial,
+} from "../src/dominio/tools.ts";
 import { aTexto } from "../src/dominio/texto.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
 
@@ -109,4 +114,22 @@ test("si /tecnico se apaga a mitad de la llamada, se corta ahí y no espera los 
   const cortada = await consultas.consulta(r.consulta.id, mas(11));
   assert.equal(cortada?.estado, "sin_respuesta");
   assert.equal(cortada.respuesta, "(se cortó la llamada)");
+});
+
+test("terminarConHistorial (lo que usa el Durable Object) escala con las llamadas anteriores", async () => {
+  const { agenda, consultas, llamar } = await preparar("987654321");
+  await llamar("jorge", 0, [["rechazar", 3]]);
+  const body = {
+    reclamo_id: "1001",
+    tecnico_id: "felipe",
+    inicio: LUNES_9,
+    confirmado_por_cliente: true,
+  };
+  await consultas.enLinea("felipe", mas(60));
+  const r = await iniciarConfirmacion(agenda, consultas, body, mas(60), "Javi");
+  assert.ok(r.ok);
+  await consultas.responder(r.consulta.id, "rechazar", mas(62));
+  const fin = await terminarConHistorial(agenda, consultas, r.consulta.id, body, mas(63));
+  assert.equal(fin?.respuesta.escalada, true);
+  assert.equal(await terminarConHistorial(agenda, consultas, "TEL-99", body, mas(63)), null);
 });

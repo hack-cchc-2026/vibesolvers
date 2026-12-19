@@ -30,7 +30,7 @@ import {
   errorParaAgente,
   iniciarConfirmacion,
   registrarRespuestaTecnico,
-  terminarConfirmacion,
+  terminarConHistorial,
 } from "../dominio/tools.ts";
 import { nombreAgente } from "./entorno.ts";
 
@@ -132,12 +132,13 @@ export class AgendaDO extends DurableObject<Env> {
 
   /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
   async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<RespuestaTool> {
-    const consulta = await this.consultas().consulta(id, new Date());
-    if (!consulta)
+    const ahora = new Date();
+    // Con el historial del reclamo: ofrece a otro del equipo o escala a la jefatura.
+    const fin = await terminarConHistorial(this.agenda(), this.consultas(), id, body, ahora);
+    if (!fin)
       return errorParaAgente("No existe esa llamada al técnico. Busca disponibilidad de nuevo.");
-    const r = await terminarConfirmacion(this.agenda(), consulta, body, new Date());
-    await this.trazador().respuesta(consulta, body, r, new Date());
-    return r;
+    await this.trazador().respuesta(fin.consulta, body, fin.respuesta, ahora);
+    return fin.respuesta;
   }
 
   /** Lo que ve /tecnico: la última llamada para ese técnico (o para cualquiera, con «todos»). */
@@ -246,6 +247,7 @@ export class AgendaDO extends DurableObject<Env> {
       ...estado,
       // Lo corregido al cerrar la visita manda sobre lo que dijo el agente.
       reclamos: estado.reclamos.map((r) => aplicarCierre(r, cierres.get(r.id))),
+      derivaciones: await new Derivaciones(this.almacen()).lista(),
       llamada: await this.llamada().actual(),
       consultas,
     };
@@ -292,5 +294,6 @@ export class AgendaDO extends DurableObject<Env> {
     await this.consultas().reiniciar();
     await this.cierres().reiniciar();
     await this.trazador().traza.reiniciar();
+    await new Derivaciones(this.almacen()).reiniciar();
   }
 }

@@ -292,6 +292,27 @@ export async function terminarConfirmacion(
 }
 
 /**
+ * terminarConfirmacion con el historial de llamadas al equipo por ese reclamo (para ofrecer a otro
+ * o escalar). Devuelve también la consulta, para la traza; null si no existe.
+ */
+export async function terminarConHistorial(
+  agenda: Agenda,
+  consultas: Consultas,
+  id: string,
+  body: Record<string, unknown>,
+  ahora: Date,
+): Promise<{ consulta: Consulta; respuesta: RespuestaTool } | null> {
+  const lista = await consultas.lista(ahora);
+  const consulta = lista.find((c) => c.id === id);
+  if (!consulta) return null;
+  const historial = lista.filter((c) => c.reclamo_id === consulta.reclamo_id);
+  return {
+    consulta,
+    respuesta: await terminarConfirmacion(agenda, consulta, body, ahora, historial),
+  };
+}
+
+/**
  * Nadie del equipo pudo confirmar: el caso pasa a la jefatura, que llama a la persona dentro del
  * plazo. Sin teléfono, el agente lo pide y deja el contacto con solicitar_contacto_tecnico.
  */

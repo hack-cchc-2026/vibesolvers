@@ -184,7 +184,7 @@ function pintar(datos) {
     c.dataset.tecnico = tec.id;
     c.style.setProperty("--color", tec.color);
     const titulo = el("div");
-    titulo.append(el("strong", null, tec.nombre + " llama a " + (r ? r.nombre_cliente : k.reclamo_id)));
+    titulo.append(el("strong", null, (k.escalado ? "Escalado · " : "") + tec.nombre + " llama a " + (r ? r.nombre_cliente : k.reclamo_id)));
     const plazo = el("div");
     plazo.append(el("span", null, "Antes del "), el("span", "plazo", fechaHora(k.plazo)), el("span", null, " · " + k.telefono));
     c.append(titulo, plazo, el("div", "vacio", (r ? r.id + " · " + r.unidad + " · " : "") + k.motivo));

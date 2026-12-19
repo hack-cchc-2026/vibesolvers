@@ -234,6 +234,9 @@ const tools = [
       motivo: texto(
         "Por qué la llaman y qué prefiere, por ejemplo 'ningún horario le sirve; prefiere miércoles en la tarde'",
       ),
+      escalar: siNo(
+        "true solo si agendar_visita respondió escalada: true (nadie del equipo confirmó): la llama la jefatura de postventa",
+      ),
     },
     ["reclamo_id", "telefono", "motivo"],
   ),

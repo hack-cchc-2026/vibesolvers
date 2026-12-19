@@ -373,6 +373,27 @@ export class Agenda {
     return { reclamo, tecnico, inicio };
   }
 
+  /**
+   * Otro del equipo libre a esa misma hora para este reclamo (sin los que ya no pudieron), para
+   * ofrecerlo cuando el técnico llamado no contesta o no puede. Null si no hay.
+   */
+  async alternativaALaHora(
+    reclamoId: unknown,
+    inicioIso: string,
+    excluir: readonly string[],
+    ahora: Date,
+  ): Promise<Opcion | null> {
+    const reclamo = await this.reclamo(reclamoId);
+    const inicio = new Date(inicioIso);
+    if (Number.isNaN(inicio.getTime()) || inicio.getTime() <= ahora.getTime()) return null;
+    const visitas = await this.visitas();
+    const bloqueos = await this.bloqueos();
+    const otro = this.tecnicosPara(reclamo.categoria).find(
+      (t) => !excluir.includes(t.id) && this.libre(t, inicio, visitas, reclamo.id, bloqueos),
+    );
+    return otro ? this.opcion(otro, inicio, ahora) : null;
+  }
+
   /** Agenda la visita. Si el reclamo ya tenía una, la reemplaza (reagendar). */
   async agendar(
     reclamoId: unknown,
@@ -415,9 +436,10 @@ export class Agenda {
    */
   async solicitarContacto(
     reclamoId: unknown,
-    datos: { telefono?: unknown; motivo?: unknown },
+    datos: { telefono?: unknown; motivo?: unknown; escalar?: unknown },
     ahora: Date,
   ): Promise<{ contacto: Contacto; tecnico: Tecnico; plazo: string }> {
+    const escalar = esVerdadero(datos.escalar);
     const reclamo = await this.reclamo(reclamoId);
     const dicho = texto(datos.telefono, 40) || reclamo.telefono_contacto || "";
     if (!dicho) {
@@ -429,7 +451,10 @@ export class Agenda {
     if (!telefono) throw new ErrorDeDatos(`El teléfono «${dicho}» ${PEDIR_TELEFONO}`);
     const todos = await this.contactos();
     // El mismo pedido otra vez (un reintento de la tool): se devuelve el que ya estaba.
-    const igual = todos.find((c) => c.reclamo_id === reclamo.id && c.telefono === telefono);
+    const igual = todos.find(
+      (c) =>
+        c.reclamo_id === reclamo.id && c.telefono === telefono && Boolean(c.escalado) === escalar,
+    );
     const delEquipo = igual && this.catalogo.equipo.find((t) => t.id === igual.tecnico_id);
     if (igual && delEquipo)
       return {
@@ -439,9 +464,13 @@ export class Agenda {
       };
     const contactos = todos.filter((c) => c.reclamo_id !== reclamo.id);
     const pendientes = (t: Tecnico) => contactos.filter((c) => c.tecnico_id === t.id).length;
-    const [tecnico] = [...this.tecnicosPara(reclamo.categoria)].sort(
-      (a, b) => pendientes(a) - pendientes(b),
-    );
+    // Un caso escalado lo toma la jefatura; si no, el de la especialidad con menos pendientes.
+    const jefatura = escalar
+      ? this.catalogo.equipo.find((t) => t.id === this.catalogo.jefatura)
+      : undefined;
+    const [tecnico] = jefatura
+      ? [jefatura]
+      : [...this.tecnicosPara(reclamo.categoria)].sort((a, b) => pendientes(a) - pendientes(b));
     if (!tecnico) throw new ErrorDeDatos("No hay técnicos en el equipo.");
     const plazo = new Date(ahora.getTime() + HORAS_PARA_CONTACTAR * 3600_000);
     const n = await this.siguiente("seq_contacto", 301);
@@ -453,6 +482,7 @@ export class Agenda {
       motivo: texto(datos.motivo, 300) || "Coordinar la visita",
       creado: ahora.toISOString(),
       plazo: plazo.toISOString(),
+      ...(escalar ? { escalado: true } : {}),
     };
     await guardarJuntas(this.almacen, { seq_contacto: n, contactos: [...contactos, contacto] });
     return { contacto, tecnico, plazo: fechaHablada(plazo, ahora) };

@@ -263,6 +263,8 @@ test("si contesta pero no responde en 35 segundos, queda sin respuesta; colgar t
   const r = await iniciarConfirmacion(agenda, consultas, body, AHORA, "Javi");
   assert.ok(r.ok);
   await consultas.responder(r.consulta.id, "contestar", mas(5));
+  // /tecnico sigue abierto y avisa cada segundo (si se apaga, la llamada se corta antes).
+  await consultas.enLinea(TODOS, mas(38));
   assert.equal((await consultas.consulta(r.consulta.id, mas(39)))?.estado, "en_curso");
   const vencida = await consultas.consulta(r.consulta.id, mas(40));
   assert.equal(vencida?.estado, "sin_respuesta");

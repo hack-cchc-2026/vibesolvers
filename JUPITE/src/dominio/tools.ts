@@ -141,6 +141,7 @@ const solicitarContacto: Tool = async (agenda, body, ahora) => {
     cargo: tecnico.cargo,
     telefono: contacto.telefono,
     plazo: contacto.plazo,
+    escalado: Boolean(contacto.escalado),
     para_decir:
       `Listo: ${tecnico.nombre}, ${tecnico.cargo}, lo va a llamar al ${contacto.telefono} dentro de ${HORAS_PARA_CONTACTAR} horas, ` +
       `a más tardar ${plazo}, para coordinar. Ya tiene todo el detalle del reclamo, no va a tener que contarlo de nuevo.`,
@@ -210,12 +211,20 @@ export function errorParaAgente(error: string): RespuestaTool {
   return { ok: false, error, para_decir: error };
 }
 
-/** Segundo paso: según lo que respondió el técnico, agenda o explica qué ofrecer. */
+/** Después de tantas llamadas sin confirmar por un mismo reclamo, el caso se escala a la jefatura. */
+const INTENTOS_ANTES_DE_ESCALAR = 2;
+
+/**
+ * Segundo paso: según lo que respondió el técnico, agenda o explica qué ofrecer. Con
+ * `historial` (las llamadas al equipo por este reclamo) propone a otro libre a la misma hora y,
+ * si ya van INTENTOS_ANTES_DE_ESCALAR sin confirmar, escala el caso a la jefatura.
+ */
 export async function terminarConfirmacion(
   agenda: Agenda,
   consulta: Consulta,
   body: Record<string, unknown>,
   ahora: Date,
+  historial: readonly Consulta[] = [],
 ): Promise<RespuestaTool> {
   const nombre = primerNombre(consulta.tecnico);
   const base = {
@@ -250,14 +259,71 @@ export async function terminarConfirmacion(
     consulta.estado === "no_puede" && consulta.respuesta
       ? ` ${nombre} dijo: «${consulta.respuesta}». Si propone otro horario, búscalo primero.`
       : "";
-  return {
+  const fallidas = [...historial.filter((c) => c.id !== consulta.id), consulta].filter(
+    (c) => c.reclamo_id === consulta.reclamo_id && c.estado !== "aceptada",
+  );
+  const noPudieron = [...new Set(fallidas.map((c) => c.tecnico_id))];
+  const fallo = {
     ok: false,
     ...base,
     respuesta_tecnico: consulta.respuesta,
     error: `No se agendó: ${motivo}.`,
+  };
+  if (fallidas.length >= INTENTOS_ANTES_DE_ESCALAR)
+    return { ...fallo, ...(await escalar(agenda, consulta, motivo, fallidas.length, ahora)) };
+  const alternativa = await agenda.alternativaALaHora(
+    consulta.reclamo_id,
+    consulta.inicio,
+    noPudieron,
+    ahora,
+  );
+  const ofrecer = alternativa
+    ? ` ${alternativa.tecnico}, ${alternativa.cargo}, está libre a esa misma hora: ofrécelo primero y, si la persona acepta, ` +
+      `usa agendar_visita con tecnico_id ${alternativa.tecnico_id} y el mismo inicio. Si no, busca`
+    : " Busca";
+  return {
+    ...fallo,
+    alternativa,
     para_decir:
-      `No se agendó: ${motivo}.${dijo} Discúlpate con la persona, sin culpar al técnico, y busca de nuevo con buscar_disponibilidad ` +
+      `No se agendó: ${motivo}.${dijo} Discúlpate con la persona, sin culpar al técnico.${ofrecer} de nuevo con buscar_disponibilidad ` +
       `para ofrecer otra hora, o ofrece que un técnico la llame dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+  };
+}
+
+/**
+ * Nadie del equipo pudo confirmar: el caso pasa a la jefatura, que llama a la persona dentro del
+ * plazo. Sin teléfono, el agente lo pide y deja el contacto con solicitar_contacto_tecnico.
+ */
+async function escalar(
+  agenda: Agenda,
+  consulta: Consulta,
+  motivo: string,
+  intentos: number,
+  ahora: Date,
+): Promise<RespuestaTool> {
+  const reclamo = await agenda.reclamo(consulta.reclamo_id);
+  const porque = `Escalado: ${String(intentos)} llamadas al equipo sin confirmar hora (la última: ${motivo}).`;
+  if (!reclamo.telefono_contacto) {
+    return {
+      escalada: true,
+      para_decir:
+        `No se agendó: ${motivo}, y ya van ${String(intentos)} intentos con el equipo. Discúlpate con calma y dile que vas a dejar el caso ` +
+        `a la jefatura de postventa para que lo llamen dentro de ${HORAS_PARA_CONTACTAR} horas. Pídele un teléfono, léelo de vuelta ` +
+        "dígito por dígito y usa solicitar_contacto_tecnico con escalar: true.",
+    };
+  }
+  const { contacto, tecnico, plazo } = await agenda.solicitarContacto(
+    reclamo.id,
+    { telefono: reclamo.telefono_contacto, motivo: porque, escalar: true },
+    ahora,
+  );
+  return {
+    escalada: true,
+    contacto_id: contacto.id,
+    para_decir:
+      `No se agendó: ${motivo}, y ya van ${String(intentos)} intentos con el equipo, así que el caso quedó escalado: ` +
+      `${tecnico.nombre}, ${tecnico.cargo}, lo va a llamar al ${contacto.telefono} a más tardar ${plazo} para coordinar la visita. ` +
+      "Discúlpate con calma, sin culpar a nadie, y díselo. Si igual prefiere probar otro día, puedes buscar disponibilidad.",
   };
 }
 

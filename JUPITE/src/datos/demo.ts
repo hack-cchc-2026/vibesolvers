@@ -66,6 +66,8 @@ export const CATALOGO: Catalogo = {
   proyectos: PROYECTOS,
   direcciones: DIRECCIONES,
   unidades: UNIDADES,
+  // La supervisora recibe los casos que ningún técnico pudo confirmar.
+  jefatura: "carolina",
 };
 
 /** Los proyectos como se nombran en la página de inicio. */

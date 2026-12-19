@@ -158,10 +158,16 @@ export class Consultas {
   }
 
   async tieneTelefono(tecnicoId: string, ahora: Date): Promise<boolean> {
+    return (await this.conectados(ahora))(tecnicoId);
+  }
+
+  /** Quién tiene /tecnico abierto ahora (para un técnico, o para «todos»). */
+  private async conectados(ahora: Date): Promise<(tecnicoId: string) => boolean> {
     const mapa = (await this.almacen.get<Record<string, string>>("en_linea")) ?? {};
-    return [mapa[tecnicoId], mapa[TODOS]].some(
-      (t) => t && ahora.getTime() - Date.parse(t) < EN_LINEA_MS,
-    );
+    return (tecnicoId) =>
+      [mapa[tecnicoId], mapa[TODOS]].some(
+        (t) => t && ahora.getTime() - Date.parse(t) < EN_LINEA_MS,
+      );
   }
 
   async crear(
@@ -230,8 +236,12 @@ export class Consultas {
     return !FINALES.includes(misma.estado) || misma.estado === "aceptada" ? misma : null;
   }
 
-  /** Avanza una consulta según el reloj: contestación simulada y plazos vencidos. */
-  private avanzar(c: Consulta, ahora: Date): Consulta {
+  /**
+   * Avanza una consulta según el reloj: contestación simulada y plazos vencidos. `conectados`
+   * dice qué teléfonos (/tecnico) siguen dando señales: si se apaga a mitad de la llamada, se
+   * corta ahí, sin esperar el plazo completo con el cliente en línea.
+   */
+  private avanzar(c: Consulta, ahora: Date, conectado: (tecnicoId: string) => boolean): Consulta {
     if (FINALES.includes(c.estado)) return c;
     const desde = ahora.getTime() - Date.parse(c.creado);
     if (c.simulada) {
@@ -256,6 +266,19 @@ export class Consultas {
     if (
       c.estado === "en_curso" &&
       c.contestada &&
+      ahora.getTime() - Date.parse(c.contestada) >= EN_LINEA_MS &&
+      !conectado(c.tecnico_id)
+    ) {
+      return {
+        ...c,
+        estado: "sin_respuesta",
+        resuelta: ahora.toISOString(),
+        respuesta: "(se cortó la llamada)",
+      };
+    }
+    if (
+      c.estado === "en_curso" &&
+      c.contestada &&
       ahora.getTime() - Date.parse(c.contestada) >= DECISION_MS
     ) {
       return {
@@ -271,7 +294,8 @@ export class Consultas {
   /** Todas, al día. Guarda solo si alguna cambió. */
   async lista(ahora: Date): Promise<Consulta[]> {
     const antes = await this.todas();
-    const despues = antes.map((c) => this.avanzar(c, ahora));
+    const conectado = await this.conectados(ahora);
+    const despues = antes.map((c) => this.avanzar(c, ahora, conectado));
     if (despues.some((c, i) => c !== antes[i])) await this.guardar(despues);
     return despues;
   }

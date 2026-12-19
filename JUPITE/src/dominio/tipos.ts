@@ -51,6 +51,8 @@ export interface Contacto {
   motivo: string;
   creado: string;
   plazo: string;
+  /** Escalado a la jefatura: ningún técnico pudo confirmar una hora. */
+  escalado?: boolean;
 }
 
 export interface Visita {
@@ -109,6 +111,8 @@ export interface Catalogo {
   direcciones: Readonly<Record<string, string>>;
   /** Los números de unidad (depto o casa) de cada proyecto; sin lista, se acepta cualquier número. */
   unidades?: Readonly<Record<string, readonly number[]>>;
+  /** Quién recibe los casos escalados (el id de alguien del equipo, p. ej. la supervisora). */
+  jefatura?: string;
 }
 
 /** Un valor de una respuesta JSON. */

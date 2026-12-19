@@ -234,7 +234,7 @@ const revisar_evidencia = de({
       dejarConstancia(c, punto.hallazgo.id, decision, { evidencia: 'no alcanza' });
       return listo(
         `La foto no alcanza: ${cual} sigue pendiente. Explícale qué tiene que mostrar: ${falta}.`,
-        `La foto de ${cual} no muestra la reparación: ${falta}.`,
+        `La foto no muestra reparado ${cual}: ${falta}.`,
       );
     }
     informarReparacion(c.p, sobreDe(c, punto.hallazgo.id), adjuntos);

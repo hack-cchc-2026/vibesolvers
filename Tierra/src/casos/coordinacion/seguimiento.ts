@@ -91,7 +91,7 @@ export async function preguntarPorAtraso(p: Puertos, envio: string, fecha: strin
       avisar(p, {
         tipo: 'atraso',
         titulo: `${caso.contraparte.nombre} volvió a faltar en ${caso.unidad.nombre}`,
-        detalle: `No avisó si reparó ${nombrarPuntos(repite)}, que iba el ${diaEnPalabras(fecha)}. Ya había faltado antes`,
+        detalle: `No avisó si reparó ${nombrarPuntos(repite)}. Tenía que ir el ${diaEnPalabras(fecha)}, y ya había faltado antes`,
         caso: { unidad: caso.unidad.id, envio },
       });
     });

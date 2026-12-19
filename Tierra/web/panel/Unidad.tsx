@@ -64,7 +64,7 @@ function Abierta({ unidad: u }: { unidad: VistaUnidad }) {
   }
 
   const { expediente, unidad } = u;
-  const ultima = u.inspecciones.at(-1);
+  const ultima = u.inspecciones.findLast((i) => i.estado !== 'programada');
   const armando = ultima?.estado === 'cerrada';
   const puedeCorregir = puede('gestionar') && expediente?.estado === 'en_revision' && !armando;
   return (

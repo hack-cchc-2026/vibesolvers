@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { ArrowLeft, Download } from 'lucide-react';
 import { useSearchParams } from 'wouter';
 import type { AccesoVisto, DecisionEnLista } from '../../src/casos/traza.ts';
 import type { Inicio } from '../../src/casos/inicio.ts';
@@ -67,7 +67,7 @@ function Decisiones() {
   const nombreUnidad = (id: string | undefined) => unidades.find((u) => u.id === id)?.nombre;
 
   return (
-    <div className="escena traza">
+    <div className={`escena traza${abierta ? ' abierta' : ''}`}>
       <section>
         <div className="filtros">
           {FILTROS.map((f) => (
@@ -125,7 +125,16 @@ function Decisiones() {
         )}
       </section>
       <section className="lado">
-        {abierta ? <Abierta key={abierta} id={abierta} /> : <p className="vacio">Elige una decisión para verla por dentro.</p>}
+        {abierta ? (
+          <>
+            <button type="button" className="boton plano chico volver" onClick={() => buscar(puestos)}>
+              <ArrowLeft size={16} aria-hidden /> Todas
+            </button>
+            <Abierta key={abierta} id={abierta} />
+          </>
+        ) : (
+          <p className="vacio">Elige una decisión para verla por dentro.</p>
+        )}
       </section>
     </div>
   );

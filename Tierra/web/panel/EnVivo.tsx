@@ -92,7 +92,7 @@ function MapaEnVivo({ marcha }: { marcha: Marcha }) {
   );
   const enCurso = inspeccion.estado === 'en_curso';
   const aqui = enCurso ? plan.find((p) => p.id === inspeccion.puntoActual) : null;
-  const revisados = new Set(cobertura.porRecinto.filter((r) => r.pendientes === 0).map((r) => r.recinto));
+  const revisados = new Set(cobertura.porRecinto.filter((r) => r.revisado).map((r) => r.recinto));
   return (
     <Planta
       planta={planta}

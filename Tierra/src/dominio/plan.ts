@@ -118,7 +118,14 @@ export interface Cobertura {
   noRevisados: number;
   pendientes: number;
   completa: boolean;
-  porRecinto: { recinto: string; total: number; pendientes: number; hallazgos: number }[];
+  porRecinto: {
+    recinto: string;
+    total: number;
+    pendientes: number;
+    hallazgos: number;
+    /** Se miraron todos sus puntos: ni quedan pendientes ni se dejó alguno sin revisar. */
+    revisado: boolean;
+  }[];
 }
 
 export function cobertura(plan: PuntoPlan[], recorrido: string[]): Cobertura {
@@ -134,11 +141,13 @@ export function cobertura(plan: PuntoPlan[], recorrido: string[]): Cobertura {
     completa: pendientes === 0,
     porRecinto: recorrido.map((recinto) => {
       const propios = plan.filter((p) => p.recinto === recinto);
+      const pendientes = contar(propios, 'pendiente');
       return {
         recinto,
         total: propios.length,
-        pendientes: contar(propios, 'pendiente'),
+        pendientes,
         hallazgos: contar(propios, 'hallazgo'),
+        revisado: propios.length > 0 && pendientes + contar(propios, 'no_revisado') === 0,
       };
     }),
   };

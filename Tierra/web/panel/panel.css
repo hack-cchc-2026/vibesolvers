@@ -436,7 +436,7 @@ li > .enlace {
   margin: 0;
 }
 .mapa header .avance {
-  width: 230px;
+  width: 290px;
 }
 .mapa header p {
   color: var(--apagado);
@@ -798,6 +798,10 @@ form > .boton.principal {
   position: sticky;
   top: 18px;
 }
+.volver {
+  display: none;
+  align-self: flex-start;
+}
 .decisiones button {
   display: flex;
   flex-direction: column;
@@ -1086,6 +1090,14 @@ form > .boton.principal {
   .decision {
     max-height: none;
   }
+  /* No caben las dos: la decisión abierta ocupa el lugar de la lista. */
+  .traza:not(.abierta) > .lado,
+  .traza.abierta > :first-child {
+    display: none;
+  }
+  .volver {
+    display: inline-flex;
+  }
 }
 @media (max-width: 860px) {
   .panel {
@@ -1110,7 +1122,14 @@ form > .boton.principal {
     order: 3;
     flex-flow: row;
     width: 100%;
-    overflow-x: auto;
+  }
+  .barra nav a {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    font-size: 12px;
   }
   .barra > footer {
     display: flex;
@@ -1125,6 +1144,13 @@ form > .boton.principal {
   }
   .pagina {
     padding: 18px 16px 60px;
+  }
+  .tabla table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .tabla td {
+    max-width: 240px;
   }
   .bandeja > li,
   .requisitos > li {

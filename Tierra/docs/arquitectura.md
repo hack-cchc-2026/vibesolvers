@@ -172,6 +172,7 @@ Es el mapa de hallazgos. La misma vista sirve al responsable, al auditor y, reco
 |---|---|
 | **Información** | La tabla de decisiones (sección 9), el registro de eventos y el registro de acceso |
 | **Muestra** | Por hallazgo o por mensaje, una línea de tiempo: qué decidió el agente, con qué datos, qué herramientas llamó, cuánto tardó, cuánto costó y qué hizo después una persona. Cada dato es un enlace a la captura, al segundo del video, al punto de la base o al mensaje original |
+| **Distingue** | Lo que propuso un agente, lo que calculó una regla y lo que decidió una persona, cada uno con su color y su ícono |
 | **Resume** | Por agente y por tipo de decisión: cuántas, cuántas corregidas o descartadas, tiempo y costo medios; por punto de la base: cuántos hallazgos produjo y cuántos se descartaron |
 | **Exporta** | La traza de un caso en JSON y en una tabla para planilla |
 
@@ -183,7 +184,7 @@ Es el mapa de hallazgos. La misma vista sirve al responsable, al auditor y, reco
 | **Muestra** | Fallas repetidas por partida y por contraparte; tiempo entre el envío y la reparación; reincidencias tras la reinspección; costo estimado contra costo real; unidades que no llegan a su fecha de entrega |
 | **Sirve para** | Decidir a qué contraparte exigir más, qué partida revisar en obra y qué puntos de la base reordenar |
 
-En la primera versión este panel es una sola pantalla con esas cinco vistas, sobre los datos de la demo más lo que se genere en vivo.
+En la primera versión este panel es una sola pantalla con esas cinco vistas, sobre los datos de la demo más lo que se genere en vivo. Cada gráfico es una columna de su propia tabla. Si llega o no a la entrega tiene tres respuestas: a tiempo, no llega, o falta saberlo porque nadie ha dado fecha para algo que la bloquea.
 
 ## 5. La inspección en vivo: voz, visión y herramientas
 
@@ -348,6 +349,7 @@ erDiagram
 - **Tablas SQLite en el Durable Object** para todo lo anterior. Las claves son legibles (`HAL-0012`, `INS-0003`) para que aparezcan tal cual en los documentos y en los mensajes.
 - **R2** para los binarios, con la clave guardada en la fila correspondiente.
 - **Eventos**: además de las tablas, un registro que solo crece con cada cambio de estado (quién, cuándo, antes y después). Las tablas se pueden reconstruir desde ahí.
+- **El número de cada hallazgo**: mientras se revisa, el expediente se numera solo, de lo más grave a lo más leve. Al aprobarlo, ese orden queda fijo en la fila del expediente: el número que recibe una contraparte es el mismo que ve el responsable, y no se corre si después aparece o se descarta otro. Reiniciar el proyecto no reinicia los identificadores: un código que ya salió en un correo no se repite.
 - **Quién escribió cada cosa**: el texto de un hallazgo guarda quién fue el último en redactarlo, y su cantidad, si la puso el agente, la marca en la foto, el responsable o es la habitual de la base. De ahí sale lo que el panel marca como «para revisar».
 - **Datos de la demo** en `src/datos/`: una casa ficticia, su planta, la base de conocimiento, la base de costos y los subcontratistas. La lógica no nombra a nadie.
 
@@ -459,7 +461,8 @@ Tierra/
   web/
     entrada/            inicio de sesión y enlaces
     inspeccion/         aplicación del celular, con su cola sin conexión
-    panel/              panel de trabajo, visor del expediente, trazabilidad y gestión
+    panel/              panel de trabajo, trazabilidad, gestión y ajustes
+    expediente/         la ficha, la planta, el video y el costo: los usan el panel, la contraparte y el PDF
     compartido/         cliente de la API, planta con pines, tipos comunes con el servidor
   test/                 pruebas de dominio y de flujo
   docs/                 flujo, arquitectura, plan

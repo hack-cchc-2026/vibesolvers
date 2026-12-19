@@ -23,7 +23,7 @@ export function HojaPlanta({ abrir, alCerrar }: { abrir(que: Abierto): void; alC
           pines={pines}
           alElegir={(id) => abrir({ que: 'ficha', hallazgo: id })}
           recintoActual={recinto}
-          revisados={new Set(cobertura.porRecinto.filter((r) => r.pendientes === 0 && r.total > 0).map((r) => r.recinto))}
+          revisados={new Set(cobertura.porRecinto.filter((r) => r.revisado).map((r) => r.recinto))}
           alTocarRecinto={ponerRecinto}
           aqui={actual?.plan ?? null}
         />

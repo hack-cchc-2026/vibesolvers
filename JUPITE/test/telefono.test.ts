@@ -53,6 +53,8 @@ test("la ficha de /tecnico trae la dirección del proyecto, y la despedida solo 
     descripcion: reclamo.descripcion,
     diagnostico: reclamo.diagnostico,
     urgencia: "alta",
+    garantia:
+      "Red de agua potable y desagües · 5 años, vigente hasta 2028-03-10 · responde Gasfitería Los Aromos",
   });
 
   const aceptada = vistaTelefono(AHORA, consulta({ estado: "aceptada" }), reclamo, {});

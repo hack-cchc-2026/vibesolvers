@@ -5,6 +5,7 @@
 // Si nadie tiene /tecnico abierto, el técnico contesta solo (simulado) para que el demo
 // funcione igual con dos pantallas.
 
+import type { ReclamoConGarantia } from "./garantias.ts";
 import { texto } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
 import { guardarJuntas, type Almacen, type Catalogo, type Reclamo, type Tecnico } from "./tipos.ts";
@@ -20,6 +21,8 @@ export interface Consulta {
   id: string;
   tecnico_id: string;
   tecnico: string;
+  /** La empresa subcontratista de quien va; null si es del equipo de la constructora. */
+  empresa?: string | null;
   reclamo_id: string;
   inicio: string;
   estado: EstadoConsulta;
@@ -88,16 +91,27 @@ export function problemaEnCorto(texto: string, max: number): string {
   return salida.replace(/[.;,!?]+$/, "");
 }
 
+/** La garantía que le toca a la empresa de quien va, si las reglas la mandaron a ella. */
+function garantiaDeSuEmpresa(tecnico: Tecnico, reclamo: ReclamoConGarantia) {
+  const d = reclamo.decision;
+  return d && tecnico.empresa && d.responsable.tipo === "subcontratista" ? d : null;
+}
+
 export function preguntaParaTecnico(
   agente: string,
   tecnico: Tecnico,
-  reclamo: Reclamo,
+  reclamo: ReclamoConGarantia,
   inicio: Date,
   ahora: Date,
 ): string {
   const problema = problemaEnCorto(reclamo.descripcion, 110).replace(/^./, (c) => c.toLowerCase());
+  const garantia = garantiaDeSuEmpresa(tecnico, reclamo);
+  // A alguien de un subcontratista se le dice de entrada que es una garantía de su empresa y de qué partida.
+  const motivo = garantia
+    ? `Te llamo por una garantía de ${tecnico.empresa ?? ""}, de ${garantia.partida.nombre.toLowerCase()}. `
+    : "";
   return (
-    `Hola ${primerNombre(tecnico.nombre)}, te habla ${agente}, de postventa. Estoy en línea con ${reclamo.nombre_cliente}, ` +
+    `Hola ${primerNombre(tecnico.nombre)}, te habla ${agente}, de postventa. ${motivo}Estoy en línea con ${reclamo.nombre_cliente}, ` +
     `de ${reclamo.proyecto}, ${reclamo.unidad}: ${problema}. ¿Puedes ir ${cuandoHablado(inicio, ahora)}?`
   );
 }
@@ -105,13 +119,20 @@ export function preguntaParaTecnico(
 /** La ficha de la visita en texto, para el agente que llama al técnico. */
 export function detalleParaTecnico(
   tecnico: Tecnico,
-  reclamo: Reclamo,
+  reclamo: ReclamoConGarantia,
   direccion: string | undefined,
   inicio: Date,
   ahora: Date,
 ): string {
+  const garantia = garantiaDeSuEmpresa(tecnico, reclamo);
   return [
-    `Visita propuesta: ${cuandoHablado(inicio, ahora)} (dura una hora). Técnico: ${tecnico.nombre}, ${tecnico.cargo}.`,
+    `Visita propuesta: ${cuandoHablado(inicio, ahora)} (dura una hora). Técnico: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? `, de ${tecnico.empresa}` : ", del equipo de postventa"}.`,
+    ...(garantia
+      ? [
+          `Por qué lo llamas a él: es garantía de su empresa. ${garantia.partida.nombre}: ${garantia.plazoAnios} años de garantía legal desde ${garantia.entrega}, vigente hasta ${garantia.vence}. ` +
+            `${tecnico.empresa ?? ""} ejecutó esa partida en el proyecto y responde por ella.`,
+        ]
+      : []),
     `Cliente: ${reclamo.nombre_cliente}. Teléfono: ${reclamo.telefono_contacto ?? "no lo dejó; se ve en la agenda"}.`,
     `Lugar: ${reclamo.proyecto}, ${reclamo.unidad}${direccion ? `. Dirección: ${direccion}` : ""}.`,
     `Problema (${reclamo.categoria}, urgencia ${reclamo.urgencia}): ${resumen(reclamo.descripcion, 400)}.`,
@@ -179,6 +200,7 @@ export class Consultas {
       id: `TEL-${n}`,
       tecnico_id: datos.tecnico.id,
       tecnico: datos.tecnico.nombre,
+      empresa: datos.tecnico.empresa ?? null,
       reclamo_id: datos.reclamo.id,
       inicio: datos.inicio.toISOString(),
       estado: "sonando",

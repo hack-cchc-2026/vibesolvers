@@ -3,6 +3,7 @@
 
 import { cierreParaTecnico, FINALES, TODOS, type Consulta } from "./consultas.ts";
 import { desdeLocal, diaLocal } from "./tiempo.ts";
+import type { ReclamoConGarantia } from "./garantias.ts";
 import type { Catalogo, Reclamo } from "./tipos.ts";
 
 /** La ficha de la visita que se muestra en /tecnico mientras habla con el agente. */
@@ -14,6 +15,8 @@ export interface FichaVisita {
   descripcion: string;
   diagnostico: string | null;
   urgencia: Reclamo["urgencia"];
+  /** La garantía en una línea («Red de agua potable y desagües · 5 años, vigente hasta …»), si hay. */
+  garantia: string | null;
 }
 
 /** La última llamada real (no simulada) para ese técnico, o para cualquiera con «todos». */
@@ -24,7 +27,11 @@ export function llamadaPara(consultas: readonly Consulta[], quien: string): Cons
   return propias.at(-1) ?? null;
 }
 
-function fichaVisita(reclamo: Reclamo, direcciones: Catalogo["direcciones"]): FichaVisita {
+function fichaVisita(
+  reclamo: ReclamoConGarantia,
+  direcciones: Catalogo["direcciones"],
+): FichaVisita {
+  const d = reclamo.decision;
   return {
     nombre_cliente: reclamo.nombre_cliente,
     proyecto: reclamo.proyecto,
@@ -33,6 +40,9 @@ function fichaVisita(reclamo: Reclamo, direcciones: Catalogo["direcciones"]): Fi
     descripcion: reclamo.descripcion,
     diagnostico: reclamo.diagnostico,
     urgencia: reclamo.urgencia,
+    garantia: d
+      ? `${d.partida.nombre} · ${d.plazoAnios} años, ${d.vigente ? `vigente hasta ${d.vence}` : `venció el ${d.vence}`} · responde ${d.responsable.nombre}`
+      : null,
   };
 }
 
@@ -40,7 +50,7 @@ function fichaVisita(reclamo: Reclamo, direcciones: Catalogo["direcciones"]): Fi
 export function vistaTelefono(
   ahora: Date,
   consulta: Consulta | null,
-  reclamo: Reclamo | undefined,
+  reclamo: ReclamoConGarantia | undefined,
   direcciones: Catalogo["direcciones"],
 ) {
   return {

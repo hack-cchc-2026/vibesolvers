@@ -3,10 +3,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CATALOGO } from "../src/datos/demo.ts";
+import { CATALOGO, RECLAMO_PRUEBA } from "../src/datos/demo.ts";
 import { Agenda } from "../src/dominio/agenda.ts";
+import { Consultas } from "../src/dominio/consultas.ts";
 import { aTexto } from "../src/dominio/texto.ts";
-import { ejecutarTool } from "../src/dominio/tools.ts";
+import { ejecutarTool, iniciarConfirmacion } from "../src/dominio/tools.ts";
 import { almacenEnMemoria } from "./apoyo.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z"); // viernes 15:00 en Chile
@@ -152,4 +153,76 @@ test("resuelto en la llamada: no importa la garantía, no hace falta visita", as
     resuelto_en_llamada: true,
   });
   assert.match(aTexto(r.para_decir), /resuelto en la llamada/);
+});
+
+test("la llamada va a la persona del subcontratista: se presenta con la empresa, la partida y la garantía", async () => {
+  const almacen = almacenEnMemoria();
+  const agenda = new Agenda(almacen, CATALOGO);
+  const consultas = new Consultas(almacen, CATALOGO);
+  const r = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    { ...BASE, ...RECLAMO_PRUEBA, datos_confirmados: true },
+    AHORA,
+  );
+  const { opciones } = await agenda.disponibilidad(r.reclamo_id, "", AHORA);
+  const [opcion] = opciones;
+  assert.ok(opcion);
+  const inicio = await iniciarConfirmacion(
+    agenda,
+    consultas,
+    {
+      reclamo_id: r.reclamo_id,
+      tecnico_id: opcion.tecnico_id,
+      inicio: opcion.inicio,
+      confirmado_por_cliente: true,
+    },
+    AHORA,
+    "Javi",
+  );
+  assert.ok(inicio.ok);
+  const c = inicio.consulta;
+  assert.equal(c.tecnico_id, "rodrigo");
+  assert.equal(c.empresa, "Gasfitería Los Aromos");
+  assert.match(
+    c.pregunta,
+    /^Hola Rodrigo, te habla Javi, de postventa\. Te llamo por una garantía de Gasfitería Los Aromos, de red de agua potable y desagües\. Estoy en línea con Pedro/,
+  );
+  assert.match(c.detalle, /Rodrigo Salas, maestro gasfíter, de Gasfitería Los Aromos/);
+  assert.match(c.detalle, /5 años de garantía legal desde 2023-03-10, vigente hasta 2028-03-10/);
+});
+
+test("al equipo de la constructora no se le habla de subcontratistas", async () => {
+  const almacen = almacenEnMemoria();
+  const agenda = new Agenda(almacen, CATALOGO);
+  const consultas = new Consultas(almacen, CATALOGO);
+  const r = await ejecutarTool(
+    "/tools/registrar-reclamo",
+    agenda,
+    {
+      ...BASE,
+      categoria: "terminaciones",
+      partida: "estructura",
+      descripcion: "Grieta en la losa",
+    },
+    AHORA,
+  );
+  const [opcion] = (await agenda.disponibilidad(r.reclamo_id, "", AHORA)).opciones;
+  assert.ok(opcion);
+  const inicio = await iniciarConfirmacion(
+    agenda,
+    consultas,
+    {
+      reclamo_id: r.reclamo_id,
+      tecnico_id: opcion.tecnico_id,
+      inicio: opcion.inicio,
+      confirmado_por_cliente: true,
+    },
+    AHORA,
+    "Javi",
+  );
+  assert.ok(inicio.ok);
+  assert.equal(inicio.consulta.empresa, null);
+  assert.doesNotMatch(inicio.consulta.pregunta, /garantía de/);
+  assert.match(inicio.consulta.detalle, /del equipo de postventa/);
 });

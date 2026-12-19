@@ -113,6 +113,7 @@ function tarjeta(c, reclamo) {
     if (reclamo.direccion) filas.push(p("📍 " + reclamo.direccion));
     filas.push(p("🔧 " + reclamo.descripcion + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
     if (reclamo.diagnostico) filas.push(p("✅ Revisado: " + reclamo.diagnostico));
+    if (reclamo.garantia) filas.push(p("🛡️ Garantía: " + reclamo.garantia));
   }
   t.replaceChildren(...filas);
 }
@@ -273,6 +274,7 @@ async function revisar() {
     ultima = c;
     ultimoReclamo = datos.reclamo;
     $("quien").textContent = c.tecnico;
+    $("empresa").textContent = c.empresa ? " · " + c.empresa : "";
     $("subtitulos").replaceChildren();
     $("subtitulos").dataset.pregunta = c.pregunta;
     $("subtitulos").dataset.detalle = c.detalle || "";

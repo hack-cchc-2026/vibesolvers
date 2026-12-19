@@ -32,6 +32,7 @@ const ESTILOS = `
   .elegir { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
   .elegir a { color: #e2e8f0; text-decoration: none; border: 1px solid #334155; border-radius: 999px; padding: 4px 12px; font-size: 13px; }
   .elegir a.activo { background: #f8fafc; color: #0f172a; border-color: #f8fafc; }
+  .elegir a small { opacity: 0.7; font-size: 11px; }
   .avatar-caja { position: relative; width: 150px; height: 150px; display: grid; place-items: center; margin: 10px 0 6px; }
   .anillo { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #22c55e88; opacity: 0; }
   body.sonando .anillo { animation: anillo 1.6s ease-out infinite; }
@@ -103,7 +104,7 @@ export function paginaTecnico(
   const opciones = [{ id: TODOS, nombre: "Todo el equipo" }, ...EQUIPO]
     .map(
       (t) =>
-        `<a href="/tecnico${t.id === TODOS ? "" : `?id=${escapar(t.id)}`}" data-id="${escapar(t.id)}">${escapar(t.nombre)}</a>`,
+        `<a href="/tecnico${t.id === TODOS ? "" : `?id=${escapar(t.id)}`}" data-id="${escapar(t.id)}">${escapar(t.nombre)}${"empresa" in t && t.empresa ? ` <small>${escapar(t.empresa)}</small>` : ""}</a>`,
     )
     .join("");
   return `<!doctype html>
@@ -138,7 +139,7 @@ export function paginaTecnico(
         <div class="avatar-caja"><span class="anillo"></span><span class="anillo b"></span><span class="anillo c"></span><div class="avatar">${AGENTE}</div></div>
         <h1>${escapar(agente)} · Postventa</h1>
         <p class="sub">${escapar(inmobiliaria)} · Agente IA</p>
-        <div class="para">Para: <span id="quien"></span></div>
+        <div class="para">Para: <span id="quien"></span><span id="empresa"></span></div>
         <div class="estado" id="estado"></div>
         <div class="barras" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="modo" id="modo"></div>

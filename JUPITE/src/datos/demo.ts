@@ -3,7 +3,8 @@
 // Si cambias el guion, revisa que siga calzando con RECLAMO_PRUEBA y VISITA_DEL_GUION
 // (test/datos.test.ts lo comprueba).
 
-import type { Catalogo, Categoria, Reclamo, Tecnico, Urgencia } from "../dominio/tipos.ts";
+import type { Catalogo, Categoria, Tecnico, Urgencia } from "../dominio/tipos.ts";
+import { type ReclamoConGarantia, evaluarGarantia } from "../dominio/garantias.ts";
 import { DATOS_GARANTIA } from "./garantias.ts";
 
 export const EQUIPO: Tecnico[] = [
@@ -157,8 +158,18 @@ export const ID_PRUEBA = "PRUEBA";
 /** La llamada de prueba de /tecnico propone el próximo día hábil a esta hora. */
 export const HORA_LLAMADA_DE_PRUEBA = 11;
 
-export function reclamoDePrueba(ahora: Date): Reclamo {
+export function reclamoDePrueba(ahora: Date): ReclamoConGarantia {
   return {
+    decision: evaluarGarantia(
+      {
+        ...RECLAMO_PRUEBA,
+        categoria: RECLAMO_PRUEBA.categoria as Categoria,
+        malUso: [],
+        riesgos: [RECLAMO_PRUEBA.riesgos],
+      },
+      DATOS_GARANTIA,
+      ahora,
+    ),
     ...RECLAMO_PRUEBA,
     id: ID_PRUEBA,
     creado: ahora.toISOString(),

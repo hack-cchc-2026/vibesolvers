@@ -350,7 +350,7 @@ function textosDeReglas(u: UmbralesPatrones): Record<TipoRecomendacion, string> 
     foco: `≥ ${String(u.focoCasos)} casos del mismo rubro en ≤ ${String(u.focoPisos)} pisos seguidos en ${String(u.focoDias)} días`,
     tendencia: `≥ ${String(u.tendenciaMinimo)} reclamos de un rubro en ${String(u.ventanaDias)} días y al menos ${String(u.tendenciaFactor)} veces los ${String(u.ventanaDias)} días anteriores`,
     repetida: `≥ ${String(u.repetidaCasos)} reclamos de la misma unidad en ${String(u.repetidaDias)} días`,
-    dotacion: `visitas sin resolver en la llamada por semana (lo mayor entre los últimos ${String(u.ventanaDias)} días y las últimas ${String(u.dotacionSemanas)} semanas) × ${String(u.horasPorVisita)} h por visita, en jornadas de ${String(u.horasJornada)} h`,
+    dotacion: `visitas sin resolver en la llamada por semana (lo mayor entre los últimos ${String(u.ventanaDias)} días y las últimas ${String(u.dotacionSemanas)} semanas) × ${conComa(u.horasPorVisita)} h por visita, en jornadas de ${String(u.horasJornada)} h`,
   };
 }
 

@@ -4,7 +4,7 @@ import { DATOS_GARANTIA } from "../src/datos/garantias.ts";
 import { HISTORIAL } from "../src/datos/historial.ts";
 import { CONFIG_PATRONES } from "../src/datos/patrones.ts";
 import { armarCierre, type ReclamoConDecision } from "../src/dominio/cierre.ts";
-import { casoDeReclamo } from "../src/dominio/panel.ts";
+import { armarPanel, casoDeReclamo } from "../src/dominio/panel.ts";
 import {
   antecedenteParaTecnico,
   armarPatrones,
@@ -13,6 +13,8 @@ import {
   type CasoPatron,
   type ConfigPatrones,
 } from "../src/dominio/patrones.ts";
+import { paginaPanel } from "../src/paginas/panel.ts";
+import { seccionPatrones } from "../src/paginas/patrones.ts";
 
 const AHORA = new Date("2026-12-18T18:00:00Z");
 const DIA = 86_400_000;
@@ -246,4 +248,28 @@ test("el historial del demo tiene patrones distintos por proyecto", () => {
   const providencia = p.proyectos.find((x) => x.proyecto === "Edificio Parque Providencia");
   assert.equal(providencia?.rubros[0]?.tendencia, "sube");
   assert.ok(providencia.repetidas.some((r) => r.unidad === "1206"));
+});
+
+test("/panel muestra la sección de patrones aparte, sin scripts y con el texto escapado", () => {
+  const panel = armarPanel(HISTORIAL);
+  const sin = paginaPanel("Inmo", { panel, cierres: [] });
+  assert.doesNotMatch(sin, /Patrones y recomendaciones/);
+  const html = paginaPanel("Inmo", {
+    panel,
+    cierres: [],
+    patrones: armarPatrones(HISTORIAL, CONFIG_PATRONES, AHORA),
+  });
+  assert.match(html, /<h2>Patrones y recomendaciones/);
+  assert.ok(html.includes("Edificio Mirador Ñuñoa, pisos 8–11: 5 casos de agua y humedad"));
+  assert.ok(html.includes("priorizar electricista en la dotación de enero"));
+  assert.ok(html.includes("Regla: ≥ 4 casos del mismo rubro"));
+  assert.doesNotMatch(html, /<script/);
+  // La sección del panel original sigue igual, antes de la nueva.
+  assert.ok(html.indexOf("Decisiones sugeridas") < html.indexOf("Patrones y recomendaciones"));
+  const raro = armarPatrones(
+    [caso(1, { proyecto: "<b>P</b>" }), caso(2, { proyecto: "<b>P</b>" })],
+    CONFIG,
+    AHORA,
+  );
+  assert.ok(!seccionPatrones(raro).includes("<b>P</b>"));
 });

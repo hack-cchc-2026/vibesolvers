@@ -86,7 +86,7 @@ export const CONFIG_PATRONES: ConfigPatrones = {
     concentracion: 0.45,
     concentracionMinimo: 6,
     tendenciaFactor: 2,
-    tendenciaMinimo: 3,
+    tendenciaMinimo: 5,
     dotacionSemanas: 8,
     horasPorVisita: 2.5,
     horasJornada: 8,

@@ -70,6 +70,17 @@ function diaHora(iso) {
   return { dia: Number(p({ day: "numeric" })) + "/" + Number(p({ month: "numeric" })), hora: Number(p({ hour: "numeric", hourCycle: "h23" })) };
 }
 
+// «Gasfitería Los Aromos · grifería… · vigente hasta 2028-03-10»: lo que decidieron las reglas de garantía.
+function textoGarantia(d) {
+  const plazo = d.vigente ? "vigente hasta " + d.vence : "venció el " + d.vence;
+  const quien = d.responsable.tipo === "propietario" ? "no la cubre la garantía" : "responde " + d.responsable.nombre;
+  return "🛡️ " + d.partida.nombre + " · " + d.plazoAnios + " años, " + plazo + " · " + quien;
+}
+
+function conEmpresa(t) {
+  return t.nombre + (t.empresa ? " (" + t.empresa + ")" : "");
+}
+
 function pintar(datos) {
   const nuevos = [];
   const contactos = datos.contactos || [];
@@ -97,16 +108,18 @@ function pintar(datos) {
     titulo.append(" ", traza);
     c.append(titulo, el("div", null, r.proyecto + ", " + r.unidad + " · " + r.categoria), el("div", null, r.descripcion));
     if (r.diagnostico) c.append(el("div", "revisado", "Revisado: " + r.diagnostico));
+    if (r.decision) c.append(el("div", "garantia" + (r.decision.responsable.tipo === "propietario" ? " no" : ""), textoGarantia(r.decision)));
     const k = contactos.find((x) => x.reclamo_id === r.id);
     const linea = el("div", "vacio", r.resuelto_en_llamada ? "" : "Sin visita agendada");
     if (r.resuelto_en_llamada) { linea.className = "resuelto"; linea.textContent = "✓ Resuelto en la llamada, sin visita"; }
+    else if (r.decision && r.decision.responsable.tipo === "propietario") linea.textContent = "Sin visita: no la cubre la garantía; se le explicó qué hacer";
     linea.dataset.visitaDe = r.id;
     if (k && !v) {
       linea.dataset.final = "Contacto: " + equipo[k.tecnico_id].nombre.split(" ")[0] + " llama antes del " + fechaHora(k.plazo);
       if (primera || (vistos.has(k.id) && !pendientes.has(k.id))) linea.textContent = linea.dataset.final;
     }
     if (v) {
-      linea.dataset.final = "Visita: " + equipo[v.tecnico_id].nombre + ", " + fechaCorta(v.inicio);
+      linea.dataset.final = "Visita: " + conEmpresa(equipo[v.tecnico_id]) + ", " + fechaCorta(v.inicio);
       // Mientras el cursor no agenda la visita, el reclamo sigue «sin visita».
       if (primera || (vistos.has(v.id) && !pendientes.has(v.id))) linea.textContent = linea.dataset.final;
     }
@@ -128,6 +141,7 @@ function pintar(datos) {
       texto: "Registrando el reclamo de " + r.nombre_cliente,
       campos: [["Cliente", r.nombre_cliente], ["Proyecto", r.proyecto], ["Unidad", r.unidad], ["Problema", r.descripcion]]
         .concat(r.diagnostico ? [["Revisado", r.diagnostico]] : [])
+        .concat(r.decision ? [["Garantía", textoGarantia(r.decision)]] : [])
         .concat([["Urgencia", r.urgencia + (r.resuelto_en_llamada ? " · resuelto en la llamada" : "")]]),
     });
     lista.append(c);
@@ -159,7 +173,7 @@ function pintar(datos) {
         const card = el("div", "visita");
         card.dataset.tecnico = tec.id;
         card.style.background = tec.color;
-        card.append(el("b", null, tec.nombre.split(" ")[0]), el("span", null, r ? r.nombre_cliente + " · " + r.unidad : t.visita.reclamo_id));
+        card.append(el("b", null, tec.nombre.split(" ")[0] + (tec.empresa ? " · " + tec.empresa : "")), el("span", null, r ? r.nombre_cliente + " · " + r.unidad : t.visita.reclamo_id));
         if (r) card.title = r.proyecto + " — " + r.descripcion;
         marcar(t.visita.id, card, nuevos, {
           tipo: "visita",
@@ -167,7 +181,7 @@ function pintar(datos) {
           reclamoId: t.visita.reclamo_id,
           texto: "Agendando a " + tec.nombre.split(" ")[0] + (r ? " para " + r.nombre_cliente : ""),
           campos: [
-            ["Técnico", tec.nombre + " · " + tec.cargo],
+            ["Técnico", tec.nombre + " · " + tec.cargo + (tec.empresa ? " · " + tec.empresa : "")],
             ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : t.visita.reclamo_id],
             ["Horario", horario(t.visita.inicio), diaHora(t.visita.inicio)],
           ],
@@ -206,7 +220,7 @@ function pintar(datos) {
       reclamoId: k.reclamo_id,
       texto: "Pidiendo a " + tec.nombre.split(" ")[0] + " que llame" + (r ? " a " + r.nombre_cliente : ""),
       campos: [
-        ["Técnico", tec.nombre + " · " + tec.cargo],
+        ["Técnico", tec.nombre + " · " + tec.cargo + (tec.empresa ? " · " + tec.empresa : "")],
         ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : k.reclamo_id],
         ["Teléfono", k.telefono],
         ["Llamar antes del", fechaHora(k.plazo) + " (72 h)"],

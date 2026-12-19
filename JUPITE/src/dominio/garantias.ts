@@ -273,6 +273,16 @@ function identificarPartida(
   return { partida: undefined, regla: "No se pudo identificar la partida" };
 }
 
+/** La frase aparece en el texto y no viene negada justo antes («no gotea», «ya no gotea»). */
+function diceSinNegar(textoNormal: string, frase: string): boolean {
+  const buscada = normalizar(frase);
+  const texto = ` ${textoNormal} `;
+  for (let i = texto.indexOf(` ${buscada}`); i >= 0; i = texto.indexOf(` ${buscada}`, i + 1)) {
+    if (!/ (no|nunca|ni)$/.test(texto.slice(0, i))) return true;
+  }
+  return false;
+}
+
 function urgenciaPorReglas(
   tipo: TipoGarantia,
   entrada: EntradaGarantia,
@@ -280,8 +290,7 @@ function urgenciaPorReglas(
   const descripcion = normalizar(entrada.descripcion);
   const marcadas = senales(entrada.riesgos, RIESGOS);
   const detectados = RIESGOS.filter(
-    (r) =>
-      marcadas.includes(r) || PALABRAS_RIESGO[r].some((p) => descripcion.includes(normalizar(p))),
+    (r) => marcadas.includes(r) || PALABRAS_RIESGO[r].some((p) => diceSinNegar(descripcion, p)),
   );
   const altas = detectados.filter((r) => RIESGOS_ALTA.includes(r));
   if (altas.length)

@@ -226,3 +226,25 @@ test("al equipo de la constructora no se le habla de subcontratistas", async () 
   assert.doesNotMatch(inicio.consulta.pregunta, /garantía de/);
   assert.match(inicio.consulta.detalle, /del equipo de postventa/);
 });
+
+test("agendar dice de qué empresa es quien va", async () => {
+  const { agenda, r } = await registrar({
+    partida: "electrico",
+    descripcion: "No funciona un enchufe",
+  });
+  const [opcion] = (await agenda.disponibilidad(r.reclamo_id, "", AHORA)).opciones;
+  assert.ok(opcion);
+  const v = await ejecutarTool(
+    "/tools/agendar-visita",
+    agenda,
+    {
+      reclamo_id: r.reclamo_id,
+      tecnico_id: opcion.tecnico_id,
+      inicio: opcion.inicio,
+      confirmado_por_cliente: true,
+    },
+    AHORA,
+  );
+  assert.equal(v.empresa, "Electro Quillay");
+  assert.match(aTexto(v.para_decir), /Daniela Fuentes, técnica electricista de Electro Quillay/);
+});

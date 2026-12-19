@@ -266,6 +266,18 @@ test("urgencia por reglas: riesgos marcados o en la descripción → alta", () =
   assert.ok(salud.reglas.includes("Urgencia alta: riesgo para la salud"));
 });
 
+test("urgencia por reglas: una señal negada en la descripción no cuenta («no gotea»)", () => {
+  const d = evaluar({
+    partida: "agua_desagues",
+    descripcion: "Mancha en el muro del baño; no gotea",
+  });
+  assert.equal(d.urgencia, "media");
+  assert.equal(
+    evaluar({ descripcion: "Ya no gotea, pero ahora chorrea por el techo" }).urgencia,
+    "alta",
+  );
+});
+
 test("urgencia por reglas: terminaciones sin riesgo → baja; instalaciones sin riesgo → media", () => {
   assert.equal(
     evaluar({

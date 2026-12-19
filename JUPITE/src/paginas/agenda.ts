@@ -123,6 +123,9 @@ const ESTILOS_AGENDA = `
   .chip.confirmado { background: #16a34a26; color: #15803d; border: 1px solid #16a34a; }
   @media (prefers-color-scheme: dark) { .chip.borrador { color: #fbbf24; } .chip.confirmado { color: #4ade80; } }
   .ficha.borrador .valor:not(:empty) { border-style: dashed; }
+  .persona .empresa { font-weight: 600; opacity: 0.8; }
+  .garantia { margin-top: 4px; font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: #2563eb14; }
+  .garantia.no { background: #dc26261a; }
   .revisado { margin-top: 4px; font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: var(--suave); }
   .resuelto { color: #15803d; font-weight: 600; }
   @media (prefers-color-scheme: dark) { .resuelto { color: #4ade80; } }
@@ -171,7 +174,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
     (c) =>
       `<label>${ETIQUETAS[c]}</label><div class="valor" data-nota="${c}" data-etiqueta="${ETIQUETAS[c]}"></div>`,
   ).join("");
-  const personas = EQUIPO.map((t) => {
+  const persona = (t: (typeof EQUIPO)[number]) => {
     const iniciales = t.nombre
       .split(" ")
       .map((p) => p[0] ?? "")
@@ -180,11 +183,19 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
     const cargo = t.cargo.charAt(0).toUpperCase() + t.cargo.slice(1);
     return `<div class="persona" data-persona="${escapar(t.id)}">
         <span class="avatar" style="background:${escapar(t.color)}">${escapar(iniciales)}</span>
-        <div class="datos"><b>${escapar(t.nombre)}</b><small>${escapar(cargo)}</small></div>
+        <div class="datos"><b>${escapar(t.nombre)}</b>${t.empresa ? `<small class="empresa" title="${escapar(cargo)}">${escapar(t.empresa)}</small>` : `<small>${escapar(cargo)}</small>`}</div>
         <span class="carga" data-carga="${escapar(t.id)}">0 visitas</span>
         <button class="llamar" type="button" data-llamar="${escapar(t.id)}" title="Llamar a ${escapar(t.nombre)}" aria-label="Llamar a ${escapar(t.nombre)}">${FONO}</button>
       </div>`;
-  }).join("");
+  };
+  // Primero el equipo propio de la constructora; después las personas de los subcontratistas,
+  // que van cuando la garantía es de la partida que ejecutó su empresa.
+  const personas = EQUIPO.filter((t) => !t.empresa)
+    .map(persona)
+    .join("");
+  const subcontratistas = EQUIPO.filter((t) => t.empresa)
+    .map(persona)
+    .join("");
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -206,8 +217,10 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
   </div>
   <div class="principal">
     <div>
-      <p class="equipo-titulo">Equipo de postventa</p>
+      <p class="equipo-titulo">Equipo de postventa de la constructora</p>
       <div class="equipo">${personas}</div>
+      <p class="equipo-titulo">Subcontratistas · van cuando la garantía es de su partida</p>
+      <div class="equipo">${subcontratistas}</div>
       <div class="tabla"><table id="calendario"></table></div>
       <div class="titulo-reclamos">
         <h2>Por contactar <small class="vacio">· un técnico llama dentro de 72 h</small></h2>

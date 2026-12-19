@@ -63,6 +63,10 @@ const registrarReclamo: Tool = async (agenda, body, ahora): Promise<RespuestaToo
   };
 };
 
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 /** Lo que el agente dice según las reglas de garantía: quién va, o por qué no lo cubre. */
 function queDecirDeLaGarantia(d: DecisionGarantia): string {
   const garantia = `${d.partida.nombre}, garantía de ${d.plazoAnios} años`;
@@ -73,7 +77,7 @@ function queDecirDeLaGarantia(d: DecisionGarantia): string {
     );
   if (!correspondeVisita(d))
     return (
-      `Por lo que te contó, esto no lo cubre la garantía: ${d.consejo ?? ""}. ` +
+      `Por lo que te contó, esto no lo cubre la garantía. ${mayuscula(d.consejo ?? "")}. ` +
       "Explícaselo con respeto y sin juicio, como un consejo, sin hacerla sentir culpable. " +
       "Dile que si después de eso sigue igual, llame de nuevo citando el número. No busques horario ni agendes."
     );
@@ -157,11 +161,12 @@ const agendarVisita: Tool = async (agenda, body, ahora) => {
     reclamo_id: visita.reclamo_id,
     tecnico: tecnico.nombre,
     cargo: tecnico.cargo,
+    empresa: tecnico.empresa ?? null,
     inicio: visita.inicio,
     cuando,
     reagendada,
     para_decir:
-      `${reagendada ? "Visita reagendada" : "Visita agendada"}: ${tecnico.nombre}, ${tecnico.cargo}, ` +
+      `${reagendada ? "Visita reagendada" : "Visita agendada"}: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}, ` +
       `va ${cuando}, con una ventana de dos horas. Al cliente le llegará un mensaje de confirmación.`,
   };
 };
@@ -174,11 +179,12 @@ const solicitarContacto: Tool = async (agenda, body, ahora) => {
     reclamo_id: contacto.reclamo_id,
     tecnico: tecnico.nombre,
     cargo: tecnico.cargo,
+    empresa: tecnico.empresa ?? null,
     telefono: contacto.telefono,
     plazo: contacto.plazo,
     escalado: Boolean(contacto.escalado),
     para_decir:
-      `Listo: ${tecnico.nombre}, ${tecnico.cargo}, lo va a llamar al ${contacto.telefono} dentro de ${HORAS_PARA_CONTACTAR} horas, ` +
+      `Listo: ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}, lo va a llamar al ${contacto.telefono} dentro de ${HORAS_PARA_CONTACTAR} horas, ` +
       `a más tardar ${plazo}, para coordinar. Ya tiene todo el detalle del reclamo, no va a tener que contarlo de nuevo.`,
   };
 };

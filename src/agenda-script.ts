@@ -18,6 +18,15 @@ let mensajesMostrados = 0;
 let notasPedidas = {};  // último valor de cada campo que se le pidió escribir al cursor
 let llamadaEnVivo = null;
 let desfase = 0;        // reloj del navegador menos reloj del servidor
+// Llamadas del agente al técnico.
+const telVistas = new Set();   // ya detectadas
+const telListas = new Set();   // el cursor ya apretó «llamar»: se muestran
+let telActual = null;
+let telFirma = "";
+let equipoPorId = {};
+// Días y horas para el mini calendario del formulario de visita.
+let diasForm = [];
+let horasForm = [];
 const cursor = document.getElementById("cursor");
 const form = document.getElementById("form");
 let cx = 0, cy = 0;
@@ -55,6 +64,12 @@ function fechaHora(iso) {
   return new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+function diaHora(iso) {
+  const d = new Date(iso);
+  const p = (o) => d.toLocaleString("en-US", Object.assign({ timeZone: "America/Santiago" }, o));
+  return { dia: Number(p({ day: "numeric" })) + "/" + Number(p({ month: "numeric" })), hora: Number(p({ hour: "numeric", hourCycle: "h23" })) };
+}
+
 function pintar(datos) {
   const nuevos = [];
   const contactos = datos.contactos || [];
@@ -62,6 +77,9 @@ function pintar(datos) {
   const reclamos = Object.fromEntries(datos.reclamos.map((r) => [r.id, r]));
   const ahora = new Date(datos.ahora).getTime();
   const horas = [...new Set(datos.calendario.flatMap((d) => d.bloques.map((b) => b.hora)))].sort((a, b) => a - b);
+  equipoPorId = equipo;
+  diasForm = datos.calendario.map((d) => ({ clave: d.dia + "/" + d.mes, texto: DIAS[d.diaSemana] + " " + d.dia }));
+  horasForm = horas;
 
   // Reclamos primero: el cursor registra el reclamo antes de agendar su visita.
   const lista = document.getElementById("reclamos");
@@ -134,7 +152,7 @@ function pintar(datos) {
           campos: [
             ["Técnico", tec.nombre + " · " + tec.cargo],
             ["Reclamo", r ? r.id + " · " + r.nombre_cliente + ", " + r.unidad : t.visita.reclamo_id],
-            ["Horario", horario(t.visita.inicio)],
+            ["Horario", horario(t.visita.inicio), diaHora(t.visita.inicio)],
           ],
         });
         td.append(card);
@@ -274,8 +292,18 @@ async function guardarCursor() {
 
 function abrirForm(titulo, campos, ancla) {
   form.replaceChildren(el("h3", null, titulo));
+  const selectores = [];
   const cajas = campos.map((c) => {
     form.append(el("label", null, c[0]));
+    // Un horario se elige en un mini calendario: día y bloque, como en una app real.
+    if (c[2]) {
+      const dias = el("div", "selector");
+      for (const d of diasForm) { const x = el("span", null, d.texto); x.dataset.clave = d.clave; dias.append(x); }
+      const horas = el("div", "selector");
+      for (const h of horasForm) { const x = el("span", null, h + ":00"); x.dataset.clave = String(h); horas.append(x); }
+      form.append(dias, horas);
+      selectores.push({ dias: dias, horas: horas });
+    } else selectores.push(null);
     const caja = el("div", "campo");
     form.append(caja);
     return caja;
@@ -293,7 +321,7 @@ function abrirForm(titulo, campos, ancla) {
   const top = Math.max(76, Math.min(b.top - 20, innerHeight - alto - 8));
   form.style.left = left + "px";
   form.style.top = top + "px";
-  return { cajas: cajas, guardar: guardar };
+  return { cajas: cajas, guardar: guardar, selectores: selectores };
 }
 
 async function tipear(caja, texto) {
@@ -449,6 +477,18 @@ async function animar(evento) {
   const f = abrirForm(titulos[evento.tipo], evento.campos, ancla);
   await esperar(200);
   for (let i = 0; i < f.cajas.length; i++) {
+    const sel = f.selectores[i];
+    const objetivo = evento.campos[i][2];
+    if (sel && objetivo) {
+      for (const [fila, clave] of [[sel.dias, objetivo.dia], [sel.horas, String(objetivo.hora)]]) {
+        const chip = fila.querySelector('[data-clave="' + clave + '"]');
+        if (!chip) continue;
+        await irA(chip, 360);
+        await clic(chip);
+        chip.classList.add("elegido");
+        await esperar(160);
+      }
+    }
     await irA(f.cajas[i], 280);
     await clic();
     await tipear(f.cajas[i], evento.campos[i][1]);
@@ -478,6 +518,104 @@ async function animar(evento) {
   }
 }
 
+// ---- El agente llama al técnico ----
+
+function iniciales(nombre) {
+  return nombre.split(" ").map((p) => p[0] || "").join("").slice(0, 2);
+}
+
+const FINALES = ["aceptada", "rechazada", "no_puede", "sin_respuesta"];
+
+function pintarTel(c) {
+  const caja = document.getElementById("tel");
+  const tec = equipoPorId[c.tecnico_id] || { nombre: c.tecnico, color: "#16a34a" };
+  const final = FINALES.includes(c.estado);
+  caja.hidden = false;
+  caja.className = "tel" + (c.estado === "sonando" ? " sonando" : "") + (final && c.estado !== "aceptada" ? " mal" : "");
+  const avatar = document.getElementById("tel-avatar");
+  avatar.textContent = iniciales(tec.nombre);
+  avatar.style.background = tec.color;
+  document.getElementById("tel-nombre").textContent = tec.nombre;
+  const hora = diaHora(c.inicio);
+  const textos = {
+    sonando: "Sonando…",
+    en_curso: "En llamada, confirmando " + hora.dia + " a las " + hora.hora + ":00",
+    aceptada: "✓ Confirmó: va el " + hora.dia + " a las " + hora.hora + ":00",
+    no_puede: "✗ A esa hora no puede",
+    rechazada: "✗ Cortó la llamada",
+    sin_respuesta: "✗ No contestó",
+  };
+  document.getElementById("tel-estado").textContent = textos[c.estado] || c.estado;
+  const dichas = c.dialogo || [];
+  const firma = c.id + c.estado + (c.respuesta || "") + dichas.length;
+  if (firma !== telFirma) {
+    telFirma = firma;
+    const dialogo = document.getElementById("tel-dialogo");
+    dialogo.replaceChildren();
+    const burbuja = (fuente, texto) => {
+      const b = el("div", "burbuja " + (fuente === "ai" ? "ai" : "tecnico"));
+      b.append(el("small", null, fuente === "ai" ? "Agente" : tec.nombre.split(" ")[0]), el("span", null, texto));
+      dialogo.append(b);
+    };
+    // Con voz real se ve la conversación tal cual; si no, la pregunta y la respuesta.
+    if (dichas.length) for (const d of dichas.slice(-4)) burbuja(d.fuente, d.texto);
+    else {
+      if (c.contestada) burbuja("ai", c.pregunta);
+      if (c.respuesta) burbuja("tecnico", c.respuesta);
+    }
+  }
+  for (const b of document.querySelectorAll("[data-llamar]")) b.classList.toggle("sonando", b.dataset.llamar === c.tecnico_id && !final);
+  personaActiva(c.tecnico_id, !final);
+  const estadoActual = document.getElementById("estado-agente").textContent;
+  if (final && !pendientes.size && /^(Llamando a|Confirmando la hora)/.test(estadoActual)) {
+    const enCurso = llamadaEnVivo && llamadaEnVivo.estado === "en_curso";
+    estadoAgente(enCurso ? "En llamada…" : ESPERANDO, enCurso);
+  }
+  if (!final) estadoAgente(c.estado === "sonando" ? "Llamando a " + tec.nombre.split(" ")[0] + " para confirmar la hora…" : "Confirmando la hora con " + tec.nombre.split(" ")[0] + "…", true);
+  relojTel();
+}
+
+function relojTel() {
+  const c = telActual;
+  const reloj = document.getElementById("tel-reloj");
+  if (!c || !telListas.has(c.id) || !c.contestada) { reloj.textContent = ""; return; }
+  const fin = c.resuelta ? Date.parse(c.resuelta) : Date.now() - desfase;
+  reloj.textContent = mmss(fin - Date.parse(c.contestada));
+}
+
+// El cursor va a la fila del técnico y aprieta el teléfono; recién ahí aparece la llamada.
+async function llamarTecnico(c) {
+  const boton = document.querySelector('[data-llamar="' + c.tecnico_id + '"]');
+  estadoAgente("Llamando a " + c.tecnico.split(" ")[0] + " para confirmar la hora…", true);
+  personaActiva(c.tecnico_id, true);
+  if (boton) {
+    await mostrarCursor();
+    const b = boton.getBoundingClientRect();
+    if (b.top < 80 || b.bottom > innerHeight) { boton.scrollIntoView({ block: "center", behavior: "smooth" }); await esperar(450); }
+    await irA(boton, 650);
+    boton.classList.add("encima");
+    await clic(boton);
+    boton.classList.remove("encima");
+  }
+  telListas.add(c.id);
+  if (telActual && telActual.id === c.id) pintarTel(telActual);
+  await esperar(500);
+  if (!pendientes.size) guardarCursor();
+}
+
+function actualizarTel(consultas, esPrimera) {
+  const c = (consultas || []).at(-1);
+  if (!c) { telActual = null; document.getElementById("tel").hidden = true; return; }
+  telActual = c;
+  if (!telVistas.has(c.id)) {
+    telVistas.add(c.id);
+    const reciente = Date.now() - desfase - Date.parse(c.creado) < 120000;
+    if (esPrimera || !reciente) telListas.add(c.id);
+    else cola = cola.then(() => llamarTecnico(c)).catch((e) => { console.error("tel", e); telListas.add(c.id); });
+  }
+  if (telListas.has(c.id)) pintarTel(c);
+}
+
 async function cargar() {
   let datos;
   try {
@@ -504,6 +642,7 @@ async function cargar() {
     }
   }
   actualizarLlamada(datos.llamada, datos.reclamos);
+  actualizarTel(datos.consultas, esPrimera);
 }
 
 document.getElementById("reiniciar").addEventListener("click", async () => {
@@ -515,6 +654,11 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
   mensajesMostrados = 0;
   notasPedidas = {};
   for (const caja of document.querySelectorAll("[data-nota]")) caja.textContent = "";
+  telVistas.clear();
+  telListas.clear();
+  telActual = null;
+  telFirma = "";
+  document.getElementById("tel").hidden = true;
   firma = "";
   primera = true;
   estadoAgente(ESPERANDO, false);
@@ -523,5 +667,5 @@ document.getElementById("reiniciar").addEventListener("click", async () => {
 
 cargar();
 setInterval(cargar, 1000);
-setInterval(relojLlamada, 500);
+setInterval(() => { relojLlamada(); relojTel(); }, 500);
 `;

@@ -8,11 +8,15 @@ Abres el simulador de llamada (`/llamada`) en tu celular, reclamas (con todos lo
                                                                       ├─ /tools/buscar-disponibilidad
                                                                       ├─ /tools/agendar-visita
                                                                       ├─ /tools/solicitar-contacto
+                                                                      ├─ /tools/responder-consulta (agente del técnico)
+                                                                      ├─ /tecnico (celular del técnico)
                                                                       ├─ /agenda  (calendario en vivo)
                                                                       └─ Durable Object: reclamos, visitas y contactos
 ```
 
-Para la presentación: `/agenda` en el PC (pantalla ancha, ficha y conversación a la derecha) y `/llamada` en el navegador del celular.
+Para la presentación, tres pantallas: `/agenda` en el PC (pantalla ancha, ficha y conversación a la derecha), `/llamada` en tu celular y `/tecnico` en otro celular, el del técnico (opcional: si no está abierto, el técnico contesta solo).
+
+**La llamada al técnico:** antes de agendar, el agente le dice al cliente «dame unos segunditos, que llamo a Jorge» y `agendar_visita` hace sonar `/tecnico` (el cliente escucha música de espera). Al contestar, el técnico habla con un **segundo agente de voz** (`agent/prompt-tecnico.md`, misma voz) que le pregunta si puede ir a esa hora y registra la respuesta con la tool `responder_consulta`; también puede responder con los botones «Sí, puedo» / «No puedo». Si confirma, se agenda; si no contesta en 15 s, corta o no puede, el agente se disculpa con el cliente y ofrece otra hora (la que el técnico rechazó queda bloqueada, y lo que dijo, como «en la tarde sí podría», le llega al agente) o la llamada en 72 h. En el PC, el cursor aprieta 📞 en la fila del técnico y la llamada se ve en vivo: sonando, la conversación transcrita y «✓ Confirmó». En el formulario de visita, el cursor elige el día y la hora en un mini calendario.
 
 **Cómo llega la llamada al PC:** `/llamada` manda cada frase y cada cambio de estado a `POST /api/llamada`. El Worker guarda la llamada en el Durable Object y, en segundo plano, le pide a Workers AI (`@cf/mistralai/mistral-small-3.1-24b-instruct`, `src/notas-ia.ts`) la ficha del reclamo a partir de la transcripción. La agenda consulta cada segundo y el cursor escribe en la ficha lo que cambió. El modelo se eligió comparando varios de Workers AI con una conversación real: fue el más rápido (~1,5 s) sin inventar datos.
 
@@ -71,7 +75,7 @@ pnpm run deploy                           # muestra la URL: https://vibesolvers-
    pnpm run agente                # crea las tools, el agente y el secreto de Anthropic; guarda los ids en .agente.json
    ```
 
-5. Pon el `agent_id` en `AGENT_ID` de `wrangler.jsonc` y vuelve a desplegar con `pnpm run deploy`.
+5. Pon el `agent_id` en `AGENT_ID` y el del agente del técnico en `TECNICO_AGENT_ID` de `wrangler.jsonc` (el script los muestra y quedan en `.agente.json`) y vuelve a desplegar con `pnpm run deploy`.
 6. Abre `/llamada` en la URL del Worker y aprieta Llamar. Si no conecta, en el agente → *Advanced* → desactiva *Authentication* (las conexiones desde el navegador lo exigen) y activa los eventos (para los subtítulos). Si quieres, en *Security* → *Allowlist* agrega el dominio del Worker.
 
 Para cambiar el tono o las reglas, edita `agent/prompt.md` y corre `pnpm run agente` otra vez: actualiza el mismo agente y sus tools (por nombre; crea las que falten). Despliega el Worker **antes** si agregaste una tool. `--forzar` crea todo de nuevo con ids nuevos.
@@ -107,6 +111,9 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 | `src/tools.ts` | Las 4 tools que llama el agente (con las confirmaciones) |
 | `src/agenda-do.ts` | Durable Object donde se guardan reclamos, visitas, contactos y la llamada |
 | `src/llamada.ts`, `src/notas-ia.ts` | Llamada en vivo y la ficha que saca Workers AI |
+| `src/consultas.ts` | La llamada del agente al técnico: timbre, contestación simulada, plazos y respuesta |
+| `src/pagina-tecnico.ts` | `/tecnico`: el celular del técnico (suena, conversación de voz, botones) |
+| `agent/prompt-tecnico.md` | El agente que llama al técnico |
 | `src/paginas.ts` | Página de demo con el botón para hablar |
 | `src/pagina-llamada.ts` | Simulador de llamada a pantalla completa (SDK de ElevenLabs) |
 | `src/pagina-agenda.ts` | Agenda en vivo: equipo, calendario y reclamos |
@@ -117,5 +124,7 @@ Para que te llamen a **tu** número: desvía tu celular al número de Twilio con
 ## Límites del demo
 
 - Los datos son de prueba. El botón «Reiniciar demo» de `/agenda` borra todo y cualquiera con la URL puede usarlo.
+- En el plan gratis de ElevenLabs, las voces de la biblioteca (como Camila) funcionan en los agentes pero no en el texto a voz suelto de la API; por eso el agente le habla al técnico con un segundo agente y no con audio generado aparte.
+- `/tecnico` necesita micrófono para hablar con el agente; sin micrófono muestra la pregunta escrita y se responde con los botones.
 - Las tools se protegen con un secreto compartido en el header `x-tools-secret`: basta para un demo, pero no es autenticación de producción.
 - El calendario es propio. Conectarlo a Google Calendar u Outlook es el siguiente paso natural: reemplazar `ocupadoDeAntes` y el guardado de visitas por la API del calendario.

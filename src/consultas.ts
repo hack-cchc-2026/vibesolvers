@@ -1,0 +1,199 @@
+// La llamada del agente al técnico para confirmar la hora, mientras el cliente espera.
+// El técnico la recibe en /tecnico: al contestar habla con un segundo agente de voz, que le
+// pregunta si puede y registra la respuesta (tool responder_consulta); también puede
+// responder con los botones. Si nadie tiene /tecnico abierto, el técnico contesta solo
+// (simulado) para que el demo funcione igual con dos pantallas.
+
+import type { Almacen, Reclamo, Tecnico } from "./agenda.ts";
+import { cuandoHablado } from "./tiempo.ts";
+
+export type EstadoConsulta = "sonando" | "en_curso" | "aceptada" | "rechazada" | "no_puede" | "sin_respuesta";
+export const FINALES: EstadoConsulta[] = ["aceptada", "rechazada", "no_puede", "sin_respuesta"];
+
+export interface Consulta {
+  id: string;
+  tecnico_id: string;
+  tecnico: string;
+  reclamo_id: string;
+  inicio: string;
+  estado: EstadoConsulta;
+  /** Contesta sola: nadie tenía /tecnico abierto. */
+  simulada: boolean;
+  creado: string;
+  contestada: string | null;
+  resuelta: string | null;
+  /** Lo que el agente le dice al técnico al contestar. */
+  pregunta: string;
+  /** Lo que respondió el técnico, para mostrarlo en el PC. */
+  respuesta: string | null;
+  /** La conversación de voz con el técnico, frase por frase. */
+  dialogo: { fuente: "ai" | "tecnico"; texto: string }[];
+}
+
+/** Cuánto suena antes de darla por no contestada, y cuánto espera la respuesta después de contestar. */
+// El agente espera todo esto con el cliente en línea (la tool tiene 60 s de plazo).
+export const TIMBRE_MS = 15_000;
+export const DECISION_MS = 35_000;
+/** La contestación simulada: suena un rato, contesta y responde. */
+export const SIMULADA_CONTESTA_MS = 4_500;
+export const SIMULADA_RESPONDE_MS = 10_000;
+/** /tecnico avisa cada segundo que está abierto; pasado esto se considera cerrado. */
+export const EN_LINEA_MS = 8_000;
+
+const MAX_CONSULTAS = 20;
+
+function primerNombre(nombre: string): string {
+  return nombre.split(" ")[0] ?? nombre;
+}
+
+function resumen(texto: string, max: number): string {
+  const limpio = texto.replace(/\s+/g, " ").trim().replace(/[.;,]+$/, "");
+  if (limpio.length <= max) return limpio;
+  const corte = limpio.slice(0, max);
+  return corte.slice(0, Math.max(corte.lastIndexOf(" "), max - 20)).replace(/[.;,]+$/, "");
+}
+
+export function preguntaParaTecnico(agente: string, tecnico: Tecnico, reclamo: Reclamo, inicio: Date, ahora: Date): string {
+  const problema = resumen(reclamo.descripcion, 110).replace(/^./, (c) => c.toLowerCase());
+  return (
+    `Hola ${primerNombre(tecnico.nombre)}, te habla ${agente}, de postventa. Estoy en línea con ${reclamo.nombre_cliente}, ` +
+    `de ${reclamo.proyecto}, ${reclamo.unidad}: ${problema}. ¿Puedes ir ${cuandoHablado(inicio, ahora)}?`
+  );
+}
+
+export function cierreParaTecnico(consulta: Consulta): string {
+  const nombre = primerNombre(consulta.tecnico);
+  if (consulta.estado === "aceptada") return `Perfecto, gracias ${nombre}. Te dejo la visita en la agenda con todo el detalle. ¡Chao!`;
+  return `Ya, no te preocupes ${nombre}, le busco otra hora. Gracias, chao.`;
+}
+
+const RESPUESTAS_SIMULADAS = ["Sí, dale, ahí estoy.", "Sí, puedo. Anótamela.", "Dale, sin problema, voy."];
+
+export class Consultas {
+  private readonly almacen: Almacen;
+
+  constructor(almacen: Almacen) {
+    this.almacen = almacen;
+  }
+
+  private async todas(): Promise<Consulta[]> {
+    return (await this.almacen.get<Consulta[]>("consultas")) ?? [];
+  }
+
+  private async guardar(consultas: Consulta[]): Promise<void> {
+    await this.almacen.put("consultas", consultas.slice(-MAX_CONSULTAS));
+  }
+
+  /** /tecnico avisa que está abierto (para un técnico, o «todos»). */
+  async enLinea(quien: string, ahora: Date): Promise<void> {
+    const mapa = (await this.almacen.get<Record<string, string>>("en_linea")) ?? {};
+    mapa[quien] = ahora.toISOString();
+    await this.almacen.put("en_linea", mapa);
+  }
+
+  async tieneTelefono(tecnicoId: string, ahora: Date): Promise<boolean> {
+    const mapa = (await this.almacen.get<Record<string, string>>("en_linea")) ?? {};
+    return [mapa[tecnicoId], mapa.todos].some((t) => t && ahora.getTime() - Date.parse(t) < EN_LINEA_MS);
+  }
+
+  async crear(
+    datos: { tecnico: Tecnico; reclamo: Reclamo; inicio: Date; agente: string },
+    ahora: Date,
+  ): Promise<Consulta> {
+    const n = ((await this.almacen.get<number>("seq_consulta")) ?? 0) + 1;
+    await this.almacen.put("seq_consulta", n);
+    const consulta: Consulta = {
+      id: `TEL-${n}`,
+      tecnico_id: datos.tecnico.id,
+      tecnico: datos.tecnico.nombre,
+      reclamo_id: datos.reclamo.id,
+      inicio: datos.inicio.toISOString(),
+      estado: "sonando",
+      simulada: !(await this.tieneTelefono(datos.tecnico.id, ahora)),
+      creado: ahora.toISOString(),
+      contestada: null,
+      resuelta: null,
+      pregunta: preguntaParaTecnico(datos.agente, datos.tecnico, datos.reclamo, datos.inicio, ahora),
+      respuesta: null,
+      dialogo: [],
+    };
+    // Una llamada nueva al mismo técnico corta la anterior que siguiera abierta.
+    const previas = (await this.todas()).map((c) =>
+      c.tecnico_id === consulta.tecnico_id && !FINALES.includes(c.estado)
+        ? { ...c, estado: "sin_respuesta" as const, resuelta: ahora.toISOString() }
+        : c,
+    );
+    await this.guardar([...previas, consulta]);
+    return consulta;
+  }
+
+  /** Avanza una consulta según el reloj: contestación simulada y plazos vencidos. */
+  private avanzar(c: Consulta, ahora: Date): Consulta {
+    if (FINALES.includes(c.estado)) return c;
+    const desde = ahora.getTime() - Date.parse(c.creado);
+    if (c.simulada) {
+      const contestada = new Date(Date.parse(c.creado) + SIMULADA_CONTESTA_MS).toISOString();
+      if (desde >= SIMULADA_RESPONDE_MS) {
+        const respuesta = RESPUESTAS_SIMULADAS[Number(c.id.replace(/\D/g, "")) % RESPUESTAS_SIMULADAS.length] ?? "Sí, puedo.";
+        const resuelta = new Date(Date.parse(c.creado) + SIMULADA_RESPONDE_MS).toISOString();
+        return { ...c, estado: "aceptada", contestada, resuelta, respuesta };
+      }
+      if (desde >= SIMULADA_CONTESTA_MS) return { ...c, estado: "en_curso", contestada };
+      return c;
+    }
+    if (c.estado === "sonando" && desde >= TIMBRE_MS) {
+      return { ...c, estado: "sin_respuesta", resuelta: new Date(Date.parse(c.creado) + TIMBRE_MS).toISOString() };
+    }
+    if (c.estado === "en_curso" && c.contestada && ahora.getTime() - Date.parse(c.contestada) >= DECISION_MS) {
+      return { ...c, estado: "sin_respuesta", resuelta: new Date(Date.parse(c.contestada) + DECISION_MS).toISOString(), respuesta: "(no respondió)" };
+    }
+    return c;
+  }
+
+  /** Todas, al día. Guarda solo si alguna cambió. */
+  async lista(ahora: Date): Promise<Consulta[]> {
+    const antes = await this.todas();
+    const despues = antes.map((c) => this.avanzar(c, ahora));
+    if (despues.some((c, i) => c !== antes[i])) await this.guardar(despues);
+    return despues;
+  }
+
+  async consulta(id: string, ahora: Date): Promise<Consulta | null> {
+    return (await this.lista(ahora)).find((c) => c.id === id) ?? null;
+  }
+
+  /** Lo que hace el técnico en /tecnico: contestar, rechazar, o responder si puede. */
+  async responder(id: string, accion: string, ahora: Date, comentario = ""): Promise<Consulta | null> {
+    const consultas = await this.lista(ahora);
+    const i = consultas.findIndex((c) => c.id === id);
+    const c = consultas[i];
+    if (!c || c.simulada || FINALES.includes(c.estado)) return c ?? null;
+    let nueva: Consulta = c;
+    const t = ahora.toISOString();
+    if (c.estado === "sonando" && accion === "contestar") nueva = { ...c, estado: "en_curso", contestada: t };
+    else if (c.estado === "sonando" && accion === "rechazar") nueva = { ...c, estado: "rechazada", resuelta: t, respuesta: "(rechazó la llamada)" };
+    else if (c.estado === "en_curso" && accion === "puedo") nueva = { ...c, estado: "aceptada", resuelta: t, respuesta: comentario || "Sí, puedo." };
+    else if (c.estado === "en_curso" && accion === "no_puedo") nueva = { ...c, estado: "no_puede", resuelta: t, respuesta: comentario || "No, a esa hora no puedo." };
+    else if (c.estado === "en_curso" && accion === "colgar") nueva = { ...c, estado: "sin_respuesta", resuelta: t, respuesta: "(cortó sin responder)" };
+    if (nueva === c) return c;
+    consultas[i] = nueva;
+    await this.guardar(consultas);
+    return nueva;
+  }
+
+  /** Una frase de la conversación de voz con el técnico (desde /tecnico). */
+  async mensaje(id: string, fuente: unknown, texto: unknown, ahora: Date): Promise<boolean> {
+    const consultas = await this.lista(ahora);
+    const c = consultas.find((x) => x.id === id);
+    const t = String(texto ?? "").trim().slice(0, 500);
+    if (!c || c.simulada || !c.contestada || !t || c.dialogo.length >= 30) return false;
+    c.dialogo = [...c.dialogo, { fuente: fuente === "tecnico" ? "tecnico" : "ai", texto: t }];
+    await this.guardar(consultas);
+    return true;
+  }
+
+  async reiniciar(): Promise<void> {
+    await this.almacen.put("consultas", []);
+    await this.almacen.put("seq_consulta", 0);
+  }
+}

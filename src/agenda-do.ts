@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { Agenda, type Almacen } from "./agenda.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "./llamada.ts";
-import { ejecutarTool } from "./tools.ts";
+import { cierreParaTecnico, Consultas, FINALES } from "./consultas.ts";
+import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "./tools.ts";
 import { partesLocales } from "./tiempo.ts";
 
 // Lo que dice el cliente en /llamada?prueba; con esto se registra el reclamo de prueba.
@@ -34,31 +35,90 @@ export class AgendaDO extends DurableObject<Env> {
     return new LlamadaEnVivo(this.almacen());
   }
 
+  private consultas(): Consultas {
+    return new Consultas(this.almacen());
+  }
+
+  private agente(): string {
+    return this.env.NOMBRE_AGENTE || "Javi";
+  }
+
+  /** agendar_visita, primer paso: valida y llama al técnico. */
+  async iniciarConfirmacion(body: Record<string, unknown>) {
+    return iniciarConfirmacion(this.agenda(), this.consultas(), body, new Date(), this.agente());
+  }
+
+  async consulta(id: string) {
+    return this.consultas().consulta(id, new Date());
+  }
+
+  /** agendar_visita, segundo paso: con lo que respondió el técnico, agenda o explica. */
+  async terminarConfirmacion(id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const consulta = await this.consultas().consulta(id, new Date());
+    if (!consulta) return { ok: false, error: "No existe esa llamada al técnico." };
+    return terminarConfirmacion(this.agenda(), consulta, body, new Date());
+  }
+
+  /** Lo que ve /tecnico: la última llamada para ese técnico (o para cualquiera, con «todos»). */
+  async telefono(quien: string) {
+    const ahora = new Date();
+    await this.consultas().enLinea(quien, ahora);
+    const lista = await this.consultas().lista(ahora);
+    const propias = lista.filter((c) => !c.simulada && (quien === "todos" || c.tecnico_id === quien));
+    const consulta = propias.at(-1) ?? null;
+    const reclamo = consulta ? (await this.agenda().estado(ahora)).reclamos.find((r) => r.id === consulta.reclamo_id) : undefined;
+    return {
+      ahora: ahora.toISOString(),
+      consulta,
+      cierre: consulta && FINALES.includes(consulta.estado) ? cierreParaTecnico(consulta) : null,
+      reclamo: reclamo
+        ? { nombre_cliente: reclamo.nombre_cliente, proyecto: reclamo.proyecto, unidad: reclamo.unidad, descripcion: reclamo.descripcion, diagnostico: reclamo.diagnostico }
+        : null,
+    };
+  }
+
+  async responderConsulta(id: string, accion: string, comentario = "") {
+    return this.consultas().responder(id, accion, new Date(), comentario.slice(0, 200));
+  }
+
+  async mensajeConsulta(id: string, fuente: unknown, texto: unknown) {
+    return this.consultas().mensaje(id, fuente, texto, new Date());
+  }
+
+  /** Modo prueba de /llamada: el cliente del guion pide «el miércoles, ojalá en la mañana» y elige las 11. */
+  async simularVisita(llamadaId: string) {
+    const actual = await this.llamada().actual();
+    if (!actual?.prueba || actual.id !== llamadaId) return { ok: false as const, error: "Solo en llamadas de prueba" };
+    const ahora = new Date();
+    const agenda = this.agenda();
+    const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
+    if (!ultimo) return { ok: false as const, error: "No hay reclamo" };
+    const { opciones } = await agenda.disponibilidad(ultimo.id, "mañana", ahora, { fecha: "miércoles" });
+    const opcion = opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
+    if (!opcion) return { ok: false as const, error: "Sin horas" };
+    const body = { reclamo_id: ultimo.id, tecnico_id: opcion.tecnico_id, inicio: opcion.inicio, confirmado_por_cliente: true };
+    const r = await this.iniciarConfirmacion(body);
+    return r.ok ? { ok: true as const, consulta: r.consulta, body } : r;
+  }
+
   async tool(ruta: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     return ejecutarTool(ruta, this.agenda(), body, new Date());
   }
 
   async estado() {
-    return { ...(await this.agenda().estado(new Date())), llamada: await this.llamada().actual() };
+    const ahora = new Date();
+    const consultas = (await this.consultas().lista(ahora)).slice(-5);
+    return { ...(await this.agenda().estado(ahora)), llamada: await this.llamada().actual(), consultas };
   }
 
   async eventoLlamada(body: Record<string, unknown>): Promise<Resultado> {
     const ahora = new Date();
     // En modo prueba no hay agente que llame a las tools: el celular avisa cuándo
-    // registraría el reclamo y cuándo agendaría, y se hace aquí con datos fijos.
-    if (body.tipo === "simular_reclamo" || body.tipo === "simular_visita") {
+    // registraría el reclamo y se hace aquí con datos fijos (la visita: simularVisita).
+    if (body.tipo === "simular_reclamo") {
       const actual = await this.llamada().actual();
       if (!actual?.prueba || actual.id !== body.llamada_id) return { ok: false, error: "Solo en llamadas de prueba" };
-      const agenda = this.agenda();
-      if (body.tipo === "simular_reclamo") {
-        await ejecutarTool("/tools/registrar-reclamo", agenda, RECLAMO_PRUEBA, ahora);
-      } else {
-        const ultimo = (await agenda.estado(ahora)).reclamos.at(-1);
-        // El cliente del guion pide «el miércoles, ojalá en la mañana» y elige las 11.
-        const { opciones } = ultimo ? await agenda.disponibilidad(ultimo.id, "mañana", ahora, { fecha: "miércoles" }) : { opciones: [] };
-        const opcion = opciones.find((o) => partesLocales(new Date(o.inicio)).hora === 11) ?? opciones[0];
-        if (ultimo && opcion) await agenda.agendar(ultimo.id, opcion.tecnico_id, opcion.inicio, ahora);
-      }
+      await ejecutarTool("/tools/registrar-reclamo", this.agenda(), RECLAMO_PRUEBA, ahora);
       return { ok: true, llamada: actual, extraer: false };
     }
     return this.llamada().evento(body, ahora);
@@ -71,5 +131,6 @@ export class AgendaDO extends DurableObject<Env> {
   async reiniciar(): Promise<void> {
     await this.agenda().reiniciar();
     await this.llamada().reiniciar();
+    await this.consultas().reiniciar();
   }
 }

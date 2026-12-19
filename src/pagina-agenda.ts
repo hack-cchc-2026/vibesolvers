@@ -90,6 +90,30 @@ const ESTILOS_AGENDA = `
   .etiqueta { display: inline-block; font-size: 11.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--borde); }
   .alta { border-color: #d33; color: #d33; }
   .vacio { opacity: .6; }
+  [hidden] { display: none !important; }
+  .llamar { margin-left: 6px; flex: none; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #16a34a; }
+  .llamar svg { width: 15px; height: 15px; }
+  .llamar.sonando { background: #16a34a; color: #fff; border-color: #16a34a; animation: invita 1s ease-in-out infinite; }
+  @keyframes invita { 50% { box-shadow: 0 0 0 7px #16a34a33; } }
+  .tel { border: 1px solid #16a34a; border-radius: 12px; padding: 11px 12px; background: #16a34a14; display: flex; flex-direction: column; gap: 8px;
+    animation: aparece .45s cubic-bezier(.2, 1.6, .4, 1); }
+  .tel.mal { border-color: #ef4444; background: #ef444414; }
+  .tel-cab { display: flex; align-items: center; gap: 10px; }
+  .tel-cab small { display: block; font-size: 11.5px; opacity: .65; }
+  .tel-cab b { font-size: 15px; }
+  .tel-avatar { position: relative; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12.5px; font-weight: 700; flex: none; }
+  .tel.sonando .tel-avatar::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #16a34a; animation: pulso 1s ease-out infinite; }
+  .tel-reloj { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; opacity: .8; }
+  .tel-estado { font-size: 13.5px; font-weight: 600; }
+  .tel.sonando .tel-estado::before { content: "📞 "; display: inline-block; animation: timbre .5s ease-in-out infinite alternate; }
+  @keyframes timbre { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  .tel-dialogo { display: flex; flex-direction: column; gap: 6px; }
+  .tel-dialogo:empty { display: none; }
+  .tel .burbuja { max-width: 94%; }
+  .tel .burbuja.tecnico { align-self: flex-end; background: var(--suave); border: 1px solid var(--borde); border-bottom-right-radius: 4px; }
+  .selector { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+  .selector span { font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--borde); background: var(--suave); transition: background .15s; }
+  .selector span.elegido { background: #16a34a; color: #fff; border-color: #16a34a; }
   h2 small { font-size: 13px; font-weight: 400; }
   .ficha-cab { display: flex; align-items: center; gap: 8px; }
   .chip { font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 600; padding: 1px 8px; border-radius: 999px; opacity: 1; }
@@ -128,6 +152,8 @@ const ICONO_AGENTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 const CURSOR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2 L3 19.5 L7.6 15.2 L10.8 22 L13.7 20.7 L10.6 14 L17 14 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="nombre">Agente IA</span>`;
 
+const FONO = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>`;
+
 const ETIQUETAS: Record<CampoNota, string> = {
   cliente: "Cliente",
   proyecto: "Proyecto",
@@ -153,6 +179,7 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
         <span class="avatar" style="background:${escapar(t.color)}">${escapar(iniciales)}</span>
         <div class="datos"><b>${escapar(t.nombre)}</b><small>${escapar(cargo)}</small></div>
         <span class="carga" data-carga="${escapar(t.id)}">0 visitas</span>
+        <button class="llamar" type="button" data-llamar="${escapar(t.id)}" title="Llamar a ${escapar(t.nombre)}" aria-label="Llamar a ${escapar(t.nombre)}">${FONO}</button>
       </div>`;
   }).join("");
   return `<!doctype html>
@@ -192,7 +219,16 @@ export function paginaAgenda(inmobiliaria: string, host: string): string {
     </div>
     <aside class="en-vivo" id="en-vivo">
       <div class="vivo-cab"><span class="punto"></span><b id="vivo-estado">Sin llamada en curso</b><span id="vivo-reloj"></span></div>
-      <p class="vivo-ayuda" id="vivo-ayuda">Llama desde tu celular: abre <b>${escapar(host)}/llamada</b></p>
+      <p class="vivo-ayuda" id="vivo-ayuda">Llama desde tu celular: abre <b>${escapar(host)}/llamada</b>. El técnico recibe la suya en <b>${escapar(host)}/tecnico</b></p>
+      <div class="tel" id="tel" hidden>
+        <div class="tel-cab">
+          <span class="tel-avatar" id="tel-avatar"></span>
+          <div><small>El agente está llamando a</small><b id="tel-nombre"></b></div>
+          <span class="tel-reloj" id="tel-reloj"></span>
+        </div>
+        <div class="tel-estado" id="tel-estado"></div>
+        <div class="tel-dialogo" id="tel-dialogo"></div>
+      </div>
       <h3 class="ficha-cab">Ficha del reclamo <span id="ficha-estado" class="chip" hidden></span></h3>
       <div class="ficha">${ficha}</div>
       <h3>Conversación</h3>

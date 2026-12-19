@@ -62,7 +62,8 @@ const ICONOS = {
 };
 
 // Diálogo de muestra para ?prueba (sin agente real). El tercer elemento pide al Worker
-// que haga lo que haría el agente con sus tools (registrar el reclamo, agendar).
+// que haga lo que haría el agente con sus tools (registrar el reclamo; agendar, que llama
+// al técnico y espera). El cuarto dice en qué caso va la frase: si el técnico aceptó o no.
 const GUION = [
   ["ai", "Hola, buenas, te habla Javi, de postventa. Cuéntame, ¿qué pasó?"],
   ["user", "Oye, llevo tres semanas con una mancha de humedad en el dormitorio y nadie me pesca."],
@@ -79,8 +80,12 @@ const GUION = [
   ["ai", "A ver… el miércoles tengo a Jorge, que ve justo humedad, a las 9 o a las 11. ¿Cuál prefieres?"],
   ["user", "A las 11."],
   ["ai", "Entonces el miércoles a las 11, va Jorge. ¿Te queda bien?"],
-  ["user", "Sí, perfecto.", "simular_visita"],
-  ["ai", "Listo, quedó agendado: Jorge va el miércoles entre las 11 y la 1, y ya sabe lo del muro del baño. ¿Algo más?"],
+  ["user", "Sí, perfecto."],
+  ["ai", "Ya, dame unos segunditos que llamo a Jorge para confirmarle la hora…", "simular_visita"],
+  ["ai", "Listo, hablé con Jorge y me confirmó: va el miércoles entre las 11 y la 1, y ya sabe lo del muro del baño. ¿Algo más?", null, "aceptada"],
+  ["ai", "Uy, Jorge no me pudo confirmar esa hora. Le pido que te llame dentro de 72 horas para dejarla coordinada, ¿te parece?", null, "otro"],
+  ["user", "Ya, dale.", null, "otro"],
+  ["ai", "Listo. ¿Algo más en que te pueda ayudar?", null, "otro"],
   ["user", "No, eso. Gracias."],
   ["ai", "A ti, Pedro. Que estés bien, chao."],
 ];
@@ -111,6 +116,17 @@ let timbre = null;
 let llamadaActual = "";
 
 // Cada frase y cada cambio de estado van al Worker, para que la agenda del PC los muestre.
+async function pedirVisita() {
+  try {
+    const r = await fetch("/api/llamada/visita", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ llamada_id: llamadaActual }),
+    });
+    return (await r.json()).resultado || null;
+  } catch { return null; }
+}
+
 function enviar(evento) {
   if (!llamadaActual) return;
   fetch("/api/llamada", {
@@ -243,12 +259,18 @@ async function simular() {
   await esperar(2600);
   if (!vigente()) return;
   conectado();
-  for (const [fuente, texto, accion] of GUION) {
+  let resultado = null;
+  for (const [fuente, texto, accion, caso] of GUION) {
     if (!vigente()) return;
+    if (caso && (caso === "aceptada") !== (resultado === "aceptada")) continue;
     modo = fuente === "ai" ? "speaking" : "listening";
     frase(fuente, texto);
     await esperar(900 + texto.length * 45);
-    if (accion) enviar({ tipo: accion });
+    if (accion === "simular_visita") {
+      // Como el agente: llama al técnico y espera que conteste (en /tecnico o simulado).
+      modo = "listening";
+      resultado = await pedirVisita();
+    } else if (accion) enviar({ tipo: accion });
   }
   modo = "listening";
   await esperar(1200);

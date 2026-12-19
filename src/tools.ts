@@ -2,6 +2,7 @@
 // `para_decir` con el texto listo para que el agente lo diga con sus palabras.
 
 import { type Agenda, ErrorDeDatos, HORAS_PARA_CONTACTAR } from "./agenda.ts";
+import { type Consulta, type Consultas, FINALES } from "./consultas.ts";
 import { cuandoHablado } from "./tiempo.ts";
 
 export type Tool = (agenda: Agenda, body: Record<string, unknown>, ahora: Date) => Promise<Record<string, unknown>>;
@@ -66,13 +67,17 @@ const buscarDisponibilidad: Tool = async (agenda, body, ahora) => {
   };
 };
 
-const agendarVisita: Tool = async (agenda, body, ahora) => {
+function exigirConfirmacion(body: Record<string, unknown>): void {
   if (!confirmado(body.confirmado_por_cliente)) {
     throw new ErrorDeDatos(
       "Todavía no agendes. Repite el día, la hora y el nombre de quien va, y pregunta si le queda bien. " +
         "Cuando diga que sí, llama de nuevo con confirmado_por_cliente: true.",
     );
   }
+}
+
+const agendarVisita: Tool = async (agenda, body, ahora) => {
+  exigirConfirmacion(body);
   const { visita, tecnico, reagendada } = await agenda.agendar(body.reclamo_id, body.tecnico_id, body.inicio, ahora);
   const cuando = cuandoHablado(new Date(visita.inicio), ahora);
   return {
@@ -105,6 +110,66 @@ const solicitarContacto: Tool = async (agenda, body, ahora) => {
       `a más tardar ${plazo}, para coordinar. Ya tiene todo el detalle del reclamo, no va a tener que contarlo de nuevo.`,
   };
 };
+
+/**
+ * Primer paso de agendar_visita: valida todo y llama al técnico para confirmar la hora.
+ * El Worker espera la respuesta (consultas.consulta) y después llama a terminarConfirmacion.
+ */
+export async function iniciarConfirmacion(
+  agenda: Agenda,
+  consultas: Consultas,
+  body: Record<string, unknown>,
+  ahora: Date,
+  agente: string,
+): Promise<{ ok: true; consulta: Consulta } | { ok: false; error: string }> {
+  try {
+    exigirConfirmacion(body);
+    const { reclamo, tecnico, inicio } = await agenda.validarVisita(body.reclamo_id, body.tecnico_id, body.inicio, ahora);
+    return { ok: true, consulta: await consultas.crear({ tecnico, reclamo, inicio, agente }, ahora) };
+  } catch (e) {
+    if (e instanceof ErrorDeDatos) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+/** Segundo paso: según lo que respondió el técnico, agenda o explica qué ofrecer. */
+export async function terminarConfirmacion(
+  agenda: Agenda,
+  consulta: Consulta,
+  body: Record<string, unknown>,
+  ahora: Date,
+): Promise<Record<string, unknown>> {
+  const nombre = consulta.tecnico.split(" ")[0] ?? consulta.tecnico;
+  const base = { consulta_id: consulta.id, tecnico: consulta.tecnico, resultado_llamada_tecnico: consulta.estado };
+  if (consulta.estado === "aceptada") {
+    const r = await ejecutarTool("/tools/agendar-visita", agenda, { ...body, confirmado_por_cliente: true }, ahora);
+    if (!r.ok) return { ...base, ...r };
+    return {
+      ...r,
+      ...base,
+      para_decir: `${nombre} confirmó por teléfono que puede. ${String(r.para_decir)} Cuéntale a la persona que acabas de hablar con ${nombre} y que ya va sabiendo el detalle.`,
+    };
+  }
+  if (consulta.estado === "no_puede") await agenda.bloquear(consulta.tecnico_id, consulta.inicio);
+  const motivo = !FINALES.includes(consulta.estado)
+    ? `${nombre} sigue sin responder`
+    : consulta.estado === "no_puede"
+      ? `${nombre} contestó pero a esa hora no puede`
+      : consulta.estado === "rechazada"
+        ? `${nombre} no pudo contestar (cortó la llamada)`
+        : `${nombre} no contestó el teléfono`;
+  // Lo que dijo el técnico («en la tarde sí podría») le sirve al agente para la próxima opción.
+  const dijo = consulta.estado === "no_puede" && consulta.respuesta ? ` ${nombre} dijo: «${consulta.respuesta}». Si propone otro horario, búscalo primero.` : "";
+  return {
+    ok: false,
+    ...base,
+    respuesta_tecnico: consulta.respuesta,
+    error: `No se agendó: ${motivo}.`,
+    para_decir:
+      `No se agendó: ${motivo}.${dijo} Discúlpate con la persona, sin culpar al técnico, y busca de nuevo con buscar_disponibilidad ` +
+      `para ofrecer otra hora, o ofrece que un técnico la llame dentro de ${HORAS_PARA_CONTACTAR} horas.`,
+  };
+}
 
 export const TOOLS: Record<string, Tool> = {
   "/tools/registrar-reclamo": registrarReclamo,

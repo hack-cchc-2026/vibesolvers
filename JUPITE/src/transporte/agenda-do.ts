@@ -13,6 +13,8 @@ import {
 } from "../datos/demo.ts";
 import { Agenda, ErrorDeDatos } from "../dominio/agenda.ts";
 import { aplicarCierre, Cierres, ultimosCierres, visitasParaCerrar } from "../dominio/cierre.ts";
+import { armarPanel, casoDeReclamo } from "../dominio/panel.ts";
+import { HISTORIAL } from "../datos/historial.ts";
 import { Consultas } from "../dominio/consultas.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
@@ -60,6 +62,18 @@ export class AgendaDO extends DurableObject<Env> {
       equipo: CATALOGO.equipo,
       partidas: PARTIDAS,
       filas: visitasParaCerrar(e.reclamos, e.visitas, await this.cierres().lista()),
+    };
+  }
+
+  /** Lo que muestra /panel: el historial del demo más los reclamos en vivo, con sus cierres. */
+  async panel() {
+    const { reclamos } = await this.agenda().estado(new Date());
+    const cierres = await this.cierres().lista();
+    const ultimos = ultimosCierres(cierres);
+    const enVivo = reclamos.map((r) => casoDeReclamo(r, ultimos.get(r.id)));
+    return {
+      panel: armarPanel([...HISTORIAL, ...enVivo], enVivo.length),
+      cierres: [...cierres].reverse().slice(0, 8),
     };
   }
 

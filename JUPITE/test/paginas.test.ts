@@ -8,12 +8,16 @@ import { EQUIPO } from "../src/datos/demo.ts";
 import { FINALES } from "../src/dominio/consultas.ts";
 import { paginaAgenda } from "../src/paginas/agenda.ts";
 import { paginaCierre } from "../src/paginas/cierre.ts";
+import { duracion, paginaPanel } from "../src/paginas/panel.ts";
+import { HISTORIAL } from "../src/datos/historial.ts";
+import { armarPanel } from "../src/dominio/panel.ts";
 import { escapar } from "../src/paginas/comun.ts";
 import { paginaDemo } from "../src/paginas/inicio.ts";
 import { paginaLlamada } from "../src/paginas/llamada.ts";
 import { paginaTecnico } from "../src/paginas/tecnico.ts";
 
 const PAGINAS = {
+  panel: paginaPanel("Inmobiliaria <Prueba>", { panel: armarPanel(HISTORIAL), cierres: [] }),
   inicio: paginaDemo("Inmobiliaria <Prueba>", "agent_x"),
   agenda: paginaAgenda("Inmobiliaria <Prueba>", "localhost:8787"),
   llamada: paginaLlamada("Inmobiliaria <Prueba>", "agent_x"),
@@ -112,4 +116,20 @@ test("/cierre escapa lo que llega del reclamo y propone al técnico de la visita
   assert.ok(PAGINAS.cierre.includes("Pintura &#60;y&#62; empaste"));
   assert.ok(PAGINAS.cierre.includes('<option value="Jorge Pérez" selected>'));
   assert.ok(PAGINAS.cierre.includes("<details open>"));
+});
+
+test("/panel se lee sin scripts y muestra la decisión de retención del historial", () => {
+  assert.equal(scripts(PAGINAS.panel).length, 0);
+  assert.ok(PAGINAS.panel.includes("Sanitarios Quillay: 7 fallas de grifería en 2 proyectos"));
+  assert.ok(PAGINAS.panel.includes("Revisar antes de liquidar la retención"));
+  assert.ok(PAGINAS.panel.includes('href="/cierre"'));
+  assert.ok(PAGINAS.inicio.includes('href="/panel"'));
+});
+
+test("duracion dice los minutos como se hablan", () => {
+  assert.equal(duracion(null), "—");
+  assert.equal(duracion(0), "al instante");
+  assert.equal(duracion(45), "45 min");
+  assert.equal(duracion(300), "5 h");
+  assert.equal(duracion(3600), "2,5 días");
 });

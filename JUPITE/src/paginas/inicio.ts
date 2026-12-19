@@ -26,6 +26,8 @@ export function paginaDemo(inmobiliaria: string, agentId: string): string {
       <li>Abre el <a href="/llamada">simulador de llamada</a> (pantalla completa) o aprieta el botón de abajo a la derecha.</li>
       <li>Reclama: una mancha de humedad, un enchufe que no funciona, una filtración en el baño…</li>
       <li>Abre la <a href="/agenda" target="_blank">agenda del equipo</a> y mira cómo aparece la visita.</li>
+      <li>Después de la visita, quien fue la cierra o corrige al agente en <a href="/cierre">cierre de visitas</a>.</li>
+      <li>La constructora ve fallas repetidas por partida y subcontratista en el <a href="/panel">panel</a>.</li>
     </ol>
     <p>Proyectos de prueba: ${PROYECTOS_EN_TEXTO}.</p>
   </div>

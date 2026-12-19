@@ -1,6 +1,6 @@
 // /tecnico: el celular del técnico. Cuando el agente necesita confirmar una hora, suena;
-// al contestar habla con el agente de voz «técnico» de ElevenLabs (o responde con los
-// botones «Sí, puedo» / «No puedo»). ?id=jorge recibe solo las llamadas de Jorge; sin id,
+// al contestar habla por voz con el agente «técnico» de ElevenLabs, que le cuenta a qué va y le
+// pregunta si puede. «Sí, puedo» / «No puedo» aparecen solo si no conecta el audio. ?id=jorge recibe solo las llamadas de Jorge; sin id,
 // las de todo el equipo.
 //
 // El script va dentro de una plantilla: no usa comillas invertidas ni ${} propios.
@@ -20,7 +20,7 @@ const ESTILOS = `
   .arriba a { color: inherit; text-decoration: none; }
   .linea { display: inline-flex; align-items: center; gap: 6px; }
   .linea::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px #22c55e33; }
-  .centro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; min-height: 0; }
+  .centro { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center; min-height: 0; overflow-y: auto; padding: 4px 0 10px; }
   .vista { display: none; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 520px; }
   body.inactivo .v-inactivo, body.espera .v-espera, body.sonando .v-llamada, body.en_curso .v-llamada,
   body.final .v-llamada, body.perdida .v-perdida { display: flex; }
@@ -72,6 +72,19 @@ const ESTILOS = `
   .activar { font: inherit; font-size: 17px; font-weight: 600; padding: 14px 26px; border-radius: 999px; border: 0; background: #22c55e; color: #052e16; cursor: pointer; margin-top: 10px; }
   .nota { color: #94a3b8; font-size: 14px; max-width: 380px; }
   .nota b { font-family: ui-monospace, monospace; color: #e2e8f0; font-weight: 600; }
+  .modo { font-size: 14px; color: #86efac; min-height: 20px; }
+  .sin-audio { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 18px; border-radius: 999px; border: 0; background: #facc15; color: #422006; cursor: pointer; }
+  /* En la llamada todo más compacto: la ficha y los botones tienen que caber en un celular. */
+  body.en_curso .vista, body.final .vista { gap: 8px; }
+  body.en_curso .avatar-caja, body.final .avatar-caja { width: 76px; height: 76px; margin: 0; }
+  body.en_curso .avatar, body.final .avatar { width: 68px; height: 68px; box-shadow: 0 10px 30px #0008; }
+  body.en_curso .avatar svg, body.final .avatar svg { width: 32px; height: 32px; }
+  body.en_curso h1, body.final h1 { font-size: 21px; }
+  body.en_curso .subtitulos, body.final .subtitulos { min-height: 0; font-size: 16px; }
+  body.en_curso .abajo, body.final .abajo { min-height: 0; }
+  .tarjeta p { line-height: 1.35; }
+  .probar { font: inherit; font-size: 15px; font-weight: 600; margin-top: 18px; padding: 11px 20px; border-radius: 999px; border: 1px solid #334155; background: #ffffff10; color: #e2e8f0; cursor: pointer; }
+  .probar:disabled { opacity: .5; }
   [hidden] { display: none !important; }
 `;
 
@@ -80,11 +93,12 @@ const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const CRUZ = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const AGENTE = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><path d="M21 15a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/><path d="M3 15a2 2 0 0 0 2 2h1v-6H5a2 2 0 0 0-2 2z"/><path d="M18 17c0 2-2 3-6 3"/></svg>`;
 
-function script(agenteId: string): string {
+function script(agenteId: string, nombre: string): string {
   return `
 import { Conversation } from "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm";
 
 const AGENTE_TECNICO = ${JSON.stringify(agenteId)};
+const NOMBRE = ${JSON.stringify(nombre)};
 const $ = (id) => document.getElementById(id);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const params = new URLSearchParams(location.search);
@@ -98,7 +112,10 @@ let desfase = 0;
 let conversacion = null;   // la conversación de voz con el agente
 let modo = "listening";
 
-function vista(nombre) { document.body.className = nombre; }
+function vista(nombre) {
+  document.body.className = nombre;
+  if (nombre !== "en_curso") $("modo").textContent = "";
+}
 
 function relojPantalla() {
   const ahora = new Date(Date.now() - desfase);
@@ -162,23 +179,29 @@ function animar() {
 }
 
 function botones(cuales) {
-  for (const b of ["b-rechazar", "b-contestar", "b-puedo", "b-nopuedo"]) $(b).hidden = !cuales.includes(b);
+  for (const b of ["b-rechazar", "b-contestar", "b-colgar", "b-puedo", "b-nopuedo"]) $(b).hidden = !cuales.includes(b);
 }
 
-function tarjetaFinal(c, reclamo) {
+function cuandoTexto(iso) {
+  const hora = new Date(iso);
+  const t = hora.toLocaleDateString("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long" }) +
+    ", " + hora.toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+// La ficha de la visita: mientras hablan («propuesta») y al final (en tu agenda / no tomada).
+function tarjeta(c, reclamo) {
   const t = $("tarjeta");
   t.hidden = false;
-  const bien = c.estado === "aceptada";
-  t.className = "tarjeta" + (bien ? "" : " mal");
-  const hora = new Date(c.inicio);
-  const cuando = hora.toLocaleDateString("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long" }) +
-    ", " + hora.toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const filas = [Object.assign(document.createElement("small"), { textContent: bien ? "📅 Nueva visita en tu agenda" : "Visita no tomada" }),
-    Object.assign(document.createElement("b"), { textContent: cuando.charAt(0).toUpperCase() + cuando.slice(1) })];
+  const titulo = c.estado === "aceptada" ? "📅 Nueva visita en tu agenda" : ["en_curso", "sonando"].includes(c.estado) ? "📋 Visita que te proponen" : "Visita no tomada";
+  t.className = "tarjeta" + (["rechazada", "no_puede", "sin_respuesta"].includes(c.estado) ? " mal" : "");
+  const p = (texto) => Object.assign(document.createElement("p"), { textContent: texto });
+  const filas = [Object.assign(document.createElement("small"), { textContent: titulo }), Object.assign(document.createElement("b"), { textContent: cuandoTexto(c.inicio) })];
   if (reclamo) {
-    filas.push(Object.assign(document.createElement("p"), { textContent: reclamo.nombre_cliente + " · " + reclamo.proyecto + ", " + reclamo.unidad }));
-    filas.push(Object.assign(document.createElement("p"), { textContent: reclamo.descripcion }));
-    if (reclamo.diagnostico) filas.push(Object.assign(document.createElement("p"), { textContent: "Revisado: " + reclamo.diagnostico }));
+    filas.push(p("👤 " + reclamo.nombre_cliente + " · " + reclamo.proyecto + ", " + reclamo.unidad));
+    if (reclamo.direccion) filas.push(p("📍 " + reclamo.direccion));
+    filas.push(p("🔧 " + reclamo.descripcion + (reclamo.urgencia ? " (urgencia " + reclamo.urgencia + ")" : "")));
+    if (reclamo.diagnostico) filas.push(p("✅ Revisado: " + reclamo.diagnostico));
   }
   t.replaceChildren(...filas);
 }
@@ -186,40 +209,84 @@ function tarjetaFinal(c, reclamo) {
 async function cortarConversacion() {
   const c = conversacion;
   conversacion = null;
+  $("sin-audio").hidden = true;
   if (c) { try { await c.endSession(); } catch {} }
 }
 
-async function contestar() {
+// Si el agente «habla» pero no sale sonido (el navegador bloqueó el audio), se ofrece un toque
+// para reproducirlo: un clic del usuario desbloquea el elemento de audio de la llamada.
+let mudoDesde = 0;
+function vigilarAudio() {
+  if (!conversacion || modo !== "speaking") { mudoDesde = 0; return; }
+  let nivel = 0;
+  try { nivel = conversacion.getOutputVolume(); } catch {}
+  if (nivel > 0.002) { mudoDesde = 0; $("sin-audio").hidden = true; return; }
+  if (!mudoDesde) mudoDesde = Date.now();
+  if (Date.now() - mudoDesde > 2500) $("sin-audio").hidden = false;
+}
+
+function respaldo(pregunta) {
+  // Sin voz: la pregunta como texto y los botones para responder.
+  subtitulo("Agente", pregunta);
+  $("modo").textContent = "⚠️ No se pudo conectar la voz: responde con los botones";
+  botones(["b-nopuedo", "b-puedo"]);
+}
+
+// Todo dentro del toque (sin await antes de startSession): así el navegador deja sonar la voz.
+function contestar() {
   if (fase !== "sonando") return;
   fase = "en_curso";
   pararTimbre();
   inicioLlamada = Date.now();
   vista("en_curso");
-  botones(["b-nopuedo", "b-puedo"]);
+  botones(["b-colgar"]);
   $("estado").textContent = "Conectando…";
-  await enviar({ accion: "contestar" });
-  const pregunta = $("subtitulos").dataset.pregunta;
-  if (!AGENTE_TECNICO) { subtitulo("Agente", pregunta); return; }
   const id = actual;
+  enviar({ accion: "contestar" });
+  if (ultima) tarjeta(Object.assign({}, ultima, { estado: "en_curso" }), ultimoReclamo);
+  const pregunta = $("subtitulos").dataset.pregunta;
+  if (!AGENTE_TECNICO) return respaldo(pregunta);
+  let hablo = false;
+  let sesion;
   try {
-    conversacion = await Conversation.startSession({
+    sesion = Conversation.startSession({
       agentId: AGENTE_TECNICO,
       connectionType: "webrtc",
-      dynamicVariables: { pregunta: pregunta, consulta_id: id, tecnico: $("quien").textContent.split(" ")[0] },
-      onModeChange: (m) => { modo = m.mode; },
+      dynamicVariables: { pregunta: pregunta, detalle: $("subtitulos").dataset.detalle || pregunta, consulta_id: id, tecnico: $("quien").textContent.split(" ")[0] },
+      onConnect: () => { if (actual === id && fase === "en_curso") $("estado").textContent = "En llamada"; },
+      onModeChange: (m) => {
+        modo = m.mode;
+        if (actual === id && fase === "en_curso") $("modo").textContent = m.mode === "speaking" ? NOMBRE + " te está hablando…" : "Te escucha: responde hablando 🎙️";
+      },
       onMessage: (m) => {
         const fuente = m.source === "ai" ? "ai" : "tecnico";
-        subtitulo(fuente === "ai" ? "Agente" : "Tú", m.message);
-        if (actual === id) enviar({ accion: "mensaje", fuente: fuente, texto: m.message });
+        hablo = true;
+        if (actual === id) {
+          subtitulo(fuente === "ai" ? NOMBRE : "Tú", m.message);
+          enviar({ accion: "mensaje", fuente: fuente, texto: m.message });
+        }
       },
-      onDisconnect: () => { conversacion = null; },
+      // El agente cuelga solo después de despedirse. Si se corta antes de decir nada (p. ej.
+      // ElevenLabs sin créditos: «agent not available»), no se cuelga: quedan los botones.
+      onDisconnect: () => {
+        conversacion = null;
+        if (actual !== id) return;
+        if (!hablo && fase === "en_curso") respaldo(pregunta);
+        else colgada(id);
+      },
       onError: (e) => console.warn("voz", e),
     });
-    if (actual !== id || fase === "final") cortarConversacion();
   } catch (e) {
     console.warn(e);
-    subtitulo("Agente", pregunta);
+    return respaldo(pregunta);
   }
+  sesion.then((c) => {
+    conversacion = c;
+    if (actual !== id) cortarConversacion();
+  }).catch((e) => {
+    console.warn(e);
+    if (actual === id && fase === "en_curso") respaldo(pregunta);
+  });
 }
 
 async function decidir(accion) {
@@ -229,36 +296,52 @@ async function decidir(accion) {
   await enviar({ accion: accion });
 }
 
-async function terminar(c, reclamo) {
+// La conversación terminó (colgó el agente o el técnico).
+function colgada(id) {
+  if (fase === "en_curso" || fase === "respondida") enviar({ accion: "colgar", consulta_id: id });
+  if (fase !== "final") { fase = "final"; vista("final"); botones([]); if ($("estado").textContent.startsWith("0")) $("estado").textContent = "Llamada terminada"; }
+  setTimeout(() => { if (actual === id && fase === "final" && !conversacion) reposo(); }, 14000);
+}
+
+// El servidor ya tiene la respuesta: se muestra, pero la voz sigue hasta que el agente se despide.
+async function resuelta(c, reclamo) {
   fase = "final";
   pararTimbre();
-  botones([]);
-  // Deja que el agente se despida antes de cortar.
-  if (conversacion) { await esperar(5500); await cortarConversacion(); }
+  botones(conversacion ? ["b-colgar"] : []);
   vista("final");
-  $("estado").textContent = c.estado === "aceptada" ? "Confirmaste la visita" : c.estado === "no_puede" ? "Dijiste que no puedes" : "Llamada terminada";
-  tarjetaFinal(c, reclamo);
+  $("estado").textContent = c.estado === "aceptada" ? "✓ Confirmaste la visita" : c.estado === "no_puede" ? "Le dijiste que no puedes" : "Llamada terminada";
+  tarjeta(c, reclamo);
   const id = c.id;
+  if (conversacion) {
+    // Margen para que se despida; si no cuelga solo, se corta.
+    await esperar(25000);
+    if (actual === id && conversacion) await cortarConversacion();
+  }
+  botones([]);
   await esperar(14000);
-  if (actual === id && fase === "final") reposo();
+  if (actual === id && fase === "final" && !conversacion) reposo();
 }
 
 function reposo() {
   actual = null;
   fase = "";
   $("tarjeta").hidden = true;
+  botones([]);
   vista("espera");
 }
 
 async function perdida(c) {
   fase = "final";
   pararTimbre();
+  botones([]);
   vista("perdida");
   const id = c.id;
   await esperar(7000);
   if (actual === id) reposo();
 }
 
+let ultima = null;
+let ultimoReclamo = null;
 async function revisar() {
   let datos;
   try {
@@ -271,12 +354,15 @@ async function revisar() {
   if (!c || document.body.className === "inactivo") return;
   const reciente = Date.now() - desfase - Date.parse(c.creado) < 60000;
   if (c.id !== actual) {
-    if (c.estado !== "sonando" || !reciente) return;
+    if (c.estado !== "sonando" || !reciente || fase === "en_curso") return;
     actual = c.id;
     fase = "sonando";
+    ultima = c;
+    ultimoReclamo = datos.reclamo;
     $("quien").textContent = c.tecnico;
     $("subtitulos").replaceChildren();
     $("subtitulos").dataset.pregunta = c.pregunta;
+    $("subtitulos").dataset.detalle = c.detalle || "";
     $("tarjeta").hidden = true;
     $("estado").textContent = "Llamada entrante…";
     botones(["b-rechazar", "b-contestar"]);
@@ -284,10 +370,11 @@ async function revisar() {
     sonarTimbre();
     return;
   }
+  ultimoReclamo = datos.reclamo || ultimoReclamo;
   const final = ["aceptada", "rechazada", "no_puede", "sin_respuesta"].includes(c.estado);
   if (final && fase !== "final") {
     if (fase === "sonando") perdida(c);
-    else terminar(c, datos.reclamo);
+    else resuelta(c, datos.reclamo);
   }
 }
 
@@ -302,10 +389,29 @@ $("activar").addEventListener("click", () => {
   // Pide el micrófono ahora, para no hacer esperar al agente cuando suene.
   try { navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {}); } catch {}
 });
+$("probar").addEventListener("click", async () => {
+  $("probar").disabled = true;
+  try {
+    await fetch("/api/tecnico/prueba", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: QUIEN }) });
+    await revisar();
+  } catch {}
+  setTimeout(() => { $("probar").disabled = false; }, 3000);
+});
 $("b-contestar").addEventListener("click", contestar);
 $("b-rechazar").addEventListener("click", async () => { if (fase !== "sonando") return; pararTimbre(); fase = "respondida"; await enviar({ accion: "rechazar" }); });
+$("b-colgar").addEventListener("click", async () => {
+  const id = actual;
+  await cortarConversacion();
+  if (actual === id) colgada(id);
+});
 $("b-puedo").addEventListener("click", () => decidir("puedo"));
 $("b-nopuedo").addEventListener("click", () => decidir("no_puedo"));
+$("sin-audio").addEventListener("click", () => {
+  for (const a of document.querySelectorAll("audio")) a.play().catch(() => {});
+  if (audio) audio.resume().catch(() => {});
+  $("sin-audio").hidden = true;
+  mudoDesde = Date.now() + 4000;
+});
 
 for (const a of document.querySelectorAll(".elegir a")) a.classList.toggle("activo", a.dataset.id === QUIEN);
 vista("inactivo");
@@ -314,6 +420,7 @@ setInterval(relojPantalla, 500);
 setInterval(revisar, 1000);
 revisar();
 requestAnimationFrame(animar);
+setInterval(vigilarAudio, 300);
 `;
 }
 
@@ -346,6 +453,8 @@ export function paginaTecnico(inmobiliaria: string, agente: string, host: string
         <div class="reloj" id="reloj"></div>
         <div class="fecha" id="fecha"></div>
         <p class="dueno">Postventa ${escapar(inmobiliaria)} · <b>esperando llamadas</b></p>
+        <button id="probar" class="probar" type="button">📞 Llamada de prueba</button>
+        <p class="nota">El agente te llama por una visita de ejemplo, sin cliente en línea: para probar que se escucha.</p>
       </div>
       <div class="vista v-llamada">
         <div class="avatar-caja"><span class="anillo"></span><span class="anillo b"></span><span class="anillo c"></span><div class="avatar">${AGENTE}</div></div>
@@ -354,6 +463,8 @@ export function paginaTecnico(inmobiliaria: string, agente: string, host: string
         <div class="para">Para: <span id="quien"></span></div>
         <div class="estado" id="estado"></div>
         <div class="barras" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="modo" id="modo"></div>
+        <button class="sin-audio" id="sin-audio" type="button" hidden>🔊 ¿No escuchas? Toca aquí</button>
         <div class="subtitulos" id="subtitulos"></div>
         <div class="tarjeta" id="tarjeta" hidden></div>
       </div>
@@ -366,11 +477,12 @@ export function paginaTecnico(inmobiliaria: string, agente: string, host: string
     <div class="abajo">
       <div class="control rojo colgar" id="b-rechazar" hidden><button type="button" aria-label="Rechazar">${TELEFONO}</button>Rechazar</div>
       <div class="control verde" id="b-contestar" hidden><button type="button" aria-label="Contestar">${TELEFONO}</button>Contestar</div>
+      <div class="control rojo colgar" id="b-colgar" hidden><button type="button" aria-label="Colgar">${TELEFONO}</button>Colgar</div>
       <div class="control rojo" id="b-nopuedo" hidden><button type="button" aria-label="No puedo">${CRUZ}</button>No puedo</div>
       <div class="control verde" id="b-puedo" hidden><button type="button" aria-label="Sí, puedo">${CHECK}</button>Sí, puedo</div>
     </div>
   </div>
-<script type="module">${script(agenteTecnico)}</script>
+<script type="module">${script(agenteTecnico, agente)}</script>
 </body>
 </html>`;
 }

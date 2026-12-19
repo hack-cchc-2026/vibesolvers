@@ -135,3 +135,24 @@ test("la conversación de voz con el técnico se guarda frase por frase, solo de
   assert.deepEqual(c?.dialogo.map((d) => d.fuente), ["ai", "tecnico"]);
   assert.equal(c?.respuesta, "Sí, dale, voy");
 });
+
+test("la llamada al técnico lleva la ficha de la visita: dirección, problema, lo revisado y teléfono", async () => {
+  const almacen = almacenEnMemoria();
+  const agenda = new Agenda(almacen);
+  const consultas = new Consultas(almacen);
+  await agenda.registrarReclamo(
+    { ...RECLAMO, telefono_contacto: "+56 9 8765 4321", diagnostico: "La mancha está seca; no hay filtración visible en la llave" },
+    AHORA,
+  );
+  const [opcion] = (await agenda.disponibilidad("1001", "", AHORA)).opciones;
+  assert.ok(opcion);
+  const r = await iniciarConfirmacion(agenda, consultas, { reclamo_id: "1001", tecnico_id: opcion.tecnico_id, inicio: opcion.inicio, confirmado_por_cliente: true }, AHORA, "Javi");
+  assert.ok(r.ok);
+  const d = r.consulta.detalle;
+  assert.match(d, /mañana sábado 19 de diciembre a las 9 de la mañana/);
+  assert.match(d, /Dirección: Av\. Irarrázaval 3450, Ñuñoa/);
+  assert.match(d, /Mancha de humedad en el muro del baño/);
+  assert.match(d, /urgencia media/);
+  assert.match(d, /revisó con el cliente en la llamada: La mancha está seca/);
+  assert.match(d, /\+56 9 8765 4321/);
+});

@@ -80,6 +80,9 @@ function webhook(name, description, ruta, properties, required, extra = {}) {
       name,
       description,
       response_timeout_secs: 20,
+      // Siempre dice algo antes de usar la herramienta («ya, te reviso las horas…»): sin silencio
+      // mientras espera la respuesta del Worker.
+      pre_tool_speech: "force",
       ...extra,
       api_schema: {
         url: `${config.toolsUrl}${ruta}`,
@@ -102,7 +105,27 @@ const toolTecnico = webhook(
     comentario: texto("Lo que dijo el técnico, corto, por ejemplo 'sí, dale, voy' o 'no, tengo otra visita; puedo en la tarde'"),
   },
   ["consulta_id", "puede", "comentario"],
+  // Con el técnico no hace falta anunciarla: la usa apenas responde.
+  { pre_tool_speech: "auto" },
 );
+
+// Si el LLM tarda más que esto en empezar a responder, el agente dice una muletilla corta
+// (soft timeout de ElevenLabs), para que no quede silencio entre que la persona habla y la respuesta.
+const ESPERA_RELLENO_S = 1.2;
+const RELLENOS_CLIENTE = ["Mmm, ya…", "A ver…", "Ya, déjame ver…", "Ajá, un segundito…", "Ya, te entiendo…"];
+const RELLENOS_TECNICO = ["Ya…", "A ver…", "Mmm, déjame ver…"];
+
+function relleno(frases) {
+  const [message, ...additional_soft_timeout_messages] = frases;
+  return {
+    timeout_seconds: ESPERA_RELLENO_S,
+    message,
+    additional_soft_timeout_messages,
+    randomize_fillers: true,
+    use_llm_generated_message: false,
+    max_soft_timeouts_per_generation: 1,
+  };
+}
 
 const tools = [
   webhook(
@@ -161,7 +184,7 @@ const tools = [
   ),
 ];
 
-function conversationConfig(toolIds, secretId, { texto = prompt, primero = primerMensaje, variables } = {}) {
+function conversationConfig(toolIds, secretId, { texto = prompt, primero = primerMensaje, variables, rellenos = RELLENOS_CLIENTE, colgar = false } = {}) {
   const llm = claudePropio
     ? {
         llm: "custom-llm",
@@ -174,8 +197,16 @@ function conversationConfig(toolIds, secretId, { texto = prompt, primero = prime
       language: "es",
       ...(variables ? { dynamic_variables: { dynamic_variable_placeholders: variables } } : {}),
       // Los Claude nuevos rechazan `temperature` («deprecated for this model»): con null no se manda.
-      prompt: { prompt: texto, ...llm, temperature: claudePropio ? null : 0.7, tool_ids: toolIds },
+      prompt: {
+        prompt: texto,
+        ...llm,
+        temperature: claudePropio ? null : 0.7,
+        tool_ids: toolIds,
+        // El agente del técnico cuelga solo después de despedirse.
+        ...(colgar ? { built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } } } : {}),
+      },
     },
+    turn: { soft_timeout_config: relleno(rellenos) },
     tts: {
       voice_id: config.voiceId,
       model_id: config.ttsModel,
@@ -265,7 +296,14 @@ if (agentId) {
 const configTecnico = conversationConfig([idsTools.responder_consulta], secreto?.id, {
   texto: promptTecnico,
   primero: "{{pregunta}}",
-  variables: { pregunta: "Hola, te llamo de postventa por una visita. ¿Puedes ir mañana a las 11?", consulta_id: "TEL-0", tecnico: "Jorge" },
+  variables: {
+    pregunta: "Hola, te llamo de postventa por una visita. ¿Puedes ir mañana a las 11?",
+    detalle: "Visita propuesta: mañana a las 11. Cliente: (de prueba).",
+    consulta_id: "TEL-0",
+    tecnico: "Jorge",
+  },
+  rellenos: RELLENOS_TECNICO,
+  colgar: true,
 });
 let agenteTecnico = previo.agent_tecnico_id;
 if (agenteTecnico) {

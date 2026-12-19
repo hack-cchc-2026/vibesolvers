@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import { Agenda, type Almacen } from "./agenda.ts";
+import { Agenda, EQUIPO, type Almacen, type Categoria, type Reclamo, type Urgencia } from "./agenda.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "./llamada.ts";
-import { cierreParaTecnico, Consultas, FINALES } from "./consultas.ts";
+import { cierreParaTecnico, Consultas, DIRECCIONES, FINALES } from "./consultas.ts";
 import { ejecutarTool, iniciarConfirmacion, terminarConfirmacion } from "./tools.ts";
-import { partesLocales } from "./tiempo.ts";
+import { desdeLocal, diaLocal, partesLocales } from "./tiempo.ts";
 
 // Lo que dice el cliente en /llamada?prueba; con esto se registra el reclamo de prueba.
 const RECLAMO_PRUEBA = {
@@ -16,6 +16,20 @@ const RECLAMO_PRUEBA = {
   diagnostico: "Mancha en el muro que da al baño, a 1 metro del suelo; no gotea. Ventila a diario y no se le va. El vecino de al lado tuvo lo mismo.",
   datos_confirmados: true,
 };
+
+/** La visita de ejemplo del botón «Llamada de prueba» de /tecnico: no está en la agenda. */
+const ID_PRUEBA = "PRUEBA";
+function reclamoDePrueba(ahora: Date): Reclamo {
+  return {
+    ...RECLAMO_PRUEBA,
+    id: ID_PRUEBA,
+    creado: ahora.toISOString(),
+    telefono_contacto: "+56 9 8765 4321",
+    categoria: RECLAMO_PRUEBA.categoria as Categoria,
+    urgencia: RECLAMO_PRUEBA.urgencia as Urgencia,
+    resuelto_en_llamada: false,
+  };
+}
 
 /** Un solo Durable Object guarda reclamos, visitas y la llamada en vivo, así nada se pisa. */
 export class AgendaDO extends DurableObject<Env> {
@@ -66,15 +80,42 @@ export class AgendaDO extends DurableObject<Env> {
     const lista = await this.consultas().lista(ahora);
     const propias = lista.filter((c) => !c.simulada && (quien === "todos" || c.tecnico_id === quien));
     const consulta = propias.at(-1) ?? null;
-    const reclamo = consulta ? (await this.agenda().estado(ahora)).reclamos.find((r) => r.id === consulta.reclamo_id) : undefined;
+    const reclamo = !consulta
+      ? undefined
+      : consulta.reclamo_id === ID_PRUEBA
+        ? reclamoDePrueba(ahora)
+        : (await this.agenda().estado(ahora)).reclamos.find((r) => r.id === consulta.reclamo_id);
     return {
       ahora: ahora.toISOString(),
       consulta,
       cierre: consulta && FINALES.includes(consulta.estado) ? cierreParaTecnico(consulta) : null,
       reclamo: reclamo
-        ? { nombre_cliente: reclamo.nombre_cliente, proyecto: reclamo.proyecto, unidad: reclamo.unidad, descripcion: reclamo.descripcion, diagnostico: reclamo.diagnostico }
+        ? {
+            nombre_cliente: reclamo.nombre_cliente,
+            proyecto: reclamo.proyecto,
+            unidad: reclamo.unidad,
+            direccion: DIRECCIONES[reclamo.proyecto] ?? null,
+            descripcion: reclamo.descripcion,
+            diagnostico: reclamo.diagnostico,
+            urgencia: reclamo.urgencia,
+          }
         : null,
     };
+  }
+
+  /**
+   * Botón «Llamada de prueba» de /tecnico: el agente llama al técnico por una visita de ejemplo
+   * (el próximo día hábil a las 11), sin cliente en línea y sin agendar nada.
+   */
+  async llamadaDePrueba(quien: string, agente: string) {
+    const ahora = new Date();
+    const tecnico = EQUIPO.find((t) => t.id === quien) ?? EQUIPO[0];
+    if (!tecnico) return null;
+    let n = 1;
+    while (diaLocal(ahora, n).diaSemana === 0) n++;
+    const dia = diaLocal(ahora, n);
+    await this.consultas().enLinea(quien, ahora);
+    return this.consultas().crear({ tecnico, reclamo: reclamoDePrueba(ahora), inicio: desdeLocal(dia.anio, dia.mes, dia.dia, 11), agente }, ahora);
   }
 
   async responderConsulta(id: string, accion: string, comentario = "") {

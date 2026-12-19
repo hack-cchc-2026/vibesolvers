@@ -77,6 +77,14 @@ export default {
       return json({ ok: true });
     }
 
+    // Botón «Llamada de prueba» de /tecnico: hace sonar el teléfono con una visita de ejemplo.
+    if (request.method === "POST" && url.pathname === "/api/tecnico/prueba") {
+      const body = await leerObjeto(request);
+      const quien = typeof body?.id === "string" ? body.id : "todos";
+      if (quien !== "todos" && !EQUIPO.some((t) => t.id === quien)) return json({ ok: false, error: "Técnico desconocido" }, 404);
+      return json({ ok: true, consulta: await agenda.llamadaDePrueba(quien, env.NOMBRE_AGENTE || "Javi") });
+    }
+
     // /tecnico: contestar, rechazar, «sí, puedo», «no puedo», y cada frase de la conversación.
     if (request.method === "POST" && url.pathname === "/api/tecnico") {
       const body = await leerObjeto(request);

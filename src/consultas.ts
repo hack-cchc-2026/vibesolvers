@@ -1,8 +1,9 @@
 // La llamada del agente al técnico para confirmar la hora, mientras el cliente espera.
-// El técnico la recibe en /tecnico: al contestar habla con un segundo agente de voz, que le
-// pregunta si puede y registra la respuesta (tool responder_consulta); también puede
-// responder con los botones. Si nadie tiene /tecnico abierto, el técnico contesta solo
-// (simulado) para que el demo funcione igual con dos pantallas.
+// El técnico la recibe en /tecnico: al contestar habla por voz con un segundo agente, que le
+// cuenta a qué va (el `detalle`), le pregunta si puede y registra la respuesta (tool
+// responder_consulta). Los botones de /tecnico son solo el respaldo si no conecta el audio.
+// Si nadie tiene /tecnico abierto, el técnico contesta solo (simulado) para que el demo
+// funcione igual con dos pantallas.
 
 import type { Almacen, Reclamo, Tecnico } from "./agenda.ts";
 import { cuandoHablado } from "./tiempo.ts";
@@ -24,6 +25,8 @@ export interface Consulta {
   resuelta: string | null;
   /** Lo que el agente le dice al técnico al contestar. */
   pregunta: string;
+  /** Todo lo de la visita, para que el agente conteste lo que pregunte el técnico. */
+  detalle: string;
   /** Lo que respondió el técnico, para mostrarlo en el PC. */
   respuesta: string | null;
   /** La conversación de voz con el técnico, frase por frase. */
@@ -59,6 +62,26 @@ export function preguntaParaTecnico(agente: string, tecnico: Tecnico, reclamo: R
     `Hola ${primerNombre(tecnico.nombre)}, te habla ${agente}, de postventa. Estoy en línea con ${reclamo.nombre_cliente}, ` +
     `de ${reclamo.proyecto}, ${reclamo.unidad}: ${problema}. ¿Puedes ir ${cuandoHablado(inicio, ahora)}?`
   );
+}
+
+/** Direcciones de los proyectos de prueba (inventadas para el demo). */
+export const DIRECCIONES: Record<string, string> = {
+  "Edificio Mirador Ñuñoa": "Av. Irarrázaval 3450, Ñuñoa",
+  "Condominio Los Robles, Chicureo": "Camino Los Robles 1200, Chicureo, Colina",
+  "Edificio Parque Providencia": "Av. Pedro de Valdivia 870, Providencia",
+};
+
+/** La ficha de la visita en texto, para el agente que llama al técnico. */
+export function detalleParaTecnico(tecnico: Tecnico, reclamo: Reclamo, inicio: Date, ahora: Date): string {
+  const direccion = DIRECCIONES[reclamo.proyecto];
+  return [
+    `Visita propuesta: ${cuandoHablado(inicio, ahora)} (dura una hora). Técnico: ${tecnico.nombre}, ${tecnico.cargo}.`,
+    `Cliente: ${reclamo.nombre_cliente}. Teléfono: ${reclamo.telefono_contacto ?? "no lo dejó; se ve en la agenda"}.`,
+    `Lugar: ${reclamo.proyecto}, ${reclamo.unidad}${direccion ? `. Dirección: ${direccion}` : ""}.`,
+    `Problema (${reclamo.categoria}, urgencia ${reclamo.urgencia}): ${resumen(reclamo.descripcion, 400)}.`,
+    `Lo que se revisó con el cliente en la llamada: ${reclamo.diagnostico ? resumen(reclamo.diagnostico, 300) : "nada todavía"}.`,
+    `Reclamo ${reclamo.id}.`,
+  ].join("\n");
 }
 
 export function cierreParaTecnico(consulta: Consulta): string {
@@ -114,6 +137,7 @@ export class Consultas {
       contestada: null,
       resuelta: null,
       pregunta: preguntaParaTecnico(datos.agente, datos.tecnico, datos.reclamo, datos.inicio, ahora),
+      detalle: detalleParaTecnico(datos.tecnico, datos.reclamo, datos.inicio, ahora),
       respuesta: null,
       dialogo: [],
     };

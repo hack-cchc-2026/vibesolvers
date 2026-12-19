@@ -30,7 +30,6 @@ import {
   ordenDeTrabajo,
   reporteCsv,
 } from "../dominio/documentos.ts";
-import { BandejaDemo, type CanalSalida } from "../dominio/salida.ts";
 import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
 import { llamadaPara, proximoDiaHabil, vistaTelefono } from "../dominio/telefono.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
@@ -39,6 +38,7 @@ import { leerPrecios } from "../dominio/costos.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
 import type { Almacen, RespuestaTool } from "../dominio/tipos.ts";
 import { Trazador } from "../dominio/trazador.ts";
+import { Gobernanza } from "../dominio/gobernanza.ts";
 import {
   ejecutarTool,
   errorParaAgente,
@@ -47,6 +47,13 @@ import {
   terminarConHistorial,
 } from "../dominio/tools.ts";
 import { nombreAgente } from "./entorno.ts";
+import {
+  accionGobernanza,
+  reglasDe,
+  salidaDe,
+  vistaGobernanza,
+  type ResultadoAccion,
+} from "./operacion.ts";
 
 /** Las partidas que puede elegir quien cierra una visita: las del catálogo de garantías. */
 const PARTIDAS = DATOS_GARANTIA.partidas.map(({ id, nombre }) => ({ id, nombre }));
@@ -275,8 +282,30 @@ export class AgendaDO extends DurableObject<Env> {
     return avisados ? fin.respuesta : { ...fin.respuesta, avisos_pendientes: true };
   }
 
-  private bandeja(): BandejaDemo {
-    return new BandejaDemo(this.almacen());
+  /** La bandeja con la revalidación de modo, pausa y piloto antes de cada envío. */
+  private bandeja() {
+    return salidaDe(this.almacen());
+  }
+
+  /** /gobernanza: modo, pausas, reglas versionadas, permisos y la bandeja con el estado de cada salida. */
+  async vistaGobernanza() {
+    return vistaGobernanza(this.almacen(), new Date());
+  }
+
+  /** POST /api/<área>: cada acción revisa el permiso del actor en el servidor. */
+  async accion(
+    area: string,
+    actor: string,
+    body: Record<string, unknown>,
+  ): Promise<ResultadoAccion> {
+    const ahora = new Date();
+    if (area === "gobernanza") return accionGobernanza(this.almacen(), actor, body, ahora);
+    return { ok: false, error: `Área desconocida: ${area}`, status: 400 };
+  }
+
+  /** Las salidas programadas que vencieron se revalidan (modo, pausa) y salen o siguen retenidas. */
+  override async alarm(): Promise<void> {
+    await this.bandeja().procesarPendientes(new Date());
   }
 
   /** Lo que sale a cada actor tras agendar o escalar; en el demo queda en la bandeja. */
@@ -288,10 +317,13 @@ export class AgendaDO extends DurableObject<Env> {
       dominio,
       destino: (tecnicoId: string) => CORREOS_DEMO[tecnicoId] ?? "",
     };
-    // En producción, aquí va el adaptador real (SMS/WhatsApp, correo) en vez de la bandeja del demo.
-    const canal: CanalSalida = this.bandeja();
-    for (const m of avisosDeRespuesta(respuesta, estado, CATALOGO, opciones, ahora))
-      await canal.enviar(m, ahora);
+    // Cada aviso se revalida (modo, pausa, piloto) justo antes de salir; en el demo queda en la bandeja.
+    // En producción, el adaptador real (SMS/WhatsApp, correo) va detrás de SalidaControlada.
+    const salida = this.bandeja();
+    for (const m of avisosDeRespuesta(respuesta, estado, CATALOGO, opciones, ahora)) {
+      const proyecto = estado.reclamos.find((r) => r.id === m.reclamo_id)?.proyecto ?? null;
+      await salida.enviarCon(m, { caso: m.reclamo_id, proyecto }, ahora);
+    }
   }
 
   /** La orden de trabajo y la invitación .ics de una visita; null si no existe. */
@@ -510,5 +542,7 @@ export class AgendaDO extends DurableObject<Env> {
     await this.trazador().traza.reiniciar();
     await new Derivaciones(this.almacen()).reiniciar();
     await this.bandeja().reiniciar();
+    await new Gobernanza(this.almacen()).reiniciar();
+    await reglasDe(this.almacen()).reiniciar();
   }
 }

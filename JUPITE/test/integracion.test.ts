@@ -13,7 +13,8 @@ import {
   reporteCsv,
   type ReclamoConExtras,
 } from "../src/dominio/documentos.ts";
-import { BandejaDemo } from "../src/dominio/salida.ts";
+import { Gobernanza } from "../src/dominio/gobernanza.ts";
+import { SalidaControlada } from "../src/dominio/salida.ts";
 import { desdeLocal } from "../src/dominio/tiempo.ts";
 import { paginaOrden } from "../src/paginas/orden.ts";
 import { almacenEnMemoria, CATALOGO_BASE } from "./apoyo.ts";
@@ -220,7 +221,7 @@ test("al agendar sale un SMS al cliente y la orden con el .ics al técnico; un r
     [],
   );
   // La bandeja del demo guarda lo que se habría enviado, sin el contenido de los adjuntos.
-  const bandeja = new BandejaDemo(almacen);
+  const bandeja = new SalidaControlada(almacen, new Gobernanza(almacen));
   for (const m of avisos) await bandeja.enviar(m, AHORA);
   const lista = await bandeja.lista();
   assert.deepEqual(

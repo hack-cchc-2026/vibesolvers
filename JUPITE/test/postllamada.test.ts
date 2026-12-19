@@ -114,3 +114,35 @@ test("otros tipos de webhook, o sin conversación, no se leen", () => {
   });
   assert.deepEqual(anidado?.llm, { entrada: 7, salida: 3 });
 });
+
+test("del fin se lee el motivo, el estado, el error, end_call y el número que llamó", () => {
+  const d = leerPostLlamada({
+    ...PAYLOAD,
+    data: {
+      ...PAYLOAD.data,
+      status: "failed",
+      transcript: [
+        ...PAYLOAD.data.transcript,
+        { role: "agent", message: "Chao", tool_calls: [{ tool_name: "end_call" }] },
+      ],
+      metadata: {
+        ...PAYLOAD.data.metadata,
+        termination_reason: "Client disconnected: 1006",
+        error: { code: 1006, reason: "abnormal closure" },
+        phone_call: { external_number: "+56 9 1111 2222", call_result: "answered" },
+      },
+    },
+  });
+  assert.deepEqual(d?.termino, {
+    razon: "Client disconnected: 1006",
+    estado: "failed",
+    error: "1006: abnormal closure",
+    resultado_llamada: "answered",
+    end_call: true,
+  });
+  assert.equal(d.telefono, "+56 9 1111 2222");
+  const sinFin = leerPostLlamada(PAYLOAD);
+  assert.equal(sinFin?.termino.razon, "");
+  assert.equal(sinFin.termino.end_call, false);
+  assert.equal(sinFin.telefono, null);
+});

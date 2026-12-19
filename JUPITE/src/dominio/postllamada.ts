@@ -2,7 +2,8 @@
 // conversación, ElevenLabs manda la transcripción, la duración y el costo. Aquí se verifica la
 // firma y se saca lo mínimo para la traza: duración, costo, uso del LLM y un resumen corto.
 // No se guarda la transcripción completa (datos personales): queda en ElevenLabs, con su
-// propia retención, y se consulta allá por el id de conversación.
+// propia retención, y se consulta allá por el id de conversación. También se lee cómo terminó
+// (motivo, estado, error) para decidir qué queda pendiente (src/dominio/fin-llamada.ts).
 
 import { texto } from "./texto.ts";
 
@@ -71,12 +72,70 @@ export interface PostLlamada {
   /** Ids de reclamo y de llamada al técnico que aparecen en las tools de la conversación. */
   reclamos: string[];
   consultas: string[];
+  /** Cómo terminó, tal como lo informa ElevenLabs (todo opcional: se lee de forma tolerante). */
+  termino: Termino;
+  /**
+   * El número que llamó (`metadata.phone_call.external_number` o la variable dinámica
+   * `system__caller_id`). Solo sirve para recontactar en una tarea: nunca entra a la traza.
+   */
+  telefono: string | null;
+}
+
+/** Lo que ElevenLabs dice del fin de la conversación. */
+export interface Termino {
+  /** `metadata.termination_reason`: texto libre, sin lista publicada de valores ("" si no viene). */
+  razon: string;
+  /** `data.status`: initiated, in-progress, processing, done o failed. */
+  estado: string | null;
+  /** `metadata.error` ({ code, reason }), como texto corto; null si no hubo. */
+  error: string | null;
+  /** `metadata.phone_call.call_result`: answered, voicemail, busy, no_answer o failed. */
+  resultado_llamada: string | null;
+  /** El agente usó la tool de sistema `end_call` (aparece en la transcripción). */
+  end_call: boolean;
 }
 
 const objeto = (v: unknown): Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const numero = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
+const textoONulo = (v: unknown, max: number): string | null =>
+  typeof v === "string" || typeof v === "number" ? texto(v, max) || null : null;
+
+/** El fin según ElevenLabs; cualquier campo raro o ausente queda vacío, sin romper. */
+function leerTermino(
+  data: Record<string, unknown>,
+  metadata: Record<string, unknown>,
+  transcript: unknown[],
+): Termino {
+  const error = objeto(metadata.error);
+  const detalleError = [textoONulo(error.code, 12), textoONulo(error.reason, 160)]
+    .filter(Boolean)
+    .join(": ");
+  const end_call = transcript.some((t) => {
+    const llamadas = objeto(t).tool_calls;
+    return (
+      Array.isArray(llamadas) &&
+      llamadas.some((c) => objeto(c).tool_name === "end_call" || objeto(c).name === "end_call")
+    );
+  });
+  return {
+    razon: textoONulo(metadata.termination_reason, 200) ?? "",
+    estado: textoONulo(data.status, 30),
+    error: detalleError || (typeof metadata.error === "string" ? texto(metadata.error, 160) : null),
+    resultado_llamada: textoONulo(objeto(metadata.phone_call).call_result, 30),
+    end_call,
+  };
+}
+
+/** El número que llamó, si la conversación fue telefónica. */
+function leerTelefono(data: Record<string, unknown>, metadata: Record<string, unknown>) {
+  const variables = objeto(objeto(data.conversation_initiation_client_data).dynamic_variables);
+  const numero = textoONulo(objeto(metadata.phone_call).external_number, 30);
+  const llamante = textoONulo(variables.system__caller_id, 30);
+  const valido = (n: string | null) => (n && /\d{6,}/.test(n.replace(/\D/g, "")) ? n : null);
+  return valido(numero) ?? valido(llamante);
+}
 
 /**
  * Suma los tokens de `charging.llm_usage.initiated_generation.model_usage` ({modelo: {input:
@@ -137,5 +196,7 @@ export function leerPostLlamada(payload: unknown): PostLlamada | null {
     turnos,
     reclamos: unicos(/REC-\d+/g),
     consultas: unicos(/TEL-\d+/g),
+    termino: leerTermino(data, metadata, transcript),
+    telefono: leerTelefono(data, metadata),
   };
 }

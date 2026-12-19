@@ -502,7 +502,8 @@ const secretoGatewayId = conGateway && config.aiGatewayToken ? secretoGateway?.i
 const conversation_config = conversationConfig(
   tools.map((t) => idsTools[t.tool_config.name]),
   secreto?.id,
-  { secretoGatewayId },
+  // Cuelga solo después de despedirse: si no, quedaba diciendo «chao» cada vez que la persona respondía.
+  { secretoGatewayId, colgar: true },
 );
 let agentId = previo.agent_id;
 if (agentId) {

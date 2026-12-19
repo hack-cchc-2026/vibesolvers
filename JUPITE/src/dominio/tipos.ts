@@ -81,6 +81,23 @@ export interface DiaPedido {
 export interface Almacen {
   get<T>(clave: string): Promise<T | undefined>;
   put(clave: string, valor: unknown): Promise<void>;
+  /**
+   * Guarda varias claves en una sola escritura atómica (todas o ninguna), como
+   * `storage.put({ ... })` del Durable Object. Si falta, se guardan una por una.
+   */
+  guardar?(entradas: Record<string, unknown>): Promise<void>;
+}
+
+/** Guarda varias claves juntas: atómico si el almacén lo permite (el Durable Object sí). */
+export async function guardarJuntas(
+  almacen: Almacen,
+  entradas: Record<string, unknown>,
+): Promise<void> {
+  if (almacen.guardar) {
+    await almacen.guardar(entradas);
+    return;
+  }
+  for (const [clave, valor] of Object.entries(entradas)) await almacen.put(clave, valor);
 }
 
 /** Los datos de la inmobiliaria: el dominio los recibe, nunca nombra a nadie en particular. */

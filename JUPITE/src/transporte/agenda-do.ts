@@ -34,6 +34,8 @@ export class AgendaDO extends DurableObject<Env> {
     return {
       get: (clave) => storage.get(clave),
       put: (clave, valor) => storage.put(clave, valor),
+      // Varias claves en un solo put: el Durable Object lo escribe atómicamente.
+      guardar: (entradas) => storage.put(entradas),
     };
   }
 

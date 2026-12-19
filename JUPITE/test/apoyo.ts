@@ -11,5 +11,9 @@ export function almacenEnMemoria(): Almacen {
       m.set(k, structuredClone(v));
       return Promise.resolve();
     },
+    guardar: (entradas: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(entradas)) m.set(k, structuredClone(v));
+      return Promise.resolve();
+    },
   };
 }

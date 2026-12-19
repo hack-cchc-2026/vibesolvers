@@ -7,7 +7,7 @@
 
 import { texto } from "./texto.ts";
 import { cuandoHablado } from "./tiempo.ts";
-import type { Almacen, Catalogo, Reclamo, Tecnico } from "./tipos.ts";
+import { guardarJuntas, type Almacen, type Catalogo, type Reclamo, type Tecnico } from "./tipos.ts";
 
 export type EstadoConsulta =
   "sonando" | "en_curso" | "aceptada" | "rechazada" | "no_puede" | "sin_respuesta";
@@ -169,7 +169,6 @@ export class Consultas {
     ahora: Date,
   ): Promise<Consulta> {
     const n = ((await this.almacen.get<number>("seq_consulta")) ?? 0) + 1;
-    await this.almacen.put("seq_consulta", n);
     const consulta: Consulta = {
       id: `TEL-${n}`,
       tecnico_id: datos.tecnico.id,
@@ -204,7 +203,10 @@ export class Consultas {
         ? { ...c, estado: "sin_respuesta" as const, resuelta: ahora.toISOString() }
         : c,
     );
-    await this.guardar([...previas, consulta]);
+    await guardarJuntas(this.almacen, {
+      seq_consulta: n,
+      consultas: [...previas, consulta].slice(-MAX_CONSULTAS),
+    });
     return consulta;
   }
 

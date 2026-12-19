@@ -15,6 +15,7 @@ import {
 } from "./tiempo.ts";
 import {
   CATEGORIAS,
+  guardarJuntas,
   URGENCIAS,
   type Almacen,
   type Catalogo,
@@ -102,10 +103,9 @@ export class Agenda {
     return (await this.almacen.get<Contacto[]>("contactos")) ?? [];
   }
 
+  /** El próximo número de la secuencia, sin guardarlo: se guarda junto con lo que numera. */
   private async siguiente(clave: string, inicio: number): Promise<number> {
-    const n = ((await this.almacen.get<number>(clave)) ?? inicio - 1) + 1;
-    await this.almacen.put(clave, n);
-    return n;
+    return ((await this.almacen.get<number>(clave)) ?? inicio - 1) + 1;
   }
 
   async registrarReclamo(datos: Record<string, unknown>, ahora: Date): Promise<Reclamo> {
@@ -163,8 +163,9 @@ export class Agenda {
             r.categoria === categoriaFinal,
         );
     if (previo) return { reclamo: previo, repetido: true };
+    const n = await this.siguiente("seq_reclamo", 1001);
     const reclamo: Reclamo = {
-      id: `REC-${await this.siguiente("seq_reclamo", 1001)}`,
+      id: `REC-${String(n)}`,
       creado: ahora.toISOString(),
       ...campos,
       proyecto,
@@ -175,7 +176,11 @@ export class Agenda {
       resuelto_en_llamada: esVerdadero(datos.resuelto_en_llamada),
       conversacion,
     };
-    await this.almacen.put("reclamos", [...(await this.reclamos()), reclamo]);
+    // El número y el reclamo van en una sola escritura: nunca queda uno sin el otro.
+    await guardarJuntas(this.almacen, {
+      seq_reclamo: n,
+      reclamos: [...(await this.reclamos()), reclamo],
+    });
     return { reclamo, repetido: false };
   }
 
@@ -388,18 +393,19 @@ export class Agenda {
       (v) => v.tecnico_id === tecnico.id && v.inicio === inicio.toISOString(),
     );
     if (igual) return { visita: igual, reclamo, tecnico, reagendada: false };
+    const n = await this.siguiente("seq_visita", 501);
     const visita: Visita = {
-      id: `VIS-${await this.siguiente("seq_visita", 501)}`,
+      id: `VIS-${String(n)}`,
       reclamo_id: reclamo.id,
       tecnico_id: tecnico.id,
       inicio: inicio.toISOString(),
       fin: new Date(inicio.getTime() + DURACION_HORAS * 3600_000).toISOString(),
       creado: ahora.toISOString(),
     };
-    await this.almacen.put("visitas", [
-      ...visitas.filter((v) => v.reclamo_id !== reclamo.id),
-      visita,
-    ]);
+    await guardarJuntas(this.almacen, {
+      seq_visita: n,
+      visitas: [...visitas.filter((v) => v.reclamo_id !== reclamo.id), visita],
+    });
     return { visita, reclamo, tecnico, reagendada: anteriores.length > 0 };
   }
 
@@ -438,8 +444,9 @@ export class Agenda {
     );
     if (!tecnico) throw new ErrorDeDatos("No hay técnicos en el equipo.");
     const plazo = new Date(ahora.getTime() + HORAS_PARA_CONTACTAR * 3600_000);
+    const n = await this.siguiente("seq_contacto", 301);
     const contacto: Contacto = {
-      id: `CON-${await this.siguiente("seq_contacto", 301)}`,
+      id: `CON-${String(n)}`,
       reclamo_id: reclamo.id,
       tecnico_id: tecnico.id,
       telefono,
@@ -447,7 +454,7 @@ export class Agenda {
       creado: ahora.toISOString(),
       plazo: plazo.toISOString(),
     };
-    await this.almacen.put("contactos", [...contactos, contacto]);
+    await guardarJuntas(this.almacen, { seq_contacto: n, contactos: [...contactos, contacto] });
     return { contacto, tecnico, plazo: fechaHablada(plazo, ahora) };
   }
 

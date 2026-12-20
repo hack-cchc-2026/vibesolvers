@@ -209,13 +209,8 @@ const ESPERA_RELLENO_S = 1.8;
 const ESPERA_LLM_S = 8;
 // Con el técnico, más margen: sus respuestas vienen después de una herramienta y las muletillas se apilaban.
 const ESPERA_RELLENO_TECNICO_S = 2;
-const RELLENOS_CLIENTE = [
-  "Mmm, ya…",
-  "A ver…",
-  "Ya, déjame ver…",
-  "Ajá, un segundito…",
-  "Ya, te entiendo…",
-];
+// Motivo: muletillas de una o dos palabras. Las largas («Ajá, un segundito…») alargaban cada turno.
+const RELLENOS_CLIENTE = ["Mmm…", "A ver…", "Ya…", "Ajá…"];
 const RELLENOS_TECNICO = ["Ya…", "A ver…", "Mmm, déjame ver…"];
 
 function relleno(frases, segundos = ESPERA_RELLENO_S) {
@@ -528,6 +523,8 @@ function conversationConfig(
       model_id: config.ttsModel,
       // Estabilidad baja = más expresiva y menos monótona.
       stability: 0.4,
+      // Motivo: la llamada de la final tiene que durar dos minutos como máximo. ElevenLabs acepta de 0,7 a 1,2.
+      speed: 1.1,
       similarity_boost: 0.8,
     },
   };

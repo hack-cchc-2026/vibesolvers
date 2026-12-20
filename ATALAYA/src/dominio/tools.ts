@@ -212,10 +212,10 @@ const agendarVisita: Tool = async (agenda, body, ahora) => {
     // Solo lo que respalda la reserva guardada: la visita de inspección. La cobertura y la
     // solución las define la revisión, así que no se prometen.
     para_decir:
-      `${reagendada ? "Quedó reagendada" : "Quedó confirmada"} la visita de inspección para ${cuando}, con una ventana de dos horas: ` +
-      `va ${tecnico.nombre}, ${tecnico.cargo}${tecnico.empresa ? ` de ${tecnico.empresa}` : ""}. ` +
+      `${reagendada ? "Quedó reagendada" : "Quedó confirmada"} la visita de inspección para ${cuando}, ` +
+      `con ${tecnico.nombre}${tecnico.empresa ? `, de ${tecnico.empresa}` : ""}. ` +
       "El técnico va a evaluar el problema. La cobertura y el tipo de solución siguen pendientes de revisión. " +
-      "Díselo con esas palabras; no prometas reparación, cobertura, pagos ni plazos de solución.",
+      "Díselo corto, en una o dos frases; no prometas reparación, cobertura, pagos ni plazos de solución.",
   };
 };
 

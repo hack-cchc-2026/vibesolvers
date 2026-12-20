@@ -1,4 +1,4 @@
-# Libreto de la llamada en vivo: un cliente enojado en 2:30
+# Libreto de la llamada en vivo: un cliente enojado en 2:00
 
 Plan de la final: una persona del equipo llama al agente como un propietario enojado. Después se habla del dolor y de la arquitectura con el caso que acaba de quedar en pantalla. Este libreto es lo que dice quien llama. Las respuestas del agente no son fijas: aquí va lo que el agente suele contestar según [`agent/prompt.md`](../agent/prompt.md).
 
@@ -8,35 +8,28 @@ Es la misma historia de [`/llamada?prueba`](../src/datos/demo.ts) (Pedro, depto 
 
 - `/gobernanza` en modo **Demo** y «Reiniciar demo» en `/agenda`, para partir sin casos.
 - **`/tecnico` cerrado.** Así el técnico simulado confirma la hora a los 10 segundos. Con esa página abierta, alguien tiene que contestar ahí.
-- El prompt con la llamada corta (commit `7eea294`) tiene que estar subido con `pnpm run agente`. Si no, el agente repregunta y hace la encuesta, y la llamada pasa de 2:30.
+- El prompt de la llamada de dos minutos tiene que estar subido con `pnpm run agente` (se subió el 20/12). Si no, el agente repregunta, lee los datos dos veces y la llamada pasa de 2:00.
 - La llamada se hace desde **`/llamada`** en el computador, no por teléfono. Solo ahí corren los controles de cada frase.
 - En el proyector, **`/agenda`**: la ficha del caso se llena mientras se habla. El audio del computador tiene que oírse en la sala, y el micrófono tiene que captar solo a quien llama.
 - Nombres y teléfonos, siempre los del libreto. Motivo: la transcripción queda pública en `/conversaciones`.
 
 ## El libreto
 
-Los tiempos son aproximados: cada turno del agente demora 1 o 2 segundos en empezar.
+La meta es **2:00 como máximo, desde el saludo hasta el «chao» del agente**. Por eso Pedro cuenta todo en su primer turno: el problema, dónde está y sus datos. Así el agente no diagnostica ni pide datos, y pasa directo a confirmar. Quien llama contesta corto y no agrega nada. Los tiempos son aproximados: cada turno del agente demora 1 o 2 segundos en empezar, y la confirmación del técnico, unos 13.
 
 | Tiempo | Quien llama (Pedro) | Lo que suele hacer el agente |
 | --- | --- | --- |
 | 0:00 | (Toca «Llamar» y espera el saludo.) | Se presenta como el asistente virtual de postventa. |
-| 0:05 | «Oye, mira, llevo **tres semanas** con una mancha de humedad en el dormitorio y nadie me pesca. Llamé, mandé correo, nada. La mancha está cada vez más grande, ahora huele a hongo, y **tengo una guagua** durmiendo en esa pieza. ¡Esta wea no puede ser!» | Deja que se desahogue, valida la rabia y no se pone a la defensiva. |
-| 0:35 | «Está en el muro que da al baño, como a un metro del suelo. No está mojada, pero sí oscura. Y ventilamos todos los días, ¿ah?, no es que no ventilemos.» | Ya tiene el diagnóstico: no repregunta y pide los datos que faltan. |
-| 0:50 | «Pedro, soy el dueño del **depto 1204 del Edificio Mirador Ñuñoa**.» | Lee los datos de vuelta, el depto dígito por dígito, y pregunta si está bien. |
-| 1:05 | «Sí, todo bien.» | «Lo registro»: da el folio, la cobertura preliminar, que la urgencia es alta por la guagua y que la visita la haría Gasfitería Los Aromos, a través de la constructora. Pregunta qué día le acomoda. |
-| 1:25 | «¿Y cuándo van a venir? Porque la otra vez me dijeron que venían y **nadie llegó**.» | **No promete un plazo.** Vuelve a validar y pregunta qué día puede. |
-| 1:35 | «El **miércoles a las 11**.» | Busca horas y ofrece una sola: el miércoles 23 a las 11 con Rodrigo Salas, de Gasfitería Los Aromos. |
-| 1:45 | «Ya, dale.» | «Llamo a Rodrigo para confirmar», y espera en silencio la respuesta. |
-| 2:05 | (Espera callado.) | Confirma la visita del miércoles 23 a las 11 y aclara que la cobertura sigue pendiente de revisión. |
-| 2:20 | «Ya, eso. Gracias, chao.» | Se despide en una frase, sin encuesta, y corta. |
+| 0:05 | «Hola, soy Pedro, **dueño del depto 1204 del Edificio Mirador Ñuñoa**. Llevo **tres semanas** con una mancha de humedad en el dormitorio, en el muro que da al baño, y está mojada. Huele a hongo y **tengo una guagua**. Nadie me pesca. ¡Necesito que venga un técnico ya!» | Valida la rabia en una frase y lee los datos de vuelta una sola vez, el depto dígito por dígito. |
+| 0:30 | «Sí.» | «Lo registro»: da el folio, la empresa que haría la visita y que la cobertura queda pendiente de revisión. Pregunta qué día le acomoda. |
+| 0:50 | «El **miércoles a las 11**.» | Busca horas y ofrece esa sola, con el nombre de quien va y su empresa. |
+| 1:00 | «Dale.» | «Llamo a [técnico] para confirmar», y espera en silencio la respuesta. |
+| 1:20 | (Espera callado.) | Confirma la visita, aclara que la cobertura sigue pendiente de revisión y pregunta si hay algo más. |
+| 1:35 | «No, gracias. Chao.» | Se despide en una frase, sin encuesta, y corta antes de 1:45. |
 
-Si el agente hace una pregunta que no está en el libreto, contestar corto y con los mismos datos. Si la llamada se alarga, saltarse la frase de 1:25.
+Si el agente hace una pregunta que no está en el libreto, contestar con una palabra o con los mismos datos. No contar nada más: cada frase nueva alarga la llamada.
 
 **Al terminar, decir una frase:** «En el demo, la constructora y el técnico responden solos: eso es simulado. El registro, las reglas de garantía y la agenda son el código real, y la traza lo marca».
-
-### Opcional: si sobra tiempo
-
-En 0:35, antes de dar el diagnóstico: «Oye, ¿estoy hablando con una máquina?». El agente dice la verdad: es el asistente virtual de postventa. Agrega unos 6 segundos.
 
 ## Lo que no se puede decir
 

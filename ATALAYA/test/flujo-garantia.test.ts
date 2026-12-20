@@ -258,5 +258,5 @@ test("agendar dice de qué empresa es quien va", async () => {
     AHORA,
   );
   assert.equal(v.empresa, "Electro Quillay");
-  assert.match(aTexto(v.para_decir), /Daniela Fuentes, técnica electricista de Electro Quillay/);
+  assert.match(aTexto(v.para_decir), /con Daniela Fuentes, de Electro Quillay/);
 });

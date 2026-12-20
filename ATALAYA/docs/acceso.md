@@ -98,7 +98,7 @@ Dónde salen firmados (si hay `ENLACES_SECRET`): el correo con la orden al subco
 
 | Actor                            | Dispositivo              | Cómo entra                                                                                 |
 | -------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| Ejecutivo de postventa           | Computador de la oficina | Access con Google/Microsoft 365 de la empresa: `/agenda`, `/chat`, `/panel`, `/gobernanza` |
+| Ejecutivo de postventa           | Computador de la oficina | Access con Google/Microsoft 365 de la empresa: `/agenda`, `/chat`, `/traza`, `/gobernanza` |
 | Jefatura de postventa            | Computador o celular     | Access con la cuenta de la empresa; todo, incluidas `/gobernanza` y `/activacion`          |
 | Administración del edificio      | Computador o celular     | Access con código por correo; `/incidentes`                                                |
 | Constructora                     | Computador               | Access con su dominio (código por correo o su IdP); `/constructora` y su chat              |

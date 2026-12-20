@@ -6,15 +6,16 @@ La demo usa solo datos ficticios. Antes de cargar datos personales reales hacen 
 
 ## Qué funciona hoy y dónde
 
-| Pieza                                                    | Local (`pnpm run dev`)                                                                                   | Simulado                                                   | Probado con proveedor                              |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
-| Modos, pausas, permisos, protocolos y reglas versionadas | Sí (`/gobernanza`)                                                                                       | —                                                          | No aplica                                          |
-| Filtro de tres decisiones y bandeja de la constructora   | Sí (`/constructora`)                                                                                     | La respuesta de la constructora se da en la página         | No                                                 |
-| Incidentes, contacto preventivo y ruta de gas            | Sí (`/incidentes`)                                                                                       | Los envíos quedan en la bandeja del demo                   | No                                                 |
-| Importación por CSV con errores por fila                 | Sí (`/activacion`)                                                                                       | —                                                          | No aplica                                          |
-| Llamada de voz del agente                                | El guion de `/llamada?prueba`                                                                            | Sin ElevenLabs                                             | Solo en el despliegue con ElevenLabs               |
-| SMS y WhatsApp                                           | En piloto (edificios habilitados) o producción, con Twilio y telefonía verificada (`docs/mensajeria.md`) | Bandeja del demo (`/api/bandeja`); sin Twilio, cola manual | Con `fetch` simulado; **no** contra la cuenta real |
-| Correo                                                   | No sale                                                                                                  | Bandeja del demo; en piloto, cola manual                   | **No**: sin proveedor de correo                    |
+| Pieza                                                    | Local (`pnpm run dev`)                                                                                   | Simulado                                                                                             | Probado con proveedor                                    |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Modos, pausas, permisos, protocolos y reglas versionadas | Sí (`/gobernanza`)                                                                                       | —                                                                                                    | No aplica                                                |
+| Filtro de tres decisiones y bandeja de la constructora   | Sí (`/constructora`)                                                                                     | En modo demo la aceptación es simulada e inmediata; fuera del demo responde una persona en la página | No                                                       |
+| Incidentes, contacto preventivo y ruta de gas            | Sí (`/incidentes`)                                                                                       | Los envíos quedan en la bandeja del demo                                                             | No                                                       |
+| Importación por CSV con errores por fila                 | Sí (`/activacion`)                                                                                       | —                                                                                                    | No aplica                                                |
+| Llamada de voz del agente                                | El guion de `/llamada?prueba`                                                                            | Sin ElevenLabs                                                                                       | Solo en el despliegue con ElevenLabs                     |
+| Ficha en vivo y juez de troleo de `/llamada`             | Con `ANTHROPIC_API_KEY`; sin ella, lo confirmado y reglas fijas                                          | Las pruebas usan un Claude simulado                                                                  | A confirmar por el equipo: el repositorio no lo registra |
+| SMS y WhatsApp                                           | En piloto (edificios habilitados) o producción, con Twilio y telefonía verificada (`docs/mensajeria.md`) | Bandeja del demo (`/api/bandeja`); sin Twilio, cola manual                                           | Con `fetch` simulado; **no** contra la cuenta real       |
+| Correo                                                   | No sale                                                                                                  | Bandeja del demo; en piloto, cola manual                                                             | **No**: sin proveedor de correo                          |
 
 Ningún canal se declara listo sin una prueba de extremo a extremo con un destinatario interno autorizado.
 
@@ -44,7 +45,7 @@ Con Cloudflare Access, el actor sale de la cuenta y `x-actor` se ignora (`docs/a
 ## 2. Configuración
 
 - `wrangler.jsonc`: `NOMBRE_INMOBILIARIA`, `NOMBRE_AGENTE` y `PRECIOS` (opcional, para la traza de costos).
-- Secretos: `pnpm exec wrangler secret put TOOLS_SECRET` y `ELEVENLABS_WEBHOOK_SECRET`. Nunca en el repositorio ni en el chat.
+- Secretos: `pnpm exec wrangler secret put TOOLS_SECRET` y `ELEVENLABS_WEBHOOK_SECRET`. Opcionales: `ENLACES_SECRET` (enlaces firmados, `docs/acceso.md`), `ANTHROPIC_API_KEY` (ficha en vivo, juez de troleo y revisión de fotos) y `TWILIO_AUTH_TOKEN` (`docs/mensajeria.md`). Nunca en el repositorio ni en el chat.
 - D1, antes del primer despliegue: `pnpm exec wrangler d1 create atalaya`, pon el `database_id` que entrega en `wrangler.jsonc` y aplica las migraciones con `pnpm exec wrangler d1 migrations apply atalaya --remote` (comentario de `wrangler.example.jsonc`). Pide permiso antes: toca producción.
 - En `/gobernanza` (como jefatura), revisa las reglas vigentes. Cada cambio pide motivo y crea una versión nueva; la anterior se puede restaurar.
 
@@ -69,7 +70,7 @@ En `/activacion`, importa en este orden: `proyectos`, `equipo`, `subcontratos`, 
 
 1. **Piloto** con un solo edificio habilitado: el mismo `POST` con `"modo":"piloto"` y `"edificios":["…"]`. Los demás quedan `fuera_de_piloto`.
 2. Sin telefonía verificada, todo va a la **cola de gestión manual**, etiquetado como no enviado. Un ejecutivo lo gestiona a mano.
-3. Amplía edificio por edificio y, al final, pasa a **Producción** en `/gobernanza` (todos los edificios), mirando en `/panel` y `/traza` las devoluciones de la constructora, los contactos útiles y las urgencias.
+3. Amplía edificio por edificio y, al final, pasa a **Producción** en `/gobernanza` (todos los edificios), mirando en `GET /api/panel` (JSON: la pantalla `/panel` todavía no lo dibuja) y en `/traza` las devoluciones de la constructora, los contactos útiles y las urgencias.
 
 Atención: el cambio de modo pide permiso, motivo y, en piloto, al menos un edificio, pero no revisa los requisitos de `/activacion`. Revisarlos antes de cada paso es tarea de la jefatura.
 

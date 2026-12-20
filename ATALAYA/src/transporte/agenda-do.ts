@@ -486,16 +486,16 @@ export class AgendaDO extends DurableObject<Env> {
       salida: () => this.bandeja(),
       llamada: () => this.llamada(),
       conJuez: claveAnthropic(this.env) !== null,
+      llamandoTecnico: (ahora) => this.consultas().enCurso(ahora),
     });
   }
 
-  /** El veredicto del juez de troleo (null: Claude no respondió y deciden las reglas fijas). */
-  async juicioLlamada(id: string, frase: Mensaje, juicio: Juicio | null): Promise<void> {
-    await this.protocolo().alJuicio(id, frase, juicio, new Date());
-  }
-
-  /** El aviso del juez que el celular todavía no recibió (lo pide cada 2 s durante la llamada). */
-  async controlPendiente(id: string) {
+  /**
+   * El juez de troleo. Con `frase`, guarda su veredicto (null: Claude no respondió y deciden las
+   * reglas fijas). Sin `frase`, entrega el aviso que el celular todavía no recibió.
+   */
+  async juez(id: string, frase?: Mensaje, juicio: Juicio | null = null) {
+    if (frase) return this.protocolo().alJuicio(id, frase, juicio, new Date());
     return this.protocolo().pendiente(id, new Date());
   }
 

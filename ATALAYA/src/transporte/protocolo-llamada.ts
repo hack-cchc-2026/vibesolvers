@@ -36,6 +36,11 @@ export interface DepsProtocolo {
   trazador: () => Trazador;
   salida: () => SalidaControlada;
   llamada: () => LlamadaEnVivo;
+  /**
+   * Si el agente está llamando a un técnico. Mientras, el silencio no cuenta.
+   * Motivo: el agente espera callado la respuesta del técnico, hasta un minuto.
+   */
+  llamandoTecnico?: (ahora: Date) => Promise<boolean>;
   /** Si Claude juzga el troleo (hay ANTHROPIC_API_KEY). Sin juez, deciden las reglas fijas. */
   conJuez?: boolean;
 }
@@ -84,6 +89,7 @@ export class ProtocoloLlamada {
   /** 25 s sin que nadie hable: aviso, y pasado el máximo, corte. */
   async silencio(llamada: Llamada, ahora: Date): Promise<AccionLlamada | null> {
     if (llamada.crisis || llamada.corte) return llamada.ultimoControl ?? null;
+    if (await this.d.llamandoTecnico?.(ahora)) return null;
     const p = protocolosVigentes();
     const r = revisarSilencio(llamada.control ?? CONTROL_INICIAL, p.avisos_max);
     return this.aplicar(llamada, r, p.avisos_max, ahora);

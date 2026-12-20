@@ -207,3 +207,23 @@ test("si Claude no responde, la frase se revisa con las reglas; tras un corte, e
   await protocolo.alJuicio("j-2", usuario("más"), { veredicto: "troll", motivo: "burla" }, AHORA);
   assert.equal(await protocolo.pendiente("j-2", AHORA), null);
 });
+
+test("mientras el agente llama al técnico, el silencio no cuenta; después sí", async () => {
+  fijarProtocolos(PROTOCOLOS_INICIALES);
+  const almacen = almacenEnMemoria();
+  const vivo = new LlamadaEnVivo(almacen);
+  let llamando = true;
+  const protocolo = new ProtocoloLlamada({
+    almacen,
+    trazador: () => new Trazador(almacen, PRECIOS_POR_DEFECTO),
+    salida: () => new SalidaControlada(almacen, new Gobernanza(almacen)),
+    llamada: () => vivo,
+    llamandoTecnico: () => Promise.resolve(llamando),
+  });
+  await vivo.evento({ llamada_id: "s-1", tipo: "inicio" }, AHORA);
+  const l = await vivo.deId("s-1");
+  assert.ok(l);
+  assert.equal(await protocolo.silencio(l, AHORA), null);
+  llamando = false;
+  assert.equal((await protocolo.silencio(l, AHORA))?.accion, "advertir");
+});

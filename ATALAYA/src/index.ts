@@ -319,11 +319,13 @@ async function atender(
       // Claude juzga el troleo en segundo plano: el aviso llega por /api/llamada/control.
       ctx.waitUntil(
         juez(mensajes)
-          .then((juicio) => agenda.juicioLlamada(id, frase, juicio))
+          .then(async (juicio) => {
+            await agenda.juez(id, frase, juicio);
+          })
           .catch(async (e: unknown) => {
             // Claude caído o lento: la frase se revisa con las reglas fijas.
             console.error("juez", e);
-            await agenda.juicioLlamada(id, frase, null);
+            await agenda.juez(id, frase, null);
           }),
       );
     }
@@ -334,7 +336,7 @@ async function atender(
   // /llamada pregunta cada 2 s si el juez de troleo dejó un aviso o un corte.
   if (request.method === "GET" && url.pathname === "/api/llamada/control") {
     const id = url.searchParams.get("llamada_id") ?? "";
-    return json({ ok: true, control: id ? await agenda.controlPendiente(id.slice(0, 64)) : null });
+    return json({ ok: true, control: id ? await agenda.juez(id.slice(0, 64)) : null });
   }
 
   if (

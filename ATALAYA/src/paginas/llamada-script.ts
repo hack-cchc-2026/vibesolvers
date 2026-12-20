@@ -201,6 +201,8 @@ function vigilarSilencio() {
     if (colgada) { clearInterval(vigia); return; }
     tic++;
     if (tic % 2 === 0) consultarJuez();
+    // Mientras habla el agente no hay silencio: los 25 s cuentan desde que termina de hablar.
+    if (modo === "speaking") ultimaFrase = Date.now();
     if (Date.now() - ultimaFrase < SILENCIO_MS) return;
     ultimaFrase = Date.now();
     const id = llamadaActual;

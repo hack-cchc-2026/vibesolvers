@@ -146,7 +146,7 @@ test("limpiarNotas deja solo campos conocidos, sin vacíos, y normaliza la urgen
   assert.deepEqual(limpiarNotas({ cliente: "Cliente", animo: "molesto" }), { animo: "molesto" });
 });
 
-test("leerRespuesta acepta el objeto de Workers AI o texto con JSON adentro", () => {
+test("leerRespuesta acepta un objeto con response o texto con JSON adentro", () => {
   assert.deepEqual(leerRespuesta({ response: { cliente: "Ana", animo: "molesta" } }), {
     cliente: "Ana",
     animo: "molesta",

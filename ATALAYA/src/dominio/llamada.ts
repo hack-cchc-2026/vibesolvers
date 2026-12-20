@@ -52,6 +52,11 @@ export interface Llamada {
    * Motivo: la frase repetida no vuelve a pasar por los protocolos.
    */
   ultimoControl?: AccionLlamada | null;
+  /**
+   * Un aviso o corte del juez de troleo que el celular todavía no recibió.
+   * Motivo: el juez decide en segundo plano. El aviso va en la próxima respuesta o consulta.
+   */
+  pendiente?: AccionLlamada | null;
   /** El último evento que llegó del navegador (frase, silencio, conexión). */
   ultimaActividad?: string;
 }
@@ -100,6 +105,8 @@ export type Resultado =
       control?: AccionLlamada | null;
       /** La frase ya había llegado: es un reintento del navegador. */
       repetido?: boolean;
+      /** Una frase nueva de quien llama que el juez de troleo tiene que revisar. */
+      juzgar?: Mensaje;
     }
   | { ok: false; error: string };
 
@@ -295,7 +302,7 @@ export class LlamadaEnVivo {
   /** Anota en la llamada la crisis, el conteo de la defensa contra loops o el corte. */
   async marcar(
     id: string,
-    cambios: Partial<Pick<Llamada, "crisis" | "control" | "corte" | "ultimoControl">>,
+    cambios: Partial<Pick<Llamada, "crisis" | "control" | "corte" | "ultimoControl" | "pendiente">>,
     ahora: Date,
   ): Promise<void> {
     const llamada = await this.deId(id);

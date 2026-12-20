@@ -15,7 +15,7 @@ Fecha de esta evaluación y de todas las fuentes consultadas: **19-12-2026**.
 
 ## 1. Herramientas evaluadas
 
-Antes de elegir hay que tener claro el contexto. **El LLM no lo llama el Worker, lo llama ElevenLabs** (custom LLM → Claude). El Worker solo ve las tools (`/tools/*`), los eventos de `/llamada`, la ficha en vivo (Workers AI) y, al final de la llamada, el post-call webhook. No usamos LangChain ni LangGraph. El Worker corre en workerd (no en Node), con un Durable Object (`AgendaDO`) que ya guarda el estado del demo.
+Antes de elegir hay que tener claro el contexto. **El LLM no lo llama el Worker, lo llama ElevenLabs** (custom LLM → Claude). El Worker solo ve las tools (`/tools/*`), los eventos de `/llamada`, la ficha en vivo y el juez de troleo (los dos con Claude) y, al final de la llamada, el post-call webhook. No usamos LangChain ni LangGraph. El Worker corre en workerd (no en Node), con un Durable Object (`AgendaDO`) que ya guarda el estado del demo.
 
 | Herramienta                                                              | Qué trazaría aquí                                                                                                                  | Esfuerzo de integración                                                                                                                                      | Costo (dic-2026)                                                                                                 | Dónde quedan los datos                                                                                   | Ley 19.628 / 21.719                                                                                                                                |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,13 +71,13 @@ Los costos se calculan con una tabla de precios que se cambia sin tocar código 
 | `voz_usd_por_minuto`                              | 0,08            | ElevenLabs Agents, minuto adicional en todos los planes                                |
 | `llm_usd_por_millon_entrada` / `_salida`          | 2 / 10          | Claude Sonnet 5.5 (Haiku 5.5: 0,10 / 0,50; Opus 5.5: 4 / 20). Con otro `LLM`, ajústalo |
 | `llm_tokens_prompt`                               | 4000            | Tamaño aproximado del prompt del agente, para estimar cuando no hay uso medido         |
-| `workers_ai_usd_por_mil_neuronas`                 | 0,011           | Workers AI (las primeras 10.000 neuronas diarias son gratis; no se descuentan)         |
-| `workers_ai_neuronas_por_mil_entrada` / `_salida` | 31,876 / 50,488 | Modelo de la ficha en vivo (mistral-small-3.1-24b)                                     |
+| `ficha_usd_por_millon_entrada` / `_salida`        | 0,10 / 0,50     | Claude Haiku 5.5, el modelo de la ficha en vivo                                        |
 | `clp_por_usd`                                     | 950             | Solo para mostrar en pesos                                                             |
 
 - **Voz**: `metadata.call_duration_secs` del webhook × precio por minuto.
 - **LLM**: si el webhook trae `charging.llm_usage` se usan esos tokens (en la traza dice «medido por ElevenLabs»). Si no, se estima desde la transcripción: en cada turno del agente se suma el prompt más la historia como entrada y el turno como salida (en la traza dice «estimado»).
-- **Workers AI**: se cuentan los caracteres que entran y salen de la ficha en vivo durante la llamada (≈4 caracteres por token) y se anotan como un costo al terminarla.
+- **Ficha en vivo**: se cuentan los caracteres que entran y salen de la ficha en vivo durante la llamada (≈4 caracteres por token) y se anotan como un costo al terminarla.
+- **Juez de troleo**: Claude Sonnet 5.5 revisa cada frase de quien llama. Su costo todavía no entra en la traza. A precio de lista son unos US$0,005 por frase (≈1.000 tokens de entrada y ≈300 de salida, contando lo que piensa).
 - **Por reclamo resuelto**: costo total ÷ reclamos con visita agendada, cierre o resueltos en la llamada.
 
 Ejemplo de `PRECIOS` para usar Haiku 5.5 con dólar a 940:
@@ -178,7 +178,7 @@ La Ley 21.719 debía entrar en vigor el 01-12-2026. La **Ley 21.855** (D.O. 23-1
 
 ## 8. Limitaciones y lo que no está confirmado
 
-- **Costos estimados vs. medidos**: si el webhook no trae `charging.llm_usage`, el costo del LLM es una estimación desde la transcripción. No está confirmado si ElevenLabs llena ese campo (o cobra LLM) cuando se usa un custom LLM. Hay que revisarlo en la primera llamada real (`metadata.charging.llm_charge`). Workers AI siempre es estimado.
+- **Costos estimados vs. medidos**: si el webhook no trae `charging.llm_usage`, el costo del LLM es una estimación desde la transcripción. No está confirmado si ElevenLabs llena ese campo (o cobra LLM) cuando se usa un custom LLM. Hay que revisarlo en la primera llamada real (`metadata.charging.llm_charge`). La ficha en vivo siempre es estimada.
 - **AI Gateway**: el endpoint `/compat` está marcado como _deprecated_ para integraciones nuevas, aunque Cloudflare dice que sigue funcionando. Se infiere, sin confirmar, que ElevenLabs agrega `/chat/completions` a la URL del custom LLM, como hace hoy con `api.anthropic.com/v1`. Si fallara, se vuelve atrás borrando `LLM_URL`.
 - **Correlación del gateway por conversación**: no es posible sin la opción B (ver sección 2).
 - **Resumen de la llamada**: lo escribe ElevenLabs en texto libre y podría incluir un nombre. Se guarda recortado a 600 caracteres. Si se quiere cero datos personales en la traza, se puede dejar de guardar.
@@ -206,7 +206,6 @@ La Ley 21.719 debía entrar en vigor el 01-12-2026. La **Ley 21.855** (D.O. 23-1
 - Workers Traces: https://developers.cloudflare.com/workers/observability/traces/
 - Exportar OTLP desde Workers: https://developers.cloudflare.com/workers/observability/exporting-opentelemetry-data/
 - Tail Workers: https://developers.cloudflare.com/workers/observability/logs/tail-workers/
-- Workers AI, precios: https://developers.cloudflare.com/workers-ai/platform/pricing/
 - Anthropic, precios: https://platform.claude.com/docs/en/about-claude/pricing
 - Anthropic, capa compatible con OpenAI (sin prompt caching): https://platform.claude.com/docs/en/api/openai-sdk
 - LangSmith, precios: https://www.langchain.com/pricing · Workers: https://support.langchain.com/articles/1885761495-how-do-i-use-langsmith-tracing-with-cloudflare-workers · OTel: https://docs.langchain.com/langsmith/trace-with-opentelemetry

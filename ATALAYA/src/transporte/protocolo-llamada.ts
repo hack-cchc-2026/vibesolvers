@@ -4,7 +4,9 @@
 // el máximo, corta. AgendaDO solo llama a este módulo.
 
 import {
+  aplicarJuicio,
   CONTROL_INICIAL,
+  juicioPorReglas,
   revisarFrase,
   revisarSilencio,
   type AccionLlamada,
@@ -19,7 +21,8 @@ import {
   type Crisis,
   type TipoCrisis,
 } from "../dominio/crisis.ts";
-import type { Llamada, LlamadaEnVivo } from "../dominio/llamada.ts";
+import type { Juicio } from "../dominio/juez-llamada.ts";
+import type { Llamada, LlamadaEnVivo, Mensaje } from "../dominio/llamada.ts";
 import type { PostLlamada } from "../dominio/postllamada.ts";
 import { protocolosVigentes } from "../dominio/protocolos.ts";
 import type { EstadoSalida, SalidaControlada } from "../dominio/salida.ts";
@@ -33,6 +36,8 @@ export interface DepsProtocolo {
   trazador: () => Trazador;
   salida: () => SalidaControlada;
   llamada: () => LlamadaEnVivo;
+  /** Si Claude juzga el troleo (hay ANTHROPIC_API_KEY). Sin juez, deciden las reglas fijas. */
+  conJuez?: boolean;
 }
 
 /** Las crisis ya activadas: clave → estado de su alerta. */
@@ -104,8 +109,68 @@ export class ProtocoloLlamada {
     if (llamada.corte) return llamada.ultimoControl ?? null;
     const p = protocolosVigentes();
     const anteriores = llamada.mensajes.slice(0, -1);
-    const r = revisarFrase(nueva, anteriores, llamada.control ?? CONTROL_INICIAL, p.avisos_max);
+    const r = revisarFrase(
+      nueva,
+      anteriores,
+      llamada.control ?? CONTROL_INICIAL,
+      p.avisos_max,
+      this.d.conJuez ?? false,
+    );
     return this.aplicar(llamada, r, p.avisos_max, ahora);
+  }
+
+  /**
+   * El veredicto del juez sobre una frase de quien llama. Con `juicio` null, Claude no
+   * respondió y la frase se revisa con las reglas fijas.
+   * Atención: el aviso queda pendiente. El celular lo recibe en la próxima respuesta o consulta.
+   * Motivo: el juez decide en segundo plano, después de responder la frase.
+   */
+  async alJuicio(id: string, frase: Mensaje, juicio: Juicio | null, ahora: Date): Promise<void> {
+    const llamada = await this.d.llamada().deId(id);
+    // Con crisis, corte o la llamada ya colgada, el juez llega tarde: no cuenta.
+    if (!llamada || llamada.crisis || llamada.corte || llamada.estado === "terminada") return;
+    if (frase.fuente !== "user") return;
+    const decidio = juicio ? "claude" : "reglas";
+    const j = juicio ?? juicioPorReglas(frase.texto);
+    const p = protocolosVigentes();
+    const r = aplicarJuicio(llamada.control ?? CONTROL_INICIAL, j, p.avisos_max);
+    const control = await this.aplicar(llamada, r, p.avisos_max, ahora, {
+      motivo: j.motivo,
+      frase: frase.texto.slice(0, 200),
+      decidio,
+    });
+    if (control) await this.d.llamada().marcar(id, { pendiente: control }, ahora);
+  }
+
+  /**
+   * Lo que vuelve a /llamada después de un evento: la decisión nueva o, sin ella, el aviso
+   * pendiente del juez. Con una frase nueva de quien llama, también la frase que el juez revisa.
+   * Atención: `llamada` es de antes de revisar. La crisis o el corte de esta frase están en `control`.
+   */
+  async respuesta(
+    tipo: unknown,
+    llamada: Llamada,
+    control: AccionLlamada | null,
+    ahora: Date,
+  ): Promise<{ control?: AccionLlamada; juzgar?: Mensaje }> {
+    const ultima = llamada.mensajes.at(-1);
+    const termina = control?.accion === "crisis" || control?.accion === "cortar";
+    const juzgar =
+      tipo === "mensaje" &&
+      ultima?.fuente === "user" &&
+      !termina &&
+      !llamada.crisis &&
+      !llamada.corte;
+    const entregar = control ?? (await this.pendiente(llamada.id, ahora));
+    return { ...(entregar ? { control: entregar } : {}), ...(juzgar ? { juzgar: ultima } : {}) };
+  }
+
+  /** El aviso pendiente del juez, una sola vez: se borra al entregarlo. */
+  async pendiente(id: string, ahora: Date): Promise<AccionLlamada | null> {
+    const llamada = await this.d.llamada().deId(id);
+    const control = llamada?.pendiente ?? null;
+    if (control) await this.d.llamada().marcar(id, { pendiente: null }, ahora);
+    return control;
   }
 
   /** Guarda la decisión de la defensa en la llamada y deja el aviso o el corte en la traza. */
@@ -114,6 +179,7 @@ export class ProtocoloLlamada {
     r: { decision: DecisionControl; estado: EstadoControl },
     max: number,
     ahora: Date,
+    juez?: { motivo: string; frase: string; decidio: "claude" | "reglas" },
   ): Promise<AccionLlamada | null> {
     const corte = r.decision.accion === "cortar" ? r.decision.motivo : null;
     const control = r.decision.accion === "seguir" ? null : r.decision;
@@ -121,6 +187,8 @@ export class ProtocoloLlamada {
       .llamada()
       .marcar(llamada.id, { control: r.estado, corte, ultimoControl: control }, ahora);
     if (!control) return null;
+    const porque = juez?.motivo ? `: ${juez.motivo}` : "";
+    const quien = juez ? (juez.decidio === "claude" ? " · decidió Claude" : " · reglas fijas") : "";
     await this.d.trazador().evento(
       {
         actor: "sistema",
@@ -128,9 +196,13 @@ export class ProtocoloLlamada {
         conversacion_id: llamada.id,
         resumen:
           control.accion === "cortar"
-            ? `Defensa de la llamada: se cortó después de ${String(max)} avisos (${MOTIVO[control.motivo]})`
-            : `Defensa de la llamada: aviso ${String(control.aviso)} de ${String(control.max)} (${MOTIVO[control.motivo]})`,
-        datos: { accion: control.accion, motivo: control.motivo },
+            ? `Defensa de la llamada: se cortó después de ${String(max)} avisos (${MOTIVO[control.motivo]}${porque})${quien}`
+            : `Defensa de la llamada: aviso ${String(control.aviso)} de ${String(control.max)} (${MOTIVO[control.motivo]}${porque})${quien}`,
+        datos: {
+          accion: control.accion,
+          motivo: control.motivo,
+          ...(juez ? { detalle: juez.motivo, frase: juez.frase, decidio: juez.decidio } : {}),
+        },
       },
       ahora,
     );

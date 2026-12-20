@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-labelledby="t d" font-family="'Instrument Sans','Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif">
 <title id="t">Arquitectura de ATALAYA</title>
-<desc id="d">El propietario habla con el agente de voz en ElevenLabs. Cada tool pasa por el guardián antes de llegar al Worker en Cloudflare, que consulta las reglas de dominio, guarda el estado en un Durable Object con SQLite, envía mensajes por la salida controlada y usa Workers AI para la ficha en vivo. Claude visión revisa fotos de forma preliminar. Un segundo agente llama al técnico para confirmar la hora.</desc>
+<desc id="d">El propietario habla con el agente de voz en ElevenLabs. Cada tool pasa por el guardián antes de llegar al Worker en Cloudflare, que consulta las reglas de dominio, guarda el estado en un Durable Object con SQLite, envía mensajes por la salida controlada y usa Claude para la ficha en vivo (Haiku) y para juzgar el troleo (Sonnet). Claude visión revisa fotos de forma preliminar. Un segundo agente llama al técnico para confirmar la hora.</desc>
 <defs><marker id="f" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8z" fill="#7a6ca3"/></marker></defs>
 <rect x="480" y="1" width="479" height="411" rx="14" fill="#1a1330" stroke="#51447a" stroke-width="1.2"/>
 <text x="500" y="31" font-size="14" fill="#bdb4d2">Cloudflare, una instalación por inmobiliaria</text>
@@ -47,9 +47,9 @@
 <text x="760" y="272.0" font-size="13.5" fill="#33275c">Modo, pausa y permiso</text>
 <text x="760" y="291.0" font-size="13.5" fill="#33275c">antes de cada mensaje</text>
 <rect x="744" y="318" width="200" height="74" rx="10" fill="#5b49e4"/>
-<text x="760" y="341.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Workers AI</text>
-<text x="760" y="362.0" font-size="13.5" fill="#e4e0ff">Ficha de la llamada</text>
-<text x="760" y="381.0" font-size="13.5" fill="#e4e0ff">en vivo</text>
+<text x="760" y="341.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Claude</text>
+<text x="760" y="362.0" font-size="13.5" fill="#e4e0ff">Ficha en vivo (Haiku)</text>
+<text x="760" y="381.0" font-size="13.5" fill="#e4e0ff">juez de troleo (Sonnet)</text>
 <rect x="744" y="424" width="200" height="74" rx="10" fill="#5b49e4"/>
 <text x="760" y="447.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Claude visión</text>
 <text x="760" y="468.0" font-size="13.5" fill="#e4e0ff">Revisión preliminar de</text>

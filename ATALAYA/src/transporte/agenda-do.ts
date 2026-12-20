@@ -30,7 +30,8 @@ import {
   ordenDeTrabajo,
   reporteCsv,
 } from "../dominio/documentos.ts";
-import { LlamadaEnVivo, type Notas, type Resultado } from "../dominio/llamada.ts";
+import { LlamadaEnVivo, type Mensaje, type Notas, type Resultado } from "../dominio/llamada.ts";
+import type { Juicio } from "../dominio/juez-llamada.ts";
 import { llamadaPara, vistaTelefono } from "../dominio/telefono.ts";
 import { aTexto, texto } from "../dominio/texto.ts";
 import { leerPrecios } from "../dominio/costos.ts";
@@ -65,7 +66,7 @@ import {
 import type { ValidacionFoto } from "../dominio/vision.ts";
 import { recibirEntrante, type Entrante } from "../dominio/mensajeria-entrante.ts";
 import { avisosAlChat, contactosDelChat, entornoChat, visitasDe } from "./chat-do.ts";
-import { nombreAgente } from "./entorno.ts";
+import { claveAnthropic, nombreAgente } from "./entorno.ts";
 import { configTwilio, proveedorTwilio } from "./twilio.ts";
 import { Coordinador, TAREAS_AUTOMATICAS } from "./coordinador.ts";
 import { Guardia } from "./guardia.ts";
@@ -484,7 +485,18 @@ export class AgendaDO extends DurableObject<Env> {
       trazador: () => this.trazador(),
       salida: () => this.bandeja(),
       llamada: () => this.llamada(),
+      conJuez: claveAnthropic(this.env) !== null,
     });
+  }
+
+  /** El veredicto del juez de troleo (null: Claude no respondió y deciden las reglas fijas). */
+  async juicioLlamada(id: string, frase: Mensaje, juicio: Juicio | null): Promise<void> {
+    await this.protocolo().alJuicio(id, frase, juicio, new Date());
+  }
+
+  /** El aviso del juez que el celular todavía no recibió (lo pide cada 2 s durante la llamada). */
+  async controlPendiente(id: string) {
+    return this.protocolo().pendiente(id, new Date());
   }
 
   /** /tools/alerta-crisis: el agente activa el protocolo de crisis. */
@@ -817,19 +829,15 @@ export class AgendaDO extends DurableObject<Env> {
 
   async eventoLlamada(body: Record<string, unknown>): Promise<Resultado> {
     const ahora = new Date();
-    // En modo prueba no hay agente que llame a las tools: el celular avisa cuándo
-    // registraría el reclamo y se hace aquí con datos fijos (la visita: simularVisita).
-    if (body.tipo === "simular_reclamo") {
-      const actual = await this.llamada().deId(texto(body.llamada_id, 64));
-      if (!actual?.prueba) return { ok: false, error: "Solo en llamadas de prueba" };
-      await reclamoDelGuion((r, b) => this.tool(r, b), actual.id);
-      return { ok: true, llamada: actual, extraer: false };
-    }
-    // /llamada avisa el id que ElevenLabs le dio a la conversación (para el webhook post-llamada).
-    if (body.tipo === "conversacion") {
+    // «conversacion»: /llamada avisa el id que ElevenLabs le dio a la conversación (para el webhook).
+    // «simular_reclamo»: en modo prueba no hay agente que llame a las tools. El celular avisa
+    // cuándo registraría el reclamo y se hace aquí con datos fijos (la visita: simularVisita).
+    if (body.tipo === "conversacion" || body.tipo === "simular_reclamo") {
       const actual = await this.llamada().deId(texto(body.llamada_id, 64));
       if (!actual) return { ok: false, error: "No es una llamada en curso" };
-      await this.trazador().llamada(body, ahora);
+      if (body.tipo === "conversacion") await this.trazador().llamada(body, ahora);
+      else if (!actual.prueba) return { ok: false, error: "Solo en llamadas de prueba" };
+      else await reclamoDelGuion((r, b) => this.tool(r, b), actual.id);
       return { ok: true, llamada: actual, extraer: false };
     }
     const r = await this.llamada().evento(body, ahora);
@@ -843,7 +851,7 @@ export class AgendaDO extends DurableObject<Env> {
     // Atención: se guarda después de revisar, para que D1 tenga la crisis y el corte.
     if (body.tipo === "mensaje" || body.tipo === "fin")
       await this.conversaciones().guardar(r.llamada, ahora);
-    return control ? { ...r, control } : r;
+    return { ...r, ...(await this.protocolo().respuesta(body.tipo, r.llamada, control, ahora)) };
   }
 
   async guardarNotas(id: string, basadoEn: number, notas: Notas): Promise<boolean> {

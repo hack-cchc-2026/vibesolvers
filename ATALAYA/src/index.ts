@@ -2,7 +2,6 @@
 // Durable Object (src/transporte/agenda-do.ts) y la lógica en src/dominio/.
 
 import { FINALES, TODOS } from "./dominio/consultas.ts";
-import { extraerNotas } from "./dominio/notas-ia.ts";
 import type { RespuestaTool } from "./dominio/tipos.ts";
 import { crisisEnTool, type Control, type Veredicto } from "./dominio/guardian.ts";
 import { errorParaAgente, FALLA_TECNICA, sinExcepciones, TOOLS } from "./dominio/tools.ts";
@@ -18,6 +17,8 @@ import { expedienteEnMarkdown } from "./dominio/expediente.ts";
 import { paginaTecnico } from "./paginas/tecnico.ts";
 import type { AgendaDO } from "./transporte/agenda-do.ts";
 import { nombreAgente } from "./transporte/entorno.ts";
+import { juezLlamada } from "./transporte/juez-claude.ts";
+import { extractorNotas } from "./transporte/notas-claude.ts";
 import type { Respaldo } from "./transporte/mantenimiento.ts";
 import { stubConReintentos } from "./transporte/reintentos.ts";
 import { descarga, html, json, leerObjeto, mismoSecreto } from "./transporte/http.ts";
@@ -297,21 +298,43 @@ async function atender(
     const body = await leerObjeto(request);
     if (!body) return json({ ok: false, error: "El cuerpo debe ser un objeto JSON" }, 400);
     const r = await agenda.eventoLlamada(body);
-    if (r.ok && r.extraer) {
+    const extraer = extractorNotas(env);
+    if (r.ok && r.extraer && extraer) {
       const { id, mensajes } = r.llamada;
-      // Las notas se sacan en segundo plano: la respuesta al celular no espera a la IA.
+      // Las notas se sacan en segundo plano con Claude: la respuesta al celular no espera a la IA.
       ctx.waitUntil(
-        extraerNotas(env.AI, mensajes)
+        extraer(mensajes)
           .then((notas) => agenda.guardarNotas(id, mensajes.length, notas))
           .catch(async (e: unknown) => {
-            // Workers AI caído o lento: la ficha sigue con lo confirmado y lo muestra.
+            // Claude caído o lento: la ficha sigue con lo confirmado y lo muestra.
             console.error("notas", e);
             await agenda.notasFallaron(id);
           }),
       );
     }
+    const juez = juezLlamada(env);
+    if (r.ok && r.juzgar && juez) {
+      const { id, mensajes } = r.llamada;
+      const frase = r.juzgar;
+      // Claude juzga el troleo en segundo plano: el aviso llega por /api/llamada/control.
+      ctx.waitUntil(
+        juez(mensajes)
+          .then((juicio) => agenda.juicioLlamada(id, frase, juicio))
+          .catch(async (e: unknown) => {
+            // Claude caído o lento: la frase se revisa con las reglas fijas.
+            console.error("juez", e);
+            await agenda.juicioLlamada(id, frase, null);
+          }),
+      );
+    }
     // Lo que piden los protocolos (aviso, corte o crisis) vuelve a /llamada en la respuesta.
     return json(r.ok ? { ok: true, control: r.control ?? null } : r, r.ok ? 200 : 409);
+  }
+
+  // /llamada pregunta cada 2 s si el juez de troleo dejó un aviso o un corte.
+  if (request.method === "GET" && url.pathname === "/api/llamada/control") {
+    const id = url.searchParams.get("llamada_id") ?? "";
+    return json({ ok: true, control: id ? await agenda.controlPendiente(id.slice(0, 64)) : null });
   }
 
   if (

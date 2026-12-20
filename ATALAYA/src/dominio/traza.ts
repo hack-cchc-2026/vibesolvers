@@ -61,7 +61,7 @@ const TIPOS_EVENTO = [
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
-type ConceptoCosto = "voz" | "llm" | "workers_ai";
+type ConceptoCosto = "voz" | "llm" | "ficha";
 
 /**
  * Qué tan firme es un costo: medido (el consumo lo informa el proveedor, por la tarifa de lista),

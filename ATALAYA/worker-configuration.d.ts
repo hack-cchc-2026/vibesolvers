@@ -3,7 +3,6 @@
 // Runtime types generated with workerd@1.20261216.1 2026-11-01
 interface __BaseEnv_Env {
 	DB: D1Database;
-	AI: Ai;
 	NOMBRE_INMOBILIARIA: string;
 	NOMBRE_AGENTE: string;
 	TECNICO_AGENT_ID: string;

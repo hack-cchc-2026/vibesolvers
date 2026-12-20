@@ -48,7 +48,7 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 
 **En pantalla:** la lámina 3, «¿Hasta dónde llega sola?», con la tabla de permisos de `/gobernanza` y la columna del agente marcada.
 
-> «¿Hasta dónde llega sola? El agente trabaja dentro de un harness: el servidor revisa cada acción contra esta tabla. Solo puede registrar casos y coordinar visitas.
+> «¿Hasta dónde llega sola? El agente trabaja dentro de un harness: el servidor revisa cada acción contra esta tabla. De todas las acciones, solo tiene tres: registrar el caso, coordinar la visita y anotar la respuesta de un contacto.
 >
 > Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
 >

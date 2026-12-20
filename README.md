@@ -114,7 +114,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 
 </details>
 
-El guion de la presentación de 5 minutos está en [`docs/guion-demo.md`](ATALAYA/docs/guion-demo.md).
+El guion de la demo, pensado para 4 a 5 minutos, está en [`docs/guion-demo.md`](ATALAYA/docs/guion-demo.md).
 
 ---
 
@@ -193,7 +193,7 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 | Decide garantía y responsable con reglas auditables | A criterio | Manual | Sin reglas | **Sí, art. 18 LGUC** |
 | Coordina a la constructora y a los subcontratistas | Por teléfono y correo | Registra | No | **Solicitud justificada y aceptación** |
 | Se anticipa: incidentes, vecinos, gas, clima | No | No | No | **Sí** |
-| No promete lo que no está respaldado | Varía | — | Riesgo alto | **Verificado con pruebas** |
+| No promete lo que no está respaldado | Varía | — | Riesgo alto | **Sí: los textos que el servidor le entrega al agente se verifican con pruebas** |
 | Gobernanza: modos, pausas, permisos, reglas versionadas | — | Parcial | No | **Sí** |
 | Traza de cada decisión con tiempo y costo | No | Parcial | No | **Sí** |
 
@@ -213,15 +213,15 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 
 ### Costo de operación
 
-Para una inmobiliaria mediana, el costo es de **unos US$203 al mes** (rango 180 a 250), con precios publicados en diciembre de 2026. Considera 300 llamadas de 4 minutos, 600 SMS, 400 WhatsApp, 200 fotos y 15 usuarios al mes.
+Para una inmobiliaria mediana, el costo estimado es de **unos US$203 al mes** (rango 180 a 250), con precios publicados consultados en diciembre de 2026; el costo del modelo del agente y la tarifa de WhatsApp son supuestos sin confirmar. Considera 300 llamadas de 4 minutos, 600 SMS, 400 WhatsApp, 200 fotos y 15 usuarios al mes.
 
-Una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conversación tiene un tope de gasto, y cada caso muestra su costo en `/traza`. El desglose está en [producto.md §4](ATALAYA/docs/producto.md#4-infraestructura-y-costos).
+Con esos precios, una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conversación tiene un tope de gasto, y cada caso muestra su costo en `/traza`. El desglose está en [producto.md §4](ATALAYA/docs/producto.md#4-infraestructura-y-costos).
 
 ---
 
 ## Implementación en una inmobiliaria real
 
-**La instalación y la carga de datos toman una semana, en modo observación.** La inmobiliaria no cambia su número, su ERP, su correo ni la forma en que la constructora recibe solicitudes. Antes de atender casos reales faltan tareas de código y requisitos legales (exigir el acceso por rol, el aviso de grabación, una cola para los casos sin visita, el contrato y el tratamiento de datos): están en [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md), con su esfuerzo, cómo se mide y cuándo se detiene.
+**La instalación y la carga de datos están planificadas para una semana, y se parte en modo observación.** La inmobiliaria no cambia su número, su ERP, su correo ni la forma en que la constructora recibe solicitudes. Antes de atender casos reales faltan tareas de código y requisitos legales (exigir el acceso por rol, el aviso de grabación, una cola para los casos sin visita, el contrato y el tratamiento de datos): están en [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md), con su esfuerzo, cómo se mide y cuándo se detiene.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ATALAYA/docs/img/etapas-oscuro.svg">
@@ -242,7 +242,7 @@ Una llamada de 4 minutos cuesta entre US$0,34 y 0,50 de voz y modelo. Cada conve
 | --- | --- |
 | **¿Qué recibo?** | Un agente de voz que atiende en tu número y una aplicación web propia: agenda, incidentes, solicitudes a la constructora, chat, panel, traza y controles |
 | **¿Tengo que instalar algo?** | No. Se usa desde el navegador. Clientes y subcontratistas no necesitan cuenta: reciben enlaces firmados que vencen |
-| **¿Dónde se hospeda?** | En Cloudflare, con un Worker y una base de datos por inmobiliaria. Ninguna consulta cruza datos entre clientes |
+| **¿Dónde se hospeda?** | En Cloudflare, con una instalación por inmobiliaria: su propio Worker, su Durable Object y su base D1. El código no tiene consultas entre clientes |
 | **¿Cómo entra mi equipo?** | Con sus cuentas de Google Workspace o Microsoft 365. Cada rol ve lo suyo: ejecutivo, jefatura, constructora, administración y técnico |
 | **¿Qué información entrego?** | Las cuatro planillas y la lista de correos. Para anticiparse, además, las conexiones del edificio, los contactos autorizados y los turnos de guardia |
 | **¿Cómo conecto mi número?** | Con un desvío, `**61*` si no contesta, o importando un número a ElevenLabs. Tu número sigue siendo el mismo |
@@ -278,7 +278,7 @@ Paso a paso, costos, telefonía, carga de datos, operación diaria, mantenimient
 
 ## Las cinco preguntas
 
-Las bases piden que cada agente responda estas cinco preguntas.
+Las bases (Anexo 1, «Qué se espera de una solución») dicen que toda solución responde cinco preguntas. Los cinco títulos usan la redacción de las bases; las respuestas son de ATALAYA.
 
 ### 1. ¿Quién es su dueño?
 
@@ -294,7 +294,7 @@ La **jefatura de postventa** de la inmobiliaria. Define los proyectos, el equipo
 
 Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabla de conexiones del edificio, las fechas de recepción e inscripción, el manual de uso y el historial de cierres.
 
-### 3. ¿Qué hace solo y qué necesita aprobación?
+### 3. ¿Hasta dónde llega sola?
 
 | Solo | Con aprobación humana |
 | --- | --- |
@@ -312,7 +312,7 @@ Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabl
 - **Cambiar su comportamiento:** las reglas son versionadas, con autor, motivo y vigencia, y se pueden restaurar sin desplegar. Los topes de conversación son una regla más. La tabla de permisos por actor y los protocolos de la llamada se editan en `/gobernanza` y se guardan en D1; los protocolos se ajustan, pero no se pueden apagar.
 - **Registro:** `/traza` muestra cada paso con su actor, la regla y su versión, qué lo disparó, la duración y el costo (medido, estimado o desconocido). Se exporta en JSON. Cada llamada queda en D1 con su transcripción, su crisis y su motivo de corte, y se revisa en `/conversaciones`.
 
-### 5. ¿Qué necesita para funcionar?
+### 5. ¿Qué necesita para funcionar en una empresa real?
 
 - **Cuentas:** Cloudflare (Workers Paid, US$5 al mes) y ElevenLabs (plan Pro o superior). Opcionales: una clave de Anthropic para revisar fotos y Twilio para SMS o WhatsApp.
 - **Datos, en CSV desde Excel o el ERP:** proyectos con sus fechas de recepción, unidades, equipo y subcontratos por partida. Para anticiparse, además, conexiones del edificio, contactos autorizados y turnos de guardia.
@@ -378,7 +378,7 @@ Ver [robustez](ATALAYA/docs/robustez.md).
 
 ### Calidad
 
-La lógica de negocio vive en 62 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **469 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que el agente no prometa nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
+La lógica de negocio vive en 62 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **469 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que los textos que las tools le entregan al agente no prometan nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
 
 ---
 
@@ -388,10 +388,10 @@ Esta es una versión de hackathon con **datos ficticios**.
 
 | Estado | Qué |
 | --- | --- |
-| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos revisadas por Claude</li><li>Cierre con auditoría; panel y retenciones</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código</li></ul> |
+| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos; la revisión preliminar con Claude corre solo si está configurada la clave de Anthropic</li><li>Cierre con auditoría; panel y retenciones</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código (su base D1 se crea aparte, con `wrangler`)</li></ul> |
 | **Simulado** | <ul><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial del panel (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
-| **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real y llamada saliente al técnico</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
-| **Futuro** | No construido todavía: <ul><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
+| **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real conectado al agente</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
+| **Futuro** | No construido todavía: <ul><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Llamada saliente al teléfono del técnico (hoy suena en `/tecnico`)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
 
 El detalle pieza por pieza está en [producto.md §12](ATALAYA/docs/producto.md#12-estado-qué-funciona-qué-es-simulado-qué-falta).
 
@@ -399,15 +399,26 @@ El detalle pieza por pieza está en [producto.md §12](ATALAYA/docs/producto.md#
 
 ## Herramientas
 
+Asistentes de IA, modelos, APIs, servicios y librerías de terceros que usa la solución. Lo que es opcional o está apagado en la demo se indica en su fila.
+
 | Herramienta | Uso |
 | --- | --- |
-| **ElevenLabs Agents** | Voz, reconocimiento de voz y turnos de los dos agentes |
-| **Claude Sonnet 5.5** (Anthropic) | Revisión preliminar de fotos y LLM del agente de voz cuando se configura (`LLM` en `.env`; sin él, el script usa `gpt-4.1-mini`) |
-| **Cloudflare Workers, Durable Objects (SQLite), D1 y Workers AI** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas, y ficha en vivo |
+| **ElevenLabs Agents** | Voz, reconocimiento de voz y turnos de los dos agentes. Las páginas `/llamada` y `/tecnico` cargan su SDK de navegador (`@elevenlabs/client`) desde el CDN jsDelivr |
+| **Modelo de lenguaje del agente de voz** | Configurable al crear los agentes con [`scripts/crear-agente.mjs`](ATALAYA/scripts/crear-agente.mjs): por defecto `gpt-4.1-mini`, uno de los modelos incluidos en ElevenLabs; con `LLM=claude-…` y una clave de Anthropic, Claude |
+| **Claude Sonnet 5.5** (API de Anthropic) | Revisión preliminar de las fotos del chat. Opcional: sin la clave, la foto queda «sin validar» |
+| **Cloudflare Workers, Durable Objects (SQLite), D1 y Workers AI** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas, y ficha en vivo (modelo `@cf/mistralai/mistral-small-3.1-24b-instruct`) |
 | **Cloudflare Access** | Ingreso por rol (opcional) |
-| **TypeScript, ESLint, Prettier, knip, node --test** | Calidad: tipos estrictos y pruebas sin red |
+| **Cloudflare AI Gateway** | Registro de tokens y costo de cada pedido a Claude, cuando Claude es el modelo del agente (opcional, con `LLM_URL`) |
+| **Twilio** | SMS y WhatsApp. Adaptador opcional, apagado sin sus variables `TWILIO_*`: en la demo no sale ningún mensaje |
+| **Open-Meteo** | Pronóstico de lluvia. El adaptador está escrito y probado con respuestas simuladas, pero no está conectado: en la demo el clima usa escenarios de prueba |
+| **Three.js** y **tipografías Geist y Geist Mono** | Faro de partículas de la portada (desde jsDelivr) y tipografía de las páginas (desde Google Fonts) |
+| **TypeScript, Wrangler, ESLint, Prettier, knip, node --test** | Desarrollo, despliegue y calidad: tipos estrictos y pruebas sin red. Son dependencias de desarrollo; el Worker no tiene dependencias de ejecución |
 | **Claude Code** | Asistente de programación durante el evento (declarado en los commits) |
-| **Fuentes públicas** | *Manual de uso y mantención de la vivienda* (CChC, 2022), LGUC art. 18 y OGUC |
+| **Fuentes públicas** | *Manual de uso y mantención de la vivienda* de la CChC (versión 2022 y 8.ª edición de 2012), LGUC art. 18 y OGUC, con sus enlaces en [`src/conocimiento/tipos.ts`](ATALAYA/src/conocimiento/tipos.ts) |
+
+**Qué es del equipo y qué es de terceros.** Lo de la tabla es de terceros y se usa como servicio, API, librería o fuente. Lo propio es el código de `ATALAYA/`: el Worker, las reglas de dominio, las páginas, los prompts de los dos agentes, las tools, las fichas del manual (texto propio, parafraseado de las fuentes citadas), los datos de la demo y las pruebas. Según el historial de git, se escribió desde el 18-12-2026 (los primeros commits del equipo están en la rama `historia-repo-privado`), con Claude Code como asistente. El detalle está en la [declaración de estado inicial](ATALAYA/docs/declaracion-estado-inicial.md).
+
+Los proyectos de apoyo declaran sus propias herramientas: la investigación comercial simulada se hizo con modelos Claude (Opus y Sonnet), según su [metodología](investigacion-comercial/metodologia.md), y `herramientas/voz-chile/` usa VoxCPM2 sobre Nano-vLLM, según su [README](herramientas/voz-chile/README.md), y no forma parte de la entrega.
 
 Por qué cada una, y qué alternativas se descartaron: [arquitectura.md §9](ATALAYA/docs/arquitectura.md#9-herramientas-y-por-qué).
 
@@ -415,16 +426,27 @@ Por qué cada una, y qué alternativas se descartaron: [arquitectura.md §9](ATA
 
 ## Criterios del jurado
 
-| Criterio (bases v4) | Peso | Dónde está |
-| --- | --- | --- |
-| Avance construido durante la hackathon | 30 % | [Declaración de estado inicial](ATALAYA/docs/declaracion-estado-inicial.md), historial de git, [pruebas automáticas](#calidad), [demo en línea](https://vibesolvers-postventa.vml-2e0.workers.dev) |
-| Pertinencia frente al desafío | 25 % | [El problema](#el-problema), track 3: coordinación entre inmobiliaria, constructora y subcontratistas |
-| Decisiones técnicas | 25 % | [Arquitectura y decisiones](ATALAYA/docs/arquitectura.md), [robustez](ATALAYA/docs/robustez.md), [trazabilidad](ATALAYA/docs/trazabilidad.md) |
-| Valor de uso (cinco preguntas) | 20 % | [Las cinco preguntas](#las-cinco-preguntas), [producto](ATALAYA/docs/producto.md) |
-| Demostración funcional (final) | 30 % | [Pruébalo](#pruébalo), [guion de la demo](ATALAYA/docs/guion-demo.md) |
-| Claridad de la presentación (final) | 20 % | Este README y la [lámina de valor](ATALAYA/docs/lamina-valor.md) |
+Las bases v4 publican dos rúbricas, con estos criterios y ponderaciones. Cada criterio se califica de 1 a 7, con un decimal.
 
-Las bases, las rúbricas completas y las reglas están resumidas en [`docs/hackathon.md`](ATALAYA/docs/hackathon.md).
+**Rúbrica de selección de finalistas**
+
+| Criterio | Ponderación | Dónde está |
+| --- | --- | --- |
+| Pertinencia frente al desafío | 25 % | [El problema](#el-problema) y [La solución](#la-solución). Track 3: coordinación entre inmobiliaria, constructora, subcontratistas y administración |
+| Avance construido durante la hackathon | 30 % | [Declaración de estado inicial](ATALAYA/docs/declaracion-estado-inicial.md), historial de git, [pruebas automáticas](#calidad), [demo en línea](https://vibesolvers-postventa.vml-2e0.workers.dev), [qué está operativo, qué es simulado y qué falta](#qué-está-operativo-qué-es-simulado-y-qué-falta) |
+| Calidad y adecuación de las decisiones técnicas | 25 % | [Cómo funciona](#cómo-funciona), [Herramientas](#herramientas), [Arquitectura y decisiones](ATALAYA/docs/arquitectura.md), [robustez](ATALAYA/docs/robustez.md), [trazabilidad](ATALAYA/docs/trazabilidad.md) |
+| Valor de uso y experiencia | 20 % | [En 30 segundos](#en-30-segundos), [Pruébalo](#pruébalo), [Las cinco preguntas](#las-cinco-preguntas), [producto](ATALAYA/docs/producto.md) |
+
+**Rúbrica de la final**
+
+| Criterio | Ponderación | Dónde está |
+| --- | --- | --- |
+| Demostración funcional | 30 % | [Pruébalo](#pruébalo), [guion de la demo](ATALAYA/docs/guion-demo.md), [pruebas automáticas](#calidad) |
+| Pertinencia y potencial de impacto | 25 % | [El problema](#el-problema), [Beneficios e impacto potencial](#beneficios-e-impacto-potencial) |
+| Calidad y adecuación de las decisiones técnicas | 25 % | [Cómo funciona](#cómo-funciona), [Arquitectura y decisiones](ATALAYA/docs/arquitectura.md) |
+| Claridad de la presentación y del uso previsto | 20 % | Este README, la [lámina de valor](ATALAYA/docs/lamina-valor.md), [Implementación en una inmobiliaria real](#implementación-en-una-inmobiliaria-real), [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md) y [Las cinco preguntas](#las-cinco-preguntas) (la 1 y la 5: su dueño y qué necesita en una empresa real) |
+
+Las bases, las dos rúbricas y las reglas están resumidas en [`docs/hackathon.md`](ATALAYA/docs/hackathon.md).
 
 ---
 
@@ -444,6 +466,6 @@ Las bases, las rúbricas completas y las reglas están resumidas en [`docs/hacka
 
 ---
 
-**Datos:** todos los datos de la demo son inventados: inmobiliaria, edificios, personas, subcontratistas, fechas e historial. El repositorio no contiene datos personales reales ni claves.
+**Datos e insumos:** todos los datos de la demo son inventados por el equipo: inmobiliaria, edificios, personas, teléfonos, correos, subcontratistas, fechas e historial ([`src/datos/`](ATALAYA/src/datos/)). Las fichas del manual son texto propio, parafraseado del *Manual de uso y mantención de la vivienda* de la CChC y de la LGUC, documentos públicos enlazados en [`src/conocimiento/tipos.ts`](ATALAYA/src/conocimiento/tipos.ts). Las cifras de [El problema](#el-problema) vienen de las fuentes públicas citadas ahí. El repositorio no contiene datos personales reales ni claves.
 
 **Nombre:** el proyecto se llamó JUPITE durante el desarrollo y su nombre definitivo es ATALAYA. Dos exploraciones descartadas del equipo, Tierra y Kepler, siguen en la historia de git ([detalle](ATALAYA/docs/hackathon.md#exploraciones-descartadas)).

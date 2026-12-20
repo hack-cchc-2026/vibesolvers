@@ -26,11 +26,13 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 
 ### 3:00 – 3:10 · Qué fue real y qué simulado
 
+**En pantalla:** la lámina 2, «¿Qué fue real y qué simulado?». Desde aquí hay una lámina por pregunta: la pregunta arriba y, debajo, lo que hay que decir. Quien presenta lee la lámina y habla.
+
 > «En el demo, la constructora y el técnico responden solos: eso es simulado, y la traza lo marca. Lo demás es el código real.»
 
 ### 3:10 – 4:00 · La parte técnica, siguiendo la llamada
 
-**En pantalla:** `/traza?reclamo=REC-1001`, en una pestaña abierta antes y recargada después de la llamada. Es el flujo de una tarea, no un diagrama de cajas.
+**En pantalla:** la lámina 3, «¿Cómo funciona por dentro?», con las piezas en el orden en que se nombran. Al decir «cada paso queda en esta traza», se cambia a `/traza?reclamo=REC-1001`, en una pestaña abierta antes y recargada después de la llamada. Es el flujo de una tarea, no un diagrama de cajas.
 
 > «Así funciona por dentro: **la IA conversa, las reglas deciden y las personas aprueban**.
 >
@@ -44,15 +46,21 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 
 ### 4:00 – 4:20 · Lo que aprueba una persona y cómo se corrige
 
+**En pantalla:** la lámina 4, «¿Qué aprueba una persona y cómo se corrige?».
+
 > «Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
 >
 > Y se corrige sin programar: pausa con un botón, reglas con versiones, y lo que corrige el técnico manda sobre lo que dijo el agente.»
 
 ### 4:20 – 4:45 · Quién es su dueño y qué necesita una empresa
 
+**En pantalla:** la lámina 5, «¿Quién es su dueño y qué necesita una empresa?».
+
 > «Su dueña es la jefatura de postventa de la inmobiliaria. Para partir necesita cuatro planillas que ya tiene en Excel: proyectos, unidades, equipo y subcontratos. También necesita desviar su número actual al agente cuando nadie contesta. Cuesta unos 200 dólares al mes para una inmobiliaria mediana.»
 
 ### 4:45 – 5:00 · Cómo se valida en terreno, y la frase final
+
+**En pantalla:** la lámina 6, «¿Cómo se valida en terreno?», con la frase final abajo.
 
 > «Hoy funciona con datos ficticios. Lo siguiente es un piloto en un edificio, en modo observación, medido contra la línea base de la propia inmobiliaria.
 >

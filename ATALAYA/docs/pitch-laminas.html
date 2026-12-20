@@ -290,59 +290,56 @@
         font-weight: 500;
       }
 
-      /* Lámina 3: para usarlo. */
-      .uso {
-        grid-template-rows: auto 1fr auto;
+      /* Láminas de pregunta: la pregunta grande y debajo lo que hay que decir. Sirven de
+         ayuda-memoria: quien presenta lee la lámina y habla. */
+      .pregunta {
+        grid-template-rows: auto auto 1fr;
       }
-      .columnas {
-        display: grid;
-        grid-template-columns: 1fr 1.25fr 1.25fr;
-        gap: 4px;
-        min-height: 0;
+      .pregunta.final {
+        grid-template-rows: auto auto 1fr auto;
       }
-      .columna {
-        background: var(--tablero);
-        padding: 30px 36px;
-        display: flex;
-        flex-direction: column;
-        gap: 22px;
+      .pregunta h1 {
+        font-size: 112px;
+        line-height: 1;
+        letter-spacing: -0.04em;
       }
-      .columna.destacada {
-        background: var(--bruma);
-      }
-      .columna h2 {
-        font-size: 72px;
-        line-height: 1.05;
-        letter-spacing: -0.03em;
-      }
-      .columna ul {
+      .frases {
         list-style: none;
         margin: 0;
         padding: 0;
-        display: grid;
-        gap: 26px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 28px;
+        min-height: 0;
+        border-top: 2px solid var(--noche);
+        padding-top: 36px;
       }
-      .columna li {
-        font-size: 46px;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
-        padding-left: 34px;
+      .frases li {
+        font: 400 60px/1.12 var(--display);
+        letter-spacing: -0.025em;
+        padding-left: 52px;
         position: relative;
+        text-wrap: balance;
       }
-      .columna li::before {
+      .frases li::before {
         content: "";
         position: absolute;
         left: 0;
-        top: 20px;
-        width: 14px;
-        height: 14px;
+        top: 23px;
+        width: 22px;
+        height: 22px;
         background: var(--iris);
       }
-      .columna li small {
+      .frases li b {
+        font-weight: 600;
+      }
+      .frases li small {
         display: block;
-        font-size: 34px;
+        font: 400 40px/1.2 var(--texto);
+        letter-spacing: -0.01em;
         color: var(--tinta-2);
-        margin-top: 6px;
+        margin-top: 4px;
       }
       .cierre {
         background: var(--noche);
@@ -507,9 +504,9 @@
       </section>
     </div>
 
-    <!-- Lámina 2 · 3:10 – 4:20 · Cómo funciona -->
+    <!-- Lámina 2 · 3:00 – 3:10 -->
     <div class="marco">
-      <section class="lamina flujo" aria-label="Lámina 2: cómo funciona">
+      <section class="lamina pregunta" aria-label="Lámina 2: ¿Qué fue real y qué simulado?">
         <header class="cabecera">
           <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
             <path
@@ -538,10 +535,54 @@
               />
             </g>
           </svg>
-          <p class="kicker">Cómo funciona · una tarea, de punta a punta</p>
+          <p class="kicker">Pregunta 1 de 5</p>
         </header>
 
-        <h1>La IA conversa, las reglas deciden y las personas aprueban</h1>
+        <h1>¿Qué fue real y qué simulado?</h1>
+
+        <ul class="frases">
+          <li>En el demo, la constructora y el técnico responden solos: <b>eso es simulado</b></li>
+          <li>La traza lo marca</li>
+          <li>Lo demás es <b>el código real</b></li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Lámina 3 · 3:10 – 4:00 · ¿Cómo funciona por dentro? -->
+    <div class="marco">
+      <section class="lamina flujo" aria-label="Lámina 3: ¿cómo funciona por dentro?">
+        <header class="cabecera">
+          <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
+            <path
+              class="torre"
+              d="M10 17 42 4 74 17V22H10ZM19 27H29V44H55V27H65V44H72V52H63L69 82H48V69A6 6 0 0 0 36 69V82H15L21 52H12V44H19Z"
+            />
+            <g class="letras" fill-rule="evenodd" transform="translate(96 4)">
+              <path
+                transform="translate(0 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(51 0)" d="M0 18H54V30H34V78H20V30H0Z" />
+              <path
+                transform="translate(90 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(161 0)" d="M0 18H14V66H44V78H0Z" />
+              <path
+                transform="translate(209 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(257 0)" d="M0 18h16l15 25 15-25h16L38 56v22H24V56Z" />
+              <path
+                transform="translate(301 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+            </g>
+          </svg>
+          <p class="kicker">Pregunta 2 de 5 · una tarea, de punta a punta</p>
+        </header>
+
+        <h1>¿Cómo funciona por dentro?</h1>
 
         <div class="tarea">
           <p class="eje conversa">La IA conversa</p>
@@ -617,14 +658,17 @@
 
         <p class="nota">
           <span><b>Claude</b> detecta el troleo, con reglas fijas de respaldo</span>
-          <span><b>487 pruebas</b> sin red</span>
+          <span><b>487 pruebas</b> sin red, y cada paso queda en la traza</span>
         </p>
       </section>
     </div>
 
-    <!-- Lámina 3 · 4:20 – 5:00 · Para usarlo -->
+    <!-- Lámina 4 · 4:00 – 4:20 -->
     <div class="marco">
-      <section class="lamina uso" aria-label="Lámina 3: para usarlo">
+      <section
+        class="lamina pregunta"
+        aria-label="Lámina 4: ¿Qué aprueba una persona y cómo se corrige?"
+      >
         <header class="cabecera">
           <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
             <path
@@ -653,41 +697,120 @@
               />
             </g>
           </svg>
-          <p class="kicker">Para usarlo</p>
+          <p class="kicker">Pregunta 3 de 5</p>
         </header>
 
-        <div class="columnas">
-          <div class="columna destacada">
-            <p class="rotulo">Su dueña</p>
-            <h2>La jefatura de postventa</h2>
-          </div>
-          <div class="columna">
-            <p class="rotulo">Qué necesita</p>
-            <ul>
-              <li>
-                Cuatro planillas
-                <small>Proyectos, unidades, equipo y subcontratos</small>
-              </li>
-              <li>
-                Desviar el número actual
-                <small>Al agente, cuando nadie contesta</small>
-              </li>
-              <li>
-                Unos US$200 al mes
-                <small>Para una inmobiliaria mediana</small>
-              </li>
-            </ul>
-          </div>
-          <div class="columna">
-            <p class="rotulo">Cómo se valida</p>
-            <ul>
-              <li>Piloto en un edificio</li>
-              <li>En modo observación</li>
-              <li>Medido contra la línea base de la propia inmobiliaria</li>
-            </ul>
-          </div>
-        </div>
+        <h1>¿Qué aprueba una persona y cómo se corrige?</h1>
 
+        <ul class="frases">
+          <li>
+            Lo que compromete a la empresa <b>lo aprueba una persona</b
+            ><small
+              >La constructora, antes de mandar a su técnico; postventa, el aviso al vecino de
+              abajo</small
+            >
+          </li>
+          <li>
+            <b>Se corrige sin programar</b><small>Pausa con un botón, reglas con versiones</small>
+          </li>
+          <li>Lo que corrige el técnico <b>manda sobre lo que dijo el agente</b></li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Lámina 5 · 4:20 – 4:45 -->
+    <div class="marco">
+      <section
+        class="lamina pregunta"
+        aria-label="Lámina 5: ¿Quién es su dueño y qué necesita una empresa?"
+      >
+        <header class="cabecera">
+          <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
+            <path
+              class="torre"
+              d="M10 17 42 4 74 17V22H10ZM19 27H29V44H55V27H65V44H72V52H63L69 82H48V69A6 6 0 0 0 36 69V82H15L21 52H12V44H19Z"
+            />
+            <g class="letras" fill-rule="evenodd" transform="translate(96 4)">
+              <path
+                transform="translate(0 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(51 0)" d="M0 18H54V30H34V78H20V30H0Z" />
+              <path
+                transform="translate(90 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(161 0)" d="M0 18H14V66H44V78H0Z" />
+              <path
+                transform="translate(209 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(257 0)" d="M0 18h16l15 25 15-25h16L38 56v22H24V56Z" />
+              <path
+                transform="translate(301 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+            </g>
+          </svg>
+          <p class="kicker">Pregunta 4 de 5</p>
+        </header>
+
+        <h1>¿Quién es su dueño y qué necesita una empresa?</h1>
+
+        <ul class="frases">
+          <li>Su dueña: <b>la jefatura de postventa</b> de la inmobiliaria</li>
+          <li>
+            <b>Cuatro planillas</b> que ya tiene en Excel<small
+              >Proyectos, unidades, equipo y subcontratos</small
+            >
+          </li>
+          <li><b>Desviar su número actual</b> al agente<small>Cuando nadie contesta</small></li>
+          <li><b>Unos 200 dólares al mes</b><small>Para una inmobiliaria mediana</small></li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Lámina 6 · 4:45 – 5:00 -->
+    <div class="marco">
+      <section class="lamina pregunta final" aria-label="Lámina 6: ¿Cómo se valida en terreno?">
+        <header class="cabecera">
+          <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
+            <path
+              class="torre"
+              d="M10 17 42 4 74 17V22H10ZM19 27H29V44H55V27H65V44H72V52H63L69 82H48V69A6 6 0 0 0 36 69V82H15L21 52H12V44H19Z"
+            />
+            <g class="letras" fill-rule="evenodd" transform="translate(96 4)">
+              <path
+                transform="translate(0 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(51 0)" d="M0 18H54V30H34V78H20V30H0Z" />
+              <path
+                transform="translate(90 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(161 0)" d="M0 18H14V66H44V78H0Z" />
+              <path
+                transform="translate(209 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(257 0)" d="M0 18h16l15 25 15-25h16L38 56v22H24V56Z" />
+              <path
+                transform="translate(301 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+            </g>
+          </svg>
+          <p class="kicker">Pregunta 5 de 5</p>
+        </header>
+
+        <h1>¿Cómo se valida en terreno?</h1>
+
+        <ul class="frases">
+          <li>Hoy funciona con <b>datos ficticios</b></li>
+          <li>Lo siguiente: <b>un piloto en un edificio</b>, en modo observación</li>
+          <li>Medido contra <b>la línea base</b> de la propia inmobiliaria</li>
+        </ul>
         <div class="cierre">
           <p>Una postventa que contesta al tiro y no promete lo que no puede cumplir.</p>
           <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">

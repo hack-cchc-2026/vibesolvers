@@ -26,27 +26,29 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 
 ## 3:00 – 5:00 · Cómo funciona y qué falta para usarlo
 
-### 3:00 – 3:15 · Qué fue real y qué simulado
+### 3:00 – 3:10 · Qué fue real y qué simulado
 
-> «En el demo, la constructora y el técnico responden solos. Eso es simulado, y la traza lo marca. El registro, la garantía y la agenda son el código real.»
+> «En el demo, la constructora y el técnico responden solos: eso es simulado, y la traza lo marca. Lo demás es el código real.»
 
-### 3:15 – 4:00 · La arquitectura, con el caso que acaban de ver
+### 3:10 – 4:00 · La parte técnica, siguiendo la llamada
 
-**En pantalla:** `/traza?reclamo=REC-1001`, en una pestaña abierta antes y recargada después de la llamada.
+**En pantalla:** `/traza?reclamo=REC-1001`, en una pestaña abierta antes y recargada después de la llamada. Es el flujo de una tarea, no un diagrama de cajas.
 
-> «Esta es la traza de la llamada de Pedro. La ordena un principio: **la IA conversa, las reglas deciden y las personas aprueban**.
+> «Así funciona por dentro: **la IA conversa, las reglas deciden y las personas aprueban**.
 >
-> La IA conversó con Pedro y extrajo los hechos: humedad en el muro del baño, una guagua en la casa.
+> La voz y los turnos los pone **ElevenLabs**, que resuelve la latencia y trabaja con el número que la empresa ya tiene.
 >
-> Con esos hechos decidieron las reglas, no el modelo: la garantía, según el artículo 18 de la Ley General de Urbanismo y Construcciones, la urgencia y a qué subcontratista le toca. Cada paso queda con quién decidió y con qué regla, y cada herramienta, con su tiempo y su costo.
+> Cuando el agente necesita hacer algo, llama a una herramienta de nuestro backend en **Cloudflare Workers**. La IA solo extrae los hechos. Reglas en **TypeScript** deciden la garantía según el artículo 18 de la Ley General de Urbanismo y Construcciones, la urgencia y a qué subcontratista le toca. Por eso nunca promete cobertura.
 >
-> Y lo que compromete a la empresa lo aprueba una persona: la constructora acepta antes de que vaya su técnico, y postventa aprueba el aviso al vecino de abajo antes de que salga.»
+> La agenda vive en un **Durable Object**, que procesa una escritura a la vez: no hay dos visitas a la misma hora.
+>
+> **Claude** detecta el troleo en cada frase, con reglas fijas de respaldo. Hay **487 pruebas** sin red, y cada paso queda en esta traza.»
 
-### 4:00 – 4:20 · Hasta dónde llega solo y cómo se corrige
+### 4:00 – 4:20 · Lo que aprueba una persona y cómo se corrige
 
-> «El agente no promete plazos ni cobertura: ya lo vieron con el "¿cuándo vienen?". _(Si en la llamada se saltaron esa frase, decir solo «El agente no promete plazos ni cobertura».)_
+> «Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
 >
-> Y se corrige sin programar: la jefatura lo pausa con un botón, las reglas tienen versiones y se restauran, y lo que corrige el técnico después de la visita manda sobre lo que dijo el agente.»
+> Y se corrige sin programar: pausa con un botón, reglas con versiones, y lo que corrige el técnico manda sobre lo que dijo el agente.»
 
 ### 4:20 – 4:45 · Quién es su dueño y qué necesita una empresa
 
@@ -58,11 +60,25 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 >
 > Una postventa que contesta al tiro y no promete lo que no puede cumplir. Gracias.»
 
+## Qué criterio de la final cubre cada bloque
+
+Rúbrica de la final en las bases v4: notas de 1 a 7. Si hay empate, decide la demostración funcional, después la pertinencia y al final una votación del jurado.
+
+| Criterio | Peso | Dónde se cubre |
+| --- | --- | --- |
+| Demostración funcional | 30 % | La llamada (0:30 – 3:00) y la traza del mismo caso (3:10 – 4:00) |
+| Pertinencia y potencial de impacto | 25 % | El dolor con sus cifras (0:00 – 0:30) y el piloto medido contra la línea base (4:45 – 5:00) |
+| Calidad y adecuación de las decisiones técnicas | 25 % | La parte técnica (3:10 – 4:00) y las preguntas de abajo: cada pieza con su porqué |
+| Claridad de la presentación y del uso previsto | 20 % | Quién es su dueño y qué necesita una empresa (4:20 – 4:45) y cómo se valida en terreno (4:45 – 5:00) |
+
 ## Si preguntan
 
 - **¿Mejora en cuánto?** «No lo afirmamos: no hay una operación real que lo mida. Los indicadores ya se calculan y el piloto los mide.»
 - **¿Qué pasa si la IA se equivoca?** «La IA no decide la garantía ni la urgencia: lo hacen reglas escritas. Y el cierre del técnico corrige lo que dijo el agente.»
 - **¿Y si alguien lo trolea o está en crisis?** «Si lo insultan, avisa dos veces y corta a la tercera. Si alguien dice que se quiere hacer daño, da los números de emergencia y alerta a la jefatura. Esas reglas corren en el servidor, no dependen de la IA.»
+- **¿Por qué Cloudflare?** «Un solo despliegue, sin servidores que operar. El Durable Object nos da el estado de cada inmobiliaria, las tareas programadas y el orden de la agenda sin otra base de datos ni una cola.»
+- **¿Qué modelo usa el agente de voz?** _A confirmar por el equipo antes de la final: el repositorio no registra cuál quedó desplegado._ Si es Claude, lo llama ElevenLabs con la clave propia; si no, `gpt-4.1-mini`, el modelo por defecto del script.
+- **¿Por qué no un modelo que decida todo?** «Porque la garantía tiene plazos legales y consecuencias de costo. Una regla escrita se puede revisar y da siempre el mismo resultado; un modelo, no.»
 - **¿Por qué voz y no un formulario?** «Porque el propietario ya llama por teléfono. Se desvía el número que la inmobiliaria ya tiene.»
 - **¿Qué falta antes de usarlo con clientes reales?** «Exigir el acceso por rol, el aviso de grabación, una cola para los casos sin visita y sacar el historial ficticio. Está en el plan del piloto.»
 
@@ -72,6 +88,9 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 | --- | --- |
 | 4 % de satisfacción con la rapidez y 27 días hasta la orden de trabajo | [README, «El problema»](../../README.md#el-problema): Best Place to Live 2025, vía DF, y PlanOK T1 2025 |
 | La IA conversa, las reglas deciden y las personas aprueban | [Arquitectura](arquitectura.md) y `src/dominio/garantias.ts` |
+| ElevenLabs, Cloudflare Workers, Durable Object y Claude, con su porqué | [Arquitectura, §9 «Herramientas y por qué»](arquitectura.md#9-herramientas-y-por-qué) |
+| Claude detecta el troleo, con reglas fijas de respaldo | `src/dominio/juez-llamada.ts` y `src/dominio/control-llamada.ts` |
+| 487 pruebas sin red | `pnpm run test`, corrido el 20/12 |
 | La constructora acepta y postventa aprueba el aviso al vecino | `/constructora`, `/incidentes` y el [guion de la demo](guion-demo.md) |
 | Avisa y corta ante insultos; protocolo de crisis | `src/dominio/control-llamada.ts` y `src/dominio/crisis.ts` |
 | Pausa, reglas versionadas y corrección del técnico | `/gobernanza`, `/cierre` y [las cinco preguntas](../../README.md#las-cinco-preguntas) |

@@ -97,6 +97,7 @@ Las dos rúbricas están publicadas en las bases y se mantienen sin cambios dura
   - **Open-Meteo:** pronóstico de lluvia. El adaptador está escrito y probado con respuestas simuladas; la demo usa una fuente de prueba.
   - **Three.js** (desde jsDelivr) y las tipografías **Geist y Geist Mono** (desde Google Fonts), en las páginas.
   - **Herramientas de desarrollo:** TypeScript, Wrangler, ESLint, typescript-eslint, Prettier y knip. El Worker no tiene dependencias de ejecución.
+  - **ChatGPT (OpenAI):** ilustración de la cordillera de la portada, según los metadatos de [`identidad/cordillera.png`](../identidad/cordillera.png).
   - **Claude Code:** asistente de programación; los commits lo indican con `Co-Authored-By`.
   - **Fuentes públicas:** el _Manual de uso y mantención de la vivienda_ de la CChC (versión 2022 y 8.ª edición, de 2012), la LGUC y la OGUC, y las cifras de [El problema](../../README.md#el-problema), cada una con su fuente.
   - **Fuera de la solución:** [`herramientas/voz-chile/`](../../herramientas/voz-chile/README.md) usa VoxCPM2 (Apache 2.0) sobre Nano-vLLM (MIT), voces de OpenSLR SLR71 (CC BY-SA 4.0) y las librerías de Python de su `requirements.txt`; la [investigación comercial simulada](../../investigacion-comercial/metodologia.md) se escribió con modelos Claude (Opus y Sonnet).

@@ -4,7 +4,7 @@
 
 # ATALAYA
 
-**ATALAYA atiende al propietario por teléfono, decide con reglas a quién le corresponde cada caso y coordina a la inmobiliaria, la constructora, los subcontratistas y la administración del edificio.** Cuando una filtración puede afectar al departamento de abajo, lo detecta y propone avisar antes de que llegue el reclamo. No promete nada que no esté respaldado.
+**ATALAYA atiende al propietario por voz, decide con reglas a quién le corresponde cada caso y coordina a la inmobiliaria, la constructora, los subcontratistas y la administración del edificio.** Cuando una filtración puede afectar al departamento de abajo, lo detecta y propone avisar antes de que llegue el reclamo. No promete nada que no esté respaldado.
 
 <p>
   <a href="https://vibesolvers-postventa.vml-2e0.workers.dev/agenda"><img src="ATALAYA/docs/img/boton-probar.svg" height="44" alt="Probar ATALAYA"></a>&nbsp;
@@ -91,6 +91,8 @@ Para comprender el resultado, [`/traza`](https://vibesolvers-postventa.vml-2e0.w
 
 Abre [`/llamada`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada), permite el micrófono y cuéntale al agente un problema de un departamento: una mancha de humedad, un enchufe que no funciona o una filtración en el baño. Los proyectos de prueba son Edificio Mirador Ñuñoa, Condominio Los Robles (Chicureo) y Edificio Parque Providencia.
 
+**Usa datos inventados:** nombre, teléfono y departamento de mentira. La demo es pública, la transcripción queda guardada y cualquiera con el enlace puede leerla.
+
 Toda llamada de voz de la demo entra por `/llamada`. La página manda cada frase al Worker, que revisa crisis, troleo, loops y silencio antes de seguir. La llamada queda con su transcripción en [`/conversaciones`](https://vibesolvers-postventa.vml-2e0.workers.dev/conversaciones), que la muestra en vivo.
 
 </details>
@@ -143,7 +145,7 @@ La postventa es la etapa peor evaluada de la compra de una vivienda nueva en Chi
 | **80,72 %** | Problemas de departamentos que aparecen en el primer año después de la entrega | [PlanOK, reporte de postventa T1 2025](https://www.planok.com/blog/reporte-postventa-q1-2025) |
 | **27 días** | Promedio entre la inspección de una falla y el inicio de la orden de trabajo | Ídem |
 | **23,34 %** | Requerimientos de 2025 que seguían en estado genérico «Abierto Otros», sin diagnosticar | PlanOK, vía [Construye2025, 05-01-2026](https://construye2025.cl/2026/01/05/radiografia-de-la-calidad-inmobiliaria-por-que-el-primer-ano-de-entrega-es-la-prueba-de-fuego-para-las-constructoras/) |
-| **> 1,71 millones de UF** | Lo que pagó el Estado entre 2020 y 2025 para reparar 9.104 departamentos sociales nuevos con fallas | Informe MINVU, vía [ATON / Notichile, 08-06-2026](https://www.notichile.cl/chile/noticia-chile-fisco-gasto-us80-millones-reparaciones-viviendas-sociales-2020-2025-20260608162931.html) |
+| **> 1,71 millones de UF** | Lo que pagó el Estado entre 2020 y 2025 para solucionar fallas de postventa en 41 conjuntos de vivienda social, con 9.104 departamentos en total | Informe MINVU, vía [ATON / Notichile, 08-06-2026](https://www.notichile.cl/chile/noticia-chile-fisco-gasto-us80-millones-reparaciones-viviendas-sociales-2020-2025-20260608162931.html) |
 
 Todas las fuentes se revisaron el 19-12-2026. Best Place to Live es una consultora que certifica inmobiliarias, y PlanOK vende software de postventa: sus cifras vienen de sus propias muestras. Sobre la satisfacción neta 2024, la CChC informa 48 % con 7 puntos de alza, mientras Radio Agricultura informa 2 puntos para el mismo estudio. Por eso no usamos esa cifra.
 
@@ -189,7 +191,7 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 
 | | Call center o ejecutivos | Plataforma de tickets | Chatbot genérico | **ATALAYA** |
 | --- | :-: | :-: | :-: | :-: |
-| Atiende por teléfono a cualquier hora | Solo en horario | No | Solo texto | **Sí** |
+| Atiende por voz a cualquier hora | Solo en horario | No | Solo texto | **Sí; en la demo, desde el navegador** (el número telefónico real está pendiente) |
 | Diagnostica y resuelve lo básico con fuente | Depende de la persona | No | Sin fuente | **Sí, 58 fichas con página** |
 | Decide garantía y responsable con reglas auditables | A criterio | Manual | Sin reglas | **Sí, art. 18 LGUC** |
 | Coordina a la constructora y a los subcontratistas | Por teléfono y correo | Registra | No | **Solicitud justificada y aceptación** |
@@ -315,7 +317,7 @@ Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabl
 
 ### 5. ¿Qué necesita para funcionar en una empresa real?
 
-- **Cuentas:** Cloudflare (Workers Paid, US$5 al mes) y ElevenLabs (plan Pro o superior). Opcionales: una clave de Anthropic para revisar fotos y Twilio para SMS o WhatsApp.
+- **Cuentas:** Cloudflare (Workers Paid, US$5 al mes) y ElevenLabs (plan Pro o superior). Opcionales: una clave de Anthropic (ficha en vivo, juez de troleo y revisión de fotos) y Twilio para SMS o WhatsApp.
 - **Datos, en CSV desde Excel o el ERP:** proyectos con sus fechas de recepción, unidades, equipo y subcontratos por partida. Para anticiparse, además, conexiones del edificio, contactos autorizados y turnos de guardia.
 - **Teléfono:** desviar el número actual al agente (`**61*` si no contesta) o importar un número a ElevenLabs.
 - **Acceso:** Cloudflare Access con las cuentas de Google Workspace o Microsoft 365, gratis hasta 50 usuarios.
@@ -389,7 +391,7 @@ Esta es una versión de hackathon con **datos ficticios**.
 
 | Estado | Qué |
 | --- | --- |
-| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos; la revisión preliminar con Claude corre solo si está configurada la clave de Anthropic</li><li>Cierre con auditoría</li><li>Indicadores, patrones y retenciones, calculados y expuestos en JSON (`/api/panel`, `/api/patrones`)</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código (su base D1 se crea aparte, con `wrangler`)</li></ul> |
+| **Operativo** | Construido y funcionando con datos ficticios. La lógica se comprueba con 487 pruebas automáticas, y el recorrido de la demo se hizo completo en local el 20/12: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos; la revisión preliminar con Claude corre solo si está configurada la clave de Anthropic</li><li>Cierre con auditoría</li><li>Indicadores, patrones y retenciones, calculados y expuestos en JSON (`/api/panel`, `/api/patrones`)</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código (su base D1 se crea aparte, con `wrangler`)</li></ul> |
 | **Simulado** | <ul><li>En modo demo, la constructora acepta al instante las solicitudes de las llamadas; queda en la traza como simulado</li><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono; si nadie la tiene abierta, responde solo</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial con que se calculan indicadores y patrones (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
 | **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real conectado al agente</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
 | **Futuro** | No construido todavía: <ul><li>La pantalla `/panel`: los indicadores ya se calculan, pero la página aún no los dibuja</li><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Llamada saliente al teléfono del técnico (hoy suena en `/tecnico`)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
@@ -413,6 +415,7 @@ Asistentes de IA, modelos, APIs, servicios y librerías de terceros que usa la s
 | **Cloudflare AI Gateway** | Registro de tokens y costo de cada pedido a Claude, cuando Claude es el modelo del agente (opcional, con `LLM_URL`) |
 | **Twilio** | SMS y WhatsApp. Adaptador opcional, apagado sin sus variables `TWILIO_*`: en la demo no sale ningún mensaje |
 | **Open-Meteo** | Pronóstico de lluvia. El adaptador está escrito y probado con respuestas simuladas, pero no está conectado: en la demo el clima usa escenarios de prueba |
+| **ChatGPT** (OpenAI) | Ilustración de la cordillera en la portada y en la guía de marca, según los metadatos del archivo [`cordillera.png`](ATALAYA/identidad/cordillera.png) |
 | **Three.js** y **tipografías Geist y Geist Mono** | Faro de partículas de la portada (desde jsDelivr) y tipografía de las páginas (desde Google Fonts) |
 | **TypeScript, Wrangler, ESLint, Prettier, knip, node --test** | Desarrollo, despliegue y calidad: tipos estrictos y pruebas sin red. Son dependencias de desarrollo; el Worker no tiene dependencias de ejecución |
 | **Claude Code** | Asistente de programación durante el evento (declarado en los commits) |

@@ -23,7 +23,7 @@ La demo se muestra en los paneles reales, con el menú lateral: el mismo que usa
 - **Pestañas:** `/incidentes`, `/constructora`, `/traza`, `/gobernanza`, `/activacion` y `/proactivo`.
 - **No abrir `/panel`:** la pantalla todavía está vacía (muestra «~»). Los indicadores se calculan y salen en JSON en `/api/panel`.
 - **No dejar `/tecnico` abierto:** sin esa página, el técnico contesta solo (simulado) a los 10 segundos. Con ella abierta, alguien tiene que contestar ahí.
-- **Respaldo:** `/llamada?prueba` (la conversación guionada, sin ElevenLabs) y una terminal con `pnpm run check` en verde.
+- **Respaldo:** `/llamada?prueba` (la conversación guionada, sin ElevenLabs) y una terminal con `pnpm run test` en verde (487 pruebas). En Windows, `pnpm run check` puede fallar en el paso de formato solo por los saltos de línea (CRLF) que pone git; si pasa, clonar con `git clone -c core.autocrlf=false`.
 - Quién hace qué: una persona habla con el jurado y otra opera las pantallas. _A confirmar por el equipo._
 
 ## Guion
@@ -69,6 +69,6 @@ La demo se muestra en los paneles reales, con el menú lateral: el mismo que usa
 1. **Falla la voz:** `/llamada?prueba` reproduce la conversación y hace en el Worker lo mismo que las tools reales. Decir: «la conversación, la aceptación de la constructora y la respuesta del técnico son simuladas; el registro, las reglas y la agenda corren con el código real».
 2. **El técnico no contesta:** la consulta tiene plazo. Al vencer queda un seguimiento para el ejecutivo, sin prometer nada al residente.
 3. **Falla la red o el Worker desplegado:** `pnpm run dev` en local (`http://localhost:8787`), con los mismos paneles y los datos ficticios. Necesita `wrangler.jsonc` y `.dev.vars` (los pasos están en «En tu computador» del [README](../../README.md#otras-formas-de-probarlo)). Dejarlo corriendo y probado antes de empezar. _A confirmar por el equipo en el ensayo._
-4. **Si todo falla:** `pnpm run check` y el recorrido por las reglas en el código.
+4. **Si todo falla:** `pnpm run test` y el recorrido por las reglas en el código.
 
 Después de cada ensayo, el reinicio deja todo vacío (solo en modo demo).

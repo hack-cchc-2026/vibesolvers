@@ -28,7 +28,8 @@ export interface Precios {
 export const PRECIOS_POR_DEFECTO: Precios = {
   // ElevenLabs Agents: minuto adicional, igual en todos los planes (el LLM se cobra aparte).
   voz_usd_por_minuto: 0.08,
-  // Claude Sonnet 5.5.
+  // Claude Sonnet 5.5, el LLM de .env.example. Atención: con otro LLM, estos dos precios van en PRECIOS.
+  // Motivo: el Worker no sabe qué LLM usa el agente; scripts/crear-agente.mjs avisa si no calza.
   llm_usd_por_millon_entrada: 2,
   llm_usd_por_millon_salida: 10,
   llm_tokens_prompt: 4000,

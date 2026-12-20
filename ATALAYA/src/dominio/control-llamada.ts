@@ -2,7 +2,7 @@
 // Una señal es una frase de quien llama que se repite por tercera vez, varias frases largas
 // seguidas de quien llama sin nada de postventa, o un abuso: insultos, groserías, nombres de
 // broma, pedir datos de otros residentes o tratar de cambiar las instrucciones del agente. Cada señal es un aviso. Pasado el máximo de
-// avisos de /gobernanza (3 por defecto), la llamada se corta con el motivo en la traza.
+// avisos de /gobernanza (2 por defecto), la llamada se corta con el motivo en la traza.
 // Motivo: una conversación en círculos gasta voz y créditos y no avanza el caso. El modelo
 // puede quedar atrapado en ella; el servidor no.
 

@@ -1,6 +1,6 @@
 // El historial de llamadas: cada llamada queda guardada con su transcripción completa en D1.
-// Una llamada por /llamada se guarda cuando termina (el DO la poda a los 10 minutos).
-// Una llamada por el widget o el teléfono de ElevenLabs se guarda con el webhook post-llamada.
+// Una llamada por /llamada se guarda con cada frase y al colgar; el DO la poda 10 minutos después.
+// Una llamada que entra directo a ElevenLabs (por teléfono) se guarda con el webhook post-llamada.
 // Motivo: la llamada es el registro del caso. Sin historial, una llamada que no llegó a reclamo
 // no deja rastro, y la jefatura no puede revisar qué pasó.
 // Atención: la transcripción tiene datos personales. Solo la leen las rutas de operación (/api/*),

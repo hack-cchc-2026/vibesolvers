@@ -44,23 +44,25 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 >
 > **Claude** detecta el troleo en cada frase, con reglas fijas de respaldo. Hay **487 pruebas** sin red, y cada paso queda en esta traza.»
 
-### 3:30 – 3:50 · Lo que aprueba una persona y cómo se corrige
+### 3:30 – 3:50 · Hasta dónde llega sola: lo que aprueba una persona y cómo se corrige
 
-**En pantalla:** sigue `/traza?reclamo=REC-1001`.
+**En pantalla:** la lámina 3, «¿Hasta dónde llega sola?», con la tabla de permisos de `/gobernanza` y la columna del agente marcada.
 
-> «Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
+> «¿Hasta dónde llega sola? El agente trabaja dentro de un harness: el servidor revisa cada acción contra esta tabla. Solo puede registrar casos y coordinar visitas.
+>
+> Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
 >
 > Y se corrige sin programar: pausa con un botón, reglas con versiones, y lo que corrige el técnico manda sobre lo que dijo el agente.»
 
 ### 3:50 – 4:15 · Quién es su dueño y qué necesita una empresa
 
-**En pantalla:** la lámina 3, con dos cards: «Quién es su dueño y qué necesita» y «Cómo se valida en terreno».
+**En pantalla:** la lámina 4, con dos cards: «Quién es su dueño y qué necesita» y «Cómo se valida en terreno».
 
 > «Su dueña es la jefatura de postventa de la inmobiliaria. Para partir necesita cuatro planillas que ya tiene en Excel: proyectos, unidades, equipo y subcontratos. También necesita desviar su número actual al agente cuando nadie contesta. Cuesta unos 200 dólares al mes para una inmobiliaria mediana.»
 
 ### 4:15 – 4:30 · Cómo se valida en terreno, y la frase final
 
-**En pantalla:** la misma lámina 3, con la frase final abajo.
+**En pantalla:** la misma lámina 4, con la frase final abajo.
 
 > «Hoy funciona con datos ficticios. Lo siguiente es un piloto en un edificio, en modo observación, medido contra la línea base de la propia inmobiliaria.
 >

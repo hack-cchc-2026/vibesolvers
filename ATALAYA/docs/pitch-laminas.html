@@ -77,32 +77,6 @@
         display: grid;
         gap: 40px;
       }
-      @page {
-        size: 1920px 1080px;
-        margin: 0;
-      }
-      @media print {
-        :root {
-          --escala: 1 !important;
-        }
-        body {
-          display: block;
-          padding: 0;
-          background: none;
-        }
-        .marco {
-          box-shadow: none;
-          break-after: page;
-        }
-        .marco:last-of-type {
-          break-after: auto;
-        }
-        .lamina {
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-      }
-
       /* Cabecera común: la firma a la izquierda y el rótulo a la derecha. */
       .cabecera {
         display: flex;
@@ -391,6 +365,48 @@
       .cierre .firma .torre,
       .cierre .firma .letras {
         fill: #ffffff;
+      }
+
+      /* El PDF va en 16:10 (1920 × 1200) para que el modo presentación no corte la lámina en una
+         pantalla 16:10; en una 16:9 queda con franjas a los lados. El diseño sigue siendo de
+         1920 × 1080: los 120 px extra se reparten arriba y abajo, y las franjas Noche siguen
+         llegando al borde inferior. */
+      @page {
+        size: 1920px 1200px;
+        margin: 0;
+      }
+      @media print {
+        :root {
+          --escala: 1 !important;
+        }
+        body {
+          display: block;
+          padding: 0;
+          background: none;
+        }
+        .marco {
+          height: 1200px;
+          box-shadow: none;
+          break-after: page;
+        }
+        .marco:last-of-type {
+          break-after: auto;
+        }
+        .lamina {
+          height: 1200px;
+          padding-top: 140px;
+          padding-bottom: 140px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .remate {
+          margin-bottom: -140px;
+          padding-bottom: 120px;
+        }
+        .cierre {
+          margin-bottom: -140px;
+          padding-bottom: 124px;
+        }
       }
     </style>
   </head>

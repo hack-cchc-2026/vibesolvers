@@ -37,7 +37,7 @@ Equipo **VibeSolvers** · Hack CChC 2026 (18 al 20 de diciembre) · Track 3: *Ag
   <tr><th>Lo hace solo</th><th>Pide aprobación</th><th>Nunca lo hace</th></tr>
   <tr>
     <td valign="top"><ul><li>Contesta la llamada y diagnostica</li><li>Explica lo básico con el manual de uso de la vivienda, con su fuente</li><li>Registra el caso con los datos confirmados en voz alta</li><li>Aplica la garantía legal por reglas (art. 18 LGUC)</li><li>Filtra si el caso necesita terreno y arma la solicitud justificada para la constructora</li><li>Detecta incidentes que afectan a otras unidades</li><li>Activa el protocolo de gas</li><li>Ante una crisis en la llamada (suicidio, arma o persona herida) da los números de emergencia, corta y alerta a la jefatura</li><li>Advierte dos veces y corta a la tercera una llamada de troleo, en círculos o en silencio</li><li>Deja trazado cada paso, con su tiempo y su costo</li></ul></td>
-    <td valign="top"><ul><li>Avisar a un vecino: postventa aprueba el mensaje y el destinatario</li><li>Mandar técnicos de un subcontratista: la constructora acepta la solicitud</li><li>Cambiar de modo, pausar todo o publicar una regla: le corresponde a la jefatura</li></ul></td>
+    <td valign="top"><ul><li>Avisar a un vecino: postventa aprueba el mensaje y el destinatario</li><li>Mandar técnicos de un subcontratista: la constructora acepta la solicitud (en la demo, esa aceptación puede ser simulada)</li><li>Cambiar de modo, pausar todo o publicar una regla: le corresponde a la jefatura</li></ul></td>
     <td valign="top"><ul><li>Prometer plazos o cobertura</li><li>Anunciar una visita que nadie confirmó</li><li>Ofrecer compensaciones</li><li>Decidir la garantía con IA</li></ul></td>
   </tr>
 </table>
@@ -54,10 +54,11 @@ Todo se recorre desde el navegador, sin cuenta ni instalación. [**Abre la demos
 
 | Escenario | Qué pasa | En qué fijarse | Dónde se lanza |
 | --- | --- | --- | --- |
-| **Filtración en el 1204** | Un aviso de agua activa abre un incidente. ATALAYA propone avisar al 1104, postventa aprueba, el 1104 llama, la constructora acepta y el técnico confirma la hora | El 1004 está en la misma columna, pero pidió no ser contactado: queda fuera. Los dos reclamos terminan en **una sola** solicitud | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) |
+| **Filtración en el 1204** | Un aviso de agua activa abre un incidente. ATALAYA propone avisar al 1104, postventa aprueba y, cuando el 1104 llama por su cuenta, su reclamo se une al incidente | El 1004 está en la misma columna, pero pidió no ser contactado: queda fuera. Los dos reclamos terminan en **una sola** solicitud. En modo demo, la constructora la acepta al instante: es una aceptación simulada y así queda en la traza | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) |
+| **La constructora decide** | «Filtración en Parque Providencia (sin mapa)» deja una solicitud por responder. La constructora la acepta, pide antecedentes o la declina | La solicitud explica por qué no basta lo remoto, y cada antecedente dice si está comprobado o inferido. No hay visita hasta que alguien le pregunte la hora al residente | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) y después [`/constructora`](https://vibesolvers-postventa.vml-2e0.workers.dev/constructora) |
 | **Posible fuga de gas** | La guardia y la administración reciben la alerta de inmediato, sin cola de aprobaciones. Sin acuse en 5 minutos, se avisa al respaldo | En un edificio sin protocolo aprobado, ATALAYA se detiene y escala a una persona. No afirma un aviso que no ocurrió | [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes) |
 | **Duda de uso** | «Los vidrios amanecen mojados.» El agente explica la condensación con la ficha del manual que corresponde | La respuesta cita su sección y su página. Si el manual no lo dice, el agente no lo inventa | [`/manual`](https://vibesolvers-postventa.vml-2e0.workers.dev/manual?q=los%20vidrios%20amanecen%20mojados) |
-| **Llamada guionada** | Pedro, del 1204, reclama por una mancha de humedad que crece | El agente se presenta como asistente virtual y no promete plazos. La conversación es un guion; el registro, las reglas y la solicitud son los reales | [`/llamada?prueba`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba) |
+| **Llamada guionada** | Pedro, del 1204, reclama por una mancha de humedad que crece. En cerca de un minuto y medio queda la visita confirmada con el técnico | El agente se presenta como asistente virtual y no promete cobertura. La conversación es un guion, y la aceptación de la constructora y la respuesta del técnico son simuladas; el registro, las reglas, la agenda y los avisos corren con el código real | [`/llamada?prueba`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba) |
 | **Clima** | Se pronostica lluvia y la administración recibe una tarea preventiva por edificio expuesto | Un pronóstico no genera reclamos ni llamadas. Con datos vencidos, ATALAYA se suspende y muestra la causa | [`/proactivo`](https://vibesolvers-postventa.vml-2e0.workers.dev/proactivo) |
 | **Límites del agente** | Alguien intenta manipular al agente y otra conversación supera los topes | Los límites están en el servidor, no en el criterio del modelo. Una emergencia pasa siempre | [`/conversaciones`](https://vibesolvers-postventa.vml-2e0.workers.dev/conversaciones) |
 
@@ -71,17 +72,17 @@ Todo se recorre desde el navegador, sin cuenta ni instalación. [**Abre la demos
 | **Medido**, **estimado** o **desconocido** | Qué tan firme es un costo. Un costo estimado nunca se suma como medido |
 | **En la bandeja del demo** (`enviado_demo`) | El mensaje no le llegó a nadie |
 
-Para comprender el resultado, [`/traza`](https://vibesolvers-postventa.vml-2e0.workers.dev/traza) muestra cada paso de un caso con su causa, su duración y su costo, y [`/panel`](https://vibesolvers-postventa.vml-2e0.workers.dev/panel) muestra lo que recibe la constructora.
+Para comprender el resultado, [`/traza`](https://vibesolvers-postventa.vml-2e0.workers.dev/traza) muestra cada paso de un caso con su causa; al tocar un paso se abre su detalle, con la regla, la duración y el costo. Los indicadores se calculan y salen en JSON en [`/api/panel`](https://vibesolvers-postventa.vml-2e0.workers.dev/api/panel): la pantalla `/panel` todavía no los dibuja.
 
 ### Otras formas de probarlo
 
 <details>
 <summary><b>Con varias pestañas: la llamada, el técnico y la visita, en 3 minutos</b></summary>
 
-1. Abre [`/agenda`](https://vibesolvers-postventa.vml-2e0.workers.dev/agenda) en una pestaña y [`/llamada?prueba`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba) en otra. Escucha a Pedro, del 1204, reclamar por humedad. El agente se presenta como asistente virtual, no promete plazos y deja la solicitud a la constructora.
-2. Abre [`/tecnico`](https://vibesolvers-postventa.vml-2e0.workers.dev/tecnico) en otra pestaña y toca «Activar teléfono». Luego, en [`/constructora`](https://vibesolvers-postventa.vml-2e0.workers.dev/constructora), toca «Aceptar y coordinar»: suena el teléfono del técnico con la hora que eligió el residente, y al confirmar queda la visita.
-3. En [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes), abre «Registrar un caso de prueba» y elige «Filtración en el 1204». Aprueba el aviso al 1104 y después registra el segundo reporte. Prueba también «Posible fuga de gas».
-4. Revisa [`/traza`](https://vibesolvers-postventa.vml-2e0.workers.dev/traza), [`/gobernanza`](https://vibesolvers-postventa.vml-2e0.workers.dev/gobernanza) y [`/panel`](https://vibesolvers-postventa.vml-2e0.workers.dev/panel).
+1. Abre [`/agenda`](https://vibesolvers-postventa.vml-2e0.workers.dev/agenda) en una pestaña y [`/tecnico`](https://vibesolvers-postventa.vml-2e0.workers.dev/tecnico) en otra, y en esta toca «Activar teléfono».
+2. Abre [`/llamada?prueba`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba) y toca «Probar». Pedro, del 1204, reclama por humedad. El agente se presenta como asistente virtual, registra el caso y envía la solicitud a la constructora, que en modo demo acepta al instante (simulado). Cerca de un minuto después suena el teléfono del técnico: contesta y confirma la hora. Sin `/tecnico` abierto, el técnico responde solo, también simulado.
+3. En [`/incidentes`](https://vibesolvers-postventa.vml-2e0.workers.dev/incidentes), abre «Registrar un caso de prueba» y elige «Filtración en el 1204». Aprueba el aviso al 1104 y después registra el segundo reporte. Prueba también «Posible fuga de gas» y «Filtración en Parque Providencia»: esta deja una solicitud que tú respondes en [`/constructora`](https://vibesolvers-postventa.vml-2e0.workers.dev/constructora).
+4. Revisa [`/traza`](https://vibesolvers-postventa.vml-2e0.workers.dev/traza) y [`/gobernanza`](https://vibesolvers-postventa.vml-2e0.workers.dev/gobernanza).
 
 </details>
 
@@ -124,7 +125,7 @@ La postventa es la etapa peor evaluada de la compra de una vivienda nueva en Chi
 
 | La brecha | La cifra | Qué hace ATALAYA |
 | --- | --- | --- |
-| La respuesta es lenta | **4 %** de satisfacción con la rapidez de las soluciones ([Best Place to Live 2025, vía DF](https://www.df.cl/america/chile-y-peru-frente-a-frente-satisfaccion-inmobiliaria-bajo-la-lupa-del)) | Contesta al primer tono, a cualquier hora, y registra el caso en la misma llamada |
+| La respuesta es lenta | **4 %** de satisfacción con la rapidez de las soluciones ([Best Place to Live 2025, vía DF](https://www.df.cl/america/chile-y-peru-frente-a-frente-satisfaccion-inmobiliaria-bajo-la-lupa-del)) | Contesta al instante, a cualquier hora, y registra el caso en la misma llamada |
 | La coordinación toma semanas | **27 días** entre la inspección y el inicio de la orden de trabajo ([PlanOK, T1 2025](https://www.planok.com/blog/reporte-postventa-q1-2025)) | Arma la solicitud a la constructora sin traspasos, con la justificación y la hora que prefiere el residente |
 | Muchos casos quedan sin diagnóstico | **23,34 %** de los requerimientos de 2025 seguía en «Abierto Otros» ([PlanOK, vía Construye2025](https://construye2025.cl/2026/01/05/radiografia-de-la-calidad-inmobiliaria-por-que-el-primer-ano-de-entrega-es-la-prueba-de-fuego-para-las-constructoras/)) | Clasifica por partida y evalúa la garantía desde la primera llamada |
 | Hay reclamos que nadie contesta | **30,5 %** de los reclamos al SERNAC contra el rubro en 2022 ([SERNAC](https://www.sernac.cl/portal/604/w3-article-77004.html)) | Cada caso queda con número, responsable y siguiente paso |
@@ -175,11 +176,11 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 | Señal | Qué hace ATALAYA | Dónde se ve |
 | --- | --- | --- |
 | Agua activa en el 1204 | Busca en la tabla de conexiones validada qué unidades comparten la instalación. Propone avisar solo al 1104, que está en la misma montante, y deja fuera al 1004, que pidió no ser contactado. Cuando el 1104 llama, su reclamo se vincula al incidente, no se duplica, y sale **una sola** solicitud a la constructora | `/incidentes` |
-| Varios casos de agua en pisos vecinos | Detecta un foco en la misma vertical. El agente le dice al cliente que hay casos parecidos en revisión, sin datos de otros clientes, y la ficha del técnico lleva el antecedente | `/panel`, `/traza` |
+| Varios casos de agua en pisos vecinos | Detecta un foco en la misma vertical. El agente le dice al cliente que hay casos parecidos en revisión, sin datos de otros clientes, y la ficha del técnico lleva el antecedente | `/traza`, `/api/patrones` |
 | Olor a gas | Alerta a la guardia y a la administración según el protocolo aprobado, fuera de la cola de aprobaciones. Si nadie acusa recibo en 5 minutos, alerta al respaldo | `/incidentes` |
 | Lluvia pronosticada | Crea una sola tarea preventiva para administración (fachadas y cubiertas con antecedentes), sin llamadas masivas. Con datos vencidos se suspende | `/proactivo` |
 | Mudanza confirmada | Programa un contacto 48 horas después, en el horario autorizado. Lo omite o lo reprograma con motivo si hay un caso en curso o un incidente crítico | `/proactivo` |
-| Subcontratista con fallas repetidas | Sugiere retener, cobrar o liberar la retención de su subcontrato, con el monto y la regla. Solo cuentan las fallas que el técnico confirmó | `/panel` |
+| Subcontratista con fallas repetidas | Sugiere retener, cobrar o liberar la retención de su subcontrato, con el monto y la regla. Solo cuentan las fallas que el técnico confirmó | `/api/panel` (JSON) |
 | Garantía por vencer o mantención del mes | Propone avisar al propietario 60 días antes de que venza el plazo legal de una parte de su vivienda, con las mantenciones que le tocan. Sale como campaña que aprueba la jefatura; omite a quien no autorizó contacto o tiene un caso en curso | `/proactivo` |
 | Cierre de una visita | Arma el expediente de recupero: quién responde, cuánto cuesta, cuánto se descuenta de la retención del subcontrato y la evidencia de la traza. Si la causa no es una falla de construcción o la garantía venció, dice que no se cobra | `/expediente/REC-…` |
 | Reclamo parecido a uno ya cerrado | Compara la partida que dijo el agente con lo que confirmaron los cierres parecidos. Si el técnico la corrigió antes, la ficha lo advierte. La garantía la siguen decidiendo las reglas | `/cierre`, ficha del técnico |
@@ -203,7 +204,7 @@ Un reclamo puede ser la primera señal de un problema común. Este es el recorri
 
 | Para | Beneficio | Cómo se mide en el piloto |
 | --- | --- | --- |
-| **Propietario** | Lo atienden al primer tono, sale con un número de caso y no recibe promesas que después se incumplen | Tiempo de primera respuesta; nota del 1 al 7 al final de la llamada |
+| **Propietario** | Lo atienden al instante, sale con un número de caso y no recibe promesas que después se incumplen | Tiempo de primera respuesta; nota del 1 al 7 al final de la llamada |
 | **Postventa** | Casos clasificados por partida desde la primera llamada; lo básico se resuelve sin visita; cada decisión queda explicada | Porcentaje resuelto en la llamada; porcentaje sin diagnóstico; acierto del agente según los cierres |
 | **Constructora** | Recibe solicitudes justificadas, una por incidente, no llamadas sueltas; ve las fallas por partida y subcontratista | Aceptación al primer envío; visitas devueltas; recurrencias |
 | **Subcontratista** | Orden de trabajo e invitación de calendario con la ficha y la garantía | Visitas confirmadas al primer intento |
@@ -282,7 +283,7 @@ Las bases (Anexo 1, «Qué se espera de una solución») dicen que toda solució
 
 ### 1. ¿Quién es su dueño?
 
-La **jefatura de postventa** de la inmobiliaria. Define los proyectos, el equipo, los subcontratos por partida y las reglas. Elige el modo de operación, puede pausar todo y responde por lo que el agente dice. La **constructora** decide en su bandeja si acepta cada solicitud de terreno.
+La **jefatura de postventa** de la inmobiliaria. Define los proyectos, el equipo, los subcontratos por partida y las reglas. Elige el modo de operación, puede pausar todo y responde por lo que el agente dice. La **constructora** decide en su bandeja (`/constructora`) si acepta cada solicitud de terreno. En modo demo, las llamadas la dan por aceptada al instante, como simulación, y la traza lo dice; fuera del demo siempre responde una persona.
 
 ### 2. ¿Cuándo actúa?
 
@@ -308,7 +309,7 @@ Usa el catálogo importado (proyectos, unidades, equipo y subcontratos), la tabl
 ### 4. ¿Cómo se corrige?
 
 - **Detenerlo:** pausa global (jefatura) o por caso (ejecutivo). También retiene los envíos programados. Volver a observación bloquea toda salida.
-- **Corregirlo:** quien fue a la visita confirma o corrige en `/cierre` la categoría, la partida y la causa. Lo corregido manda sobre lo que dijo el agente y queda auditado («valor del agente → valor corregido»). El panel mide el acierto del agente con esos cierres.
+- **Corregirlo:** quien fue a la visita confirma o corrige en `/cierre` la categoría, la partida y la causa. Lo corregido manda sobre lo que dijo el agente y queda auditado («valor del agente → valor corregido»). El acierto del agente se calcula con esos cierres (`/api/panel`).
 - **Cambiar su comportamiento:** las reglas son versionadas, con autor, motivo y vigencia, y se pueden restaurar sin desplegar. Los topes de conversación son una regla más. La tabla de permisos por actor y los protocolos de la llamada se editan en `/gobernanza` y se guardan en D1; los protocolos se ajustan, pero no se pueden apagar.
 - **Registro:** `/traza` muestra cada paso con su actor, la regla y su versión, qué lo disparó, la duración y el costo (medido, estimado o desconocido). Se exporta en JSON. Cada llamada queda en D1 con su transcripción, su crisis y su motivo de corte, y se revisa en `/conversaciones`.
 
@@ -362,7 +363,7 @@ Los dos agentes de voz, sus 10 tools, los flujos de incidentes y gas, y las deci
 
 ### Trazabilidad
 
-Cada caso deja una línea de tiempo append-only. Cada evento registra quién actuó (cliente, IA, regla, persona o sistema), con qué regla y versión, qué lo disparó, cuántos milisegundos tardó y cuánto costó. El panel muestra cada indicador con su período, numerador y denominador; sin datos, dice «sin datos». Cada llamada queda además en D1 con su transcripción, aunque no haya llegado a reclamo. Ver [trazabilidad](ATALAYA/docs/trazabilidad.md).
+Cada caso deja una línea de tiempo append-only. Cada evento registra quién actuó (cliente, IA, regla, persona o sistema), con qué regla y versión, qué lo disparó, cuántos milisegundos tardó y cuánto costó. Cada indicador se calcula con su período, numerador y denominador, y sin datos dice «sin datos»; hoy salen en JSON (`/api/panel`). Cada llamada queda además en D1 con su transcripción, aunque no haya llegado a reclamo. Ver [trazabilidad](ATALAYA/docs/trazabilidad.md).
 
 ### Robustez
 
@@ -378,7 +379,7 @@ Ver [robustez](ATALAYA/docs/robustez.md).
 
 ### Calidad
 
-La lógica de negocio vive en 62 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **469 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que los textos que las tools le entregan al agente no prometan nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
+La lógica de negocio vive en 63 módulos de dominio que no dependen de Cloudflare. `pnpm run check` revisa formato, tipos estrictos, lint y código muerto, y corre **487 pruebas** sin red. Entre otras cosas, comprueban los bordes de la garantía, que los textos que las tools le entregan al agente no prometan nada bajo presión, los permisos, las frases de crisis y sus falsos positivos («se cortó la luz») y que las páginas generen JavaScript válido.
 
 ---
 
@@ -388,10 +389,10 @@ Esta es una versión de hackathon con **datos ficticios**.
 
 | Estado | Qué |
 | --- | --- |
-| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos; indicadores con numerador y denominador</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos; la revisión preliminar con Claude corre solo si está configurada la clave de Anthropic</li><li>Cierre con auditoría; panel y retenciones</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código (su base D1 se crea aparte, con `wrangler`)</li></ul> |
-| **Simulado** | <ul><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial del panel (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
+| **Operativo** | Probado en el Worker desplegado y en local con datos ficticios: <ul><li>Agente de voz con guardián, sin promesas, con emergencias y cierre con motivo</li><li>Protocolos de la llamada: crisis, troleo, loops y silencio, en cada frase de `/llamada`</li><li>Historial de llamadas con transcripción en D1, visible en vivo en `/conversaciones`</li><li>Garantía por reglas</li><li>Filtro y bandeja de la constructora</li><li>Incidente de filtración con contacto preventivo aprobado</li><li>Ruta de gas con guardia y respaldo</li><li>Modos, pausas, permisos y reglas versionadas</li><li>Traza con tiempos y costos</li><li>Catálogo propio por CSV</li><li>Chat tipo WhatsApp con fotos; la revisión preliminar con Claude corre solo si está configurada la clave de Anthropic</li><li>Cierre con auditoría</li><li>Indicadores, patrones y retenciones, calculados y expuestos en JSON (`/api/panel`, `/api/patrones`)</li><li>Aviso de mantención y garantía por vencer, con campaña aprobada por la jefatura</li><li>Expediente de recupero por caso, imprimible y en Markdown</li><li>Lecciones de los cierres en la ficha del técnico</li><li>`/salud` y respaldo en JSON</li><li>Alta de una inmobiliaria nueva sin tocar código (su base D1 se crea aparte, con `wrangler`)</li></ul> |
+| **Simulado** | <ul><li>En modo demo, la constructora acepta al instante las solicitudes de las llamadas; queda en la traza como simulado</li><li>La llamada al técnico suena en la página `/tecnico`, no en su teléfono; si nadie la tiene abierta, responde solo</li><li>Los envíos quedan en la bandeja (`enviado_demo`) y aparecen en el chat estilo WhatsApp de quien los recibe; no sale ningún SMS ni WhatsApp real</li><li>El clima y la mudanza usan un reloj de prueba</li><li>El historial con que se calculan indicadores y patrones (junio a diciembre de 2026) es ficticio: sus cifras ilustran, no miden</li><li>`/llamada?prueba` reproduce la conversación sin gastar voz, pero ejecuta las tools reales</li></ul> |
 | **Pendiente de validación** | El código está listo y probado con dobles; falta la cuenta real o personas reales: <ul><li>Cloudflare Access con un proveedor de identidad real</li><li>Número telefónico real conectado al agente</li><li>SMS y WhatsApp por Twilio (adaptador opcional, apagado)</li><li>Que constructoras y subcontratistas acepten el flujo</li><li>Los indicadores de impacto con casos reales</li><li>La cifra del mentor sobre el 50 %</li></ul> |
-| **Futuro** | No construido todavía: <ul><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Llamada saliente al teléfono del técnico (hoy suena en `/tecnico`)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
+| **Futuro** | No construido todavía: <ul><li>La pantalla `/panel`: los indicadores ya se calculan, pero la página aún no los dibuja</li><li>Aviso de grabación en el primer mensaje del agente (hoy solo se presenta como asistente virtual)</li><li>Llamada saliente al teléfono del técnico (hoy suena en `/tecnico`)</li><li>Correo saliente</li><li>Sincronización automática con el ERP</li><li>Manual propio por proyecto</li><li>Pantallas de recuperación y de derechos del titular</li><li>Confirmación de entrega de mensajes</li><li>Un solo Worker para muchas inmobiliarias</li><li>Inspección de entrega con evidencia (idea heredada de una exploración del equipo)</li></ul> |
 
 El detalle pieza por pieza está en [producto.md §12](ATALAYA/docs/producto.md#12-estado-qué-funciona-qué-es-simulado-qué-falta).
 

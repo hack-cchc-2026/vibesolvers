@@ -2,9 +2,11 @@
 
 Plan de cortes para llevar ATALAYA de demo a una versión que se pueda activar por etapas. Cada corte termina con `pnpm run check` en verde, el recorrido verificado en el navegador (`pnpm run dev`) y un commit chico.
 
+Este plan se escribió el sábado 19 de diciembre de 2026, durante la hackathon, y entró al repositorio junto con el corte 1 (commit `d4f3443`, 11:52), cuando el proyecto se llamaba JUPITE. Se conserva como se escribió, salvo el nombre: es una foto de ese momento, no el estado de hoy. Qué pasó con cada corte está en [Estado de los cortes](#estado-de-los-cortes), al final. El 1204, el 1104, Gasfitería Los Aromos y Rodrigo son datos ficticios del demo (`src/datos/`).
+
 ## Cómo estaba antes de empezar
 
-- `pnpm run check`: 206 pruebas en verde.
+- `pnpm run check`: 206 pruebas en verde (las que había justo antes del commit `d4f3443`).
 - `/llamada?prueba`: el guion registra el reclamo del 1204 (humedad, partida agua y desagües → Gasfitería Los Aromos) y agenda en la llamada, llamando a Rodrigo por `/tecnico`; si no confirma, promete que lo llamen «dentro de 72 horas».
 - `agendar_visita` llama directo a quien va, sea técnico propio o subcontratista: no existe la aceptación de la constructora.
 - Todo lo que sale cae en la bandeja (`CanalSalida` → `BandejaDemo`, `via: "demo"`), sin modos, pausa ni permisos.
@@ -63,3 +65,23 @@ Plan de cortes para llevar ATALAYA de demo a una versión que se pueda activar p
 - `docs/guion-demo.md` y el README.
 
 Los agregados del mentor (foto y WhatsApp) quedan después del corte 4, solo si hay tiempo.
+
+## Estado de los cortes
+
+Al 19 de diciembre de 2026, commit `851cfab` (20:58): 469 pruebas en 67 archivos, frente a las 206 del inicio. Todos los commits citados son de ese sábado; `git log` tiene la hora de cada uno.
+
+| Corte                                  | Estado                     | Evidencia                                                                                   | Qué cambió frente al plan                                                                                                                                                                                                                                                                   |
+| -------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Controles de activación             | Hecho                      | `d4f3443`, `test/gobernanza.test.ts`                                                        | Los modos son cuatro: se agregó producción (`416b72f`) y `/gobernanza` muestra solo Demo y Producción. La tabla de permisos se edita en `/gobernanza` y se guarda en D1 (`b47260e`). Antes de cada envío se revalidan pausa, modo, edificio y telefonía; el permiso se exige en cada acción |
+| 2. Conversación sin promesas           | Hecho                      | `fea7ec3`, `test/sin-promesas.test.ts`                                                      | Las 72 horas quedan solo como plazo interno de seguimiento; no se le prometen al cliente                                                                                                                                                                                                    |
+| 3. Filtro y bandeja de la constructora | Hecho                      | `85ae285`, `98c9279`, `test/filtro-constructora.test.ts`                                    | —                                                                                                                                                                                                                                                                                           |
+| 4. Incidente de filtración en el 1204  | Hecho                      | `c02b65a`, `test/incidentes.test.ts`                                                        | `/incidentes` no tiene «adelantar el reloj»: el acuse de la guardia vence con la alarma y se prueba con una hora fija. El reloj de prueba está en `/proactivo`                                                                                                                              |
+| 5. Trazas, tiempos y costos            | Hecho                      | `6319f3b`, `test/intentos.test.ts`, `test/indicadores.test.ts`                              | —                                                                                                                                                                                                                                                                                           |
+| 6. Activación del lunes                | Hecho                      | `4c8f18b`, `test/activacion.test.ts`, `docs/activacion.md`                                  | —                                                                                                                                                                                                                                                                                           |
+| 7. Clima y mudanza                     | Hecho, con reloj de prueba | `8eea081`, `test/proactivo.test.ts`, `/proactivo`                                           | El adaptador real de clima (`FuenteOpenMeteo`) sigue apagado: solo lo usan las pruebas                                                                                                                                                                                                      |
+| 8. Demo final                          | Hecho                      | `docs/guion-demo.md` (`35fe556`) y `README.md`                                              | Los dos se siguieron ajustando (`5639944`, `851cfab`). La entrega y la demo ante el jurado son el domingo 20                                                                                                                                                                                |
+| Agregados: foto y WhatsApp             | Hecho en el demo           | Chat con fotos (`23863d7`, `f8c3ceb`, `262e4af`) y Twilio (`ca362fb`, `7e5ea17`, `82012f4`) | La revisión de fotos con Claude solo corre con `ANTHROPIC_API_KEY`. El envío por Twilio está probado con un `fetch` simulado, no contra una cuenta real (`docs/mensajeria.md`)                                                                                                              |
+
+La autenticación que la interpretación «Permisos en el demo» dejaba para después ya existe como opción: Cloudflare Access, probado con dobles (`docs/acceso.md`).
+
+Fuera de este plan, el mismo sábado se construyeron el guardián de la conversación (`273e324`), el acceso por rol (`6df2e6c`, `e3fdc44`), los protocolos de la llamada (`81772c5`, `88a2e60`), el historial de llamadas (`021b738`) y el aviso de mantención, el expediente de recupero y las lecciones de los cierres (`1bf2690`).

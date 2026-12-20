@@ -18,7 +18,7 @@ test("si Claude no responde, la ficha falla al vencer el plazo en vez de colgars
       });
     });
   const t = Date.now();
-  await assert.rejects(notasConClaude("k", MENSAJES, colgado, 50), /abortado por plazo/);
+  await assert.rejects(notasConClaude("k", MENSAJES, {}, colgado, 50), /abortado por plazo/);
   assert.ok(Date.now() - t < 1000);
 });
 
@@ -29,7 +29,7 @@ test("si Claude responde a tiempo, la ficha sale con los campos dichos", async (
         JSON.stringify({ content: [{ type: "text", text: '{"cliente": "Ana", "unidad": ""}' }] }),
       ),
     );
-  assert.deepEqual(await notasConClaude("k", MENSAJES, pedir, 50), { cliente: "Ana" });
+  assert.deepEqual(await notasConClaude("k", MENSAJES, {}, pedir, 50), { cliente: "Ana" });
 });
 
 test("la falla de la IA queda marcada en la llamada, sin borrar lo ya anotado, hasta que vuelve", async () => {

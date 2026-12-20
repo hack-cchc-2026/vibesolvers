@@ -17,10 +17,11 @@ const PLAZO_NOTAS_CLAUDE_MS = 8_000;
 export async function notasConClaude(
   clave: string,
   mensajes: Mensaje[],
+  actuales: Notas = {},
   pedir: typeof fetch = fetch,
   plazoMs = PLAZO_NOTAS_CLAUDE_MS,
 ): Promise<Notas> {
-  const [sistema, conversacion] = promptNotas(mensajes);
+  const [sistema, conversacion] = promptNotas(mensajes, actuales);
   const texto = await pedirClaude(
     clave,
     {
@@ -38,7 +39,9 @@ export async function notasConClaude(
 }
 
 /** El extractor si hay ANTHROPIC_API_KEY; si no, null (la ficha sigue con lo confirmado). */
-export function extractorNotas(env: Env): ((mensajes: Mensaje[]) => Promise<Notas>) | null {
+export function extractorNotas(
+  env: Env,
+): ((mensajes: Mensaje[], actuales: Notas) => Promise<Notas>) | null {
   const clave = claveAnthropic(env);
-  return clave ? (mensajes) => notasConClaude(clave, mensajes) : null;
+  return clave ? (mensajes, actuales) => notasConClaude(clave, mensajes, actuales) : null;
 }

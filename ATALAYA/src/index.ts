@@ -300,10 +300,10 @@ async function atender(
     const r = await agenda.eventoLlamada(body);
     const extraer = extractorNotas(env);
     if (r.ok && r.extraer && extraer) {
-      const { id, mensajes } = r.llamada;
+      const { id, mensajes, notas: actuales } = r.llamada;
       // Las notas se sacan en segundo plano con Claude: la respuesta al celular no espera a la IA.
       ctx.waitUntil(
-        extraer(mensajes)
+        extraer(mensajes, actuales)
           .then((notas) => agenda.guardarNotas(id, mensajes.length, notas))
           .catch(async (e: unknown) => {
             // Claude caído o lento: la ficha sigue con lo confirmado y lo muestra.

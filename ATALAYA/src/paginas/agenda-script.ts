@@ -511,6 +511,13 @@ function actualizarLlamadas(lista, reclamos, esPrimera) {
       llamadas.set(l.id, c);
     }
     c.datos = l;
+    // Cuando la llamada termina, su ficha se cierra sola a los 4 s. «Ver ficha» la vuelve a abrir.
+    // Atención: solo la ficha de una llamada que se vio en curso. Una abierta a mano después queda abierta.
+    if (l.estado === "terminada" && c.enVivo && c.ventana && !c.ventana.hidden) {
+      const v = c.ventana;
+      setTimeout(() => { v.hidden = true; }, 4000);
+    }
+    c.enVivo = l.estado !== "terminada";
     c.fila.className = "llamada-fila " + l.estado;
     c.fila.querySelector(".que").textContent = estadoTexto(l);
     c.confirmado = reclamoDeLaLlamada(l, reclamos || []);
@@ -745,9 +752,13 @@ async function llamarTecnico(c) {
   if (!pendientes.size) guardarCursor();
 }
 
+// La llamada al técnico ya resuelta deja de mostrarse a los 10 minutos.
+// Motivo: una llamada vieja de otra prueba no es parte de la llamada en curso.
+const TEL_VIGENTE_MS = 600000;
 function actualizarTel(consultas, esPrimera) {
   const c = (consultas || []).at(-1);
-  if (!c) { telActual = null; document.getElementById("tel").hidden = true; return; }
+  const vieja = c && c.resuelta && Date.now() - desfase - Date.parse(c.resuelta) > TEL_VIGENTE_MS;
+  if (!c || vieja) { telActual = null; document.getElementById("tel").hidden = true; return; }
   telActual = c;
   if (!telVistas.has(c.id)) {
     telVistas.add(c.id);

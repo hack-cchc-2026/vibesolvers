@@ -14,14 +14,21 @@ Lee la conversación y devuelve SOLO un objeto JSON con estos campos (texto en e
 - animo: cómo está la persona en 1 a 3 palabras (por ejemplo "muy molesto", "preocupada", "tranquilo").
 Usa "" en todo lo que la persona todavía no haya dicho (si no dijo su nombre, cliente es ""). No inventes datos.`;
 
-export function promptNotas(mensajes: Mensaje[]): { role: string; content: string }[] {
+export function promptNotas(
+  mensajes: Mensaje[],
+  actuales: Notas = {},
+): { role: string; content: string }[] {
   const conversacion = mensajes
     .slice(-40)
     .map((m) => `${m.fuente === "ai" ? "Agente" : "Cliente"}: ${m.texto}`)
     .join("\n");
+  // Motivo: sin las notas actuales, el modelo redacta cada campo distinto en cada frase y la ficha se reescribe sin parar.
+  const anteriores = Object.keys(actuales).length
+    ? `\n\nNotas actuales: ${JSON.stringify(actuales)}\nCopia cada valor actual tal cual. Cámbialo solo si la persona lo corrigió o dio un dato nuevo que lo cambia.`
+    : "";
   return [
     { role: "system", content: INSTRUCCIONES },
-    { role: "user", content: conversacion },
+    { role: "user", content: conversacion + anteriores },
   ];
 }
 

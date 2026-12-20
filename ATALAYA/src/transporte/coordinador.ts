@@ -16,6 +16,7 @@ import type { Consultas } from "../dominio/consultas.ts";
 import { FINALES } from "../dominio/consultas.ts";
 import { horaTrasAceptar } from "../dominio/coordinacion.ts";
 import { filtrar, NOMBRE_RUTA, type Filtro } from "../dominio/filtro.ts";
+import { Gobernanza } from "../dominio/gobernanza.ts";
 import type { ReclamoConGarantia } from "../dominio/garantias.ts";
 import { citaRegla } from "../dominio/reglas.ts";
 import type { SalidaControlada } from "../dominio/salida.ts";
@@ -75,10 +76,36 @@ export class Coordinador {
     return this.d.salida?.() ?? salidaDe(this.d.almacen);
   }
 
-  /** Para Agenda: un recurso de la constructora solo con la solicitud aceptada. */
+  /**
+   * Para Agenda: un recurso de la constructora solo con la solicitud aceptada.
+   * En el modo demo, la constructora acepta al instante (aceptarEnDemo). Sin solicitud, la visita
+   * se coordina igual y queda en la traza.
+   * Motivo: en el demo, un reclamo por la ruta de emergencia no crea solicitud, y la visita no se
+   * podía agendar nunca.
+   */
   async autorizar(reclamoId: string, tecnico: Tecnico): Promise<string | null> {
     if (!tecnico.empresa) return null;
-    return motivoSinAutorizacion(await this.solicitudes().deReclamo(reclamoId), tecnico);
+    const solicitud = await this.solicitudes().deReclamo(reclamoId);
+    const motivo = motivoSinAutorizacion(solicitud, tecnico);
+    if (!motivo) return null;
+    const ahora = new Date();
+    if (solicitud) return (await this.aceptarEnDemo(solicitud, ahora)) ? null : motivo;
+    if (!(await this.enDemo())) return motivo;
+    await this.d.trazador().evento(
+      {
+        actor: "sistema",
+        tipo: "solicitud_constructora",
+        reclamo_id: reclamoId,
+        resumen: `Modo demo: la visita de ${tecnico.empresa} se coordina sin esperar a la constructora (simulado)`,
+        datos: { tecnico_id: tecnico.id, demo: true },
+      },
+      ahora,
+    );
+    return null;
+  }
+
+  private async enDemo(): Promise<boolean> {
+    return (await new Gobernanza(this.d.almacen).estado()).modo === "demo";
   }
 
   async filtroDe(reclamoId: string): Promise<Filtro | null> {
@@ -133,6 +160,16 @@ export class Coordinador {
       ahora,
     );
     const numero = reclamo.id.replace("REC-", "");
+    if (await this.aceptarEnDemo(solicitud, ahora))
+      return {
+        ...r,
+        ruta: filtro.ruta,
+        solicitud_id: solicitud.id,
+        para_decir:
+          `Registré tu aviso con el folio ${numero}. Esa parte la atiende ${tecnico.empresa ?? "la empresa que instaló esa partida"}, y la constructora ya aceptó la solicitud. ` +
+          "Ofrece las horas con buscar_disponibilidad y agenda la que elija con agendar_visita. " +
+          "No prometas cobertura: es preliminar y queda pendiente de revisión.",
+      };
     return {
       ...r,
       ruta: filtro.ruta,
@@ -142,6 +179,33 @@ export class Coordinador {
         "La constructora tiene que aceptarla antes de coordinar la visita. Pregunta qué día y en qué horario le acomoda, para dejarlo anotado (usa buscar_disponibilidad: va a anotar la preferencia, no a agendar). " +
         "No prometas plazos ni cobertura: la cobertura es preliminar y queda pendiente de revisión. Por ahora no hay una visita confirmada.",
     };
+  }
+
+  /**
+   * En el modo demo, la constructora acepta la solicitud al instante, y queda en la traza.
+   * Motivo: la llamada del demo dura 3 minutos y termina con la visita confirmada.
+   * Atención: fuera del demo, la constructora responde en /constructora. Esto no cambia.
+   */
+  private async aceptarEnDemo(solicitud: Solicitud, ahora: Date): Promise<boolean> {
+    if (solicitud.estado === "aceptada") return true;
+    // Atención: una solicitud declinada sigue declinada. La declinó una persona.
+    if (solicitud.estado === "declinada" || !(await this.enDemo())) return false;
+    await this.solicitudes().responder(
+      "constructora",
+      { id: solicitud.id, respuesta: "aceptar" },
+      ahora,
+    );
+    await this.d.trazador().evento(
+      {
+        actor: "sistema",
+        tipo: "solicitud_constructora",
+        reclamo_id: solicitud.reclamo_id,
+        resumen: `Modo demo: la constructora aceptó la solicitud ${solicitud.id} al instante (simulado)`,
+        datos: { solicitud_id: solicitud.id, estado: "aceptada", demo: true },
+      },
+      ahora,
+    );
+    return true;
   }
 
   /** Envía (o reutiliza, por la clave del incidente) la solicitud a la constructora. */
@@ -226,7 +290,7 @@ export class Coordinador {
     const id = aTexto(body.reclamo_id).trim().toUpperCase();
     const reclamoId = /^\d+$/.test(id) ? `REC-${id}` : id;
     const s = await this.solicitudes().deReclamo(reclamoId);
-    if (!s || s.estado === "aceptada") return null;
+    if (!s || (await this.aceptarEnDemo(s, ahora))) return null;
     if (s.estado === "declinada")
       return {
         ok: true,

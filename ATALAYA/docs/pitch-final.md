@@ -6,15 +6,13 @@ Los tiempos son una referencia. Las bases no fijan la duración del pitch. La or
 
 **La frase para que el jurado recuerde:** «Una postventa que contesta al tiro y no promete lo que no puede cumplir». _El equipo elige si usa esta frase o la de la portada, «La postventa que se anticipa». Conviene repetir siempre la misma._
 
-## 0:00 – 0:30 · Quiénes somos y el dolor
+## 0:00 – 0:30 · El problema, y después quiénes somos
 
-**En pantalla:** una lámina con las dos cifras y sus fuentes.
+**En pantalla:** la lámina 1 de [pitch-laminas.pdf](pitch-laminas.pdf). Primero el problema, después la presentación: el jurado tiene que entender el dolor antes de saber quién habla.
 
-> «Somos VibeSolvers, track 3, cadena de valor.
+> «A Pedro le aparece una humedad en su depto nuevo. Llama a la inmobiliaria, que pasa el caso a la constructora, y la constructora al subcontratista. En ese pasamanos se pierde todo: la rapidez de las soluciones tiene un **4 % de satisfacción**, y pasan **27 días** entre la inspección y la orden de trabajo.
 >
-> A un propietario le aparece una humedad en su depto nuevo y llama a la inmobiliaria. La inmobiliaria pasa el caso a la constructora, y la constructora al subcontratista. En ese pasamanos se pierde todo: la rapidez de las soluciones tiene un **4 % de satisfacción**, y pasan **27 días** entre la inspección y la orden de trabajo.
->
-> ATALAYA es un agente de voz que contesta esa llamada y coordina a todos. Mírenlo.»
+> Somos VibeSolvers, del track 3, cadena de valor. Hicimos ATALAYA: un agente de voz que contesta esa llamada y coordina a todos. Mírenlo.»
 
 ## 0:30 – 3:00 · La demostración: la llamada
 

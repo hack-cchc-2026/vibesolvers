@@ -26,7 +26,7 @@
 **Canales.**
 
 - Formulario web, que deja un PDF con folio.
-- Correo postventa@farosur.cl.
+- Correo postventa@farosur.example.
 - Teléfono, de lunes a viernes de 9:00 a 17:30.
 - Oficina presencial en Concepción, solo con cita.
 

@@ -25,7 +25,7 @@
   - Teléfono fijo de la oficina en calle Bulnes, de lunes a viernes de 9:00 a 13:30 y de 15:00 a 18:30.
   - Celular personal de Felipe, por WhatsApp y llamadas a cualquier hora. Tiene unos 600 propietarios agendados.
   - Visitas presenciales a la oficina.
-  - Correo de Gmail (pehuensur.ventas@gmail.com), que casi nadie revisa.
+  - Correo de Gmail (ventas@pehuensur.example), que casi nadie revisa.
 - **Herramientas:**
   - El cuaderno de Marcela.
   - Un Excel llamado "POSTVENTA 2024 FINAL v3.xlsx" que Felipe actualiza "cuando puede", más o menos una vez por semana. Vive en el escritorio de su notebook.

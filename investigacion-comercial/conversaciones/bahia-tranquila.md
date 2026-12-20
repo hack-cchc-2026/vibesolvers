@@ -170,7 +170,7 @@ En la propuesta separaré tres columnas: lo que existe hoy, el desarrollo necesa
 
 ### Bahía Tranquila Inmobiliaria
 
-Mándamela a postventa@bahiatranquila.cl, y yo la reenvío a Fernando y a Tomás. Prefiero leerla primero y después coordinamos una sesión con ellos. A Fernando hay que mostrarle claro qué existe y qué no, porque con "plata botada" del portal de 2021 no se juega.
+Mándamela a postventa@bahiatranquila.example, y yo la reenvío a Fernando y a Tomás. Prefiero leerla primero y después coordinamos una sesión con ellos. A Fernando hay que mostrarle claro qué existe y qué no, porque con "plata botada" del portal de 2021 no se juega.
 
 Dos cosas para la propuesta:
 - Que el historial por unidad salga en un formato que yo pueda abrir y mostrar, no solo un JSON. Lo de Las Brisas lo puedo necesitar ante un reclamo formal, y ahí tiene que haber fecha, fotos y quién fue.

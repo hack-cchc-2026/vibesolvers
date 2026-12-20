@@ -19,7 +19,7 @@
 - **Contratista tercerizado:** toda la atención en terreno del litoral la hace Mantenciones Costa Sur SpA, de San Antonio, con un contrato anual de UF 1.900 más materiales. Pone 3 maestros y un supervisor, don Hernán Saavedra.
 - **Pucón:** lo cubre un maestro independiente, Rubén Calfiqueo, por boleta de honorarios y por visita.
 
-**Canales:** correo postventa@bahiatranquila.cl, un formulario básico en la web (que llega al mismo correo), teléfono fijo de oficina y, en la práctica, el WhatsApp personal de Macarena y el de don Hernán. Costa Sur atiende de lunes a viernes de 9:00 a 18:00. Los sábados lo hace "si se puede".
+**Canales:** correo postventa@bahiatranquila.example, un formulario básico en la web (que llega al mismo correo), teléfono fijo de oficina y, en la práctica, el WhatsApp personal de Macarena y el de don Hernán. Costa Sur atiende de lunes a viernes de 9:00 a 18:00. Los sábados lo hace "si se puede".
 
 **Registro y asignación:** Javiera copia cada requerimiento a un Excel compartido en Google Drive, con folio correlativo, unidad, descripción y estado. Los lunes le envía a don Hernán un listado por correo. Él agenda según la disponibilidad de su gente y la de los conserjes, que son quienes prestan las llaves. Muchos propietarios dejan una copia en conserjería con una autorización firmada en papel. Esas autorizaciones viven en una carpeta física en cada conserjería.
 

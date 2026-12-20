@@ -18,7 +18,7 @@ Antes de contarles más, me gustaría entender cómo trabajan ustedes. ¿Con qui
 
 Hola, soy Macarena Sepúlveda, jefa de postventa de Grupo Faro Sur. Me acompañan Rodrigo Vial, de Fiscalía, y Felipe Contreras, jefe de TI.
 
-Los reclamos entran por formulario web (genera un PDF con folio), correo a postventa@farosur.cl, teléfono de lunes a viernes de 9:00 a 17:30 y atención presencial con cita en Concepción. Por WhatsApp oficialmente no recibimos nada, Fiscalía lo prohibió en 2024. En la práctica los propietarios igual les escriben a los inspectores a sus celulares, y eso es un problema.
+Los reclamos entran por formulario web (genera un PDF con folio), correo a postventa@farosur.example, teléfono de lunes a viernes de 9:00 a 17:30 y atención presencial con cita en Concepción. Por WhatsApp oficialmente no recibimos nada, Fiscalía lo prohibió en 2024. En la práctica los propietarios igual les escriben a los inspectores a sus celulares, y eso es un problema.
 
 El volumen exacto del mes prefiero confirmarlo antes de darte una cifra. Entregamos entre 850 y 1.000 unidades al año y en invierno se nos carga bastante.
 

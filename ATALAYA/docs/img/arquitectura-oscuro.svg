@@ -21,7 +21,7 @@
 <rect x="240" y="48" width="190" height="76" rx="10" fill="#5b49e4"/>
 <text x="256" y="72.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Agente del propietario</text>
 <text x="256" y="93.0" font-size="13.5" fill="#e4e0ff">Conversa y extrae hechos</text>
-<text x="256" y="112.0" font-size="13.5" fill="#e4e0ff">con Claude Sonnet 5.5</text>
+<text x="256" y="112.0" font-size="13.5" fill="#e4e0ff">con un LLM configurable</text>
 <rect x="240" y="318" width="190" height="76" rx="10" fill="#5b49e4"/>
 <text x="256" y="342.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Agente del técnico</text>
 <text x="256" y="363.0" font-size="13.5" fill="#e4e0ff">Llama y propone</text>
@@ -32,7 +32,7 @@
 <text x="516" y="112.0" font-size="13.5" fill="#33275c">topes y control</text>
 <rect x="500" y="172" width="200" height="86" rx="10" fill="#211939" stroke="#51447a" stroke-width="1.2"/>
 <text x="516" y="201.0" font-size="15.5" fill="#f5f2fb" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Worker en TypeScript</text>
-<text x="516" y="222.0" font-size="13.5" fill="#bdb4d2">Páginas, API, 8 tools</text>
+<text x="516" y="222.0" font-size="13.5" fill="#bdb4d2">Páginas, API, 10 tools</text>
 <text x="516" y="241.0" font-size="13.5" fill="#bdb4d2">y webhooks</text>
 <rect x="744" y="48" width="200" height="74" rx="10" fill="#aa9aff"/>
 <text x="760" y="71.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Reglas de dominio</text>
@@ -44,7 +44,7 @@
 <text x="760" y="201.0" font-size="13.5" fill="#bdb4d2">reglas y traza</text>
 <rect x="744" y="228" width="200" height="74" rx="10" fill="#aa9aff"/>
 <text x="760" y="251.0" font-size="15.5" fill="#211939" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Salida controlada</text>
-<text x="760" y="272.0" font-size="13.5" fill="#33275c">Modo, pausa y permiso</text>
+<text x="760" y="272.0" font-size="13.5" fill="#33275c">Pausa, modo y edificio</text>
 <text x="760" y="291.0" font-size="13.5" fill="#33275c">antes de cada mensaje</text>
 <rect x="744" y="318" width="200" height="74" rx="10" fill="#5b49e4"/>
 <text x="760" y="341.0" font-size="15.5" fill="#ffffff" font-weight="700" font-family="'Bricolage Grotesque','Inter Tight','Segoe UI',system-ui,Helvetica,Arial,sans-serif">Workers AI</text>

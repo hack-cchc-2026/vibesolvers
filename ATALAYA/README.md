@@ -45,14 +45,19 @@ Cada pantalla es una ruta del Worker (`src/index.ts`).
 | `/incidentes`     | Incidentes de edificio, contactos preventivos y gas               |
 | `/constructora`   | Solicitudes: aceptar, pedir antecedentes o declinar               |
 | `/chat`           | Chat de postventa con texto, fotos y ficha de la visita           |
+| `/chat/cliente`   | Vista de celular; igual `/chat/tecnico` y `/chat/constructora`    |
+| `/orden/VIS-…`    | Ficha de la visita para imprimir; también `.md`, `.json` e `.ics` |
 | `/cierre`         | Quien fue a la visita confirma o corrige al agente                |
-| `/proactivo`      | Avisos por clima y llamadas después de la mudanza                 |
+| `/expediente/…`   | Expediente de recupero de un reclamo (`REC-…`); `.md` y `.json`   |
+| `/proactivo`      | Clima, mudanza y avisos de mantención, con reloj de prueba        |
 | `/manual`         | Búsqueda en las fichas del manual del propietario                 |
 | `/panel`          | Fallas por partida y subcontratista (historial ficticio)          |
 | `/traza`          | Línea de tiempo de cada caso, exportable en JSON                  |
 | `/conversaciones` | Historial de llamadas con transcripción y decisiones del guardián |
 | `/gobernanza`     | Modo, pausas, permisos, protocolos, edificios y reglas            |
 | `/activacion`     | Requisitos e importación por CSV para una inmobiliaria            |
+
+`/salud` no es una pantalla: responde en JSON, sin datos de nadie, para un monitor externo.
 
 ## Correrlo
 
@@ -87,7 +92,7 @@ El Worker se configura con `vars` en `wrangler.jsonc` (comentadas en `wrangler.e
 | `TWILIO_*` y `TWILIO_AUTH_TOKEN` (secreto)    | SMS y WhatsApp ([docs/mensajeria.md](docs/mensajeria.md))                       |
 | `OCUPADOS_DE_ANTES`                           | `"true"` para que la agenda del demo parta con horas tomadas                    |
 
-El script `scripts/crear-agente.mjs` lee `.env` (ver `.env.example`): la clave y la voz de ElevenLabs, `TOOLS_URL`, el LLM (`LLM`, por defecto `gpt-4.1-mini`; con `ANTHROPIC_API_KEY` y `LLM=claude-…`, Claude) y los cortes por duración y silencio (`LIMITE_LLAMADA_S`, `LIMITE_SILENCIO_S`).
+El script `scripts/crear-agente.mjs` lee `.env` (ver `.env.example`): la clave y la voz de ElevenLabs, `TOOLS_URL`, el LLM (`LLM`, por defecto `gpt-4.1-mini`; con `ANTHROPIC_API_KEY` y `LLM=claude-…`, Claude) y los cortes por duración y silencio (`LIMITE_LLAMADA_S`, `LIMITE_SILENCIO_S`). `.env.example` propone `LLM=claude-sonnet-5-5`. Como `.env` no se sube, el repositorio no registra qué modelo usa el agente desplegado.
 
 ## Desplegar
 
@@ -114,6 +119,14 @@ Lo que hay que saber antes de usarlo con una inmobiliaria real.
 - `/gobernanza` ofrece los modos Demo y Producción. Observación y piloto existen en el servidor y se activan por la API ([docs/activacion.md](docs/activacion.md)).
 - El primer mensaje del agente lo presenta como asistente virtual, pero no avisa que la llamada se graba.
 - El historial de llamadas guarda la transcripción completa en D1, sin purga automática.
+- En modo demo ningún aviso sale a un teléfono: queda en la bandeja (`enviado_demo`), también la alerta de crisis. Twilio está probado con un `fetch` simulado, no con una cuenta real ([docs/mensajeria.md](docs/mensajeria.md)). El correo no tiene proveedor.
+- Fuera del modo demo, `/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios (`src/datos/historial.ts`, `src/datos/retenciones.ts`).
+- El clima de `/proactivo` sale de escenarios de prueba. El adaptador de Open-Meteo está escrito y probado, pero el Worker no lo usa.
+- Las 58 fichas son una base genérica, parafraseada de manuales públicos. No son el manual de cada proyecto.
+- Los datos de una inmobiliaria se cargan a mano: por CSV en `/activacion` o en el mantenedor de edificios de `/gobernanza`. No hay sincronización con su ERP.
+- La revisión de fotos con Claude es opcional. Su resultado es una sugerencia para que la revise una persona.
+
+El estado pieza por pieza está en [docs/producto.md](docs/producto.md), sección 12. Lo que haría falta para validarlo en terreno, en [docs/piloto-en-terreno.md](docs/piloto-en-terreno.md).
 
 ## Documentación
 
@@ -131,3 +144,5 @@ El detalle de cada tema está en `docs/`.
 | [acceso.md](docs/acceso.md)                     | Cloudflare Access y enlaces firmados         |
 | [mensajeria.md](docs/mensajeria.md)             | SMS y WhatsApp con Twilio                    |
 | [guion-demo.md](docs/guion-demo.md)             | Guion de la presentación                     |
+
+Qué existía antes del evento y qué se construyó en él está en [docs/declaracion-estado-inicial.md](docs/declaracion-estado-inicial.md). Qué viene de terceros, en [ARQUITECTURA.md](ARQUITECTURA.md), sección 11.

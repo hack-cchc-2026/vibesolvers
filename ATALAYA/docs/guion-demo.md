@@ -6,6 +6,8 @@ Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fue
 
 Este recorrido se probó completo en local el 20/12, con el código de `main` en `e5db368b`. Falta ensayarlo en el Worker desplegado: _a confirmar por el equipo._
 
+**Plan del equipo para la final:** una llamada en vivo de un cliente enojado, de unos 2:30, y después el dolor y la arquitectura con ese mismo caso. Lo que dice quien llama está en el [libreto de la llamada](libreto-llamada.md). El recorrido de abajo queda para las preguntas o como respaldo.
+
 ## Cómo se abre (20 a 30 segundos, con la [lámina de valor](lamina-valor.md))
 
 - **El problema:** la espera y la coordinación de la postventa. La rapidez de las soluciones tiene 4 % de satisfacción (Best Place to Live 2025, vía Diario Financiero) y pasan 27 días entre la inspección y el inicio de la orden de trabajo (PlanOK, T1 2025). Las fuentes están en el [README](../../README.md#el-problema).

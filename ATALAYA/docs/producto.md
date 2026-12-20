@@ -62,9 +62,8 @@ flowchart LR
     W[Worker postventa-id<br/>páginas, /tools, webhooks]
     DO[(Durable Object SQLite<br/>casos, agenda, traza, reglas)]
     D1[(D1<br/>edificios, permisos, protocolos, llamadas)]
-    AI[Workers AI<br/>notas de la llamada]
   end
-  AN[API de Anthropic<br/>revisión de fotos]
+  AN[API de Anthropic<br/>ficha en vivo, juez de troleo y revisión de fotos]
   TS[Twilio SMS / WhatsApp]
 
   C -- llama --> N
@@ -72,7 +71,6 @@ flowchart LR
   A -- tools con secreto --> W
   W --> DO
   DO --> D1
-  W --> AI
   W -- foto --> AN
   W -- avisos --> TS --> C
   C -- responde por WhatsApp/SMS --> TS -- webhook firmado --> W
@@ -105,13 +103,13 @@ Precios publicados, consultados en diciembre de 2026, en dólares y sin IVA. Las
 | ------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Cloudflare Workers Paid              | Worker, Durable Object (SQLite), alarmas | US$5/mes por cuenta. Incluye 10 M solicitudes y 30 M ms de CPU; DO: 1 M solicitudes, 400.000 GB-s y 5 GB de SQLite                 |
 | Cloudflare Access                    | Inicio de sesión por rol                 | Gratis hasta 50 usuarios; luego US$7 por usuario al mes                                                                            |
-| Workers AI                           | Notas de la llamada en vivo              | US$0,011 por 1.000 neuronas; 10.000 gratis al día                                                                                  |
 | ElevenLabs Agents                    | Voz del agente                           | US$0,08 por minuto. Planes: Creator US$22 (275 min), Pro US$99 (1.238 min), Scale US$299 (3.738 min)                               |
 | LLM del agente (`LLM`)               | Lo que «piensa» el agente                | Aparte de los minutos. Sin confirmar: US$0,005 a 0,045 por minuto                                                                  |
 | Twilio, número local chileno         | Recibir llamadas                         | US$7/mes más US$0,0107 por minuto entrante. Exige documentos de la empresa en Chile                                                |
 | Twilio SMS                           | Avisos                                   | US$0,0797 por SMS a Chile                                                                                                          |
 | WhatsApp vía Twilio                  | Avisos y conversación                    | US$0,005 de Twilio por mensaje, más la tarifa de Meta. Sin confirmar: utility US$0,02; service gratis dentro de la ventana de 24 h |
-| API de Anthropic (Claude Sonnet 5.5) | Revisión de fotos                        | US$2 por millón de tokens de entrada y US$10 por millón de salida; una foto de 1000×1000 son unos 1.300 tokens                     |
+| API de Anthropic (Claude Sonnet 5.5) | Juez de troleo y revisión de fotos       | US$2 por millón de tokens de entrada y US$10 por millón de salida; una foto de 1000×1000 son unos 1.300 tokens                     |
+| API de Anthropic (Claude Haiku 5.5)  | Ficha en vivo de la llamada              | US$0,10 por millón de tokens de entrada y US$0,50 por millón de salida                                                             |
 
 El modelo del agente se fija con `LLM` en el `.env` con que se crea el agente (`scripts/crear-agente.mjs`). `.env.example`, y el `.env` que deja `pnpm run alta`, proponen `claude-sonnet-5-5`; si `LLM` falta, el script usa `gpt-4.1-mini`. Con `ANTHROPIC_API_KEY`, Claude corre con la clave propia; sin ella, el modelo es uno de los incluidos en ElevenLabs. La tabla de precios de la traza (`src/dominio/costos.ts`) trae por defecto los de Claude Sonnet 5.5: con otro modelo hay que ajustarla con `PRECIOS` para que el costo por caso sea correcto.
 

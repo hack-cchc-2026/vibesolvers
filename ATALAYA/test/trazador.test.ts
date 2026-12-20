@@ -94,7 +94,7 @@ test("el flujo completo deja una cadena que se puede seguir hacia atrás, con co
     AHORA,
   );
 
-  // La ficha en vivo anota algo: suma Workers AI y deja el campo nuevo (sin su valor personal).
+  // La ficha en vivo anota algo: suma la ficha en vivo y deja el campo nuevo (sin su valor personal).
   await t.notas("uuid-1", 1, {}, { cliente: "Pedro", urgencia: "media" }, mas(1));
   await t.notas("uuid-1", 1, { cliente: "Pedro", urgencia: "media" }, { cliente: "Pedro" }, mas(2));
 
@@ -182,11 +182,11 @@ test("el flujo completo deja una cadena que se puede seguir hacia atrás, con co
     "cliente:llamada_iniciada",
   ]);
 
-  // Costos: voz (2 min × 0,08), LLM estimado y Workers AI; el reclamo está resuelto.
+  // Costos: voz (2 min × 0,08), LLM estimado y la ficha en vivo; el reclamo está resuelto.
   const costos = v.costos_reclamo;
   assert.equal(costos.por_concepto.voz, 0.16);
   assert.ok(costos.por_concepto.llm > 0);
-  assert.ok(costos.por_concepto.workers_ai > 0);
+  assert.ok(costos.por_concepto.ficha > 0);
   assert.equal(costos.reclamos_resueltos, 1);
   assert.equal(costos.por_reclamo_resuelto_usd, costos.total_usd);
 

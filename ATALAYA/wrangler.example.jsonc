@@ -24,8 +24,6 @@
       "migrations_dir": "migraciones",
     },
   ],
-  // Workers AI saca la ficha del reclamo de la transcripción en vivo (src/dominio/notas-ia.ts).
-  "ai": { "binding": "AI", "remote": true },
   "vars": {
     "NOMBRE_INMOBILIARIA": "Inmobiliaria Altamira",
     "NOMBRE_AGENTE": "Javi",
@@ -65,6 +63,6 @@
   // TOOLS_SECRET y ELEVENLABS_WEBHOOK_SECRET (firma del webhook post-llamada; docs/trazabilidad.md).
   // ENLACES_SECRET firma los enlaces para quien no tiene cuenta (orden del subcontratista, chat del
   // técnico externo y del cliente); sin él salen sin firma y, con Access, esas personas no entran.
-  // Opcional: ANTHROPIC_API_KEY para que Claude revise las fotos del chat; sin ella quedan «sin validar».
+  // Opcional: ANTHROPIC_API_KEY. Claude arma la ficha en vivo y revisa las fotos del chat; sin ella, la ficha queda con lo confirmado y las fotos «sin validar».
   // Opcional: TWILIO_AUTH_TOKEN (Twilio: envía SMS/WhatsApp y firma el webhook /webhooks/twilio).
 }

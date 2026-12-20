@@ -91,12 +91,12 @@ export const ETAPAS: readonly EtapaActivacion[] = [
     resumen:
       "El agente atiende y registra. Ningún aviso sale a clientes, técnicos ni constructora.",
     pasos: [
-      "La jefatura cambia el modo a observación en Gobernanza y escribe el motivo.",
+      "La jefatura pasa a observación con su motivo. Hoy se activa por la API (POST /api/gobernanza) y queda en el registro de Gobernanza.",
       "Los ejecutivos revisan cada caso: destinatarios, mensajes y que no se mezclen torres.",
       "Gerencia y asesoría legal aprueban quién ve los datos y cuánto se guardan.",
     ],
     comprobar: "Los avisos propuestos quedan bloqueados por el modo observación. Nada sale.",
-    enlace: { texto: "Cambiar el modo", href: "/gobernanza" },
+    enlace: { texto: "Ver el modo y el registro", href: "/gobernanza" },
     requisitos: ["reinicio_deshabilitado", "politica_datos", "pausa"],
   },
   {
@@ -108,7 +108,7 @@ export const ETAPAS: readonly EtapaActivacion[] = [
     pasos: [
       "Conectamos SMS o WhatsApp. WhatsApp exige verificar la empresa en Meta, y eso toma días o semanas.",
       "Envías una prueba a un destinatario interno y marcas la telefonía como verificada.",
-      "La jefatura pasa a piloto y habilita un solo edificio.",
+      "La jefatura pasa a piloto por la API y habilita un solo edificio.",
       "Amplías según lo que muestran el panel y la traza.",
     ],
     comprobar:
@@ -278,7 +278,7 @@ export const PREGUNTAS: readonly (readonly [string, string])[] = [
   ],
   [
     "¿Y si algo falla?",
-    "Si el agente no responde, el desvío devuelve la llamada a una persona. La jefatura puede pausar todas las salidas desde Gobernanza y volver a observación en cualquier momento.",
+    "Si el agente no responde, el desvío devuelve la llamada a una persona. La jefatura puede pausar todas las salidas desde Gobernanza en cualquier momento, y volver a observación por la API.",
   ],
 ];
 

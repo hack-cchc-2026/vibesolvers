@@ -52,6 +52,11 @@ export interface Llamada {
    * Motivo: la frase repetida no vuelve a pasar por los protocolos.
    */
   ultimoControl?: AccionLlamada | null;
+  /**
+   * Un aviso o corte del juez de troleo que el celular todavía no recibió.
+   * Motivo: el juez decide en segundo plano. El aviso va en la próxima respuesta o consulta.
+   */
+  pendiente?: AccionLlamada | null;
   /** El último evento que llegó del navegador (frase, silencio, conexión). */
   ultimaActividad?: string;
 }
@@ -92,6 +97,47 @@ export function limpiarNotas(crudo: unknown): Notas {
   return notas;
 }
 
+function raices(valor: string): Set<string> {
+  return new Set(
+    valor
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9ñ]+/)
+      .filter((p) => p.length > 3)
+      .map((p) => p.slice(0, 5)),
+  );
+}
+
+/** Si dos valores dicen casi lo mismo: la mitad de las raíces de palabra en común. */
+function mismaIdea(a: string, b: string): boolean {
+  // Atención: un número distinto es un dato distinto. «Depto 1104» y «Depto 802» no son lo mismo.
+  const numeros = (v: string) => (v.match(/\d+/g) ?? []).sort().join(" ");
+  if (numeros(a) !== numeros(b)) return false;
+  const A = raices(a);
+  const B = raices(b);
+  if (!A.size || !B.size) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  const comunes = [...A].filter((p) => B.has(p)).length;
+  return comunes / Math.min(A.size, B.size) >= 0.5;
+}
+
+/**
+ * Junta las notas nuevas con las anteriores. Un campo que el modelo solo redactó de otra forma
+ * queda como estaba.
+ * Motivo: /agenda escribe con el cursor cada campo que cambia. Una nueva redacción de lo mismo
+ * no es un dato nuevo.
+ * Atención: la urgencia sí cambia siempre. Es una de tres palabras, no una redacción.
+ */
+export function fusionarNotas(antes: Notas, nuevas: Notas): Notas {
+  const juntas: Notas = { ...antes };
+  for (const [campo, valor] of Object.entries(nuevas) as [keyof Notas, string][]) {
+    const previo = antes[campo];
+    if (campo !== "urgencia" && previo && mismaIdea(previo, valor)) continue;
+    juntas[campo] = valor;
+  }
+  return juntas;
+}
+
 export type Resultado =
   | {
       ok: true;
@@ -100,6 +146,8 @@ export type Resultado =
       control?: AccionLlamada | null;
       /** La frase ya había llegado: es un reintento del navegador. */
       repetido?: boolean;
+      /** Una frase nueva de quien llama que el juez de troleo tiene que revisar. */
+      juzgar?: Mensaje;
     }
   | { ok: false; error: string };
 
@@ -277,7 +325,7 @@ export class LlamadaEnVivo {
   ): Promise<boolean> {
     const llamada = await this.deId(id);
     if (!llamada || basadoEn <= llamada.notasBasadasEn) return false;
-    llamada.notas = { ...llamada.notas, ...notas };
+    llamada.notas = fusionarNotas(llamada.notas, notas);
     llamada.notasBasadasEn = basadoEn;
     llamada.notasFallaron = null;
     await this.guardar(llamada, ahora);
@@ -295,7 +343,7 @@ export class LlamadaEnVivo {
   /** Anota en la llamada la crisis, el conteo de la defensa contra loops o el corte. */
   async marcar(
     id: string,
-    cambios: Partial<Pick<Llamada, "crisis" | "control" | "corte" | "ultimoControl">>,
+    cambios: Partial<Pick<Llamada, "crisis" | "control" | "corte" | "ultimoControl" | "pendiente">>,
     ahora: Date,
   ): Promise<void> {
     const llamada = await this.deId(id);

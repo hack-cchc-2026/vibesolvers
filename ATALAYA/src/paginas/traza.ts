@@ -370,7 +370,7 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
     <div class="dato"><small>Por concepto</small><dl class="conceptos">
       <dt>Voz</dt><dd>${monto(r.por_concepto.voz)}</dd>
       <dt>Modelo de lenguaje</dt><dd>${monto(r.por_concepto.llm)}</dd>
-      <dt>Workers AI</dt><dd>${monto(r.por_concepto.workers_ai)}</dd></dl></div>
+      <dt>Ficha en vivo</dt><dd>${monto(r.por_concepto.ficha)}</dd></dl></div>
     <div class="dato"><small>Según cómo se sabe</small><dl class="conceptos">
       <dt>${etiquetaCosto("medido")}</dt><dd>${monto(r.por_tipo.medido)}</dd>
       <dt>${etiquetaCosto("estimado")}</dt><dd>${monto(r.por_tipo.estimado)}</dd>
@@ -381,7 +381,7 @@ export function paginaTraza(inmobiliaria: string, v: VistaTraza): string {
   </section>
   ${leyenda(v.eventos)}
   <ol class="linea">${v.eventos.map((e) => filaEvento(e, porId)).join("")}</ol>
-  <p class="pie-traza">La voz se cobra por minuto (ElevenLabs), el modelo de lenguaje por token (medido por ElevenLabs o estimado de la transcripción) y Workers AI por neurona (estimado). Cada intento de herramienta lleva su costo como desconocido: no se mide por intento y no suma al total. Los precios están en /api/traza y se cambian con la variable PRECIOS.</p>`
+  <p class="pie-traza">La voz se cobra por minuto (ElevenLabs), el modelo de lenguaje por token (medido por ElevenLabs o estimado de la transcripción) y la ficha en vivo (Claude Haiku) por token (estimado). Cada intento de herramienta lleva su costo como desconocido: no se mide por intento y no suma al total. Los precios están en /api/traza y se cambian con la variable PRECIOS.</p>`
       : sinDatos(
           "Todavía no hay pasos que mostrar",
           "Haz una llamada y cada decisión aparece aquí con su regla, su causa y su costo.",

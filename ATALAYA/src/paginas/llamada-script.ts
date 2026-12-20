@@ -59,7 +59,7 @@ function enviar(evento) {
 function aplicarControl(c) {
   if (c.accion === "advertir") {
     contexto(c.decir);
-    enHilo("sistema", (c.motivo === "silencio" ? "Nadie habla: aviso " : "Control de la llamada: aviso ") + c.aviso + " de " + c.max);
+    enHilo("sistema", (c.motivo === "silencio" ? "Nadie habla: aviso " : "Control de la llamada: aviso ") + c.aviso + " de " + c.max + (c.detalle ? " · " + c.detalle : ""));
     return;
   }
   if (c.accion === "crisis" && !c.cortar) {
@@ -68,7 +68,7 @@ function aplicarControl(c) {
     return;
   }
   cortadaPor = c.accion === "crisis" ? "crisis" : "control";
-  terminar(c.accion === "crisis" ? "" : c.motivo === "silencio" ? "La llamada se cortó porque nadie hablaba." : "La llamada se cortó: la conversación no avanzaba.");
+  terminar(c.accion === "crisis" ? "" : c.motivo === "silencio" ? "La llamada se cortó porque nadie hablaba." : c.motivo === "abuso" ? "La llamada se cortó por troleo o abuso." : "La llamada se cortó: la conversación no avanzaba.");
   decirEnVoz(c.decir);
   if (c.accion === "crisis") mostrarCrisis(c);
 }
@@ -196,8 +196,13 @@ let vigia = 0;
 function vigilarSilencio() {
   clearInterval(vigia);
   ultimaFrase = Date.now();
+  let tic = 0;
   vigia = setInterval(() => {
     if (colgada) { clearInterval(vigia); return; }
+    tic++;
+    if (tic % 2 === 0) consultarJuez();
+    // Mientras habla el agente no hay silencio: los 25 s cuentan desde que termina de hablar.
+    if (modo === "speaking") ultimaFrase = Date.now();
     if (Date.now() - ultimaFrase < SILENCIO_MS) return;
     ultimaFrase = Date.now();
     const id = llamadaActual;
@@ -206,6 +211,20 @@ function vigilarSilencio() {
       .then((d) => { if (d && d.control && id === llamadaActual && !colgada) aplicarControl(d.control); })
       .catch(() => {});
   }, 1000);
+}
+
+// El juez de troleo (Claude) decide en segundo plano, después de cada frase.
+// Cada 2 s se pregunta si dejó un aviso o un corte; el servidor lo entrega una sola vez.
+let consultando = false;
+function consultarJuez() {
+  const id = llamadaActual;
+  if (!id || consultando) return;
+  consultando = true;
+  fetch("/api/llamada/control?llamada_id=" + encodeURIComponent(id))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d && d.control && id === llamadaActual && !colgada) aplicarControl(d.control); })
+    .catch(() => {})
+    .finally(() => { consultando = false; });
 }
 
 function conectado() {

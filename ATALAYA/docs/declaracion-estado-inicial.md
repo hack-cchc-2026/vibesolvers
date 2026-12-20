@@ -48,8 +48,8 @@ Las horas son las del autor de cada commit; como se trabajó en paralelo y cada 
 ## Lo que ya existía y se reutilizó (no es obra del equipo)
 
 - **ElevenLabs Conversational AI:** voz, reconocimiento de voz y orquestación de la conversación telefónica. El equipo escribió los prompts (`agent/`), las tools y el script que crea los agentes (`scripts/crear-agente.mjs`).
-- **Claude (Anthropic):** el modelo de lenguaje que se configura para los agentes de ElevenLabs (`LLM` en `.env`) y el que revisa las fotos del chat.
-- **Cloudflare Workers, Durable Objects y Workers AI:** donde corre el backend, el estado de la agenda y el modelo que toma notas de la llamada (`@cf/mistralai/mistral-small-3.1-24b-instruct`).
+- **Claude (Anthropic):** el modelo de lenguaje que se configura para los agentes de ElevenLabs (`LLM` en `.env`), el que revisa las fotos del chat, el que toma notas de la llamada (Haiku 5.5) y el que juzga el troleo en cada frase (Sonnet 5.5).
+- **Cloudflare Workers y Durable Objects:** donde corre el backend y el estado de la agenda.
 - **Claude Code (Anthropic):** asistente de programación con que el equipo escribió buena parte del código y la documentación durante el evento; los commits lo indican con la línea `Co-Authored-By`.
 - **Librerías open source** del `package.json` (TypeScript, Wrangler, ESLint, Prettier, knip) y el SDK de ElevenLabs para el navegador, que las páginas cargan desde un CDN.
 - **Fuentes públicas:** Ley General de Urbanismo y Construcciones (art. 18, plazos de responsabilidad) y manuales de uso de la vivienda, usados como base de conocimiento.

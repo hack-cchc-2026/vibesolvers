@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   costoLlm,
   costoVoz,
-  costoWorkersAi,
+  costoFicha,
   estimarTokensLlm,
   leerPrecios,
   PRECIOS_POR_DEFECTO,
@@ -30,7 +30,7 @@ test("PRECIOS reemplaza solo los campos conocidos y válidos", () => {
   assert.ok(!("otro" in p));
 });
 
-test("costo de voz por minuto, de LLM por token y de Workers AI por neurona", () => {
+test("costo de voz por minuto, de LLM por token y de la ficha en vivo por token", () => {
   const voz = costoVoz(150, { ...P, voz_usd_por_minuto: 0.1 });
   assert.equal(voz.usd, 0.25);
   assert.match(voz.detalle, /2\.5 min/);
@@ -41,12 +41,13 @@ test("costo de voz por minuto, de LLM por token y de Workers AI por neurona", ()
     "medido",
   );
   assert.equal(llm.usd, 3);
-  const ia = costoWorkersAi(
-    { llamadas: 2, entrada: 10_000, salida: 0 },
-    { ...P, workers_ai_neuronas_por_mil_entrada: 100, workers_ai_usd_por_mil_neuronas: 0.011 },
+  const ficha = costoFicha(
+    { llamadas: 2, entrada: 1_000_000, salida: 100_000 },
+    { ...P, ficha_usd_por_millon_entrada: 0.1, ficha_usd_por_millon_salida: 0.5 },
   );
-  // 10 mil tokens = 1.000 neuronas = US$0,011
-  assert.ok(Math.abs(ia.usd - 0.011) < 1e-12);
+  // 1 millón de entrada a US$0,10 + 100 mil de salida a US$0,50 el millón = US$0,15
+  assert.ok(Math.abs(ficha.usd - 0.15) < 1e-12);
+  assert.equal(ficha.concepto, "ficha");
 });
 
 test("sin medición, el LLM relee el prompt y la conversación en cada turno del agente", () => {
@@ -91,7 +92,7 @@ test("totales por reclamo, por día (hora de Chile) y por reclamo resuelto", () 
     evento({ hora: "2026-12-19T01:00:00Z", costo: voz(0.2) }),
   ]);
   assert.equal(r.total_usd, 0.6);
-  assert.deepEqual(r.por_concepto, { voz: 0.5, llm: 0.1, workers_ai: 0 });
+  assert.deepEqual(r.por_concepto, { voz: 0.5, llm: 0.1, ficha: 0 });
   assert.equal(r.reclamos, 3);
   assert.equal(r.reclamos_resueltos, 2);
   assert.equal(r.por_reclamo_resuelto_usd, 0.3);

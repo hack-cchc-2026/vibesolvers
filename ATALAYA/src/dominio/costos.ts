@@ -13,10 +13,9 @@ export interface Precios {
   llm_usd_por_millon_salida: number;
   /** Tokens del prompt del agente que se mandan en cada turno (para estimar si no hay medición). */
   llm_tokens_prompt: number;
-  /** Workers AI (la ficha en vivo): dólares por 1.000 neuronas y neuronas por 1.000 tokens. */
-  workers_ai_usd_por_mil_neuronas: number;
-  workers_ai_neuronas_por_mil_entrada: number;
-  workers_ai_neuronas_por_mil_salida: number;
+  /** La ficha en vivo (Claude Haiku 5.5, src/transporte/notas-claude.ts), por millón de tokens. */
+  ficha_usd_por_millon_entrada: number;
+  ficha_usd_por_millon_salida: number;
   /** Para mostrar los totales también en pesos chilenos. */
   clp_por_usd: number;
 }
@@ -28,14 +27,14 @@ export interface Precios {
 export const PRECIOS_POR_DEFECTO: Precios = {
   // ElevenLabs Agents: minuto adicional, igual en todos los planes (el LLM se cobra aparte).
   voz_usd_por_minuto: 0.08,
-  // Claude Sonnet 5.5.
+  // Claude Sonnet 5.5, el LLM de .env.example. Atención: con otro LLM, estos dos precios van en PRECIOS.
+  // Motivo: el Worker no sabe qué LLM usa el agente; scripts/crear-agente.mjs avisa si no calza.
   llm_usd_por_millon_entrada: 2,
   llm_usd_por_millon_salida: 10,
   llm_tokens_prompt: 4000,
-  workers_ai_usd_por_mil_neuronas: 0.011,
-  // @cf/mistralai/mistral-small-3.1-24b-instruct (src/dominio/notas-ia.ts).
-  workers_ai_neuronas_por_mil_entrada: 31.876,
-  workers_ai_neuronas_por_mil_salida: 50.488,
+  // Claude Haiku 5.5 (src/transporte/notas-claude.ts).
+  ficha_usd_por_millon_entrada: 0.1,
+  ficha_usd_por_millon_salida: 0.5,
   clp_por_usd: 950,
 };
 
@@ -79,17 +78,16 @@ export function costoLlm(entrada: number, salida: number, p: Precios, como: stri
   };
 }
 
-export function costoWorkersAi(
+export function costoFicha(
   uso: { llamadas: number; entrada: number; salida: number },
   p: Precios,
 ): Costo {
-  const neuronas =
-    (uso.entrada / 1000) * p.workers_ai_neuronas_por_mil_entrada +
-    (uso.salida / 1000) * p.workers_ai_neuronas_por_mil_salida;
   return {
-    concepto: "workers_ai",
-    usd: (neuronas / 1000) * p.workers_ai_usd_por_mil_neuronas,
-    detalle: `${uso.llamadas} fichas en vivo, ~${miles(uso.entrada + uso.salida)} tokens ≈ ${miles(neuronas)} neuronas (estimado)`,
+    concepto: "ficha",
+    usd:
+      (uso.entrada * p.ficha_usd_por_millon_entrada + uso.salida * p.ficha_usd_por_millon_salida) /
+      1_000_000,
+    detalle: `${uso.llamadas} fichas en vivo, ~${miles(uso.entrada)} tokens de entrada + ${miles(uso.salida)} de salida (estimado)`,
     tipo: "estimado",
   };
 }
@@ -135,7 +133,7 @@ export function resuelto(eventos: readonly Evento[]): boolean {
 const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
 
 type PorConcepto = Record<Costo["concepto"], number>;
-const vacio = (): PorConcepto => ({ voz: 0, llm: 0, workers_ai: 0 });
+const vacio = (): PorConcepto => ({ voz: 0, llm: 0, ficha: 0 });
 
 export interface ResumenCostos {
   total_usd: number;
@@ -198,7 +196,7 @@ export function resumirCostos(eventos: Evento[]): ResumenCostos {
     por_concepto: {
       voz: redondear(porConcepto.voz),
       llm: redondear(porConcepto.llm),
-      workers_ai: redondear(porConcepto.workers_ai),
+      ficha: redondear(porConcepto.ficha),
     },
     reclamos: filas.length,
     reclamos_resueltos: resueltos,

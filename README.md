@@ -330,7 +330,7 @@ El detalle está en [Implementación en una inmobiliaria real](#implementación-
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ATALAYA/docs/img/arquitectura-oscuro.svg">
-  <img src="ATALAYA/docs/img/arquitectura-claro.svg" width="960" alt="Arquitectura. El propietario habla con el agente de voz en ElevenLabs. Cada tool pasa por el guardián y llega al Worker en Cloudflare, que consulta las reglas de dominio, guarda el estado en un Durable Object con SQLite, envía por la salida controlada y usa Workers AI para la ficha en vivo. Claude visión revisa las fotos de forma preliminar. Un segundo agente llama al técnico para confirmar la hora.">
+  <img src="ATALAYA/docs/img/arquitectura-claro.svg" width="960" alt="Arquitectura. El propietario habla con el agente de voz en ElevenLabs. Cada tool pasa por el guardián y llega al Worker en Cloudflare, que consulta las reglas de dominio, guarda el estado en un Durable Object con SQLite, envía por la salida controlada y usa Claude para la ficha en vivo (Haiku) y para juzgar el troleo (Sonnet). Claude visión revisa las fotos de forma preliminar. Un segundo agente llama al técnico para confirmar la hora.">
 </picture>
 
 | Decisión | Quién la toma | Dónde |
@@ -344,7 +344,7 @@ El detalle está en [Implementación en una inmobiliaria real](#implementación-
 | A quién avisar preventivamente | Reglas sobre conexiones validadas, y **postventa aprueba** | [`incidentes.ts`](ATALAYA/src/dominio/incidentes.ts) |
 | Si sale un mensaje | Salida controlada: modo, pausas, permisos y edificio | [`salida.ts`](ATALAYA/src/dominio/salida.ts) |
 | Si la conversación sigue, se reconduce o se deriva | Guardián con topes versionados | [`guardian.ts`](ATALAYA/src/dominio/guardian.ts) |
-| Si la llamada se corta por crisis, troleo, loop o silencio | Protocolos de la llamada, sin IA, en cada frase | [`crisis.ts`](ATALAYA/src/dominio/crisis.ts), [`control-llamada.ts`](ATALAYA/src/dominio/control-llamada.ts) |
+| Si la llamada se corta por crisis, troleo, loop o silencio | Protocolos de la llamada en cada frase. Crisis, loops y silencio, por reglas; el troleo lo juzga Claude Sonnet leyendo la conversación, con las reglas de respaldo | [`crisis.ts`](ATALAYA/src/dominio/crisis.ts), [`control-llamada.ts`](ATALAYA/src/dominio/control-llamada.ts) |
 | La causa real y si quedó resuelto | **Quien fue a la visita**; manda sobre el agente | [`cierre.ts`](ATALAYA/src/dominio/cierre.ts) |
 
 Los dos agentes de voz, sus 10 tools, los flujos de incidentes y gas, y las decisiones técnicas están explicados en [**Arquitectura, agentes y decisiones técnicas**](ATALAYA/docs/arquitectura.md).
@@ -405,8 +405,9 @@ Asistentes de IA, modelos, APIs, servicios y librerías de terceros que usa la s
 | --- | --- |
 | **ElevenLabs Agents** | Voz, reconocimiento de voz y turnos de los dos agentes. Las páginas `/llamada` y `/tecnico` cargan su SDK de navegador (`@elevenlabs/client`) desde el CDN jsDelivr |
 | **Modelo de lenguaje del agente de voz** | Configurable al crear los agentes con [`scripts/crear-agente.mjs`](ATALAYA/scripts/crear-agente.mjs): por defecto `gpt-4.1-mini`, uno de los modelos incluidos en ElevenLabs; con `LLM=claude-…` y una clave de Anthropic, Claude |
-| **Claude Sonnet 5.5** (API de Anthropic) | Revisión preliminar de las fotos del chat. Opcional: sin la clave, la foto queda «sin validar» |
-| **Cloudflare Workers, Durable Objects (SQLite), D1 y Workers AI** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas, y ficha en vivo (modelo `@cf/mistralai/mistral-small-3.1-24b-instruct`) |
+| **Claude Sonnet 5.5** (API de Anthropic) | Juez de troleo de cada frase de `/llamada` y revisión preliminar de las fotos del chat. Opcional: sin la clave, el troleo se revisa con reglas fijas y la foto queda «sin validar» |
+| **Claude Haiku 5.5** (API de Anthropic) | Ficha en vivo de la llamada. Opcional: sin la clave, la ficha queda con lo que la persona confirmó |
+| **Cloudflare Workers, Durable Objects (SQLite) y D1** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas |
 | **Cloudflare Access** | Ingreso por rol (opcional) |
 | **Cloudflare AI Gateway** | Registro de tokens y costo de cada pedido a Claude, cuando Claude es el modelo del agente (opcional, con `LLM_URL`) |
 | **Twilio** | SMS y WhatsApp. Adaptador opcional, apagado sin sus variables `TWILIO_*`: en la demo no sale ningún mensaje |

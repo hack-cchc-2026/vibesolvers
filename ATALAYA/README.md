@@ -27,7 +27,7 @@ El agente no toca datos ni escribe a nadie directo. Cada acción pasa por el Wor
 | Guardián                | Topes de duración, acciones y gasto, sin IA                                 | `guardian.ts`        |
 | Salida controlada       | Revisa modo, pausas y edificio antes de cada envío                          | `salida.ts`          |
 | Protocolo de crisis     | Da los números de emergencia, corta y avisa a la jefatura                   | `crisis.ts`          |
-| Troleo, loops, silencio | Insultos, frase repetida, fuera de tema o 25 s sin hablar: 2 avisos y corta | `control-llamada.ts` |
+| Troleo, loops, silencio | Claude Sonnet juzga cada frase (burla, contenido sexual, acoso, discriminación, manipulación, fuera de tema); frase repetida o 25 s sin hablar, por reglas: 2 avisos y corta | `control-llamada.ts`, `juez-llamada.ts` |
 | Traza                   | Cada paso con actor, regla, disparador, duración y costo                    | `trazador.ts`        |
 
 Los permisos y los dos protocolos (`protocolos.ts`) se configuran en `/gobernanza` y se guardan en D1. Se ajustan, no se apagan. Una emergencia nunca queda bloqueada por un tope. Los protocolos revisan cada frase de `/llamada`; el agente también activa la crisis con la tool `alerta_crisis`, que pasa antes que el guardián.

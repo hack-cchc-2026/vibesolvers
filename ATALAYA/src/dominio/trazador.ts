@@ -9,7 +9,7 @@ import { type Consulta } from "./consultas.ts";
 import {
   costoLlm,
   costoVoz,
-  costoWorkersAi,
+  costoFicha,
   estimarTokensLlm,
   type Precios,
   type ResumenCostos,
@@ -392,8 +392,8 @@ export class Trazador {
       eventos.push({
         actor: "sistema",
         tipo: "costo",
-        resumen: "Ficha en vivo con Workers AI durante la llamada",
-        costo: costoWorkersAi(uso, this.precios),
+        resumen: "Ficha en vivo con Claude Haiku durante la llamada",
+        costo: costoFicha(uso, this.precios),
         datos: { extracciones: uso.llamadas },
       });
       const { [id]: _usado, ...resto } = usos;
@@ -415,7 +415,7 @@ export class Trazador {
   }
 
   /**
-   * La ficha en vivo (Workers AI) leyó la conversación. Suma su costo y, si llenó campos nuevos,
+   * La ficha en vivo (Claude Haiku) leyó la conversación. Suma su costo y, si llenó campos nuevos,
    * deja un «dato extraído» (solo qué campos, no los valores personales).
    */
   async notas(id: string, basadoEn: number, antes: Notas, despues: Notas, ahora: Date) {
@@ -444,7 +444,7 @@ export class Trazador {
           {
             actor: "agente_ia",
             tipo: "dato_extraido",
-            resumen: `La ficha en vivo (Workers AI) anotó: ${nuevos.join(", ")}`,
+            resumen: `La ficha en vivo (Claude Haiku) anotó: ${nuevos.join(", ")}`,
             datos: {
               campos: nuevos.join(","),
               urgencia_sugerida: nuevos.includes("urgencia") ? (despues.urgencia ?? null) : null,

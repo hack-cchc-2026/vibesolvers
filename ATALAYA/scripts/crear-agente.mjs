@@ -98,6 +98,14 @@ if (faltan.length) {
   process.exit(1);
 }
 
+// Atención: el Worker no sabe qué LLM usa el agente. Sus precios por defecto suponen Claude Sonnet 5.5
+// (PRECIOS_POR_DEFECTO en src/dominio/costos.ts). Con otro LLM, ajusta la variable PRECIOS del Worker.
+if (!config.llm.includes("claude-sonnet-5-5")) {
+  console.warn(
+    `Aviso: el LLM es ${config.llm}. Los costos de /traza suponen Claude Sonnet 5.5: ajusta PRECIOS en wrangler.jsonc (docs/trazabilidad.md).`,
+  );
+}
+
 const leerPrompt = (archivo) =>
   readFileSync(join(raiz, archivo), "utf8")
     .replaceAll("__INMOBILIARIA__", config.inmobiliaria)

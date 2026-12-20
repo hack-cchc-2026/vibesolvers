@@ -347,6 +347,11 @@ export class Consultas {
     return despues;
   }
 
+  /** Si hay una llamada a un técnico sonando o en curso. */
+  async enCurso(ahora: Date): Promise<boolean> {
+    return (await this.lista(ahora)).some((c) => !FINALES.includes(c.estado));
+  }
+
   async consulta(id: string, ahora: Date): Promise<Consulta | null> {
     return (await this.lista(ahora)).find((c) => c.id === id) ?? null;
   }

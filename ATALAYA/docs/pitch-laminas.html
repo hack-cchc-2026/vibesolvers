@@ -244,7 +244,7 @@
        }
        .columnas {
          display: grid;
-         grid-template-columns: 1fr 1fr 1fr;
+         grid-template-columns: 1fr 1fr;
          gap: 4px;
          min-height: 0;
        }
@@ -255,8 +255,11 @@
          flex-direction: column;
          gap: 32px;
        }
-       .columna.destacada {
-         background: var(--bruma);
+       .columna h2 {
+         font-size: 44px;
+         line-height: 1.1;
+         letter-spacing: -0.02em;
+         color: var(--iris);
        }
        .columna ul {
          list-style: none;
@@ -266,8 +269,11 @@
          gap: 28px;
        }
        .columna li {
-         font: 400 60px/1.08 var(--display);
-         letter-spacing: -0.03em;
+         font: 400 52px/1.1 var(--display);
+         letter-spacing: -0.025em;
+       }
+       .columna li.destacado {
+         font-weight: 500;
        }
        .cierre {
          background: var(--noche);
@@ -543,25 +549,21 @@
         </header>
 
         <div class="columnas">
-          <div class="columna destacada">
-            <p class="rotulo">Dueña</p>
-            <ul>
-              <li>Jefatura de postventa</li>
-            </ul>
-          </div>
           <div class="columna">
-            <p class="rotulo">Necesita</p>
+            <h2>Quién es su dueño y qué necesita</h2>
             <ul>
-              <li>4 planillas</li>
-              <li>Desviar su número</li>
+              <li class="destacado">Dueña: la jefatura de postventa</li>
+              <li>4 planillas que ya tiene en Excel</li>
+              <li>Desviar su número actual</li>
               <li>~US$200 al mes</li>
             </ul>
           </div>
           <div class="columna">
-            <p class="rotulo">Se valida</p>
+            <h2>Cómo se valida en terreno</h2>
             <ul>
-              <li>Piloto en un edificio</li>
-              <li>Contra su línea base</li>
+              <li>Hoy, con datos ficticios</li>
+              <li>Piloto en un edificio, en observación</li>
+              <li>Medido contra su línea base</li>
             </ul>
           </div>
         </div>

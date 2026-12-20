@@ -54,7 +54,7 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 
 ### 3:50 – 4:15 · Quién es su dueño y qué necesita una empresa
 
-**En pantalla:** la lámina 3: su dueña, qué necesita y cómo se valida.
+**En pantalla:** la lámina 3, con dos cards: «Quién es su dueño y qué necesita» y «Cómo se valida en terreno».
 
 > «Su dueña es la jefatura de postventa de la inmobiliaria. Para partir necesita cuatro planillas que ya tiene en Excel: proyectos, unidades, equipo y subcontratos. También necesita desviar su número actual al agente cuando nadie contesta. Cuesta unos 200 dólares al mes para una inmobiliaria mediana.»
 

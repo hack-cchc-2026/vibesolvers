@@ -2,6 +2,8 @@
 
 Postventa inmobiliaria atendida por un agente de voz. El agente conversa y propone. El servidor decide qué se ejecuta y deja traza de cada paso.
 
+**Demo en vivo:** [vibesolvers-postventa.vml-2e0.workers.dev](https://vibesolvers-postventa.vml-2e0.workers.dev/) (Worker `vibesolvers-postventa` en Cloudflare, datos ficticios).
+
 La arquitectura y sus decisiones están en [ARQUITECTURA.md](ARQUITECTURA.md). Las convenciones del repo, en [CLAUDE.md](CLAUDE.md).
 
 El problema, las cifras y el estado real del producto están en el [README raíz](../README.md).

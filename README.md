@@ -13,6 +13,9 @@
   <a href="#documentación"><img src="ATALAYA/docs/img/boton-documentacion.svg" height="44" alt="Documentación técnica"></a>
 </p>
 
+> **Demo en vivo: [vibesolvers-postventa.vml-2e0.workers.dev](https://vibesolvers-postventa.vml-2e0.workers.dev/)**
+> Sin cuenta ni instalación. Para partir: [`/agenda`](https://vibesolvers-postventa.vml-2e0.workers.dev/agenda) (los paneles), [`/llamada?prueba`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada?prueba) (una llamada completa en un minuto y medio, sin micrófono) o [`/llamada`](https://vibesolvers-postventa.vml-2e0.workers.dev/llamada) (habla con el agente).
+
 La demo es pública, usa datos ficticios y no le envía mensajes a nadie.
 
 Equipo **VibeSolvers** · Hack CChC 2026 (18 al 20 de diciembre) · Track 3: *Agentes para la cadena de valor*
@@ -117,7 +120,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 
 </details>
 
-El guion de la demo, pensado para 4 a 5 minutos, está en [`docs/guion-demo.md`](ATALAYA/docs/guion-demo.md).
+Para la final: el [pitch](ATALAYA/docs/pitch-final.md) (4:30), el [libreto de la llamada en vivo](ATALAYA/docs/libreto-llamada.md) (2:00 como máximo) y las [tres láminas](ATALAYA/docs/pitch-laminas.pdf). El recorrido completo de la demo, de 4 a 5 minutos, está en el [guion](ATALAYA/docs/guion-demo.md).
 
 ---
 
@@ -407,7 +410,7 @@ Asistentes de IA, modelos, APIs, servicios y librerías de terceros que usa la s
 | Herramienta | Uso |
 | --- | --- |
 | **ElevenLabs Agents** | Voz, reconocimiento de voz y turnos de los dos agentes. Las páginas `/llamada` y `/tecnico` cargan su SDK de navegador (`@elevenlabs/client`) desde el CDN jsDelivr |
-| **Modelo de lenguaje del agente de voz** | Configurable al crear los agentes con [`scripts/crear-agente.mjs`](ATALAYA/scripts/crear-agente.mjs): por defecto `gpt-4.1-mini`, uno de los modelos incluidos en ElevenLabs; con `LLM=claude-…` y una clave de Anthropic, Claude |
+| **Claude Sonnet 5.5 como modelo del agente de voz** | El agente desplegado usa Claude Sonnet 5.5, que ElevenLabs llama con la clave de Anthropic del equipo. Se elige al crear los agentes con [`scripts/crear-agente.mjs`](ATALAYA/scripts/crear-agente.mjs) (`LLM`); sin esa variable, el script usa `gpt-4.1-mini`, uno de los modelos incluidos en ElevenLabs |
 | **Claude Sonnet 5.5** (API de Anthropic) | Juez de troleo de cada frase de `/llamada` y revisión preliminar de las fotos del chat. Opcional: sin la clave, el troleo se revisa con reglas fijas y la foto queda «sin validar» |
 | **Claude Haiku 5.5** (API de Anthropic) | Ficha en vivo de la llamada. Opcional: sin la clave, la ficha queda con lo que la persona confirmó |
 | **Cloudflare Workers, Durable Objects (SQLite) y D1** | Backend, estado por inmobiliaria, tareas programadas, configuración e historial de llamadas |
@@ -446,7 +449,7 @@ Las bases v4 publican dos rúbricas, con estos criterios y ponderaciones. Cada c
 
 | Criterio | Ponderación | Dónde está |
 | --- | --- | --- |
-| Demostración funcional | 30 % | [Pruébalo](#pruébalo), [guion de la demo](ATALAYA/docs/guion-demo.md), [pruebas automáticas](#calidad) |
+| Demostración funcional | 30 % | [Demo en vivo](https://vibesolvers-postventa.vml-2e0.workers.dev/), [Pruébalo](#pruébalo), [libreto de la llamada en vivo](ATALAYA/docs/libreto-llamada.md), [guion de la demo](ATALAYA/docs/guion-demo.md), [pruebas automáticas](#calidad) |
 | Pertinencia y potencial de impacto | 25 % | [El problema](#el-problema), [Beneficios e impacto potencial](#beneficios-e-impacto-potencial) |
 | Calidad y adecuación de las decisiones técnicas | 25 % | [Cómo funciona](#cómo-funciona), [Arquitectura y decisiones](ATALAYA/docs/arquitectura.md) |
 | Claridad de la presentación y del uso previsto | 20 % | Este README, la [lámina de valor](ATALAYA/docs/lamina-valor.md), [Implementación en una inmobiliaria real](#implementación-en-una-inmobiliaria-real), [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md) y [Las cinco preguntas](#las-cinco-preguntas) (la 1 y la 5: su dueño y qué necesita en una empresa real) |
@@ -463,7 +466,7 @@ Las bases, las dos rúbricas y las reglas están resumidas en [`docs/hackathon.m
 | Implementarlo en una inmobiliaria | [Piloto en terreno](ATALAYA/docs/piloto-en-terreno.md) · [ATALAYA como producto](ATALAYA/docs/producto.md) · [Activación, pausa y reversión](ATALAYA/docs/activacion.md) · [Integración con sistemas reales](ATALAYA/docs/integracion-real.md) |
 | Seguridad y canales | [Acceso por rol](ATALAYA/docs/acceso.md) · [Mensajería SMS y WhatsApp](ATALAYA/docs/mensajeria.md) |
 | Auditar | [Trazabilidad y costos](ATALAYA/docs/trazabilidad.md) · [Robustez](ATALAYA/docs/robustez.md) |
-| Presentar | [Guion de la demo](ATALAYA/docs/guion-demo.md) · [Lámina de valor](ATALAYA/docs/lamina-valor.md) · [Guía de identidad](ATALAYA/identidad/README.md) |
+| Presentar | [Pitch de la final](ATALAYA/docs/pitch-final.md) · [Libreto de la llamada](ATALAYA/docs/libreto-llamada.md) · [Láminas](ATALAYA/docs/pitch-laminas.pdf) · [Guion de la demo](ATALAYA/docs/guion-demo.md) · [Lámina de valor](ATALAYA/docs/lamina-valor.md) · [Guía de identidad](ATALAYA/identidad/README.md) |
 | Evaluar el avance | [Declaración de estado inicial](ATALAYA/docs/declaracion-estado-inicial.md) · [Plan de implementación](ATALAYA/docs/plan-implementacion.md) · [Bases de la hackathon](ATALAYA/docs/hackathon.md) |
 | Programar | [`ATALAYA/`](ATALAYA/) (código: Cloudflare Worker en TypeScript) · [`ATALAYA/README.md`](ATALAYA/README.md) (correr, probar, pantallas) · [`ATALAYA/CLAUDE.md`](ATALAYA/CLAUDE.md) (estructura y convenciones) |
 | Revisar la propuesta con críticas | [Investigación comercial simulada](investigacion-comercial/HALLAZGOS.md): 16 reuniones con inmobiliarias ficticias (agentes aislados), 59 hallazgos contrastados con el código · [Metodología](investigacion-comercial/metodologia.md). Es una simulación, no una validación con empresas reales |

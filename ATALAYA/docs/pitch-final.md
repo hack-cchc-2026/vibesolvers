@@ -83,7 +83,7 @@ Rúbrica de la final en las bases v4: notas de 1 a 7. Si hay empate, decide la d
 - **¿Qué pasa si la IA se equivoca?** «La IA no decide la garantía ni la urgencia: lo hacen reglas escritas. Y el cierre del técnico corrige lo que dijo el agente.»
 - **¿Y si alguien lo trolea o está en crisis?** «Si lo insultan, avisa dos veces y corta a la tercera. Si alguien dice que se quiere hacer daño, da los números de emergencia y alerta a la jefatura. Esas reglas corren en el servidor, no dependen de la IA.»
 - **¿Por qué Cloudflare?** «Un solo despliegue, sin servidores que operar. El Durable Object nos da el estado de cada inmobiliaria, las tareas programadas y el orden de la agenda sin otra base de datos ni una cola.»
-- **¿Qué modelo usa el agente de voz?** _A confirmar por el equipo antes de la final: el repositorio no registra cuál quedó desplegado._ Si es Claude, lo llama ElevenLabs con la clave propia; si no, `gpt-4.1-mini`, el modelo por defecto del script.
+- **¿Qué modelo usa el agente de voz?** «Claude Sonnet 5.5. ElevenLabs pone la voz y los turnos, y llama a Claude con nuestra clave.» _Verificado el 20/12 en la configuración del agente publicado._
 - **¿Por qué no un modelo que decida todo?** «Porque la garantía tiene plazos legales y consecuencias de costo. Una regla escrita se puede revisar y da siempre el mismo resultado; un modelo, no.»
 - **¿Por qué voz y no un formulario?** «Porque el propietario ya llama por teléfono. Se desvía el número que la inmobiliaria ya tiene.»
 - **¿Qué falta antes de usarlo con clientes reales?** «Exigir el acceso por rol, el aviso de grabación, una cola para los casos sin visita y sacar el historial ficticio. Está en el plan del piloto.»

@@ -50,6 +50,8 @@ El agente aguanta los garabatos contra el problema («esta wea», «la mancha de
 
 ## Después de la llamada
 
+El texto completo, con sus tiempos, está en [pitch-final.md](pitch-final.md). En resumen:
+
 - **El dolor:** «Lo que acaban de escuchar le pasa a mucha gente: la rapidez de las soluciones tiene 4 % de satisfacción y pasan 27 días hasta la orden de trabajo». Las fuentes están en el [README](../../README.md#el-problema).
 - **La arquitectura, con el mismo caso:** abrir `/traza` del reclamo recién creado. La IA conversó y extrajo los hechos; las reglas decidieron la garantía, la urgencia y a quién derivar; una persona aprueba lo que compromete a la empresa (la constructora, el aviso a un vecino). La línea «(simulado)» muestra que la traza no disfraza la demo.
 - **Para cerrar:** quién es su dueño (la jefatura de postventa) y qué necesita una empresa para usarlo (`/activacion`). La rúbrica de la final pide las dos cosas.

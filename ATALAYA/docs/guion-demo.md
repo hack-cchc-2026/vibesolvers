@@ -6,7 +6,7 @@ Dos resultados que se pueden contrastar: una duda de uso que se resuelve con fue
 
 Este recorrido se probó completo en local el 20/12, con el código de `main` en `e5db368b`. Falta ensayarlo en el Worker desplegado: _a confirmar por el equipo._
 
-**Plan del equipo para la final:** una llamada en vivo de un cliente enojado, de unos 2:30, y después el dolor y la arquitectura con ese mismo caso. Lo que dice quien llama está en el [libreto de la llamada](libreto-llamada.md). El recorrido de abajo queda para las preguntas o como respaldo.
+**Plan del equipo para la final:** una llamada en vivo de un cliente enojado, de unos 2:30, y después el dolor y la arquitectura con ese mismo caso. Lo que dice quien llama está en el [libreto de la llamada](libreto-llamada.md), y el texto del pitch completo, en [pitch-final.md](pitch-final.md). El recorrido de abajo queda para las preguntas o como respaldo.
 
 ## Cómo se abre (20 a 30 segundos, con la [lámina de valor](lamina-valor.md))
 

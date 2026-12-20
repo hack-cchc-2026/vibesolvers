@@ -265,7 +265,65 @@
          border: 2px solid var(--linea);
        }
 
-       /* Lámina 4: para usarlo. */
+       /* Lámina 4: cómo se corrige. Un ciclo de tres pasos alrededor del loop. */
+       .mejora {
+         grid-template-rows: auto auto 1fr;
+       }
+       .ciclo {
+         display: grid;
+         grid-template-columns: 520px 1fr;
+         gap: 80px;
+         align-items: center;
+         min-height: 0;
+       }
+       .loop {
+         width: 520px;
+         height: 520px;
+         font-family: var(--display);
+       }
+       .pasos {
+         list-style: none;
+         margin: 0;
+         padding: 0;
+         display: grid;
+         gap: 40px;
+       }
+       .pasos li {
+         display: grid;
+         grid-template-columns: 72px 1fr;
+         gap: 28px;
+         align-items: start;
+       }
+       .pasos .num {
+         width: 72px;
+         height: 72px;
+         display: grid;
+         place-items: center;
+         font: 400 40px/1 var(--display);
+       }
+       .pasos .num.sol {
+         background: var(--sol);
+       }
+       .pasos .num.lavanda {
+         background: var(--lavanda);
+       }
+       .pasos .num.iris {
+         background: var(--iris);
+         color: #ffffff;
+       }
+       .pasos h2 {
+         font-size: 56px;
+         line-height: 1.05;
+         letter-spacing: -0.03em;
+       }
+       .pasos p {
+         font-size: 36px;
+         line-height: 1.25;
+         color: var(--tinta-2);
+         margin-top: 8px;
+       }
+
+       /* Lámina 5: para usarlo. */
        .uso {
          grid-template-rows: auto 1fr auto;
          gap: 48px;
@@ -590,9 +648,95 @@
       </section>
     </div>
 
-    <!-- Lámina 4 · 3:50 – 4:30 · Para usarlo -->
+    <!-- Lámina 4 · 3:50 – 4:05 · Cómo se corrige -->
     <div class="marco">
-      <section class="lamina uso" aria-label="Lámina 4: para usarlo">
+      <section class="lamina mejora" aria-label="Lámina 4: cómo se corrige">
+        <header class="cabecera">
+          <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
+            <path
+              class="torre"
+              d="M10 17 42 4 74 17V22H10ZM19 27H29V44H55V27H65V44H72V52H63L69 82H48V69A6 6 0 0 0 36 69V82H15L21 52H12V44H19Z"
+            />
+            <g class="letras" fill-rule="evenodd" transform="translate(96 4)">
+              <path
+                transform="translate(0 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(51 0)" d="M0 18H54V30H34V78H20V30H0Z" />
+              <path
+                transform="translate(90 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(161 0)" d="M0 18H14V66H44V78H0Z" />
+              <path
+                transform="translate(209 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+              <path transform="translate(257 0)" d="M0 18h16l15 25 15-25h16L38 56v22H24V56Z" />
+              <path
+                transform="translate(301 0)"
+                d="M0 78 25 18h16l25 60H51l-5-13H20l-5 13zm24-24h18l-9-23z"
+              />
+            </g>
+          </svg>
+        </header>
+
+        <h1>¿Cómo se corrige?</h1>
+
+        <div class="ciclo">
+          <svg class="loop" viewBox="0 0 520 520" aria-hidden="true">
+            <circle
+              cx="260"
+              cy="260"
+              r="190"
+              fill="none"
+              stroke="var(--linea-fuerte)"
+              stroke-width="16"
+            />
+            <polygon fill="var(--iris)" points="439.5,191.0 429.3,139.2 399.8,156.2" />
+            <polygon fill="var(--iris)" points="230.0,450.0 280.0,467.0 280.0,433.0" />
+            <polygon fill="var(--iris)" points="110.5,139.0 70.7,173.8 100.2,190.8" />
+            <circle cx="260.0" cy="70.0" r="52" fill="var(--sol)" />
+            <text x="260.0" y="89.0" text-anchor="middle" font-size="56" fill="var(--noche)">
+              1
+            </text>
+            <circle cx="424.5" cy="355.0" r="52" fill="var(--lavanda)" />
+            <text x="424.5" y="374.0" text-anchor="middle" font-size="56" fill="var(--noche)">
+              2
+            </text>
+            <circle cx="95.5" cy="355.0" r="52" fill="var(--iris)" />
+            <text x="95.5" y="374.0" text-anchor="middle" font-size="56" fill="#ffffff">3</text>
+          </svg>
+          <ol class="pasos">
+            <li>
+              <span class="num sol">1</span>
+              <div>
+                <h2>El técnico corrige</h2>
+                <p>Al cerrar la visita. Lo corregido manda sobre el agente.</p>
+              </div>
+            </li>
+            <li>
+              <span class="num lavanda">2</span>
+              <div>
+                <h2>Queda memoria</h2>
+                <p>Cada cierre deja una lección, y el historial, los patrones del edificio.</p>
+              </div>
+            </li>
+            <li>
+              <span class="num iris">3</span>
+              <div>
+                <h2>Las reglas del harness mejoran</h2>
+                <p>La jefatura las ajusta con versión y sin programar.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <!-- Lámina 5 · 4:05 – 4:45 · Para usarlo -->
+    <div class="marco">
+      <section class="lamina uso" aria-label="Lámina 5: para usarlo">
         <header class="cabecera">
           <svg class="firma" viewBox="0 -1 470 88" role="img" aria-label="ATALAYA">
             <path

@@ -120,7 +120,7 @@ pnpm run check    # formato, tipos, lint, código muerto y pruebas
 
 </details>
 
-Para la final: el [pitch](ATALAYA/docs/pitch-final.md) (4:30), el [libreto de la llamada en vivo](ATALAYA/docs/libreto-llamada.md) (2:00 como máximo) y las [cuatro láminas](ATALAYA/docs/pitch-laminas.pdf). El recorrido completo de la demo, de 4 a 5 minutos, está en el [guion](ATALAYA/docs/guion-demo.md).
+Para la final: el [pitch](ATALAYA/docs/pitch-final.md) (4:45), el [libreto de la llamada en vivo](ATALAYA/docs/libreto-llamada.md) (2:00 como máximo) y las [cinco láminas](ATALAYA/docs/pitch-laminas.pdf). El recorrido completo de la demo, de 4 a 5 minutos, está en el [guion](ATALAYA/docs/guion-demo.md).
 
 ---
 

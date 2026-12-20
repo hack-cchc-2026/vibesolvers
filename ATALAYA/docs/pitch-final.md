@@ -1,8 +1,8 @@
-# Pitch de la final: qué decir en 4 minutos y medio
+# Pitch de la final: qué decir en 4 minutos y 45 segundos
 
 Lo que se dice, bloque por bloque. La llamada sigue el [libreto de la llamada](libreto-llamada.md). Cada cifra y cada afirmación tiene su respaldo en el repositorio, enlazado al final.
 
-Los tiempos son una referencia. Las bases no fijan la duración del pitch. La organización recomendó unos 5 minutos de presentación y unos 3 de preguntas; el pitch ocupa 4:30 de esos 5 minutos, con la llamada de 2:00 como máximo. Los textos se midieron a unas 150 palabras por minuto: el inicio tiene unas 80 palabras y el bloque final, unas 290. Hay que ensayarlos con cronómetro.
+Los tiempos son una referencia. Las bases no fijan la duración del pitch. La organización recomendó unos 5 minutos de presentación y unos 3 de preguntas; el pitch ocupa 4:45 de esos 5 minutos, con la llamada de 2:00 como máximo. Los textos se midieron a unas 150 palabras por minuto: el inicio tiene unas 80 palabras y el bloque final, unas 360: a 150 palabras por minuto dura unos 2:24 y tiene 2:15, así que va justo. Hay que ensayarlos con cronómetro; si no alcanza, se acorta la parte técnica.
 
 **La frase para que el jurado recuerde:** «Una postventa que contesta al tiro y no promete lo que no puede cumplir». _El equipo elige si usa esta frase o la de la portada, «La postventa que se anticipa». Conviene repetir siempre la misma._
 
@@ -22,7 +22,7 @@ Los tiempos son una referencia. Las bases no fijan la duración del pitch. La or
 
 Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientras el agente espera a Rodrigo, quien presenta puede señalar la ficha en pantalla, sin hablar encima.
 
-## 2:30 – 4:30 · Cómo funciona y qué falta para usarlo
+## 2:30 – 4:45 · Cómo funciona y qué falta para usarlo
 
 ### 2:30 – 2:40 · Qué fue real y qué simulado
 
@@ -44,25 +44,29 @@ Después, la llamada del [libreto](libreto-llamada.md), sin interrumpir. Mientra
 >
 > **Claude** detecta el troleo en cada frase, con reglas fijas de respaldo. Hay **487 pruebas** sin red, y cada paso queda en esta traza.»
 
-### 3:30 – 3:50 · Hasta dónde llega sola: lo que aprueba una persona y cómo se corrige
+### 3:30 – 3:50 · Hasta dónde llega sola y lo que aprueba una persona
 
 **En pantalla:** la lámina 3, «¿Hasta dónde llega sola?», con la tabla de permisos de `/gobernanza` y la columna del agente marcada.
 
 > «¿Hasta dónde llega sola? El agente trabaja dentro de un harness: el servidor revisa cada acción contra esta tabla. De todas las acciones, solo tiene tres: registrar el caso, coordinar la visita y anotar la respuesta de un contacto.
 >
-> Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.
->
-> Y se corrige sin programar: pausa con un botón, reglas con versiones, y lo que corrige el técnico manda sobre lo que dijo el agente.»
+> Lo que compromete a la empresa lo aprueba una persona: la constructora, antes de mandar a su técnico; postventa, el aviso al vecino de abajo.»
 
-### 3:50 – 4:15 · Quién es su dueño y qué necesita una empresa
+### 3:50 – 4:05 · Cómo se corrige: un ciclo que mejora
 
-**En pantalla:** la lámina 4, con dos cards: «Quién es su dueño y qué necesita» y «Cómo se valida en terreno».
+**En pantalla:** la lámina 4, «¿Cómo se corrige?», con el loop de tres pasos.
+
+> «¿Cómo se corrige? Es un ciclo. Al cerrar la visita, el técnico confirma o corrige al agente, y lo corregido manda. Cada cierre queda como memoria: una lección para el próximo caso parecido y los patrones del edificio. Y la jefatura mejora las reglas del harness, con versiones y sin programar.»
+
+### 4:05 – 4:30 · Quién es su dueño y qué necesita una empresa
+
+**En pantalla:** la lámina 5, con dos cards: «Quién es su dueño y qué necesita» y «Cómo se valida en terreno».
 
 > «Su dueña es la jefatura de postventa de la inmobiliaria. Para partir necesita cuatro planillas que ya tiene en Excel: proyectos, unidades, equipo y subcontratos. También necesita desviar su número actual al agente cuando nadie contesta. Cuesta unos 200 dólares al mes para una inmobiliaria mediana.»
 
-### 4:15 – 4:30 · Cómo se valida en terreno, y la frase final
+### 4:30 – 4:45 · Cómo se valida en terreno, y la frase final
 
-**En pantalla:** la misma lámina 4, con la frase final abajo.
+**En pantalla:** la misma lámina 5, con la frase final abajo.
 
 > «Hoy funciona con datos ficticios. Lo siguiente es un piloto en un edificio, en modo observación, medido contra la línea base de la propia inmobiliaria.
 >
@@ -75,9 +79,9 @@ Rúbrica de la final en las bases v4: notas de 1 a 7. Si hay empate, decide la d
 | Criterio | Peso | Dónde se cubre |
 | --- | --- | --- |
 | Demostración funcional | 30 % | La llamada (0:30 – 2:30) y la traza del mismo caso (2:40 – 3:30) |
-| Pertinencia y potencial de impacto | 25 % | El dolor con sus cifras (0:00 – 0:30) y el piloto medido contra la línea base (4:15 – 4:30) |
-| Calidad y adecuación de las decisiones técnicas | 25 % | La parte técnica (2:40 – 3:30) y las preguntas de abajo: cada pieza con su porqué |
-| Claridad de la presentación y del uso previsto | 20 % | Quién es su dueño y qué necesita una empresa (3:50 – 4:15) y cómo se valida en terreno (4:15 – 4:30) |
+| Pertinencia y potencial de impacto | 25 % | El dolor con sus cifras (0:00 – 0:30) y el piloto medido contra la línea base (4:30 – 4:45) |
+| Calidad y adecuación de las decisiones técnicas | 25 % | La parte técnica (2:40 – 3:30), el harness y cómo se corrige (3:30 – 4:05) y las preguntas de abajo: cada pieza con su porqué |
+| Claridad de la presentación y del uso previsto | 20 % | Quién es su dueño y qué necesita una empresa (4:05 – 4:30) y cómo se valida en terreno (4:30 – 4:45) |
 
 ## Si preguntan
 

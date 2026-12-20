@@ -121,6 +121,8 @@ Lo que hay que saber antes de usarlo con una inmobiliaria real.
 - El historial de llamadas guarda la transcripción completa en D1, sin purga automática.
 - En modo demo ningún aviso sale a un teléfono: queda en la bandeja (`enviado_demo`), también la alerta de crisis. Twilio está probado con un `fetch` simulado, no con una cuenta real ([docs/mensajeria.md](docs/mensajeria.md)). El correo no tiene proveedor.
 - En modo demo la constructora acepta sola: la aceptación es simulada y queda así en la traza (`aceptarEnDemo` en `src/transporte/coordinador.ts`). Fuera del demo decide una persona en `/constructora`.
+- El aviso de mantención y el contacto después de una mudanza quedan como tareas en `/proactivo`: todavía no envían ni llaman.
+- Una pausa o el modo observación retienen también la alerta de gas a la guardia. Solo la alerta interna de crisis sale siempre.
 - La página `/panel` todavía no dibuja nada: indicadores, patrones y retenciones se calculan y salen en JSON por `/api/panel` y `/api/patrones`.
 - Fuera del modo demo, `/api/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios (`src/datos/historial.ts`, `src/datos/retenciones.ts`).
 - El clima de `/proactivo` sale de escenarios de prueba. El adaptador de Open-Meteo está escrito y probado, pero el Worker no lo usa.

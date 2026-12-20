@@ -18,3 +18,4 @@ Sirve para encontrar huecos, objeciones probables y preguntas que el equipo no s
 
 - Los hallazgos describen el código del 19/12, cuando se hicieron las reuniones. Cuáles siguen pendientes se revisa en [`piloto-en-terreno.md`](../ATALAYA/docs/piloto-en-terreno.md).
 - Las conversaciones y evaluaciones se dejaron como las escribieron los modelos, también donde suponen cosas que no son, como el tamaño del equipo. Solo se cambiaron tres correos ficticios a dominios `.example`, para que no coincidan con uno real.
+- El dossier del oferente dice que el Estado pagó por reparar 9.104 departamentos. La fuente habla de 41 conjuntos con 9.104 departamentos en total; la cifra corregida está en el [README](../README.md#el-problema).

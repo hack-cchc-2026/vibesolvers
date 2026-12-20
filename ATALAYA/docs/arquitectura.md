@@ -8,7 +8,7 @@ Cómo está construido ATALAYA, qué hace cada agente, qué decide la IA y qué 
 
 - **La IA** (el LLM que se configura en ElevenLabs: por defecto `gpt-4.1-mini`; `.env.example` propone Claude Sonnet 5.5 con clave propia) entiende lo que dice el propietario, pregunta, calma y saca tres hechos de la conversación: la partida, las señales de riesgo y si la persona reconoció un mal uso.
 - **Las reglas** son código legible y probado. Deciden el plazo legal y la vigencia de la garantía, quién responde, la urgencia, si el caso necesita terreno, a quién se puede contactar y qué horas se ofrecen. Cada regla aplicada queda en texto en el caso y en la traza.
-- **Las personas** aprueban un contacto preventivo a un vecino. La constructora acepta antes de que vaya su técnico. Quien fue a la visita confirma o corrige lo que dijo el agente, y lo corregido manda.
+- **Las personas** aprueban un contacto preventivo a un vecino. La constructora acepta antes de que vaya su técnico (en la demo esa aceptación es simulada: sección 4). Quien fue a la visita confirma o corrige lo que dijo el agente, y lo corregido manda.
 
 Así cada decisión con consecuencias legales o de costo es explicable, repetible y revisable, y se prueba sin gastar una llamada.
 
@@ -35,12 +35,15 @@ flowchart LR
     DO[("Durable Object AgendaDO<br/>SQLite: casos, agenda, incidentes,<br/>solicitudes, reglas, traza, chat y fotos")]
     D1[("D1<br/>edificios, departamentos,<br/>permisos, protocolos y llamadas")]
     AL["alarm()<br/>tareas programadas"]
-    WAI["Claude Haiku y Sonnet<br/>ficha en vivo y juez de troleo"]
+  end
+
+  subgraph Anthropic["API de Anthropic (opcional)"]
+    C1["Claude Haiku 5.5<br/>ficha en vivo"]
+    C2["Claude Sonnet 5.5<br/>juez de troleo y revisión de fotos"]
   end
 
   R["Reglas de dominio<br/>garantía · filtro · agenda · incidentes<br/>gobernanza · salida controlada"]
   M["Manual del propietario<br/>58 fichas con fuente · BM25"]
-  V["Claude visión<br/>revisión preliminar de fotos"]
   S["Bandeja / proveedor de salida<br/>(demo: no sale nada)"]
 
   P -- voz --> A1
@@ -50,8 +53,8 @@ flowchart LR
   W <--> DO
   DO <--> D1
   DO --> AL
-  W -- transcripción --> WAI
-  W -- foto --> V
+  W -- transcripción --> C1
+  W -- "cada frase y cada foto" --> C2
   R -- "mensajes revisados" --> S
   W -- "consulta de hora" --> A2 --> T
   J --> W
@@ -66,7 +69,7 @@ Todo corre en **un Cloudflare Worker en TypeScript** con un Durable Object (`Age
 | ------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Entrada      | `src/index.ts`      | Rutas HTTP: páginas, `/api/*`, `/tools/*`, webhooks; el portero de acceso y el guardián                                                  |
 | Dominio      | `src/dominio/`      | Toda la lógica, pura: recibe el almacén, el catálogo y la hora por parámetro. No importa Cloudflare, transporte, páginas ni datos (ESLint lo impide) y no nombra a nadie |
-| Transporte   | `src/transporte/`   | Durable Objects, respuestas HTTP, adaptadores (Claude visión, Twilio), tareas programadas                                                |
+| Transporte   | `src/transporte/`   | El Durable Object, las rutas, D1 y los adaptadores (Claude para la ficha, el juez y las fotos; Twilio); tareas programadas               |
 | Páginas      | `src/paginas/`      | HTML generado en el servidor, sin framework, con scripts embebidos                                                                       |
 | Datos        | `src/datos/`        | La inmobiliaria ficticia de la demo, las reglas iniciales y los umbrales                                                                 |
 | Conocimiento | `src/conocimiento/` | Las 58 fichas del manual de uso y mantención, con su fuente y página                                                                     |
@@ -74,7 +77,7 @@ Todo corre en **un Cloudflare Worker en TypeScript** con un Durable Object (`Age
 
 ## 3. Los agentes
 
-ATALAYA combina dos agentes conversacionales con IA, dos usos acotados de modelos y varios procesos automáticos por reglas. Los procesos actúan solos, pero no usan IA.
+ATALAYA combina dos agentes conversacionales con IA, tres usos acotados de Claude (ficha en vivo, juez de troleo y revisión de fotos) y varios procesos automáticos por reglas, sin IA.
 
 | Agente o proceso                      | Qué hace                                                                                                                                                                                                                                                                                                               | Cómo está hecho                                                                                                                                                                                                                   | Qué no puede hacer                                                                                                                                                           |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,7 +90,7 @@ ATALAYA combina dos agentes conversacionales con IA, dos usos acotados de modelo
 | **Guardián**                          | Revisa cada tool antes y después: duración, acciones, ráfagas, datos inválidos, fallas seguidas, gasto estimado. Decide continuar, reconducir, derivar o finalizar                                                                                                                                                     | Reglas con topes versionados ([`src/dominio/guardian.ts`](../src/dominio/guardian.ts))                                                                                                                                            | Bloquear una emergencia, que pasa siempre y queda anotada como excepción                                                                                                     |
 | **Coordinador**                       | Cuando la constructora acepta, llama al técnico con la hora que eligió el residente y, si confirma, avisa al residente                                                                                                                                                                                                 | Reglas en [`src/transporte/coordinador.ts`](../src/transporte/coordinador.ts)                                                                                                                                                     | Avisar al residente antes de la confirmación                                                                                                                                 |
 | **Guardia de emergencias**            | Ante una posible fuga de gas, alerta a la guardia y a la administración según el protocolo del edificio. Si nadie acusa recibo en 5 minutos, alerta al respaldo                                                                                                                                                        | Tareas con `alarm()` del Durable Object ([`src/transporte/guardia.ts`](../src/transporte/guardia.ts))                                                                                                                             | Improvisar un protocolo. Sin protocolo aprobado, bloquea y escala a una persona                                                                                              |
-| **Proactivo** (clima, mudanza y mantención) | Antes de una lluvia, crea una sola tarea para administración. 48 horas después de una mudanza, programa un contacto. Deja una campaña por edificio y por mes con el aviso de mantención y de garantía por vencer (60 días antes), que la jefatura aprueba | Reglas en [`src/dominio/clima.ts`](../src/dominio/clima.ts), [`mudanza.ts`](../src/dominio/mudanza.ts) y [`mantencion.ts`](../src/dominio/mantencion.ts); el pronóstico viene de Open-Meteo; en la demo, con reloj de prueba | Generar reclamos o llamadas masivas por un pronóstico. Con datos vencidos se suspende. Enviar el aviso de mantención sin la aprobación de la jefatura |
+| **Proactivo** (clima, mudanza y mantención) | Antes de una lluvia, crea una sola tarea para administración. 48 horas después de una mudanza, programa un contacto. Deja una campaña por edificio y por mes con el aviso de mantención y de garantía por vencer (60 días antes), que la jefatura aprueba | Reglas en [`src/dominio/clima.ts`](../src/dominio/clima.ts), [`mudanza.ts`](../src/dominio/mudanza.ts) y [`mantencion.ts`](../src/dominio/mantencion.ts). Hoy se corre desde `/proactivo`, con reloj y escenarios de prueba: el adaptador de Open-Meteo no está conectado (sección 9) | Generar reclamos o llamadas masivas por un pronóstico. Con datos vencidos se suspende. Enviar el aviso de mantención sin la aprobación de la jefatura |
 
 ### Tools del agente de voz
 
@@ -97,8 +100,8 @@ El agente del propietario tiene nueve tools y el que llama al técnico, una. Ade
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `registrar_reclamo`          | Registra el caso con los datos confirmados. Aplica la garantía, el filtro y la detección de focos                                                                      | Reglas ([`tools.ts`](../src/dominio/tools.ts), [`garantias.ts`](../src/dominio/garantias.ts), [`filtro.ts`](../src/dominio/filtro.ts)) |
 | `consultar_manual`           | Busca la ficha del manual que corresponde a lo que dijo la persona                                                                                                     | BM25 sobre 58 fichas ([`src/conocimiento/`](../src/conocimiento/))                                                                     |
-| `buscar_disponibilidad`      | Calcula las horas libres de quien responde                                                                                                                             | Reglas de agenda ([`agenda.ts`](../src/dominio/agenda.ts))                                                                             |
-| `agendar_visita`             | Pide la confirmación a quien va. Con un subcontratista, solo anota la preferencia hasta que la constructora acepta                                                     | Reglas y la persona que va                                                                                                             |
+| `buscar_disponibilidad`      | Calcula las horas libres de quien responde. Con una solicitud que la constructora no acepta todavía, solo anota la preferencia                                         | Reglas de agenda ([`agenda.ts`](../src/dominio/agenda.ts))                                                                             |
+| `agendar_visita`             | Pide la confirmación a quien va. Con un subcontratista, no agenda hasta que la constructora acepta                                                                     | Reglas y la persona que va                                                                                                             |
 | `solicitar_contacto_tecnico` | Deja una solicitud para que un técnico de la especialidad llame a la persona, cuando ninguna hora le sirve. Si nadie del equipo confirmó, queda asignada a la jefatura | Reglas ([`tools.ts`](../src/dominio/tools.ts))                                                                                         |
 | `derivar_a_persona`          | Deja una solicitud de contacto con responsable, sin prometer plazo                                                                                                     | Reglas ([`derivaciones.ts`](../src/dominio/derivaciones.ts))                                                                           |
 | `registrar_encuesta`         | Guarda la nota del 1 al 7                                                                                                                                              | —                                                                                                                                      |
@@ -130,6 +133,7 @@ sequenceDiagram
     R-->>A: Visita confirmada
   else Responde un subcontratista (vía constructora)
     R->>K: Solicitud justificada (una por incidente)
+    Note over R,K: En la demo acepta al instante (simulado)<br/>y el agente ofrece horas en la llamada
     R-->>A: Se anota la preferencia de hora, sin visita confirmada
     K->>R: Acepta · pide antecedentes · declina con motivo
     R->>T: Al aceptar: consulta de hora
@@ -138,6 +142,8 @@ sequenceDiagram
   end
   T->>R: Después de la visita, /cierre confirma o corrige
 ```
+
+**En la demo, la constructora acepta de forma simulada.** Al registrar el reclamo o buscar horas, el sistema da la solicitud por aceptada, el agente ofrece horas en la misma llamada y la traza lo dice: «Modo demo: la constructora aceptó la solicitud SOL-1 al instante (simulado)» (`aceptarEnDemo` en [`coordinador.ts`](../src/transporte/coordinador.ts)). Fuera de la demo decide una persona en `/constructora`: acepta, pide antecedentes o declina.
 
 **El filtro antes de la constructora** ([`filtro.ts`](../src/dominio/filtro.ts)) toma tres decisiones independientes: si hay riesgo inmediato, si hace falta presencia física y qué antecedentes hay sobre cobertura y responsable. Cada hecho dice si es **declarado** (lo dijo la persona), **comprobado** (un dato del sistema) o **inferido** (lo sacó un modelo). La falta de datos, por sí sola, nunca deriva un caso: el agente pregunta lo que falta. La solicitud que recibe la constructora ([`constructora.ts`](../src/dominio/constructora.ts)) explica el síntoma, la ubicación, la evolución, el riesgo, las pruebas, la cobertura preliminar, la pregunta para terreno y la regla que la autorizó.
 
@@ -165,7 +171,7 @@ flowchart TD
 
 **La posible fuga de gas** sigue otra ruta. Las alertas a la guardia y a la administración salen de inmediato según el protocolo aprobado del edificio, fuera de la cola de aprobaciones. Si nadie acusa recibo en 5 minutos, se alerta al respaldo. Un edificio sin protocolo bloquea el aviso y escala a una persona, sin afirmar que se avisó.
 
-**Patrones por proyecto** ([`patrones.ts`](../src/dominio/patrones.ts)). Con el historial y los cierres, ATALAYA detecta focos (casos parecidos en pisos vecinos de la misma vertical), unidades que vuelven a reclamar, fallas por subcontratista y dotación por especialidad. El agente le dice al cliente que hay casos parecidos en revisión, sin datos de otros clientes, y la ficha del técnico lleva el antecedente. Los umbrales son datos ([`src/datos/patrones.ts`](../src/datos/patrones.ts)).
+**Patrones por proyecto** ([`patrones.ts`](../src/dominio/patrones.ts)). Con el historial y los cierres, ATALAYA detecta focos (casos parecidos en pisos vecinos de la misma vertical), unidades que vuelven a reclamar, fallas por subcontratista y dotación por especialidad. El agente le dice al cliente que hay casos parecidos en revisión, sin datos de otros clientes, y la ficha del técnico lleva el antecedente. Los umbrales son datos ([`src/datos/patrones.ts`](../src/datos/patrones.ts)). El resumen sale en JSON por `GET /api/patrones`; ninguna pantalla lo dibuja todavía.
 
 **Lecciones de los cierres** ([`aprendizaje.ts`](../src/dominio/aprendizaje.ts)). Cada visita cerrada deja una lección: lo que contó la persona, la partida que dijo el agente y la que confirmó quien fue. Un reclamo parecido lleva ese antecedente a la ficha del técnico, a la traza y a `/cierre`. La lección nunca cambia la decisión de garantía ni lo que dice el agente.
 
@@ -229,20 +235,19 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 
 ## 9. Herramientas y por qué
 
-| Herramienta                           | Para qué                                                      | Por qué esta                                                                                                                                                                         | Alternativas consideradas                                                                    |
-| ------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Herramienta | Para qué | Por qué esta | Alternativas consideradas |
+| --- | --- | --- | --- |
 | **ElevenLabs Agents** | Voz (`eleven_flash_v2_5` por defecto), reconocimiento de voz, turnos, interrupciones y llamadas | Resuelve lo difícil de una llamada (latencia, turnos, muletillas mientras corre una tool), soporta números de Twilio y troncal SIP, y permite traer el modelo propio | Armar la voz con piezas sueltas de reconocimiento y síntesis: más latencia y más integración |
-| **Claude Sonnet 5.5** (Anthropic) | Revisión de fotos (`MODELO_VISION`, solo con el secreto `ANTHROPIC_API_KEY`) y LLM opcional del agente (`LLM=claude-…` con clave propia) | Sigue bien un prompt largo con reglas de tono y de uso de tools, y no inventa cuando una tool falla | `gpt-4.1-mini`, de los modelos incluidos en ElevenLabs: es el LLM por defecto del agente en `crear-agente.mjs` |
-| **Cloudflare Workers**                | Backend, páginas y webhooks                                   | Un solo despliegue, sin servidores, cerca de ElevenLabs y con baja latencia para las tools                                                                                           | Servidor Node en un VPS: más operación                                                       |
+| **Claude Haiku 5.5 y Sonnet 5.5** (API de Anthropic, solo con `ANTHROPIC_API_KEY`) | Haiku: ficha en vivo. Sonnet: juez de troleo y revisión de fotos. Aparte, Claude puede ser el LLM del agente de voz (`LLM=claude-…` con clave propia; ahí lo llama ElevenLabs) | Un solo proveedor. Haiku cuesta menos, y la ficha cambia con cada frase. Sonnet entiende el contexto de una broma y lee imágenes. Nada crítico depende de ellos: sin clave o sin respuesta, la ficha queda con lo confirmado, el troleo lo deciden las reglas y la foto queda «sin validar» | Para la ficha, Workers AI: se dejó porque cortaba al gastar la cuota diaria del plan gratis ([`notas-claude.ts`](../src/transporte/notas-claude.ts)). Para el agente de voz, `gpt-4.1-mini`, incluido en ElevenLabs: es el valor por defecto de `crear-agente.mjs` |
+| **Cloudflare Workers** | Backend, páginas y webhooks | Un solo despliegue con `wrangler`, sin servidores, en la red de Cloudflare: poca espera para las tools | Servidor Node en un VPS: más operación |
 | **Durable Objects con SQLite** | Estado operativo de cada inmobiliaria | Serializa las escrituras (evita choques de agenda), guarda el estado sin otra base de datos, trae `alarm()` para tareas programadas y recuperación a un punto de los últimos 30 días | Base de datos aparte más una cola: más piezas |
 | **D1** | Lo que la jefatura edita (edificios, departamentos, permisos, protocolos de la llamada) y el historial de llamadas | Lo que se ve en el código: son tablas relacionales (clave foránea, `UNIQUE`) que sobreviven al reinicio del demo, porque `reiniciarDemo` borra el Durable Object y no toca D1. Las lee y escribe el propio Durable Object (`src/transporte/d1.ts`) | El storage del Durable Object. No hay registro de que se haya comparado ([`ARQUITECTURA.md`](../ARQUITECTURA.md), sección 5) |
-| **Claude Haiku 5.5 y Sonnet 5.5**     | Ficha en vivo (Haiku) y juez de troleo (Sonnet)               | Un solo proveedor de IA; Haiku es rápido y barato para la ficha, Sonnet entiende el contexto de una broma. No es crítico si falla                                                                                                                                    | —                                                                                            |
 | **Cloudflare AI Gateway** (opcional) | Tokens, costo y latencia de cada request al LLM, cuando el agente usa Claude con clave propia | Se activa con una URL (`LLM_URL`), sin código, y por defecto no guarda el texto de la conversación | LangSmith, Langfuse, Phoenix y Helicone ([`trazabilidad.md`](trazabilidad.md), sección 1) |
-| **Cloudflare Access**                 | Ingreso por rol con las cuentas de la empresa                 | Gratis hasta 50 usuarios, se conecta a Google Workspace o Microsoft 365 y no exige programar usuarios                                                                                | Autenticación propia                                                                         |
-| **BM25 propio**                       | Búsqueda en el manual                                         | Rápida, explicable, sin embeddings ni otro servicio; `/manual` muestra qué recibe el agente                                                                                          | Base vectorial: más costo y menos explicable para 58 fichas                                  |
-| **TypeScript estricto, ESLint, Prettier, knip y node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 469 pruebas en segundos sin red. El Worker no tiene dependencias de ejecución: `package.json` solo declara `devDependencies` | — |
-| **Twilio** (opcional, apagado)        | SMS y WhatsApp reales                                         | Adaptador listo detrás de la salida controlada; sin variables no hay proveedor                                                                                                       | ElevenLabs WhatsApp, por evaluar                                                             |
-| **Open-Meteo** | Pronóstico y lluvia observada para la tarea preventiva de clima ([`clima.ts`](../src/dominio/clima.ts)) | Se consulta sin clave. Cada lectura guarda proveedor, hora y vigencia, y con datos vencidos la automatización se suspende | — |
+| **Cloudflare Access** | Ingreso por rol con las cuentas de la empresa | Gratis hasta 50 usuarios, se conecta a Google Workspace o Microsoft 365 y no exige programar usuarios | Autenticación propia |
+| **BM25 propio** | Búsqueda en el manual | Rápida, explicable, sin embeddings ni otro servicio; `/manual` muestra qué recibe el agente | Base vectorial: más costo y menos explicable para 58 fichas |
+| **TypeScript estricto, ESLint, Prettier, knip y node --test** | Calidad | `strictTypeChecked`, `noUncheckedIndexedAccess`, knip contra el código muerto, 487 pruebas en segundos sin red. El Worker no tiene dependencias de ejecución: `package.json` solo declara `devDependencies` | — |
+| **Twilio** (opcional, apagado) | SMS y WhatsApp reales | Adaptador listo detrás de la salida controlada; sin variables no hay proveedor | ElevenLabs WhatsApp, por evaluar |
+| **Open-Meteo** (escrito y probado, sin conectar) | Sería el pronóstico y la lluvia observada de la tarea preventiva de clima ([`clima.ts`](../src/dominio/clima.ts)). Hoy el Worker no lo llama: `/proactivo` usa escenarios de prueba | Se consulta sin clave. El adaptador guarda proveedor, hora y vigencia de cada lectura, y con datos vencidos la regla de clima se suspende (`test/proactivo.test.ts`) | — |
 | **SDK `@elevenlabs/client`** (desde jsDelivr) | La llamada de voz en el navegador (`/llamada` y `/tecnico`) | Es el SDK del proveedor de voz. Se carga del CDN con la versión fija, sin build de frontend | — |
 | **Three.js** (desde jsDelivr) | El faro de partículas de la portada y la onda de voz de `/llamada` | Solo presentación: sin WebGL el lienzo queda vacío y el resto de la página no cambia | — |
 | **Geist y Geist Mono** (Google Fonts) | Tipografía de las páginas | Sin ellas quedan las fuentes del sistema | — |
@@ -255,7 +260,7 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 
 1. **Voz, no un chatbot web.** Los propietarios reclaman por teléfono, a menudo molestos y desde la vivienda con el problema a la vista. La voz permite el diagnóstico guiado («revisa el tablero, ¿hay un automático abajo?»). El chat tipo WhatsApp complementa para fotos y seguimiento.
 2. **La garantía en reglas.** Los plazos del art. 18 de la LGUC (10, 5 y 3 años, con fechas de inicio distintas) y quién responde tienen consecuencias legales. Por eso [`garantias.ts`](../src/dominio/garantias.ts) los calcula y deja cada paso en texto, y la IA solo extrae la partida.
-3. **La constructora decide antes de que vaya su gente.** Un subcontratista responde a través de la constructora. ATALAYA le manda una solicitud justificada, no una orden. La agenda automática queda para el equipo propio de la inmobiliaria.
+3. **La constructora decide antes de que vaya su gente.** Un subcontratista responde a través de la constructora. ATALAYA le manda una solicitud justificada, no una orden. En la demo esa respuesta es simulada (sección 4). La agenda automática queda para el equipo propio de la inmobiliaria.
 4. **Contacto preventivo solo por conexión física comprobada.** El número de departamento no basta: hace falta la tabla de conexiones validada por administración. Y lo aprueba una persona.
 5. **Sin promesas.** Una regla versionada (`conversacion_sin_promesas`) y pruebas que fuerzan presión del cliente verifican que ningún `para_decir` prometa plazos, cobertura ni compensaciones ([`test/sin-promesas.test.ts`](../test/sin-promesas.test.ts)).
 6. **Dominio puro.** `src/dominio/` recibe el almacén, el catálogo y la hora por parámetro. Así todo se prueba en Node sin Cloudflare, y una inmobiliaria nueva es un CSV, no un cambio de código.
@@ -266,11 +271,12 @@ La tabla de fallas pieza por pieza está en [`robustez.md`](robustez.md).
 11. **La crisis no queda al criterio del modelo y va antes que el guardián.** El servidor revisa cada frase de `/llamada` con reglas fijas ([`crisis.ts`](../src/dominio/crisis.ts)), y la tool `alerta_crisis` se atiende antes que cualquier tope de la conversación (`src/index.ts`). Un falso positivo cuesta una llamada de la jefatura; un falso negativo puede costar una vida. Por eso las reglas prefieren avisar de más y el protocolo se ajusta, pero no se apaga.
 12. **Toda llamada de la demo entra por `/llamada`.** La portada no incrusta el widget de ElevenLabs: hablaría directo con ElevenLabs y saltaría los protocolos de la llamada y el guardado de la transcripción ([`inicio.ts`](../src/paginas/inicio.ts)). Una llamada que entra directo a ElevenLabs, por ejemplo por teléfono, se revisa después con el webhook post-llamada.
 13. **El Durable Object guarda el estado operativo y D1, lo editable.** Un solo dueño del estado evita que dos acciones se pisen. D1 guarda lo que edita la jefatura y el historial de llamadas. El historial de git no registra por qué D1 y no el Durable Object; las razones que se ven en el código están en [`ARQUITECTURA.md`](../ARQUITECTURA.md), sección 5.
-14. **Pocas piezas.** Un Worker, un Durable Object y D1, sin framework de frontend, sin servidor aparte y sin dependencias de ejecución. Un solo `wrangler deploy` publica páginas, API, tools y webhooks, y las 469 pruebas corren en Node sin red. En un evento de tres días, eso deja el tiempo en las reglas del problema y no en la infraestructura.
+14. **Pocas piezas.** Un Worker, un Durable Object y D1, sin framework de frontend, sin servidor aparte y sin dependencias de ejecución. Un solo `wrangler deploy` publica páginas, API, tools y webhooks, y las 487 pruebas corren en Node sin red. En un evento de tres días, eso deja el tiempo en las reglas del problema y no en la infraestructura.
+15. **El troleo lo juzga un modelo, con reglas de respaldo.** Una lista de palabras no entiende el contexto: «mi vecino venezolano pone música» es parte de un reclamo. Claude Sonnet lee la conversación en segundo plano, sin frenar la voz, y ante la duda la frase es normal. Los avisos y el corte los cuentan las reglas, y si Claude no responde, también deciden ellas ([`juez-llamada.ts`](../src/dominio/juez-llamada.ts), [`control-llamada.ts`](../src/dominio/control-llamada.ts)).
 
 ## 11. Calidad del código
 
-- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **469 pruebas** en 67 archivos, en verde (19-12-2026).
+- `pnpm run check`: Prettier, `tsc` (código y pruebas), ESLint `strictTypeChecked`, knip y `node --test`. **487 pruebas** en 69 archivos, en verde (20-12-2026).
 - Ningún archivo pasa de 750 líneas sin contar las vacías ni los comentarios (ESLint `max-lines`).
 - Las pruebas cubren, entre otras cosas:
   - reglas de garantía y sus bordes;

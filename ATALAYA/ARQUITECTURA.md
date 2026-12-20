@@ -12,12 +12,12 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
       |        \                         |
       | voz     \ texto y fotos          | HTML y /api/* (x-actor)
       v          \                       v
- +-----------+    \       +----------------------------------------+
- | ElevenLabs|     +----->| Worker (src/index.ts)                  |
- | Agents    |  /tools/*  |  portero de acceso -> rutas            |
- | (Javi)    |----------->|  guardián antes/después de cada tool   |
- +-----------+  webhook   |  arma HTML y JSON; sin estado propio   |
-                post-     +-------------------+--------------------+
+ +-----------+    \       +----------------------------------------+      +------------------------+
+ | ElevenLabs|     +----->| Worker (src/index.ts)                  |      | Claude (opcional)      |
+ | Agents    |  /tools/*  |  portero de acceso -> rutas            |----->|  ficha en vivo (Haiku) |
+ | (Javi)    |----------->|  guardián antes/después de cada tool   |      |  juez de troleo y      |
+ +-----------+  webhook   |  arma HTML y JSON; sin estado propio   |      |  fotos (Sonnet)        |
+                post-     +-------------------+--------------------+      +------------------------+
                 llamada                       | RPC (stub, id "demo")
                                               v
                           +----------------------------------------+
@@ -26,13 +26,13 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
                           |  llamadas, chat, traza, reglas,        |
                           |  gobernanza, bandeja, tareas           |
                           |  alarm(): tareas y salidas programadas |
-                          +------+-------------+--------------+----+
-                                 |             |              |
-                                 v             v              v
-                          D1 (DB)        Claude          Twilio
-                          edificios,     ficha en vivo   (opcionales, detrás
-                          departamentos,                 de la salida
-                          permisos,                      controlada y del chat)
+                          +------+----------------------+----------+
+                                 |                      |
+                                 v                      v
+                          D1 (DB)                Twilio (opcional,
+                          edificios,             detrás de la salida
+                          departamentos,         controlada)
+                          permisos,
                           protocolos,
                           llamadas
 ```
@@ -51,7 +51,7 @@ Para los agentes, las tools y el recorrido de un caso, ver [docs/arquitectura.md
 | Carpeta             | Qué contiene                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `src/dominio/`      | Lógica pura: garantía, agenda, filtro, incidentes, gobernanza, permisos, salida controlada, guardián, traza, chat |
-| `src/transporte/`   | Lo que toca la plataforma: AgendaDO, rutas, D1, Twilio, visión con Claude, acceso, reintentos                     |
+| `src/transporte/`   | Lo que toca la plataforma: AgendaDO, rutas, D1, Twilio, Claude (ficha, juez y fotos), acceso, reintentos          |
 | `src/paginas/`      | HTML de cada pantalla y sus scripts del navegador                                                                 |
 | `src/datos/`        | La inmobiliaria ficticia del demo, reglas iniciales y umbrales                                                    |
 | `src/conocimiento/` | Las fichas del manual del propietario y su búsqueda BM25                                                          |
@@ -118,7 +118,7 @@ El historial no explica por qué D1 y no el storage del DO para la configuració
 
 No hay servidor Node/Express con Postgres, Redis, colas ni locks. Lo que haría ese backend lo hace el DO:
 
-- **Coordinación sin locks distribuidos.** Toda escritura del estado operativo pasa por una sola instancia. Mientras el DO espera su propio storage, la plataforma no le entrega otros eventos (input gates), y cada operación escribe sus claves en un solo `storage.put` atómico (`08be5ed`: antes el correlativo y el reclamo iban por separado y una falla dejaba el estado a medias). Atención: los input gates no cubren las esperas de red (D1, Twilio, Claude); ahí otra llamada sí puede entrar.
+- **Coordinación sin locks distribuidos.** Toda escritura del estado operativo pasa por una sola instancia. Mientras el DO espera su propio storage, la plataforma no le entrega otros eventos (input gates), y cada operación escribe sus claves en un solo `storage.put` atómico (`08be5ed`: antes el correlativo y el reclamo iban por separado y una falla dejaba el estado a medias). Atención: los input gates no cubren las esperas de red (D1, Twilio); ahí otra llamada sí puede entrar. A Claude lo llama el Worker, no el DO.
 - **Llamadas simultáneas.** Dos conversaciones que piden la misma hora llegan al mismo DO y se atienden en serie. `docs/arquitectura.md` lo resume como «Dos llamadas no toman la misma hora».
 - **Colas y tareas.** `alarm()` y la lista de tareas en el storage reemplazan una cola con workers.
 - **Operación.** No hay servidores que mantener. Workers y DO escalan a cero cuando no hay tráfico, y todo sale en un `wrangler deploy`.
@@ -135,7 +135,7 @@ No hay servidor Node/Express con Postgres, Redis, colas ni locks. Lo que haría 
 - El agente del propietario (Javi) y el que llama al técnico son agentes conversacionales de ElevenLabs. `scripts/crear-agente.mjs` (`pnpm run agente`) crea los agentes y sus tools con los prompts de `agent/`. El LLM se elige ahí (`LLM` en `.env`): por defecto `gpt-4.1-mini`, uno de los modelos incluidos en ElevenLabs; con `LLM=claude-…` y `ANTHROPIC_API_KEY`, Claude con la clave propia. `.env.example` propone `claude-sonnet-5-5`. Como `.env` no se sube, el repositorio no registra qué modelo usa el agente desplegado. La voz sintética usa `eleven_flash_v2_5` por defecto (`TTS_MODEL`).
 - Cada tool es un webhook HTTP a `/tools/*` con el encabezado `x-tools-secret`. Cada llamado lleva el `conversation_id` (variable dinámica `system__conversation_id`), que une la conversación con su reclamo en la traza.
 - Al colgar, ElevenLabs manda el webhook post-llamada a `/webhooks/elevenlabs`, firmado con `ELEVENLABS_WEBHOOK_SECRET` (`src/transporte/traza-rutas.ts`, `src/dominio/postllamada.ts`): costo medido y tareas de lo pendiente.
-- `/llamada` conecta el micrófono con el SDK `@elevenlabs/client` y manda cada frase a `/api/llamada`. El DO la guarda y Claude Haiku 5.5 (`src/transporte/notas-claude.ts`, prompt en `src/dominio/notas-ia.ts`) saca la ficha en segundo plano (`ctx.waitUntil`). Si Claude falla, la llamada sigue y la ficha queda con lo confirmado.
+- `/llamada` conecta el micrófono con el SDK `@elevenlabs/client` y manda cada frase a `/api/llamada`. El DO la guarda y Claude Haiku 5.5 (`src/transporte/notas-claude.ts`, prompt en `src/dominio/notas-ia.ts`) saca la ficha en segundo plano (`ctx.waitUntil`). Sin `ANTHROPIC_API_KEY`, o si Claude falla, la llamada sigue y la ficha queda con lo confirmado.
 - ElevenLabs corta por duración y silencio (`LIMITE_LLAMADA_S`, `LIMITE_SILENCIO_S` en `crear-agente.mjs`).
 - `/llamada?prueba` reproduce una conversación guionada sin ElevenLabs y ejecuta en el Worker las mismas tools (`src/transporte/guion-prueba.ts`, `src/datos/demo.ts`).
 - La portada no incrusta el widget de ElevenLabs: «Hablar con el asistente» lleva a `/llamada` (`fc26051`). El widget habla directo con ElevenLabs y salta el harness: el Worker no recibe la transcripción, no corren los protocolos de la llamada y no queda historial. El comentario de `paginaDemo` (`src/paginas/inicio.ts`) dice que pasó con una llamada real el 2026-12-19.
@@ -156,7 +156,8 @@ El agente conversa y propone. Lo que se ejecuta lo decide el servidor.
 - **Protocolos de la llamada** (`src/dominio/protocolos.ts`). Crisis (`crisis.ts`): dice dónde llamar (*4141, 131, 133), corta y avisa al gerente de postventa por la salida controlada, también fuera del piloto, con pausa o en modo observación. En demo la alerta queda en la bandeja; a un teléfono llega solo con destino configurado, Twilio y telefonía verificada. La tarea urgente para la jefatura queda siempre. Troleo, loops y silencio (`control-llamada.ts`): si la persona trolea, acosa o discrimina, intenta manipular al agente, se repite, sale de postventa o no responde en 25 s, avisa dos veces y a la tercera corta (los silencios llevan su propia cuenta). El troleo y el fuera de tema los juzga Claude Sonnet 5.5 con cada frase, leyendo la conversación (`juez-llamada.ts`, `src/transporte/juez-claude.ts`), en segundo plano; el aviso llega a `/llamada` por `GET /api/llamada/control`, que el celular consulta cada 2 s. Sin `ANTHROPIC_API_KEY`, o si Claude no responde, deciden las reglas fijas. La crisis nunca depende de Claude. `src/transporte/protocolo-llamada.ts` los aplica a cada frase y cada silencio de `/llamada`, a `/tools/alerta-crisis` y a la transcripción del webhook post-llamada. Una llamada sin señal del navegador en 3 minutos se da por terminada. La jefatura los ajusta en `/gobernanza` (`editar_protocolos`, con motivo, guardados en D1); no se pueden apagar.
 - **Historial de llamadas** (`src/dominio/historial-llamadas.ts`, `src/transporte/historial-d1.ts`). Cada llamada de `/llamada` queda en D1 en cada frase y al colgar, con la crisis y el corte. Las que entran directo a ElevenLabs, sin pasar por `/llamada` (por ejemplo, por un número de teléfono), llegan por el webhook post-llamada. Si D1 falla, la llamada sigue y el error queda en la traza. `GET /api/historial` las lista; `/conversaciones` muestra cada una y la sigue en vivo, y `/agenda` muestra las anteriores.
 - **Modos.** El dominio tiene cuatro (`MODOS`): demo, observación, piloto y producción. `/gobernanza` muestra dos (`MODOS_VISIBLES`: demo y producción). Observación y piloto no tienen tarjeta: se activan con `POST /api/gobernanza` (`docs/activacion.md`). Solo la jefatura cambia el modo, con motivo.
-- **Catálogo vivo.** `CatalogoVivo` (`src/transporte/catalogo-vivo.ts`) usa el catálogo ficticio solo en demo. Fuera del demo arma el catálogo con los edificios de D1 y lo importado en `/activacion`; sin nada cargado, queda vacío. Nunca cae en los datos ficticios. Atención: eso vale para el catálogo. `/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios en cualquier modo (`HISTORIAL` y `CONFIG_RETENCIONES` en `agenda-do.ts` y `expedientes.ts`). Apagarlos fuera del demo está pendiente (`docs/piloto-en-terreno.md`, hallazgo H-03).
+- **La constructora en la demo.** Fuera del modo demo, un subcontratista se agenda solo cuando una persona de la constructora acepta la solicitud en `/constructora`. En modo demo esa aceptación es simulada: al registrar el reclamo o buscar horas, el sistema la da por aceptada y lo deja en la traza como «(simulado)» (`aceptarEnDemo` en `src/transporte/coordinador.ts`).
+- **Catálogo vivo.** `CatalogoVivo` (`src/transporte/catalogo-vivo.ts`) usa el catálogo ficticio solo en demo. Fuera del demo arma el catálogo con los edificios de D1 y lo importado en `/activacion`; sin nada cargado, queda vacío. Nunca cae en los datos ficticios. Atención: eso vale para el catálogo. `/api/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios en cualquier modo (`HISTORIAL` y `CONFIG_RETENCIONES` en `agenda-do.ts` y `expedientes.ts`). Apagarlos fuera del demo está pendiente (`docs/piloto-en-terreno.md`, hallazgo H-03).
 - **Pausas** global, por caso o por campaña (`pausaQueAplica`). Alcanzan a lo pendiente.
 - **Reglas versionadas** (`src/dominio/reglas.ts`): autor, vigencia y motivo; restaurar crea una versión nueva.
 - **Guardián** (`src/dominio/guardian.ts`): revisa cada tool del propietario antes y después, con los topes de la regla `limites_conversacion`, sin IA. Si el guardián mismo falla, la tool sigue y queda en el log (`revisarAntes` en `index.ts`); los cortes de ElevenLabs siguen activos. Una emergencia nunca se bloquea. La tool del agente del técnico no pasa por el guardián.
@@ -204,14 +205,16 @@ Los primeros commits de `main` (`7259904` a `472be4b`, 2026-12-19 00:46) publica
 | Toda llamada entra por `/llamada`            | 2026-12-19, `fc26051`                                 | El widget de ElevenLabs en la portada saltaba los protocolos de la llamada y no dejaba transcripción en el Worker                                                                        |
 | Historial de llamadas en D1                  | 2026-12-19, `021b738`                                 | Cada llamada queda guardada con su transcripción, aunque no llegue a reclamo, y `/conversaciones` la sigue en vivo                                                                       |
 | Troleo y silencio en la defensa contra loops | 2026-12-19, `d8cd91e`, `8a377e2`                      | Insultos, manipulación y silencios cuentan como señales; dos avisos y a la tercera corta                                                                                                 |
+| Ficha en vivo y juez de troleo con Claude    | 2026-12-19, `cd90bc9`                                 | Una lista de palabras no entiende el contexto de una frase. La ficha dejó Workers AI porque cortaba al gastar la cuota diaria del plan gratis (`notas-claude.ts`)                        |
+| Aceptación simulada en el modo demo          | 2026-12-19, `81aee92`                                 | La llamada de la demo dura 3 minutos y termina con la visita confirmada. Fuera del demo responde la constructora (`src/transporte/coordinador.ts`)                                       |
 
 ## 11. Propio y de terceros
 
 `package.json` no tiene dependencias de ejecución, solo `devDependencies`. Lo de terceros entra por cuatro lados:
 
-- **Plataforma.** Cloudflare Workers, Durable Objects, D1 y Workers AI (`wrangler.example.jsonc`). Opcionales: Cloudflare Access (`src/transporte/acceso.ts`) y AI Gateway (`LLM_URL` en `scripts/crear-agente.mjs`).
-- **Servicios por HTTP.** ElevenLabs Agents, con el LLM y la voz que se eligen en `scripts/crear-agente.mjs` (sección 6). Opcionales: la API de Anthropic para revisar fotos (`MODELO_VISION` en `src/dominio/vision.ts`, solo con `ANTHROPIC_API_KEY`) y Twilio (`src/transporte/twilio.ts`, solo con `TWILIO_*`). El adaptador de Open-Meteo (`FuenteOpenMeteo` en `src/dominio/clima.ts`) está escrito y probado con respuestas simuladas, pero el Worker no lo usa: `/proactivo` trabaja con escenarios de prueba (`src/transporte/proactivo.ts`).
-- **CDN en el navegador.** El SDK `@elevenlabs/client` y Three.js desde jsDelivr, y las fuentes Geist desde Google Fonts (sección 2).
+- **Plataforma.** Cloudflare Workers, Durable Objects y D1 (`wrangler.example.jsonc`). Opcionales: Cloudflare Access (`src/transporte/acceso.ts`) y AI Gateway (`LLM_URL` en `scripts/crear-agente.mjs`).
+- **Servicios por HTTP.** ElevenLabs Agents, con el LLM y la voz que se eligen en `scripts/crear-agente.mjs` (sección 6). Opcionales: la API de Anthropic, solo con `ANTHROPIC_API_KEY` (Claude Haiku 5.5 para la ficha en vivo, Claude Sonnet 5.5 para el juez de troleo y las fotos: `notas-claude.ts`, `juez-claude.ts` y `vision-claude.ts` en `src/transporte/`), y Twilio (`src/transporte/twilio.ts`, solo con `TWILIO_*`). El adaptador de Open-Meteo (`FuenteOpenMeteo` en `src/dominio/clima.ts`) está escrito y probado con respuestas simuladas, pero el Worker no lo usa: `/proactivo` trabaja con escenarios de prueba (`src/transporte/proactivo.ts`).
+- **CDN en el navegador.** El SDK `@elevenlabs/client` y Three.js desde jsDelivr, y las fuentes Geist y Geist Mono desde Google Fonts (sección 2).
 - **Contenido.** El texto de las 58 fichas de `src/conocimiento/` es propio. Cada ficha cita su fuente pública: el manual de uso y mantención de la vivienda de la CChC o la LGUC (`FUENTES` en `src/conocimiento/tipos.ts`).
 
 El código se escribió con Claude Code como asistente de programación: la mayoría de los commits lo dice en la línea `Co-Authored-By`.

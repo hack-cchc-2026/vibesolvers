@@ -27,7 +27,7 @@ El agente no toca datos ni escribe a nadie directo. Cada acción pasa por el Wor
 | Guardián                | Topes de duración, acciones y gasto, sin IA                                 | `guardian.ts`        |
 | Salida controlada       | Revisa modo, pausas y edificio antes de cada envío                          | `salida.ts`          |
 | Protocolo de crisis     | Da los números de emergencia, corta y avisa a la jefatura                   | `crisis.ts`          |
-| Troleo, loops, silencio | Claude Sonnet juzga cada frase (burla, contenido sexual, acoso, discriminación, manipulación, fuera de tema); frase repetida o 25 s sin hablar, por reglas: 2 avisos y corta | `control-llamada.ts`, `juez-llamada.ts` |
+| Troleo, loops, silencio | Claude Sonnet juzga cada frase (burla, contenido sexual, acoso, discriminación, manipulación, fuera de tema); sin clave o sin respuesta, reglas fijas. Frase repetida o 25 s sin hablar, siempre por reglas. 2 avisos y corta | `control-llamada.ts`, `juez-llamada.ts` |
 | Traza                   | Cada paso con actor, regla, disparador, duración y costo                    | `trazador.ts`        |
 
 Los permisos y los dos protocolos (`protocolos.ts`) se configuran en `/gobernanza` y se guardan en D1. Se ajustan, no se apagan. Una emergencia nunca queda bloqueada por un tope. Los protocolos revisan cada frase de `/llamada`; el agente también activa la crisis con la tool `alerta_crisis`, que pasa antes que el guardián.
@@ -51,7 +51,7 @@ Cada pantalla es una ruta del Worker (`src/index.ts`).
 | `/expediente/…`   | Expediente de recupero de un reclamo (`REC-…`); `.md` y `.json`   |
 | `/proactivo`      | Clima, mudanza y avisos de mantención, con reloj de prueba        |
 | `/manual`         | Búsqueda en las fichas del manual del propietario                 |
-| `/panel`          | Fallas por partida y subcontratista (historial ficticio)          |
+| `/panel`          | Vacía por ahora (cuatro «~»); el cálculo sale en `/api/panel`     |
 | `/traza`          | Línea de tiempo de cada caso, exportable en JSON                  |
 | `/conversaciones` | Historial de llamadas con transcripción y decisiones del guardián |
 | `/gobernanza`     | Modo, pausas, permisos, protocolos, edificios y reglas            |
@@ -88,7 +88,7 @@ El Worker se configura con `vars` en `wrangler.jsonc` (comentadas en `wrangler.e
 | `PRECIOS`                                     | Precios de la traza de costos, en JSON                                          |
 | `ACCESO_EQUIPO`, `ACCESO_AUD`, `ACCESO_ROLES` | Cloudflare Access por rol ([docs/acceso.md](docs/acceso.md))                    |
 | `ENLACES_SECRET` (secreto)                    | Firma de los enlaces para quien no tiene cuenta                                 |
-| `ANTHROPIC_API_KEY` (secreto)                 | Revisión de fotos con Claude; sin ella, la foto queda «sin validar»             |
+| `ANTHROPIC_API_KEY` (secreto)                 | Claude: ficha en vivo, juez de troleo y revisión de fotos (todo opcional)       |
 | `TWILIO_*` y `TWILIO_AUTH_TOKEN` (secreto)    | SMS y WhatsApp ([docs/mensajeria.md](docs/mensajeria.md))                       |
 | `OCUPADOS_DE_ANTES`                           | `"true"` para que la agenda del demo parta con horas tomadas                    |
 
@@ -120,11 +120,13 @@ Lo que hay que saber antes de usarlo con una inmobiliaria real.
 - El primer mensaje del agente lo presenta como asistente virtual, pero no avisa que la llamada se graba.
 - El historial de llamadas guarda la transcripción completa en D1, sin purga automática.
 - En modo demo ningún aviso sale a un teléfono: queda en la bandeja (`enviado_demo`), también la alerta de crisis. Twilio está probado con un `fetch` simulado, no con una cuenta real ([docs/mensajeria.md](docs/mensajeria.md)). El correo no tiene proveedor.
-- Fuera del modo demo, `/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios (`src/datos/historial.ts`, `src/datos/retenciones.ts`).
+- En modo demo la constructora acepta sola: la aceptación es simulada y queda así en la traza (`aceptarEnDemo` en `src/transporte/coordinador.ts`). Fuera del demo decide una persona en `/constructora`.
+- La página `/panel` todavía no dibuja nada: indicadores, patrones y retenciones se calculan y salen en JSON por `/api/panel` y `/api/patrones`.
+- Fuera del modo demo, `/api/panel`, los patrones, las retenciones y el expediente todavía suman el historial y los costos ficticios (`src/datos/historial.ts`, `src/datos/retenciones.ts`).
 - El clima de `/proactivo` sale de escenarios de prueba. El adaptador de Open-Meteo está escrito y probado, pero el Worker no lo usa.
 - Las 58 fichas son una base genérica, parafraseada de manuales públicos. No son el manual de cada proyecto.
 - Los datos de una inmobiliaria se cargan a mano: por CSV en `/activacion` o en el mantenedor de edificios de `/gobernanza`. No hay sincronización con su ERP.
-- La revisión de fotos con Claude es opcional. Su resultado es una sugerencia para que la revise una persona.
+- Sin `ANTHROPIC_API_KEY`, la ficha en vivo queda con lo confirmado, el troleo lo deciden las reglas fijas y las fotos quedan «sin validar». Con ella, la revisión de una foto es una sugerencia para que la mire una persona.
 
 El estado pieza por pieza está en [docs/producto.md](docs/producto.md), sección 12. Lo que haría falta para validarlo en terreno, en [docs/piloto-en-terreno.md](docs/piloto-en-terreno.md).
 
